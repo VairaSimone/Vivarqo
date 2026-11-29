@@ -625,7 +625,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
           <Detail label={locale === "it" ? "Acquario di origine" : "Source aquarium"} value={animal.populationOrigin.population.aquarium?.name || animal.populationOrigin.population.aquariumId} />
           <Detail label={locale === "it" ? "Data conversione" : "Conversion date"} value={formatDate(animal.populationOrigin.convertedAt, locale)} />
         </div>
-      </Panel>
+      </Panel>}
       {animal.originOffspringBatchId && <Panel>
         <PanelHeader title={locale === "it" ? "Crescita e prime cure" : "Hatchling care"} action={!isArchived ? <Button size="sm" variant="secondary" onClick={openHatchlingCare}>{locale === "it" ? "Aggiorna tappe" : "Update milestones"}</Button> : undefined} />
         <div className="detail-fields">
