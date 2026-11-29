@@ -167,7 +167,7 @@ test("animal creation wizard guides category changes and saves an initial weight
   await expect(dialog.getByRole("alert")).toContainText("Inserisci il nome dell'animale");
 
   const name = "E2E Wizard Cat " + Date.now();
-  await dialog.getByLabel("Nome").fill(name);
+  await dialog.getByLabel("Nome", { exact: true }).fill(name);
   await dialog.getByRole("button", { name: /Cani/ }).click();
   await expect(dialog.getByLabel("Specie")).toHaveValue("Canis lupus familiaris");
   await dialog.getByRole("button", { name: "Continua", exact: true }).click();
@@ -191,7 +191,7 @@ test("animal creation wizard guides category changes and saves an initial weight
   await dialog.getByLabel("Data della pesatura").fill("2026-11-28");
 
   await dialog.getByRole("button", { name: "Indietro", exact: true }).click();
-  await expect(dialog.getByLabel("Nome")).toHaveValue(name);
+  await expect(dialog.getByLabel("Nome", { exact: true })).toHaveValue(name);
   await expect(dialog.getByRole("button", { name: /Gatti/ })).toHaveAttribute("aria-pressed", "true");
   await dialog.getByRole("button", { name: "Continua", exact: true }).click();
   await expect(dialog.getByLabel("Razza")).toHaveValue("Europeo");
@@ -427,7 +427,11 @@ test("dogs and cats can track mating, pregnancy and litter outcomes", async ({ p
   const stamp = Date.now();
   const female = await createAnimal(page, "E2E Mother " + stamp, { sex: "female" });
   const male = await createAnimal(page, "E2E Father " + stamp, { sex: "male" });
-  const differentSpeciesMale = await createAnimal(page, "E2E Other species " + stamp, { sex: "male", species: "Gatto europeo" });
+  const differentSpeciesMale = await createAnimal(page, "E2E Other species " + stamp, {
+    sex: "male",
+    species: "Felis catus",
+    domainProfile: { animalType: "cat" },
+  });
 
   await page.goto("/companion-reproduction");
   const femaleSelect = page.getByLabel("Femmina / madre");
