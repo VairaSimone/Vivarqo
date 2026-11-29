@@ -1309,7 +1309,7 @@ CREATE UNIQUE INDEX animals_qr_token_unique ON animals(qr_token);
 CREATE TABLE animal_locations (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  parent_id uuid REFERENCES animal_locations(id) ON DELETE RESTRICT, kind varchar(16) NOT NULL CHECK(kind IN ('room','rack','shelf','container','structure','aviary','cage','aquarium','tank','home','area')),
- name varchar(120) NOT NULL, sort_order integer NOT NULL DEFAULT 0, created_at timestamptz(6) NOT NULL DEFAULT now(), updated_at timestamptz(6) NOT NULL DEFAULT now(),
+ name varchar(120) NOT NULL, sort_order integer NOT NULL DEFAULT 0, environment_profile jsonb, created_at timestamptz(6) NOT NULL DEFAULT now(), updated_at timestamptz(6) NOT NULL DEFAULT now(),
  CONSTRAINT animal_locations_id_user_id_unique UNIQUE(id,user_id)
 );
 CREATE INDEX animal_locations_user_parent_sort_idx ON animal_locations(user_id,parent_id,sort_order);
