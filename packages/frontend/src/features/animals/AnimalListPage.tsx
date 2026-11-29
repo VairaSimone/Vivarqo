@@ -949,7 +949,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
                         [item.scientificName, item.commonName, ...item.synonyms.map((synonym) => synonym.name)]
                           .some((name) => name.toLocaleLowerCase() === normalized),
                       );
-                      setForm((current) => ({ ...current, species: match?.scientificName ?? value, speciesId: match?.id ?? "", domainProfile: form.category === "fish" && match ? { ...current.domainProfile, commonName: match.commonName } : current.domainProfile, motherAnimalId: "", fatherAnimalId: "" }));
+                      setForm((current) => ({ ...current, species: match?.scientificName ?? value, speciesId: match?.id ?? "", domainProfile: form.category === "fish" ? { ...current.domainProfile, commonName: match?.commonName ?? null } : current.domainProfile, motherAnimalId: "", fatherAnimalId: "" }));
                     }} />
                     <datalist id={`animal-species-${form.category}`}>
                       {speciesSuggestions.map((item) => <option key={item.id} value={item.scientificName} label={item.commonName} />)}
