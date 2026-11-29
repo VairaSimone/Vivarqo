@@ -166,6 +166,9 @@ const geneticTraitInputSchema = z.object({
   if (value.confirmedGenotype && value.certainty !== "confirmed") {
     ctx.addIssue({ code: "custom", path: ["certainty"], message: "A confirmed genotype requires confirmed certainty" });
   }
+  if (value.certainty === "confirmed" && !value.confirmedGenotype) {
+    ctx.addIssue({ code: "custom", path: ["confirmedGenotype"], message: "Confirmed certainty requires a confirmed genotype" });
+  }
 });
 
 export const animalStatusSchema = z.enum(["active", "sold", "transferred", "deceased", "archived"]);
