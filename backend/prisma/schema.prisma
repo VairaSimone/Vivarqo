@@ -142,6 +142,7 @@ model Animal {
   name                   String                @db.VarChar(120)
   identifier             String?               @db.Citext
   species                String                @db.VarChar(160)
+  speciesId              String?               @map("species_id") @db.Uuid
   sex                    String                @default("unknown") @db.VarChar(12)
   category               String                @default("reptiles") @db.VarChar(24)
   domainProfile          Json?                 @map("domain_profile") @db.JsonB
@@ -154,6 +155,10 @@ model Animal {
   birthDate              DateTime?             @map("birth_date") @db.Date
   birthDateEstimated     Boolean               @default(false) @map("birth_date_estimated")
   acquiredDate           DateTime?             @map("acquired_date") @db.Date
+  collectionEntryDate    DateTime?             @map("collection_entry_date") @db.Date
+  originType             String?               @map("origin_type") @db.VarChar(24)
+  originPlace            String?               @map("origin_place") @db.VarChar(240)
+  previousOwner          String?               @map("previous_owner") @db.VarChar(160)
   originDescription      String?               @map("origin_description")
   previousBreeder        String?               @map("previous_breeder") @db.VarChar(160)
   locationLabel          String?               @map("location_label") @db.VarChar(160)
@@ -169,6 +174,9 @@ model Animal {
   createdAt              DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt              DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   user                   User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  speciesCatalog         SpeciesCatalog?        @relation(fields: [speciesId], references: [id], onDelete: SetNull)
+  identifiers            AnimalIdentifier[]
+  measurements           AnimalMeasurement[]
   location               AnimalLocation?       @relation(fields: [locationId], references: [id], onDelete: SetNull)
   locationMoves          AnimalLocationMove[]
   transfers              AnimalTransfer[]
@@ -187,6 +195,7 @@ model Animal {
   reproductiveEvents     ReproductiveEvent[]
   originClutch           Clutch?               @relation("AnimalOriginClutch", fields: [originClutchId], references: [id], onDelete: Restrict)
   originOffspringBatch   OffspringBatch?       @relation("AnimalOriginBatch", fields: [originOffspringBatchId], references: [id], onDelete: Restrict)
+  populationOrigin       AquariumPopulationIndividual?
   documents              Document[]
   healthRecords          HealthRecord[]
   fastingPeriods         ReptileFastingPeriod[]
@@ -214,12 +223,67 @@ model Animal {
   @@index([userId, status], map: "animals_user_status_idx")
   @@index([userId, name], map: "animals_user_name_idx")
   @@index([userId, species], map: "animals_user_species_idx")
+  @@index([speciesId], map: "animals_species_id_idx")
   @@index([motherAnimalId], map: "animals_mother_idx")
   @@index([fatherAnimalId], map: "animals_father_idx")
   @@index([userId, locationLabel], map: "animals_user_location_idx")
   @@index([originClutchId], map: "animals_origin_clutch_idx")
   @@index([originOffspringBatchId], map: "animals_origin_batch_idx")
   @@map("animals")
+}
+
+model SpeciesCatalog {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  scientificName String           @map("scientific_name") @db.VarChar(160)
+  commonName     String           @map("common_name") @db.VarChar(160)
+  category       String           @db.VarChar(24)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  synonyms       SpeciesSynonym[]
+  animals        Animal[]
+  @@unique([category, scientificName], map: "species_catalog_category_scientific_name_key")
+  @@index([category, commonName], map: "species_catalog_category_common_name_idx")
+  @@map("species_catalog")
+}
+
+model SpeciesSynonym {
+  id        String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  speciesId String        @map("species_id") @db.Uuid
+  name      String        @db.Citext
+  species   SpeciesCatalog @relation(fields: [speciesId], references: [id], onDelete: Cascade)
+  @@unique([speciesId, name], map: "species_synonyms_species_name_key")
+  @@index([name], map: "species_synonyms_name_idx")
+  @@map("species_synonyms")
+}
+
+model AnimalIdentifier {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  animalId       String   @map("animal_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  identifierType String   @map("identifier_type") @db.VarChar(24)
+  value          String   @db.Citext
+  note           String?  @db.VarChar(500)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  animal         Animal   @relation(fields: [animalId, userId], references: [id, userId], onDelete: Cascade)
+  @@unique([userId, identifierType, value], where: raw("\"identifier_type\" <> 'cites'"), map: "animal_identifiers_user_type_value_key")
+  @@index([animalId, identifierType], map: "animal_identifiers_animal_type_idx")
+  @@map("animal_identifiers")
+}
+
+model AnimalMeasurement {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  animalId        String   @map("animal_id") @db.Uuid
+  measurementType String   @map("measurement_type") @db.VarChar(32)
+  value           Decimal  @db.Decimal(12, 3)
+  unit            String   @db.VarChar(8)
+  measuredAt      DateTime @map("measured_at") @db.Timestamptz(6)
+  notes           String?
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  animal          Animal   @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  @@index([animalId, measurementType, measuredAt(sort: Desc)], map: "animal_measurements_animal_type_measured_idx")
+  @@map("animal_measurements")
 }
 
 model FeedingSession {
@@ -1352,6 +1416,8 @@ model AnimalLocation {
   kind String @db.VarChar(16)
   name String @db.VarChar(120)
   sortOrder Int @default(0) @map("sort_order")
+  isActive Boolean @default(true) @map("is_active")
+  environmentProfile Json? @map("environment_profile") @db.JsonB
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1501,9 +1567,21 @@ model AquariumPopulation {
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   aquarium        Aquarium @relation(fields: [aquariumId], references: [id], onDelete: Cascade)
+  individuals     AquariumPopulationIndividual[]
   @@unique([aquariumId, speciesKey], map: "aquarium_population_aquarium_species_key")
   @@index([aquariumId, quantity], map: "aquarium_population_aquarium_quantity_idx")
   @@map("aquarium_populations")
+}
+
+model AquariumPopulationIndividual {
+  id          String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  populationId String           @map("population_id") @db.Uuid
+  animalId    String            @unique @map("animal_id") @db.Uuid
+  convertedAt DateTime          @default(now()) @map("converted_at") @db.Timestamptz(6)
+  population  AquariumPopulation @relation(fields: [populationId], references: [id], onDelete: Restrict)
+  animal      Animal            @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  @@index([populationId, convertedAt(sort: Desc)], map: "aquarium_population_individuals_population_converted_idx")
+  @@map("aquarium_population_individuals")
 }
 
 model AquariumPopulationMovement {

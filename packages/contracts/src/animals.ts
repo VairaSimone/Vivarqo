@@ -2,16 +2,47 @@ export type AnimalSexDto = "male" | "female" | "unknown";
 export type AnimalStatusDto = "active" | "sold" | "transferred" | "deceased" | "archived";
 export type AnimalCategoryDto = "reptiles" | "fish" | "birds" | "dogs_cats";
 export type AnimalDomainProfileDto =
-  | { enclosure?: string | null; brumation?: "not_applicable" | "planned" | "in_progress" | "completed"; feedingNotes?: string | null }
-  | { aquariumId?: string | null; waterType?: "freshwater" | "saltwater" | "brackish"; temperament?: string | null; maxSizeCm?: number | null; shoaling?: boolean; diet?: string | null }
-  | { aviaryId?: string | null; diet?: string | null; tameness?: "wild" | "socialized" | "tame"; flightStatus?: "full_flight" | "clipped" | "unknown" }
-  | { animalType?: "dog" | "cat"; breed?: string | null; microchip?: string | null; veterinarianName?: string | null; veterinaryClinic?: string | null; veterinaryPhone?: string | null; veterinaryEmail?: string | null; veterinaryAddress?: string | null; allergies?: string | null; chronicConditions?: string | null; sterilized?: boolean; vaccinationStatus?: "unknown" | "not_up_to_date" | "up_to_date"; coatColor?: string | null; indoorOutdoor?: "indoor" | "outdoor" | "both"; activityLevel?: "low" | "moderate" | "high"; weightKg?: number | null };
+  | { subspecies?: string | null; enclosure?: string | null; brumation?: "not_applicable" | "planned" | "in_progress" | "completed"; feedingType?: "carnivore" | "herbivore" | "omnivore" | "insectivore" | "piscivore" | "frugivore" | "other"; usualPreyType?: string | null; preySize?: string | null; preyWeightG?: number | null; feedingNotes?: string | null; seasonalNotes?: string | null }
+  | { commonName?: string | null; aquariumId?: string | null; waterType?: "freshwater" | "saltwater" | "brackish"; temperament?: string | null; maxSizeCm?: number | null; shoaling?: boolean; diet?: string | null; compatibilityNotes?: string | null }
+  | { aviaryId?: string | null; diet?: string | null; tameness?: "wild" | "socialized" | "tame"; flightStatus?: "full_flight" | "clipped" | "unknown"; behavioralNotes?: string | null }
+  | { animalType?: "dog" | "cat"; breed?: string | null; veterinarianName?: string | null; veterinaryClinic?: string | null; veterinaryPhone?: string | null; veterinaryEmail?: string | null; veterinaryAddress?: string | null; allergies?: string | null; chronicConditions?: string | null; sterilized?: boolean; vaccinationStatus?: "unknown" | "not_up_to_date" | "up_to_date"; coatColor?: string | null; indoorOutdoor?: "indoor" | "outdoor" | "both"; activityLevel?: "low" | "moderate" | "high"; size?: "toy" | "small" | "medium" | "large" | "giant"; socialization?: string | null; trainingAndEducation?: string | null; behavioralNeeds?: string | null; habitualFood?: string | null; otherAnimalCohabitation?: string | null; litterHabits?: string | null; feedingHabits?: string | null; weightKg?: number | null };
+
+export type AnimalIdentifierTypeDto = "internal_code" | "microchip" | "ring" | "cites" | "individual";
+export interface AnimalIdentifierDto {
+  id: string;
+  identifierType: AnimalIdentifierTypeDto;
+  value: string;
+  note: string | null;
+}
+export interface AnimalMeasurementDto {
+  id: string;
+  measurementType: "length" | "height" | "wingspan" | "tail_length" | "body_length" | "other";
+  value: number;
+  unit: "mm" | "cm" | "m";
+  measuredAt: string;
+  notes: string | null;
+}
+export interface SpeciesSuggestionDto {
+  id: string;
+  scientificName: string;
+  commonName: string;
+  category: "reptiles" | "birds" | "fish";
+  synonyms: Array<{ name: string }>;
+}
+
+export interface AnimalPopulationOriginDto {
+  id: string;
+  convertedAt: string;
+  population: { id: string; aquariumId: string; speciesKey: string; commonName: string | null; scientificName: string | null; aquarium?: { id: string; name: string } };
+}
 
 export interface AnimalDto {
   id: string;
   name: string;
   identifier: string | null;
+  identifiers?: AnimalIdentifierDto[];
   species: string;
+  speciesId?: string | null;
   category: AnimalCategoryDto;
   domainProfile: AnimalDomainProfileDto | null;
   sex: AnimalSexDto;
@@ -22,12 +53,17 @@ export interface AnimalDto {
   fatherDescription?: string | null;
   originOffspringBatchId?: string | null;
   originClutchId?: string | null;
+  populationOrigin?: AnimalPopulationOriginDto | null;
   mother?: Pick<AnimalDto, "id" | "name" | "morph" | "sex"> | null;
   father?: Pick<AnimalDto, "id" | "name" | "morph" | "sex"> | null;
   geneticsNotes: string | null;
   birthDate: string | null;
   birthDateEstimated: boolean;
   acquiredDate: string | null;
+  collectionEntryDate?: string | null;
+  originType?: string | null;
+  originPlace?: string | null;
+  previousOwner?: string | null;
   originDescription: string | null;
   previousBreeder: string | null;
   locationLabel: string | null;

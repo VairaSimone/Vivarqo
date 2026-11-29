@@ -50,12 +50,242 @@ async function assertAnimalCategoryEnabled(userId: string, category: string) {
 }
 
 function toAnimalData(input: z.output<typeof createAnimalSchema>) {
+  const {
+    identifiers: _identifiers,
+    initialWeight: _initialWeight,
+    initialMeasurements: _initialMeasurements,
+    birdProfile: _birdProfile,
+    initialGeneticTraits: _initialGeneticTraits,
+    ...animal
+  } = input;
+  void _identifiers; void _initialWeight; void _initialMeasurements; void _birdProfile; void _initialGeneticTraits;
   return {
-    ...input,
+    ...animal,
     domainProfile: input.domainProfile as Prisma.InputJsonValue,
     birthDate: input.birthDate ? new Date(`${input.birthDate}T00:00:00.000Z`) : null,
     acquiredDate: input.acquiredDate ? new Date(`${input.acquiredDate}T00:00:00.000Z`) : null,
+    collectionEntryDate: input.collectionEntryDate ? new Date(`${input.collectionEntryDate}T00:00:00.000Z`) : null,
   };
+}
+
+type IdentifierInput = { type: "internal_code" | "microchip" | "ring" | "cites" | "individual"; value: string; note?: string | null };
+
+// Resolve catalog IDs and account-owned location paths before creating the animal aggregate.
+async function resolveAnimalSpeciesAndLocation(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  input: z.output<typeof createAnimalSchema>,
+) {
+  let species = input.species.trim();
+  let speciesId = input.speciesId ?? null;
+  if (input.category === "dogs_cats") {
+    const profile = input.domainProfile as Record<string, unknown>;
+    species = profile.animalType === "cat" ? "Felis catus" : "Canis lupus familiaris";
+    speciesId = null;
+  } else if (speciesId) {
+    const catalogSpecies = await tx.speciesCatalog.findFirst({ where: { id: speciesId, category: input.category } });
+    if (!catalogSpecies) throw new AppError(400, "SPECIES_NOT_FOUND", "Selected species does not belong to this animal category");
+    species = catalogSpecies.scientificName;
+  }
+
+  let locationLabel = input.locationLabel ?? null;
+  if (input.locationId) {
+    const location = await tx.animalLocation.findFirst({
+      where: { id: input.locationId, userId },
+      include: { parent: { include: { parent: { include: { parent: true } } } } },
+    });
+    if (!location) throw new AppError(400, "LOCATION_NOT_FOUND", "Selected location does not belong to this account");
+    const nodes = [location, location.parent, location.parent?.parent, location.parent?.parent?.parent].filter(Boolean) as Array<{ id: string; kind: string; name: string; isActive: boolean }>;
+    if (nodes.some((node) => !node.isActive)) throw new AppError(400, "LOCATION_INACTIVE", "Selected location or one of its parent locations is inactive");
+    const chain = nodes.reverse().map((node) => node.kind);
+    const validChains: Record<string, string[][]> = {
+      reptiles: [["room"], ["room", "rack"], ["room", "rack", "shelf"], ["room", "rack", "shelf", "container"]],
+      birds: [["structure"], ["structure", "aviary"], ["structure", "aviary", "cage"]],
+      fish: [["room"], ["room", "aquarium"], ["room", "aquarium", "tank"]],
+      dogs_cats: [["home"], ["home", "room"], ["home", "area"]],
+    };
+    if (!(validChains[input.category] ?? []).some((candidate) => candidate.join("/") === chain.join("/"))) {
+      throw new AppError(400, "INVALID_LOCATION_HIERARCHY", "Selected location hierarchy is not valid for this animal category");
+    }
+    locationLabel = nodes.map((node) => node.name).join(" / ");
+  }
+
+  return { species, speciesId, locationLabel };
+}
+
+async function persistBirdProfile(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  animalId: string,
+  profile: z.output<typeof createAnimalSchema>["birdProfile"] | undefined,
+  identifiers?: IdentifierInput[],
+) {
+  const existing = await tx.birdProfile.findUnique({ where: { animalId } });
+  if (!profile && !identifiers?.length && !existing) return;
+  const ringNumber = identifiers
+    ? identifiers.find((identifier) => identifier.type === "ring")?.value ?? null
+    : existing?.ringNumber ?? null;
+  const citesNumber = identifiers
+    ? identifiers.find((identifier) => identifier.type === "cites")?.value ?? null
+    : existing?.citesNumber ?? null;
+  const ringType = profile?.ringType ?? existing?.ringType ?? "none";
+  const ringYear = profile?.ringYear !== undefined ? profile.ringYear : existing?.ringYear ?? null;
+  const citesAnnex = profile?.citesAnnex !== undefined ? profile.citesAnnex : existing?.citesAnnex ?? null;
+  const citesAuthority = profile?.citesAuthority !== undefined ? profile.citesAuthority : existing?.citesAuthority ?? null;
+  const citesIssuedAt = profile?.citesIssuedAt !== undefined
+    ? (profile.citesIssuedAt ? new Date(profile.citesIssuedAt + "T00:00:00.000Z") : null)
+    : existing?.citesIssuedAt ?? null;
+  const citesExpiresAt = profile?.citesExpiresAt !== undefined
+    ? (profile.citesExpiresAt ? new Date(profile.citesExpiresAt + "T00:00:00.000Z") : null)
+    : existing?.citesExpiresAt ?? null;
+  const notes = profile?.notes !== undefined ? profile.notes : existing?.notes ?? null;
+  await tx.birdProfile.upsert({
+    where: { animalId },
+    create: {
+      userId, animalId, ringType, ringNumber, ringYear, citesNumber,
+      citesAnnex, citesAuthority, citesIssuedAt, citesExpiresAt, notes,
+    },
+    update: {
+      ringType, ringNumber, ringYear, citesNumber,
+      citesAnnex, citesAuthority, citesIssuedAt, citesExpiresAt, notes,
+    },
+  });
+}
+
+async function persistInitialGeneticTraits(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  animalId: string,
+  animalSpecies: string,
+  traits: z.output<typeof createAnimalSchema>["initialGeneticTraits"],
+) {
+  for (const trait of traits) {
+    if (trait.sourceAnimalId) {
+      if (trait.sourceAnimalId === animalId) {
+        throw new AppError(400, "GENETIC_SOURCE_SELF_REFERENCE", "An animal cannot be its own genetic source");
+      }
+      const source = await tx.animal.findFirst({
+        where: { id: trait.sourceAnimalId, userId },
+        select: { id: true, species: true },
+      });
+      if (!source) throw new AppError(404, "ANIMAL_NOT_FOUND", "Genetic source animal not found");
+      if (source.species.trim().toLocaleLowerCase("it-IT") !== animalSpecies.trim().toLocaleLowerCase("it-IT")) {
+        throw new AppError(400, "GENETIC_SPECIES_MISMATCH", "Genetic source animal must belong to the same species");
+      }
+    }
+    let allowedAlleles: string[] = [];
+    if (trait.locusId) {
+      const locus = await tx.geneticLocus.findFirst({
+        where: { id: trait.locusId, gene: { is: { userId } } },
+        include: { alleles: { select: { symbol: true } }, gene: { select: { species: true } } },
+      });
+      if (!locus) throw new AppError(404, "GENETIC_LOCUS_NOT_FOUND", "Genetic locus not found");
+      if (locus.gene.species.trim().toLocaleLowerCase("it-IT") !== animalSpecies.trim().toLocaleLowerCase("it-IT")) {
+        throw new AppError(400, "GENETIC_SPECIES_MISMATCH", "Genetic locus species does not match the animal species");
+      }
+      allowedAlleles = locus.alleles.map((allele) => allele.symbol);
+    }
+    if (allowedAlleles.length) {
+      const allowed = new Set(allowedAlleles);
+      for (const value of [trait.genotype, trait.theoreticalGenotype, trait.confirmedGenotype]) {
+        if (!value) continue;
+        const parts = value.includes("|") ? value.split("|").map((part) => part.trim()) : value.length === 2 ? [...value] : [];
+        if (parts.length !== 2 || parts.some((part) => !part || (part !== "?" && !allowed.has(part)))) {
+          throw new AppError(400, "GENOTYPE_ALLELE_INVALID", "Genotype contains an allele not defined for this locus");
+        }
+      }
+    }
+    const created = await tx.animalGeneticTrait.create({
+      data: {
+        animalId,
+        traitName: trait.traitName,
+        traitValue: trait.traitValue,
+        sourceAnimalId: trait.sourceAnimalId ?? null,
+        confidenceNote: trait.confidenceNote ?? null,
+        inheritanceMode: trait.inheritanceMode ?? null,
+        genotype: trait.genotype ?? null,
+        phenotypeRules: trait.phenotypeRules as never,
+        certainty: trait.certainty,
+        locusId: trait.locusId ?? null,
+        theoreticalGenotype: trait.theoreticalGenotype ?? null,
+        observedPhenotype: trait.observedPhenotype ?? null,
+        confirmedGenotype: trait.confirmedGenotype ?? null,
+      },
+    });
+    await tx.animalGeneticTraitHistory.create({
+      data: { traitId: created.id, animalId, changedBy: userId, snapshot: JSON.parse(JSON.stringify(created)) as never },
+    });
+  }
+}
+
+async function syncAnimalDomainLinks(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  animalId: string,
+  category: string,
+  domainProfile: unknown,
+  syncBirdAviary = true,
+) {
+  if (typeof domainProfile !== "object" || domainProfile === null || Array.isArray(domainProfile)) return;
+  const profile = domainProfile as Record<string, unknown>;
+  if (category === "birds" && syncBirdAviary && profile.aviaryId) {
+    const aviaryId = String(profile.aviaryId);
+    const aviary = await tx.aviary.findFirst({
+      where: { id: aviaryId, userId, archivedAt: null },
+      select: { id: true, capacity: true, _count: { select: { birds: true } } },
+    });
+    if (!aviary) throw new AppError(404, "AVIARY_NOT_FOUND", "Selected aviary does not belong to this account or is archived");
+    const existing = await tx.aviaryBird.findFirst({ where: { animalId }, select: { id: true, aviaryId: true } });
+    if (existing?.aviaryId !== aviaryId) {
+      if (aviary.capacity !== null && aviary._count.birds >= aviary.capacity) {
+        throw new AppError(409, "AVIARY_CAPACITY_EXCEEDED", "The selected aviary has no remaining capacity", {
+          capacity: aviary.capacity, assigned: aviary._count.birds,
+        });
+      }
+      if (existing) {
+        await tx.aviaryBird.delete({ where: { id: existing.id } });
+        await tx.aviaryMovement.create({ data: { animalId, fromAviaryId: existing.aviaryId, toAviaryId: aviaryId, notes: "Moved from animal profile" } });
+      } else {
+        await tx.aviaryMovement.create({ data: { animalId, fromAviaryId: null, toAviaryId: aviaryId, notes: "Initial assignment from animal profile" } });
+      }
+      await tx.aviaryBird.create({ data: { aviaryId, animalId } });
+    }
+  } else if (category === "birds" && syncBirdAviary) {
+    const existing = await tx.aviaryBird.findFirst({ where: { animalId }, select: { id: true, aviaryId: true } });
+    if (existing) {
+      await tx.aviaryBird.delete({ where: { id: existing.id } });
+      await tx.aviaryMovement.create({ data: { animalId, fromAviaryId: existing.aviaryId, toAviaryId: null, notes: "Unassigned from animal profile" } });
+    }
+  }
+  if (category === "fish" && profile.aquariumId) {
+    const aquarium = await tx.aquarium.findFirst({ where: { id: String(profile.aquariumId), userId, archivedAt: null }, select: { id: true } });
+    if (!aquarium) throw new AppError(404, "AQUARIUM_NOT_FOUND", "Selected aquarium does not belong to this account");
+  }
+}
+
+async function replaceAnimalIdentifiers(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  animalId: string,
+  internalCode: string | null | undefined,
+  identifiers: IdentifierInput[],
+) {
+  const entries: IdentifierInput[] = [
+    ...(internalCode?.trim() ? [{ type: "internal_code" as const, value: internalCode.trim() }] : []),
+    ...identifiers.filter((identifier) => identifier.value.trim()).map((identifier) => ({ ...identifier, value: identifier.value.trim() })),
+  ];
+  const unique = new Set<string>();
+  for (const entry of entries) {
+    const key = entry.type + ":" + entry.value.toLocaleLowerCase("it-IT");
+    if (unique.has(key)) throw new AppError(400, "DUPLICATE_IDENTIFIERS_IN_REQUEST", "The request contains repeated identifiers");
+    unique.add(key);
+  }
+  await tx.animalIdentifier.deleteMany({ where: { animalId, userId } });
+  if (entries.length) {
+    await tx.animalIdentifier.createMany({
+      data: entries.map((entry) => ({ animalId, userId, identifierType: entry.type, value: entry.value, note: entry.note ?? null })),
+    });
+  }
 }
 
 
@@ -176,7 +406,12 @@ export function createAnimalRouter() {
         orderBy: sort === "name" ? [{ name: "asc" }, { id: "asc" }] : sort === "createdAt" ? { createdAt: "desc" } : { updatedAt: "desc" },
         skip: (pageInput.page - 1) * pageInput.pageSize,
         take: pageInput.pageSize,
-        include: { mother: { select: { id: true, name: true, morph: true, sex: true } }, father: { select: { id: true, name: true, morph: true, sex: true } } },
+        include: {
+          mother: { select: { id: true, name: true, morph: true, sex: true } },
+          father: { select: { id: true, name: true, morph: true, sex: true } },
+          identifiers: { select: { id: true, identifierType: true, value: true, note: true } },
+          populationOrigin: { include: { population: { include: { aquarium: { select: { id: true, name: true } } } } } },
+        },
       }),
     ]);
     res.status(200).json({
@@ -194,11 +429,47 @@ export function createAnimalRouter() {
     const auth = res.locals.auth as AuthContext;
     const input = parseBody(createAnimalSchema, req.body);
     await assertAnimalCategoryEnabled(auth.userId, input.category);
-    await validateAnimalParents(auth.userId, input.motherAnimalId, input.fatherAnimalId, input.category, input.species);
+    let parentSpecies = input.species;
+    if (input.category === "dogs_cats") {
+      parentSpecies = (input.domainProfile as Record<string, unknown>).animalType === "cat" ? "Felis catus" : "Canis lupus familiaris";
+    } else if (input.speciesId) {
+      const selectedSpecies = await prisma.speciesCatalog.findFirst({ where: { id: input.speciesId, category: input.category }, select: { scientificName: true } });
+      if (!selectedSpecies) throw new AppError(400, "SPECIES_NOT_FOUND", "Selected species does not belong to this animal category");
+      parentSpecies = selectedSpecies.scientificName;
+    }
+    await validateAnimalParents(auth.userId, input.motherAnimalId, input.fatherAnimalId, input.category, parentSpecies);
     try {
       const animal = await prisma.$transaction(async (tx) => {
         await assertAnimalCapacity(tx, auth.userId, 1);
-        const created = await tx.animal.create({ data: { ...toAnimalData(input), userId: auth.userId }, include: { mother: { select: { id: true, name: true, morph: true, sex: true } }, father: { select: { id: true, name: true, morph: true, sex: true } } } });
+        const resolved = await resolveAnimalSpeciesAndLocation(tx, auth.userId, input);
+        const created = await tx.animal.create({
+          data: { ...toAnimalData(input), ...resolved, userId: auth.userId },
+          include: { mother: { select: { id: true, name: true, morph: true, sex: true } }, father: { select: { id: true, name: true, morph: true, sex: true } }, identifiers: { select: { id: true, identifierType: true, value: true, note: true } } },
+        });
+        await replaceAnimalIdentifiers(tx, auth.userId, created.id, input.identifier, input.identifiers);
+        if (created.category === "birds") await persistBirdProfile(tx, auth.userId, created.id, input.birdProfile, input.identifiers);
+        await syncAnimalDomainLinks(tx, auth.userId, created.id, created.category, input.domainProfile);
+        if (input.category === "reptiles" && input.initialGeneticTraits.length) {
+          await persistInitialGeneticTraits(tx, auth.userId, created.id, created.species, input.initialGeneticTraits);
+        }
+        if (input.initialWeight) {
+          await tx.weightMeasurement.create({ data: { animalId: created.id, weightG: input.initialWeight.weightG, measuredAt: new Date(input.initialWeight.measuredAt), notes: input.initialWeight.notes ?? null } });
+        }
+        if (input.initialMeasurements.length) {
+          await tx.animalMeasurement.createMany({
+            data: input.initialMeasurements.map((measurement) => ({
+              animalId: created.id, measurementType: measurement.type, value: measurement.value,
+              unit: measurement.unit, measuredAt: new Date(measurement.measuredAt), notes: measurement.notes ?? null,
+            })),
+          });
+        }
+        if (input.locationId) {
+          await tx.animalLocationMove.create({ data: { userId: auth.userId, animalId: created.id, fromLocationId: null, toLocationId: input.locationId, reason: "Initial placement" } });
+        }
+        const createdWithIdentifiers = await tx.animal.findUniqueOrThrow({
+          where: { id: created.id },
+          include: { mother: { select: { id: true, name: true, morph: true, sex: true } }, father: { select: { id: true, name: true, morph: true, sex: true } }, identifiers: { select: { id: true, identifierType: true, value: true, note: true } } },
+        });
         await tx.auditEvent.create({
           data: {
             userId: auth.userId,
@@ -208,7 +479,7 @@ export function createAnimalRouter() {
             requestId: requestId(res),
           },
         });
-        return created;
+        return createdWithIdentifiers;
       });
       res.status(201).json({ animal: animalResponse(animal) });
     } catch (error) {
@@ -220,22 +491,104 @@ export function createAnimalRouter() {
     const auth = res.locals.auth as AuthContext;
     const input = parseBody(bulkAnimalsSchema, req.body);
     await Promise.all([...new Set(input.animals.map((animal) => animal.category))].map((category) => assertAnimalCategoryEnabled(auth.userId, category)));
-    // Keep parent compatibility, sex and pedigree-cycle rules identical to single creation.
+    // Resolve catalog IDs and companion species before checking parent links.
     for (const animal of input.animals) {
-      await validateAnimalParents(auth.userId, animal.motherAnimalId, animal.fatherAnimalId, animal.category, animal.species);
+      let parentSpecies = animal.species;
+      if (animal.category === "dogs_cats") {
+        parentSpecies = (animal.domainProfile as Record<string, unknown>).animalType === "cat" ? "Felis catus" : "Canis lupus familiaris";
+      } else if (animal.speciesId) {
+        const selectedSpecies = await prisma.speciesCatalog.findFirst({
+          where: { id: animal.speciesId, category: animal.category },
+          select: { scientificName: true },
+        });
+        if (!selectedSpecies) throw new AppError(400, "SPECIES_NOT_FOUND", "Selected species does not belong to this animal category");
+        parentSpecies = selectedSpecies.scientificName;
+      }
+      await validateAnimalParents(auth.userId, animal.motherAnimalId, animal.fatherAnimalId, animal.category, parentSpecies);
     }
-    const identifiers = input.animals.map((animal) => animal.identifier?.trim().toLocaleLowerCase("it-IT")).filter((value): value is string => Boolean(value));
-    if (new Set(identifiers).size !== identifiers.length) {
-      throw new AppError(400, "DUPLICATE_IDENTIFIERS_IN_REQUEST", "The request contains repeated animal identifiers");
+    const submittedIdentifiers = input.animals.flatMap((animal) => [
+      ...(animal.identifier?.trim() ? [{ type: "internal_code", value: animal.identifier.trim() }] : []),
+      ...animal.identifiers.map((item) => ({ type: item.type, value: item.value.trim() })),
+    ]).filter((item) => item.type !== "cites");
+    const identifierKeys = submittedIdentifiers.map((item) => item.type + ":" + item.value.toLocaleLowerCase("it-IT"));
+    if (new Set(identifierKeys).size !== identifierKeys.length) {
+      throw new AppError(400, "DUPLICATE_IDENTIFIERS_IN_REQUEST", "The request contains repeated identifiers");
     }
+    const hasAdvancedAnimalData = input.animals.some((animal) => {
+      const domainProfile = animal.domainProfile as Record<string, unknown>;
+      return animal.category === "dogs_cats" || Boolean(
+        animal.speciesId || animal.locationId || animal.identifiers.length || animal.initialWeight
+        || animal.initialMeasurements.length || animal.birdProfile || animal.initialGeneticTraits.length
+        || domainProfile.aviaryId || domainProfile.aquariumId,
+      );
+    });
     try {
       const created = await prisma.$transaction(async (tx) => {
         await assertAnimalCapacity(tx, auth.userId, input.animals.length);
-        // PostgreSQL can insert and return the batch in one round-trip rather
-        // than issuing one INSERT per animal inside the transaction.
-        const animals = await tx.animal.createManyAndReturn({
-          data: input.animals.map((animalInput) => ({ ...toAnimalData(animalInput), userId: auth.userId })),
-        });
+        let animals: Prisma.AnimalGetPayload<{}>[];
+        if (!hasAdvancedAnimalData) {
+          // Keep the efficient single INSERT path for legacy/import batches.
+          animals = await tx.animal.createManyAndReturn({
+            data: input.animals.map((animalInput) => ({ ...toAnimalData(animalInput), userId: auth.userId })),
+          });
+        } else {
+          // Advanced creation data needs transactional per-animal records and location validation.
+          animals = [];
+          for (const animalInput of input.animals) {
+            const resolved = await resolveAnimalSpeciesAndLocation(tx, auth.userId, animalInput);
+            const createdAnimal = await tx.animal.create({
+              data: { ...toAnimalData(animalInput), ...resolved, userId: auth.userId },
+            });
+            await replaceAnimalIdentifiers(tx, auth.userId, createdAnimal.id, animalInput.identifier, animalInput.identifiers);
+            if (createdAnimal.category === "birds") await persistBirdProfile(tx, auth.userId, createdAnimal.id, animalInput.birdProfile, animalInput.identifiers);
+            await syncAnimalDomainLinks(tx, auth.userId, createdAnimal.id, createdAnimal.category, animalInput.domainProfile);
+            if (animalInput.category === "reptiles" && animalInput.initialGeneticTraits.length) {
+              await persistInitialGeneticTraits(tx, auth.userId, createdAnimal.id, createdAnimal.species, animalInput.initialGeneticTraits);
+            }
+            if (animalInput.initialWeight) {
+              await tx.weightMeasurement.create({
+                data: {
+                  animalId: createdAnimal.id,
+                  weightG: animalInput.initialWeight.weightG,
+                  measuredAt: new Date(animalInput.initialWeight.measuredAt),
+                  notes: animalInput.initialWeight.notes ?? null,
+                },
+              });
+            }
+            if (animalInput.initialMeasurements.length) {
+              await tx.animalMeasurement.createMany({
+                data: animalInput.initialMeasurements.map((measurement) => ({
+                  animalId: createdAnimal.id,
+                  measurementType: measurement.type,
+                  value: measurement.value,
+                  unit: measurement.unit,
+                  measuredAt: new Date(measurement.measuredAt),
+                  notes: measurement.notes ?? null,
+                })),
+              });
+            }
+            if (animalInput.locationId) {
+              await tx.animalLocationMove.create({
+                data: {
+                  userId: auth.userId,
+                  animalId: createdAnimal.id,
+                  fromLocationId: null,
+                  toLocationId: animalInput.locationId,
+                  reason: "Initial placement",
+                },
+              });
+            }
+            const createdWithIdentifiers = await tx.animal.findUniqueOrThrow({
+              where: { id: createdAnimal.id },
+              include: {
+                mother: { select: { id: true, name: true, morph: true, sex: true } },
+                father: { select: { id: true, name: true, morph: true, sex: true } },
+                identifiers: { select: { id: true, identifierType: true, value: true, note: true } },
+              },
+            });
+            animals.push(createdWithIdentifiers);
+          }
+        }
         await tx.auditEvent.create({
           data: {
             userId: auth.userId,
@@ -256,7 +609,15 @@ export function createAnimalRouter() {
   router.get("/:id", requireSession, async (req, res) => {
     const auth = res.locals.auth as AuthContext;
     const id = parseUuid(req.params.id!);
-    const animal = await prisma.animal.findFirst({ where: { id, userId: auth.userId }, include: { mother: { select: { id: true, name: true, morph: true, sex: true } }, father: { select: { id: true, name: true, morph: true, sex: true } } } });
+    const animal = await prisma.animal.findFirst({
+      where: { id, userId: auth.userId },
+      include: {
+        mother: { select: { id: true, name: true, morph: true, sex: true } },
+        father: { select: { id: true, name: true, morph: true, sex: true } },
+        identifiers: { select: { id: true, identifierType: true, value: true, note: true } },
+        populationOrigin: { include: { population: { include: { aquarium: { select: { id: true, name: true } } } } } },
+      },
+    });
     if (!animal) throw new AppError(404, "ANIMAL_NOT_FOUND", "Animal not found");
     await assertAnimalCategoryEnabled(auth.userId, animal.category);
     res.status(200).json({ animal: animalResponse(animal) });
@@ -276,7 +637,34 @@ export function createAnimalRouter() {
         { currentCategory: existing.category, requestedCategory: input.category },
       );
     }
-    const resultingSpecies = input.species ?? existing.species;
+    const allowedIdentifierTypes: Record<string, string[]> = {
+      reptiles: ["internal_code", "microchip", "cites"],
+      birds: ["internal_code", "microchip", "ring", "cites"],
+      fish: ["internal_code", "individual"],
+      dogs_cats: ["internal_code", "microchip"],
+    };
+    if (input.identifiers?.some((identifier) => !allowedIdentifierTypes[existing.category]?.includes(identifier.type))) {
+      throw new AppError(400, "INVALID_IDENTIFIER_FOR_CATEGORY", "Identifier type is not valid for this animal category");
+    }
+    let resultingSpecies = input.species ?? existing.species;
+    if (existing.category === "dogs_cats") {
+      const incomingProfile = input.domainProfile && typeof input.domainProfile === "object"
+        ? input.domainProfile as Record<string, unknown>
+        : null;
+      const existingProfile = existing.domainProfile && typeof existing.domainProfile === "object"
+        ? existing.domainProfile as Record<string, unknown>
+        : null;
+      const animalType = incomingProfile?.animalType ?? existingProfile?.animalType;
+      resultingSpecies = animalType === "cat" ? "Felis catus" : "Canis lupus familiaris";
+    } else if (input.speciesId) {
+      if (input.speciesId === null) {
+        resultingSpecies = input.species ?? existing.species;
+      } else {
+        const selectedSpecies = await prisma.speciesCatalog.findFirst({ where: { id: input.speciesId, category: existing.category }, select: { scientificName: true } });
+        if (!selectedSpecies) throw new AppError(400, "SPECIES_NOT_FOUND", "Selected species does not belong to this animal category");
+        resultingSpecies = selectedSpecies.scientificName;
+      }
+    }
     await validateAnimalParents(
       auth.userId,
       input.motherAnimalId !== undefined ? input.motherAnimalId : existing.motherAnimalId,
@@ -310,9 +698,70 @@ export function createAnimalRouter() {
     delete data.category;
     if ("birthDate" in input) data.birthDate = input.birthDate ? new Date(`${input.birthDate}T00:00:00.000Z`) : null;
     if ("acquiredDate" in input) data.acquiredDate = input.acquiredDate ? new Date(`${input.acquiredDate}T00:00:00.000Z`) : null;
+    if ("collectionEntryDate" in input) data.collectionEntryDate = input.collectionEntryDate ? new Date(`${input.collectionEntryDate}T00:00:00.000Z`) : null;
+    if (existing.category === "dogs_cats") data.species = resultingSpecies;
+    if ("speciesId" in input && input.speciesId) data.species = resultingSpecies;
+    if ("speciesId" in input && input.speciesId === null) data.speciesId = null;
+    if ("identifiers" in input) delete data.identifiers;
+    if ("birdProfile" in input) delete data.birdProfile;
+    if ("locationId" in input) {
+      // The selected location is checked again inside the transaction below.
+      data.locationId = input.locationId ?? null;
+      data.locationLabel = input.locationLabel ?? null;
+    } else if ("locationLabel" in input) {
+      data.locationId = null;
+      data.locationLabel = input.locationLabel ?? null;
+    }
     try {
       const animal = await prisma.$transaction(async (tx) => {
-        const updated = await tx.animal.update({ where: { id }, data: data as never, include: { mother: { select: { id: true, name: true, morph: true, sex: true } }, father: { select: { id: true, name: true, morph: true, sex: true } } } });
+        if (input.locationId) {
+          const selectedLocation = await tx.animalLocation.findFirst({ where: { id: input.locationId, userId: auth.userId }, include: { parent: { include: { parent: { include: { parent: true } } } } } });
+          if (!selectedLocation) throw new AppError(400, "LOCATION_NOT_FOUND", "Selected location does not belong to this account");
+          if (input.locationId !== existing.locationId) {
+            const chainNodes = [selectedLocation, selectedLocation.parent, selectedLocation.parent?.parent, selectedLocation.parent?.parent?.parent].filter(Boolean) as Array<{ id: string; kind: string; name: string; isActive: boolean }>;
+            if (chainNodes.some((node) => !node.isActive)) throw new AppError(400, "LOCATION_INACTIVE", "Selected location or one of its parent locations is inactive");
+            const chain = chainNodes.reverse().map((node) => node.kind).join("/");
+            const allowed = {
+              reptiles: ["room", "room/rack", "room/rack/shelf", "room/rack/shelf/container"],
+              birds: ["structure", "structure/aviary", "structure/aviary/cage"],
+              fish: ["room", "room/aquarium", "room/aquarium/tank"],
+              dogs_cats: ["home", "home/room", "home/area"],
+            }[existing.category] ?? [];
+            if (!allowed.includes(chain)) throw new AppError(400, "INVALID_LOCATION_HIERARCHY", "Selected location hierarchy is not valid for this animal category");
+            data.locationLabel = chainNodes.map((node) => node.name).join(" / ");
+          } else {
+            // Keep an existing (possibly deactivated) location while editing unrelated profile fields.
+            data.locationLabel = existing.locationLabel;
+          }
+        }
+        const updated = await tx.animal.update({ where: { id }, data: data as never, include: { mother: { select: { id: true, name: true, morph: true, sex: true } }, father: { select: { id: true, name: true, morph: true, sex: true } }, identifiers: { select: { id: true, identifierType: true, value: true, note: true } } } });
+        if (input.birdProfile !== undefined && existing.category !== "birds") {
+          throw new AppError(400, "INVALID_BIRD_PROFILE", "Bird profile data can only be saved for birds");
+        }
+        if (mergedDomainProfile !== undefined) {
+          const syncBirdAviary = existing.category !== "birds" || (
+            input.domainProfile !== undefined && Object.prototype.hasOwnProperty.call(input.domainProfile, "aviaryId")
+          );
+          await syncAnimalDomainLinks(tx, auth.userId, id, existing.category, mergedDomainProfile, syncBirdAviary);
+        }
+        const nextLocationId = "locationId" in input ? (input.locationId ?? null) : null;
+        if (("locationId" in input || "locationLabel" in input) && nextLocationId !== existing.locationId) {
+          await tx.animalLocationMove.create({
+            data: {
+              userId: auth.userId, animalId: id, fromLocationId: existing.locationId,
+              toLocationId: nextLocationId, reason: "Updated from animal profile",
+            },
+          });
+        }
+        if ("identifier" in input || "identifiers" in input) {
+          const current = await tx.animalIdentifier.findMany({ where: { animalId: id, userId: auth.userId, identifierType: { not: "internal_code" } }, select: { identifierType: true, value: true, note: true } });
+          const identifierInput: IdentifierInput[] = input.identifiers ?? current.map((item) => ({ type: item.identifierType as IdentifierInput["type"], value: item.value, note: item.note }));
+          await replaceAnimalIdentifiers(tx, auth.userId, id, input.identifier !== undefined ? input.identifier : existing.identifier, identifierInput);
+          if (existing.category === "birds") await persistBirdProfile(tx, auth.userId, id, input.birdProfile, identifierInput);
+        } else if (existing.category === "birds" && input.birdProfile !== undefined) {
+          await persistBirdProfile(tx, auth.userId, id, input.birdProfile);
+        }
+        
         await tx.auditEvent.create({
           data: {
             userId: auth.userId,
@@ -323,7 +772,10 @@ export function createAnimalRouter() {
             metadata: { fields: Object.keys(input) },
           },
         });
-        return updated;
+        return await tx.animal.findUniqueOrThrow({
+          where: { id },
+          include: { mother: { select: { id: true, name: true, morph: true, sex: true } }, father: { select: { id: true, name: true, morph: true, sex: true } }, identifiers: { select: { id: true, identifierType: true, value: true, note: true } } },
+        });
       });
       res.status(200).json({ animal: animalResponse(animal) });
     } catch (error) {

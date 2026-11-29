@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "../../db/prisma.js";
 import { AppError } from "../../errors/app-error.js";
 import { requireSession, type AuthContext } from "../auth/session.js";
+import { assertAnimalCapacity } from "./billing-entitlements.js";
 
 const date = z.string().datetime({ offset: true });
 export const waterChangeSchema = z.object({
@@ -36,6 +37,10 @@ export const populationMovementSchema = z.object({
   occurredAt: date, fromAquariumId: z.string().uuid().nullable().optional(),
   toAquariumId: z.string().uuid().nullable().optional(),
   reason: z.string().trim().max(240).nullable().optional(), notes: z.string().trim().max(10000).nullable().optional(),
+}).strict();
+export const populationConversionSchema = z.object({
+  count: z.coerce.number().int().positive().max(10000),
+  namePrefix: z.string().trim().max(100).nullable().optional(),
 }).strict();
 export const quarantineSchema = z.object({
   speciesKey: z.string().trim().min(1).max(180), commonName: z.string().trim().max(160).nullable().optional(),
@@ -113,7 +118,7 @@ export function createAquariumManagementRouter() {
       prisma.aquariumWaterChange.findMany({ where: { aquariumId: aquarium.id }, orderBy: [{ occurredAt: "desc" }, { id: "desc" }], take: 200 }),
       prisma.aquariumFilterMaintenance.findMany({ where: { aquariumId: aquarium.id }, orderBy: [{ occurredAt: "desc" }, { id: "desc" }], take: 200 }),
       prisma.aquariumProductDosing.findMany({ where: { aquariumId: aquarium.id }, orderBy: [{ occurredAt: "desc" }, { id: "desc" }], take: 200 }),
-      prisma.aquariumPopulation.findMany({ where: { aquariumId: aquarium.id, quantity: { gt: 0 } }, orderBy: [{ commonName: "asc" }, { speciesKey: "asc" }] }),
+      prisma.aquariumPopulation.findMany({ where: { aquariumId: aquarium.id, OR: [{ quantity: { gt: 0 } }, { individuals: { some: {} } }] }, include: { _count: { select: { individuals: true } } }, orderBy: [{ commonName: "asc" }, { speciesKey: "asc" }] }),
       prisma.aquariumPopulationMovement.findMany({ where: { OR: [{ fromAquariumId: aquarium.id }, { toAquariumId: aquarium.id }] }, orderBy: [{ occurredAt: "desc" }, { id: "desc" }], take: 300, include: { fromAquarium: { select: { id: true, name: true } }, toAquarium: { select: { id: true, name: true } } } }),
       prisma.aquariumQuarantine.findMany({ where: { aquariumId: aquarium.id }, orderBy: [{ startedAt: "desc" }, { id: "desc" }], take: 200 }),
       prisma.aquariumTreatment.findMany({ where: { aquariumId: aquarium.id }, orderBy: [{ startedAt: "desc" }, { id: "desc" }], take: 200 }),
@@ -210,6 +215,66 @@ export function createAquariumManagementRouter() {
     const aquarium = await ownedAquarium(auth.userId, parseUuid(req.params.id)); const v = parse(reproductionSchema, req.body);
     const record = await prisma.aquariumReproduction.create({ data: { aquariumId: aquarium.id, ...v, startedAt: new Date(v.startedAt), spawnedAt: asDate(v.spawnedAt), hatchedAt: asDate(v.hatchedAt) } });
     res.status(201).json({ reproduction: record });
+  });
+
+  router.post("/aquariums/:id/populations/:populationId/convert", requireSession, async (req, res) => {
+    const auth = res.locals.auth as AuthContext;
+    await requireFishCategory(auth.userId);
+    const aquarium = await ownedAquarium(auth.userId, parseUuid(req.params.id));
+    const populationId = parseUuid(req.params.populationId);
+    const input = parse(populationConversionSchema, req.body);
+    const existing = await prisma.aquariumPopulation.findFirst({
+      where: { id: populationId, aquariumId: aquarium.id },
+    });
+    if (!existing) throw new AppError(404, "AQUARIUM_POPULATION_NOT_FOUND", "Population not found in this aquarium");
+    if (input.count > existing.quantity) {
+      throw new AppError(409, "INSUFFICIENT_POPULATION", "The requested number exceeds the unregistered population", {
+        available: existing.quantity, requested: input.count,
+      });
+    }
+    const prefix = (input.namePrefix?.trim() || existing.commonName || existing.scientificName || existing.speciesKey).slice(0, 100);
+    const result = await prisma.$transaction(async (tx) => {
+      await assertAnimalCapacity(tx, auth.userId, input.count);
+      const decremented = await tx.aquariumPopulation.updateMany({
+        where: { id: populationId, aquariumId: aquarium.id, quantity: { gte: input.count } },
+        data: { quantity: { decrement: input.count } },
+      });
+      if (decremented.count !== 1) {
+        throw new AppError(409, "INSUFFICIENT_POPULATION", "The available population changed; reload and try again");
+      }
+      const alreadyConverted = await tx.aquariumPopulationIndividual.count({ where: { populationId } });
+      const animals = await tx.animal.createManyAndReturn({
+        data: Array.from({ length: input.count }, (_, index) => ({
+          userId: auth.userId,
+          name: (`${prefix} ${String(alreadyConverted + index + 1).padStart(2, "0")}`).slice(0, 120),
+          species: existing.scientificName || existing.speciesKey,
+          category: "fish",
+          sex: "unknown",
+          status: "active",
+          domainProfile: { aquariumId: aquarium.id, waterType: aquarium.waterType } as never,
+          originDescription: `Converted from aquarium population ${existing.id}`,
+        })),
+      });
+      await tx.aquariumPopulationIndividual.createMany({
+        data: animals.map((animal) => ({ populationId, animalId: animal.id })),
+      });
+      const movement = await tx.aquariumPopulationMovement.create({
+        data: {
+          fromAquariumId: aquarium.id, toAquariumId: null,
+          speciesKey: existing.speciesKey,
+          commonName: existing.commonName, scientificName: existing.scientificName,
+          movementType: "removal", quantity: input.count, occurredAt: new Date(),
+          reason: "Converted to individually registered fish",
+          notes: `Created animal records: ${animals.map((animal) => animal.id).join(", ")}`,
+        },
+      });
+      const population = await tx.aquariumPopulation.findUniqueOrThrow({
+        where: { id: populationId },
+        include: { _count: { select: { individuals: true } } },
+      });
+      return { animals, population, movement };
+    }, { isolationLevel: "Serializable" });
+    res.status(201).json({ ...result, convertedCount: result.animals.length });
   });
 
   router.post("/aquariums/:id/population-movements", requireSession, async (req, res) => {

@@ -11,23 +11,32 @@ const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD").refin
 export const animalCategorySchema = z.enum(["reptiles", "fish", "birds", "dogs_cats"]);
 const animalDomainProfiles = {
   reptiles: z.object({
+    subspecies: nullableText(160),
     enclosure: nullableText(120),
     brumation: z.enum(["not_applicable", "planned", "in_progress", "completed"]).optional(),
+    feedingType: z.enum(["carnivore", "herbivore", "omnivore", "insectivore", "piscivore", "frugivore", "other"]).optional(),
+    usualPreyType: nullableText(160),
+    preySize: nullableText(120),
+    preyWeightG: z.coerce.number().positive().max(1_000_000).nullable().optional(),
     feedingNotes: z.string().trim().max(2_000).nullable().optional(),
+    seasonalNotes: z.string().trim().max(2_000).nullable().optional(),
   }).strict(),
   fish: z.object({
+    commonName: nullableText(160),
     aquariumId: z.string().uuid().nullable().optional(),
     waterType: z.enum(["freshwater", "saltwater", "brackish"]).optional(),
     temperament: nullableText(120),
     maxSizeCm: z.coerce.number().positive().max(500).nullable().optional(),
     shoaling: z.boolean().optional(),
     diet: nullableText(160),
+    compatibilityNotes: z.string().trim().max(2_000).nullable().optional(),
   }).strict(),
   birds: z.object({
     aviaryId: z.string().uuid().nullable().optional(),
     diet: nullableText(160),
     tameness: z.enum(["wild", "socialized", "tame"]).optional(),
     flightStatus: z.enum(["full_flight", "clipped", "unknown"]).optional(),
+    behavioralNotes: z.string().trim().max(2_000).nullable().optional(),
   }).strict(),
   dogs_cats: z.object({
     animalType: z.enum(["dog", "cat"]).optional(),
@@ -45,6 +54,14 @@ const animalDomainProfiles = {
     coatColor: nullableText(120),
     indoorOutdoor: z.enum(["indoor", "outdoor", "both"]).optional(),
     activityLevel: z.enum(["low", "moderate", "high"]).optional(),
+    size: z.enum(["toy", "small", "medium", "large", "giant"]).optional(),
+    socialization: nullableText(1_000),
+    trainingAndEducation: z.string().trim().max(5_000).nullable().optional(),
+    behavioralNeeds: z.string().trim().max(5_000).nullable().optional(),
+    habitualFood: nullableText(500),
+    otherAnimalCohabitation: nullableText(1_000),
+    litterHabits: nullableText(1_000),
+    feedingHabits: nullableText(1_000),
     weightKg: z.coerce.number().positive().max(250).nullable().optional(),
   }).strict().superRefine((profile, ctx) => {
     if (profile.animalType === "cat" && profile.activityLevel !== undefined) {
@@ -52,6 +69,12 @@ const animalDomainProfiles = {
     }
     if (profile.animalType === "dog" && profile.indoorOutdoor !== undefined) {
       ctx.addIssue({ code: "custom", path: ["indoorOutdoor"], message: "Outdoor access is a cat-specific field" });
+    }
+    if (profile.animalType === "cat" && profile.socialization !== undefined) {
+      ctx.addIssue({ code: "custom", path: ["socialization"], message: "Socialization level is a dog-specific field" });
+    }
+    if (profile.animalType === "dog" && (profile.otherAnimalCohabitation !== undefined || profile.litterHabits !== undefined || profile.feedingHabits !== undefined)) {
+      ctx.addIssue({ code: "custom", path: ["otherAnimalCohabitation"], message: "Cohabitation, litter and feeding habits in this form are cat-specific fields" });
     }
   }),
 } as const;
@@ -61,10 +84,10 @@ export function validateAnimalDomainProfile(category: z.infer<typeof animalCateg
 }
 
 const animalDomainProfileKeys: Record<z.infer<typeof animalCategorySchema>, readonly string[]> = {
-  reptiles: ["enclosure", "brumation", "feedingNotes"],
-  fish: ["aquariumId", "waterType", "temperament", "maxSizeCm", "shoaling", "diet"],
-  birds: ["aviaryId", "diet", "tameness", "flightStatus"],
-  dogs_cats: ["animalType", "breed", "microchip", "veterinarianName", "veterinaryClinic", "veterinaryPhone", "veterinaryEmail", "veterinaryAddress", "allergies", "chronicConditions", "sterilized", "vaccinationStatus", "coatColor", "indoorOutdoor", "activityLevel", "weightKg"],
+  reptiles: ["subspecies", "enclosure", "brumation", "feedingType", "usualPreyType", "preySize", "preyWeightG", "feedingNotes", "seasonalNotes"],
+  fish: ["commonName", "aquariumId", "waterType", "temperament", "maxSizeCm", "shoaling", "diet", "compatibilityNotes"],
+  birds: ["aviaryId", "diet", "tameness", "flightStatus", "behavioralNotes"],
+  dogs_cats: ["animalType", "breed", "microchip", "veterinarianName", "veterinaryClinic", "veterinaryPhone", "veterinaryEmail", "veterinaryAddress", "allergies", "chronicConditions", "sterilized", "vaccinationStatus", "coatColor", "indoorOutdoor", "activityLevel", "size", "socialization", "trainingAndEducation", "behavioralNeeds", "habitualFood", "otherAnimalCohabitation", "litterHabits", "feedingHabits", "weightKg"],
 };
 
 /** Omitted profile keys stay untouched; null/blank explicitly clears one key. */
@@ -96,6 +119,59 @@ export function mergeAnimalDomainProfile(
   return { success: true as const, data: { ...legacyFields, ...parsed.data } };
 }
 
+const identifierTypeSchema = z.enum(["internal_code", "microchip", "ring", "cites", "individual"]);
+const animalIdentifierSchema = z.object({
+  type: identifierTypeSchema,
+  value: z.string().trim().min(1).max(120),
+  note: z.string().trim().max(500).nullable().optional(),
+}).strict();
+const initialWeightSchema = z.object({
+  weightG: z.coerce.number().positive().max(100_000_000),
+  measuredAt: z.string().datetime({ offset: true }),
+  notes: z.string().trim().max(2_000).nullable().optional(),
+}).strict();
+const initialMeasurementSchema = z.object({
+  type: z.enum(["length", "height", "wingspan", "tail_length", "body_length", "other"]),
+  value: z.coerce.number().positive().max(100_000),
+  unit: z.enum(["mm", "cm", "m"]),
+  measuredAt: z.string().datetime({ offset: true }),
+  notes: z.string().trim().max(2_000).nullable().optional(),
+}).strict();
+const initialBirdProfileSchema = z.object({
+  ringType: z.enum(["none", "unspecified", "closed", "open", "microchip"]).optional(),
+  ringYear: z.coerce.number().int().min(1900).max(2200).nullable().optional(),
+  citesAnnex: nullableText(24),
+  citesAuthority: nullableText(160),
+  citesIssuedAt: dateOnly.nullable().optional(),
+  citesExpiresAt: dateOnly.nullable().optional(),
+  notes: z.string().trim().max(10_000).nullable().optional(),
+}).strict().superRefine((value, ctx) => {
+  if (value.citesIssuedAt && value.citesExpiresAt && value.citesExpiresAt < value.citesIssuedAt) {
+    ctx.addIssue({ code: "custom", path: ["citesExpiresAt"], message: "CITES expiry cannot precede issue date" });
+  }
+});
+const geneticTraitInputSchema = z.object({
+  traitName: z.string().trim().min(1).max(160),
+  traitValue: z.string().trim().min(1).max(240),
+  sourceAnimalId: z.string().uuid().nullable().optional(),
+  confidenceNote: z.string().trim().max(10_000).nullable().optional(),
+  inheritanceMode: z.enum(["autosomal_recessive", "incomplete_dominant", "dominant", "codominant"]).nullable().optional(),
+  genotype: z.string().max(32).regex(/^(?:[A-Za-z]{2}|(?:[A-Za-z][A-Za-z0-9_-]{0,11}|\?)\|(?:[A-Za-z][A-Za-z0-9_-]{0,11}|\?))$/).nullable().optional(),
+  phenotypeRules: z.record(z.string(), z.string().trim().min(1).max(240)).nullable().optional(),
+  certainty: z.enum(["confirmed", "visual", "possible", "carrier", "unverified"]).default("unverified"),
+  locusId: z.string().uuid().nullable().optional(),
+  theoreticalGenotype: z.string().max(64).nullable().optional(),
+  observedPhenotype: z.string().trim().max(240).nullable().optional(),
+  confirmedGenotype: z.string().max(64).nullable().optional(),
+}).strict().superRefine((value, ctx) => {
+  if (value.confirmedGenotype && value.certainty !== "confirmed") {
+    ctx.addIssue({ code: "custom", path: ["certainty"], message: "A confirmed genotype requires confirmed certainty" });
+  }
+  if (value.certainty === "confirmed" && !value.confirmedGenotype) {
+    ctx.addIssue({ code: "custom", path: ["confirmedGenotype"], message: "Confirmed certainty requires a confirmed genotype" });
+  }
+});
+
 export const animalStatusSchema = z.enum(["active", "sold", "transferred", "deceased", "archived"]);
 export const animalSexSchema = z.enum(["male", "female", "unknown"]);
 export const feedingOutcomeSchema = z.enum(["ate", "refused", "not_offered", "unknown"]);
@@ -105,6 +181,7 @@ export const animalFields = {
   name: z.string().trim().min(1).max(120),
   identifier: nullableText(120),
   species: z.string().trim().min(1).max(160),
+  speciesId: z.string().uuid().nullable().optional(),
   category: animalCategorySchema.default("reptiles"),
   domainProfile: z.record(z.string(), z.unknown()).default({}),
   sex: animalSexSchema.default("unknown"),
@@ -117,9 +194,19 @@ export const animalFields = {
   birthDate: dateOnly.nullable().optional(),
   birthDateEstimated: z.boolean().default(false),
   acquiredDate: dateOnly.nullable().optional(),
+  collectionEntryDate: dateOnly.nullable().optional(),
+  originType: z.enum(["bred_in_house", "purchased", "adopted", "rescue", "wild_caught", "transferred", "unknown", "other"]).nullable().optional(),
+  originPlace: nullableText(240),
+  previousOwner: nullableText(160),
   originDescription: z.string().trim().max(5_000).nullable().optional(),
   previousBreeder: nullableText(160),
+  locationId: z.string().uuid().nullable().optional(),
   locationLabel: nullableText(160),
+  identifiers: z.array(animalIdentifierSchema).max(10).default([]),
+  initialWeight: initialWeightSchema.optional(),
+  initialMeasurements: z.array(initialMeasurementSchema).max(8).default([]),
+  birdProfile: initialBirdProfileSchema.optional(),
+  initialGeneticTraits: z.array(geneticTraitInputSchema).max(50).default([]),
   feedingIntervalDays: z.coerce.number().int().min(1).max(365).nullable().optional(),
   status: animalStatusSchema.default("active"),
   notes: z.string().trim().max(10_000).nullable().optional(),
@@ -130,6 +217,38 @@ export const createAnimalSchema = z.object(animalFields).strict().superRefine((v
   if (!profile.success) {
     for (const issue of profile.error.issues) ctx.addIssue({ ...issue, path: ["domainProfile", ...issue.path] });
   }
+  const allowedIdentifiers: Record<z.infer<typeof animalCategorySchema>, string[]> = {
+    reptiles: ["internal_code", "microchip", "cites"],
+    birds: ["internal_code", "microchip", "ring", "cites"],
+    fish: ["internal_code", "individual"],
+    dogs_cats: ["internal_code", "microchip"],
+  };
+  value.identifiers.forEach((identifier, index) => {
+    if (!allowedIdentifiers[value.category].includes(identifier.type)) {
+      ctx.addIssue({ code: "custom", path: ["identifiers", index, "type"], message: "Identifier type is not valid for this animal category" });
+    }
+  });
+  if (value.category === "birds") {
+    const ring = value.identifiers.some((identifier) => identifier.type === "ring");
+    if (ring && (!value.birdProfile || !value.birdProfile.ringType || value.birdProfile.ringType === "none")) {
+      ctx.addIssue({ code: "custom", path: ["birdProfile", "ringType"], message: "Choose the ring type when a ring number is entered" });
+    }
+  }
+  const distinct = new Set<string>();
+  value.identifiers.forEach((identifier, index) => {
+    const key = identifier.type + ":" + identifier.value.toLocaleLowerCase("it-IT");
+    if (distinct.has(key)) ctx.addIssue({ code: "custom", path: ["identifiers", index, "value"], message: "Duplicate identifier in request" });
+    distinct.add(key);
+  });
+  if (value.category === "dogs_cats" && value.speciesId) {
+    ctx.addIssue({ code: "custom", path: ["speciesId"], message: "Companion animal species is selected automatically" });
+  }
+  if (value.category !== "birds" && value.birdProfile) {
+    ctx.addIssue({ code: "custom", path: ["birdProfile"], message: "Bird identification details are only valid for birds" });
+  }
+  if (value.category !== "reptiles" && value.initialGeneticTraits.length) {
+    ctx.addIssue({ code: "custom", path: ["initialGeneticTraits"], message: "Initial genetic traits are currently supported for reptiles only" });
+  }
   if (value.status === "archived") {
     ctx.addIssue({ code: "custom", path: ["status"], message: "Use the archive action to archive an animal" });
   }
@@ -139,6 +258,7 @@ export const patchAnimalSchema = z.object({
   name: animalFields.name.optional(),
   identifier: animalFields.identifier,
   species: animalFields.species.optional(),
+  speciesId: animalFields.speciesId,
   category: animalCategorySchema.optional(),
   domainProfile: z.record(z.string(), z.unknown()).optional(),
   sex: animalSexSchema.optional(),
@@ -151,9 +271,16 @@ export const patchAnimalSchema = z.object({
   birthDate: animalFields.birthDate,
   birthDateEstimated: z.boolean().optional(),
   acquiredDate: animalFields.acquiredDate,
+  collectionEntryDate: animalFields.collectionEntryDate,
+  originType: animalFields.originType,
+  originPlace: animalFields.originPlace,
+  previousOwner: animalFields.previousOwner,
   originDescription: animalFields.originDescription,
   previousBreeder: animalFields.previousBreeder,
+  locationId: animalFields.locationId,
   locationLabel: animalFields.locationLabel,
+  identifiers: z.array(animalIdentifierSchema).max(10).optional(),
+  birdProfile: initialBirdProfileSchema.optional(),
   feedingIntervalDays: animalFields.feedingIntervalDays,
   status: z.enum(["active", "sold", "transferred", "deceased"]).optional(),
   notes: animalFields.notes,
