@@ -86,20 +86,9 @@ export function BirdManagementPanel({ locale, birds, aviaryId, navigate }: { loc
         ...(identifiers.ring.trim() ? [{ type: "ring", value: identifiers.ring.trim() }] : []),
         ...(identifiers.cites.trim() ? [{ type: "cites", value: identifiers.cites.trim() }] : []),
       ];
-      await api.patch(`/animals/${encodeURIComponent(birdId)}`, { identifiers: typedIdentifiers });
-      const result = await api.put<{profile:Profile}>(`/birds/${encodeURIComponent(birdId)}/profile`, {
-        ...profile,
-        ringNumber: identifiers.ring.trim() || null,
-        citesNumber: identifiers.cites.trim() || null,
-      });
-      setProfile({
-        ringType: result.profile.ringType,
-        ringYear: result.profile.ringYear,
-        citesAnnex: result.profile.citesAnnex,
-        citesAuthority: result.profile.citesAuthority,
-        citesIssuedAt: result.profile.citesIssuedAt,
-        citesExpiresAt: result.profile.citesExpiresAt,
-        notes: result.profile.notes,
+      await api.patch(`/animals/${encodeURIComponent(birdId)}`, {
+        identifiers: typedIdentifiers,
+        birdProfile: profile,
       });
       setNotice(it?"Identificativi e dati CITES salvati.":"Identifiers and CITES details saved.");
     });
