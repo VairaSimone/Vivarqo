@@ -1923,6 +1923,18 @@ CREATE TABLE IF NOT EXISTS "aquarium_populations" (
 );
 CREATE INDEX IF NOT EXISTS "aquarium_population_aquarium_quantity_idx" ON "aquarium_populations"("aquarium_id","quantity");
 
+CREATE TABLE IF NOT EXISTS "aquarium_population_individuals" (
+  "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+  "population_id" UUID NOT NULL,
+  "animal_id" UUID NOT NULL,
+  "converted_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT "aquarium_population_individuals_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "aquarium_population_individuals_animal_key" UNIQUE ("animal_id"),
+  CONSTRAINT "aquarium_population_individuals_population_fkey" FOREIGN KEY ("population_id") REFERENCES "aquarium_populations"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT "aquarium_population_individuals_animal_fkey" FOREIGN KEY ("animal_id") REFERENCES "animals"("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+CREATE INDEX IF NOT EXISTS "aquarium_population_individuals_population_converted_idx" ON "aquarium_population_individuals"("population_id","converted_at" DESC);
+
 CREATE TABLE IF NOT EXISTS "aquarium_population_movements" (
   "id" UUID NOT NULL DEFAULT gen_random_uuid(), "from_aquarium_id" UUID, "to_aquarium_id" UUID,
   "species_key" VARCHAR(180) NOT NULL, "common_name" VARCHAR(160), "scientific_name" VARCHAR(180),
