@@ -4,7 +4,7 @@ import type { Locale } from "../lib/domain";
 import { Alert, Button } from "../components/ui";
 
 type Bird = { id: string; name: string; species: string; sex: string; identifier: string | null };
-type Profile = { ringYear: number | null; citesAnnex: string | null; citesAuthority: string | null; citesIssuedAt: string | null; citesExpiresAt: string | null; notes: string | null };
+type Profile = { ringType: string; ringYear: number | null; citesAnnex: string | null; citesAuthority: string | null; citesIssuedAt: string | null; citesExpiresAt: string | null; notes: string | null };
 type BirdIdentifiers = { microchip: string; ring: string; cites: string };
 type BirdAnimalResponse = {
   animal: {
@@ -14,7 +14,7 @@ type BirdAnimalResponse = {
 type Pair = { id: string; femaleAnimalId: string; maleAnimalId: string; pairedAt: string; separatedAt: string | null; status: string; notes: string | null; female: { id: string; name: string; species: string }; male: { id: string; name: string; species: string }; cycle: { id: string; status: string; _count: { clutches: number; offspringBatches: number } } };
 type Maintenance = { id: string; occurredAt: string; action: string; area: string | null; products: string | null; nextDueAt: string | null; notes: string | null };
 
-const emptyProfile: Profile = { ringYear: null, citesAnnex: null, citesAuthority: null, citesIssuedAt: null, citesExpiresAt: null, notes: null };
+const emptyProfile: Profile = { ringType: "none", ringYear: null, citesAnnex: null, citesAuthority: null, citesIssuedAt: null, citesExpiresAt: null, notes: null };
 const emptyIdentifiers: BirdIdentifiers = { microchip: "", ring: "", cites: "" };
 const dateValue = () => new Date().toISOString().slice(0, 10);
 
@@ -47,6 +47,7 @@ export function BirdManagementPanel({ locale, birds, aviaryId, navigate }: { loc
     ]);
     const saved = animalResult.animal.identifiers ?? [];
     setProfile(p.profile ? {
+      ringType: p.profile.ringType ?? "none",
       ringYear: p.profile.ringYear,
       citesAnnex: p.profile.citesAnnex,
       citesAuthority: p.profile.citesAuthority,
@@ -88,12 +89,11 @@ export function BirdManagementPanel({ locale, birds, aviaryId, navigate }: { loc
       await api.patch(`/animals/${encodeURIComponent(birdId)}`, { identifiers: typedIdentifiers });
       const result = await api.put<{profile:Profile}>(`/birds/${encodeURIComponent(birdId)}/profile`, {
         ...profile,
-        // Clear legacy duplicates after they have been moved to AnimalIdentifier.
-        ringType: "none",
-        ringNumber: null,
-        citesNumber: null,
+        ringNumber: identifiers.ring.trim() || null,
+        citesNumber: identifiers.cites.trim() || null,
       });
       setProfile({
+        ringType: result.profile.ringType,
         ringYear: result.profile.ringYear,
         citesAnnex: result.profile.citesAnnex,
         citesAuthority: result.profile.citesAuthority,
@@ -138,6 +138,7 @@ export function BirdManagementPanel({ locale, birds, aviaryId, navigate }: { loc
         <h4>{it?"Identificativi individuali":"Individual identifiers"}</h4>
         {field("Microchip",identifiers.microchip,v=>setIdentifiers(current=>({...current,microchip:v})))}
         {field(it?"Numero anello":"Ring number",identifiers.ring,v=>setIdentifiers(current=>({...current,ring:v})))}
+        <label className="field"><span className="field-label">{it?"Tipo di anello":"Ring type"}</span><select className="control" value={profile.ringType} onChange={e=>changeProfile("ringType",e.target.value)}><option value="none">{it?"Nessuno":"None"}</option><option value="unspecified">{it?"Non specificato":"Unspecified"}</option><option value="closed">{it?"Chiuso":"Closed"}</option><option value="open">{it?"Aperto":"Open"}</option><option value="microchip">Microchip</option></select></label>
         {field(it?"Numero certificato CITES":"CITES certificate number",identifiers.cites,v=>setIdentifiers(current=>({...current,cites:v})))}
         <p className="muted-note">{it?"Microchip, anello e CITES sono salvati negli identificativi dell'animale; i dati seguenti sono metadati complementari.":"Microchip, ring and CITES are saved in the animal's identifier records; the following fields are supplementary metadata."}</p>
         {field(it?"Anno anello":"Ring year",profile.ringYear===null?"":String(profile.ringYear),v=>changeProfile("ringYear",v===""?null:Number(v)),"number")}
