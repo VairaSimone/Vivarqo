@@ -1133,8 +1133,27 @@ for (const viewport of responsiveViewports) {
     test.setTimeout(240_000);
     await signIn(page, owner);
     const animalResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/animals?page=1&pageSize=1&status=all");
-    const firstAnimal = (await animalResponse.json()).animals?.[0];
-    const routes = firstAnimal ? ["animals/" + firstAnimal.id, ...responsiveRoutes] : responsiveRoutes;
+    let firstAnimal = (await animalResponse.json()).animals?.[0];
+    if (!firstAnimal) {
+      // Responsive checks must exercise the real table/card layout even when
+      // this viewport test starts before the other E2E flows have created data.
+      const csrfResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/auth/csrf");
+      expect(csrfResponse.status()).toBe(200);
+      const { csrfToken } = await csrfResponse.json();
+      const fixtureResponse = await page.context().request.post("http://127.0.0.1:4173/api/v1/animals", {
+        headers: { "X-CSRF-Token": csrfToken },
+        data: {
+          name: "E2E Responsive Fixture " + viewport.name,
+          category: "reptiles",
+          species: "Python regius",
+          sex: "unknown",
+          domainProfile: { brumation: "not_applicable" }
+        }
+      });
+      expect(fixtureResponse.status(), await fixtureResponse.text()).toBe(201);
+      firstAnimal = (await fixtureResponse.json()).animal;
+    }
+    const routes = ["animals/" + firstAnimal.id, ...responsiveRoutes];
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     const failures = [];
     for (const route of routes) {
