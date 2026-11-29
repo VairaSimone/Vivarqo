@@ -465,11 +465,12 @@ export function createAnimalRouter() {
           data.locationLabel = chainNodes.map((node) => node.name).join(" / ");
         }
         const updated = await tx.animal.update({ where: { id }, data: data as never, include: { mother: { select: { id: true, name: true, morph: true, sex: true } }, father: { select: { id: true, name: true, morph: true, sex: true } }, identifiers: { select: { id: true, identifierType: true, value: true, note: true } } } });
-        if ("locationId" in input && (input.locationId ?? null) !== existing.locationId) {
+        const nextLocationId = "locationId" in input ? (input.locationId ?? null) : null;
+        if (("locationId" in input || "locationLabel" in input) && nextLocationId !== existing.locationId) {
           await tx.animalLocationMove.create({
             data: {
               userId: auth.userId, animalId: id, fromLocationId: existing.locationId,
-              toLocationId: input.locationId ?? null, reason: "Updated from animal profile",
+              toLocationId: nextLocationId, reason: "Updated from animal profile",
             },
           });
         }

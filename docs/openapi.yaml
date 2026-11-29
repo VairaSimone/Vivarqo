@@ -6607,10 +6607,7 @@ components:
           type: array
           maxItems: 10
           items: { $ref: '#/components/schemas/AnimalIdentifierWrite' }
-        initialWeight:
-          oneOf:
-            - $ref: '#/components/schemas/InitialWeightWrite'
-            - { type: 'null' }
+        initialWeight: { $ref: '#/components/schemas/InitialWeightWrite' }
         initialMeasurements:
           type: array
           maxItems: 8

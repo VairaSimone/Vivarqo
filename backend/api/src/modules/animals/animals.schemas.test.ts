@@ -14,6 +14,18 @@ describe("multi-domain animal profiles", () => {
     expect(createAnimalSchema.safeParse({ name: "Fish", species: "Test", category: "fish", identifiers: [{ type: "ring", value: "A-001" }] }).success).toBe(false);
   });
 
+  it("keeps all initial measurements optional and validates a complete initial weight", () => {
+    expect(createAnimalSchema.safeParse({
+      name: "Boa", species: "Boa constrictor", category: "reptiles",
+      initialWeight: { weightG: 2650, measuredAt: "2026-11-29T12:00:00.000Z", notes: "Prima pesata" },
+      initialMeasurements: [{ type: "length", value: 120, unit: "cm", measuredAt: "2026-11-29T12:00:00.000Z" }],
+    }).success).toBe(true);
+    expect(createAnimalSchema.safeParse({
+      name: "Boa", species: "Boa constrictor", category: "reptiles",
+      initialWeight: { weightG: 0, measuredAt: "2026-11-29T12:00:00.000Z" },
+    }).success).toBe(false);
+  });
+
   it("does not allow assigning a catalogue species ID to dogs or cats", () => {
     expect(createAnimalSchema.safeParse({ name: "Dog", species: "Canis lupus familiaris", category: "dogs_cats", speciesId: "a7e8d0d0-26b8-4e42-a601-3d5ab1e2d044" }).success).toBe(false);
   });
