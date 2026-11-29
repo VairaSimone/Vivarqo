@@ -141,7 +141,7 @@ export function createReproductionRouter() {
       select: {
         id: true, name: true, species: true, sex: true, morph: true, geneticsNotes: true,
         birthDate: true, motherAnimalId: true, fatherAnimalId: true,
-        geneticTraits: { select: { id: true, traitName: true, traitValue: true, confidenceNote: true, sourceAnimalId: true, inheritanceMode: true, genotype: true, certainty: true, phenotypeRules: true } },
+        geneticTraits: { select: { id: true, traitName: true, traitValue: true, confidenceNote: true, sourceAnimalId: true, inheritanceMode: true, genotype: true, confirmedGenotype: true, certainty: true, phenotypeRules: true } },
         weightMeasurements: { orderBy: [{ measuredAt: "desc" }, { id: "desc" }], take: 1, select: { measuredAt: true, weightG: true } },
       },
     });
@@ -208,13 +208,22 @@ export function createReproductionRouter() {
       [a, b].sort((left, right) => left.toLocaleLowerCase().localeCompare(right.toLocaleLowerCase()) || left.localeCompare(right)).join("|");
     const geneticPredictions = mother.geneticTraits.flatMap((maternalTrait) => {
       const paternalTrait = father.geneticTraits.find((trait) => trait.traitName.trim().toLocaleLowerCase() === maternalTrait.traitName.trim().toLocaleLowerCase());
-      if (!paternalTrait || !maternalTrait.genotype || !paternalTrait.genotype ||
+      if (!paternalTrait ||
           maternalTrait.inheritanceMode !== paternalTrait.inheritanceMode ||
           !maternalTrait.inheritanceMode ||
           !["confirmed", "carrier"].includes(maternalTrait.certainty) ||
           !["confirmed", "carrier"].includes(paternalTrait.certainty)) return [];
-      const maternalAlleles = parseDiploidGenotype(maternalTrait.genotype);
-      const paternalAlleles = parseDiploidGenotype(paternalTrait.genotype);
+      // A confirmed genotype takes precedence over a theoretical/declared one.
+      // Unverified, visual and possible traits never reach this calculation.
+      const maternalGenotype = maternalTrait.certainty === "confirmed"
+        ? maternalTrait.confirmedGenotype ?? maternalTrait.genotype
+        : maternalTrait.genotype;
+      const paternalGenotype = paternalTrait.certainty === "confirmed"
+        ? paternalTrait.confirmedGenotype ?? paternalTrait.genotype
+        : paternalTrait.genotype;
+      if (!maternalGenotype || !paternalGenotype) return [];
+      const maternalAlleles = parseDiploidGenotype(maternalGenotype);
+      const paternalAlleles = parseDiploidGenotype(paternalGenotype);
       if (!maternalAlleles || !paternalAlleles) return [];
       const outcomes = new Map<string, number>();
       for (const maternalAllele of maternalAlleles) {
