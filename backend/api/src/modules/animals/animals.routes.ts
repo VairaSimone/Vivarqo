@@ -352,7 +352,7 @@ export function createAnimalRouter() {
     try {
       const created = await prisma.$transaction(async (tx) => {
         await assertAnimalCapacity(tx, auth.userId, input.animals.length);
-        let animals;
+        let animals: Prisma.AnimalGetPayload<{}>[];
         if (!hasAdvancedAnimalData) {
           // Keep the efficient single INSERT path for legacy/import batches.
           animals = await tx.animal.createManyAndReturn({
