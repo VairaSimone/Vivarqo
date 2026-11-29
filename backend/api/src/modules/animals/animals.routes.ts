@@ -217,7 +217,7 @@ async function persistInitialGeneticTraits(
       },
     });
     await tx.animalGeneticTraitHistory.create({
-      data: { traitId: created.id, animalId, changedBy: userId, snapshot: created as never },
+      data: { traitId: created.id, animalId, changedBy: userId, snapshot: JSON.parse(JSON.stringify(created)) as never },
     });
   }
 }
@@ -233,11 +233,24 @@ async function syncAnimalDomainLinks(
   const profile = domainProfile as Record<string, unknown>;
   if (category === "birds" && profile.aviaryId) {
     const aviaryId = String(profile.aviaryId);
-    const aviary = await tx.aviary.findFirst({ where: { id: aviaryId, userId }, select: { id: true } });
-    if (!aviary) throw new AppError(404, "AVIARY_NOT_FOUND", "Selected aviary does not belong to this account");
+    const aviary = await tx.aviary.findFirst({
+      where: { id: aviaryId, userId, archivedAt: null },
+      select: { id: true, capacity: true, _count: { select: { birds: true } } },
+    });
+    if (!aviary) throw new AppError(404, "AVIARY_NOT_FOUND", "Selected aviary does not belong to this account or is archived");
     const existing = await tx.aviaryBird.findFirst({ where: { animalId }, select: { id: true, aviaryId: true } });
     if (existing?.aviaryId !== aviaryId) {
-      if (existing) await tx.aviaryBird.delete({ where: { id: existing.id } });
+      if (aviary.capacity !== null && aviary._count.birds >= aviary.capacity) {
+        throw new AppError(409, "AVIARY_CAPACITY_EXCEEDED", "The selected aviary has no remaining capacity", {
+          capacity: aviary.capacity, assigned: aviary._count.birds,
+        });
+      }
+      if (existing) {
+        await tx.aviaryBird.delete({ where: { id: existing.id } });
+        await tx.aviaryMovement.create({ data: { animalId, fromAviaryId: existing.aviaryId, toAviaryId: aviaryId, notes: "Moved from animal profile" } });
+      } else {
+        await tx.aviaryMovement.create({ data: { animalId, fromAviaryId: null, toAviaryId: aviaryId, notes: "Initial assignment from animal profile" } });
+      }
       await tx.aviaryBird.create({ data: { aviaryId, animalId } });
     }
   } else if (category === "birds") {
