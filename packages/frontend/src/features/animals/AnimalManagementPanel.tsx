@@ -72,7 +72,7 @@ export function AnimalManagementPanel({ locale }: { locale: Locale }) {
     } catch (e) { setError(e instanceof ApiError ? e.message : "Move failed"); }
     finally { setBusy(false); }
   }
-  const locationOptions = locations.map((l) => ({ id: l.id, label: pathOf(l.id) }));
+  const locationOptions = locations.map((l) => ({ id: l.id, label: pathOf(l.id), isActive: l.isActive }));
   return <Panel>
     <PanelHeader title={it ? "Posizioni e movimentazione" : "Locations and animal moves"} description={it ? "Organizza le strutture in base alla categoria: stanza → rack, struttura → voliera, stanza → acquario o abitazione → area." : "Organize locations by category: room → rack, structure → aviary, room → aquarium or home → area."} />
     {error && <Alert tone="danger">{error}</Alert>}
@@ -89,7 +89,7 @@ export function AnimalManagementPanel({ locale }: { locale: Locale }) {
     <PanelHeader title={it ? "Spostamento multiplo" : "Bulk move"} description={it ? "Seleziona gli animali, filtra per posizione e scegli la destinazione." : "Select animals, filter by current location and choose a destination."} />
     <div className="form-grid">
       <Field label={it ? "Filtra per posizione (include discendenti)" : "Filter by location (includes descendants)"}><Select value={filter} onChange={(e) => setFilter(e.target.value)}><option value="">{it ? "Tutte le posizioni" : "All locations"}</option>{locationOptions.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</Select></Field>
-      <Field label={it ? "Destinazione" : "Destination"}><Select value={destination} onChange={(e) => setDestination(e.target.value)}><option value="">{it ? "Senza posizione" : "Unassigned"}</option>{locationOptions.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</Select></Field>
+      <Field label={it ? "Destinazione" : "Destination"}><Select value={destination} onChange={(e) => setDestination(e.target.value)}><option value="">{it ? "Senza posizione" : "Unassigned"}</option>{locationOptions.filter((l) => l.isActive).map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</Select></Field>
       <Field label={it ? "Motivo (facoltativo)" : "Reason (optional)"}><Input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} /></Field>
     </div>
     <div className="inline-actions" style={{ justifyContent: "space-between", margin: "12px 0" }}><label className="checkbox-field"><input type="checkbox" checked={visibleAnimals.length > 0 && visibleAnimals.every((a) => selected.includes(a.id))} onChange={(e) => setSelected(e.target.checked ? Array.from(new Set([...selected, ...visibleAnimals.map((a) => a.id)])) : selected.filter((id) => !visibleAnimals.some((a) => a.id === id)))} />{it ? "Seleziona tutti i risultati" : "Select all results"} ({visibleAnimals.length})</label><Button disabled={!selected.length || busy} onClick={() => void moveAnimals()}>{it ? `Sposta ${selected.length} selezionati` : `Move ${selected.length} selected`}</Button></div>

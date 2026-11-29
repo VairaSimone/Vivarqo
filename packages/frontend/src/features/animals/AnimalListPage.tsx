@@ -347,6 +347,10 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
     setInitialWeight("");
     setInitialWeightDate(todayDate());
     setInitialWeightSaved(false);
+    setInitialWeightNotes("");
+    setInitialLength("");
+    setInitialHeight("");
+    setInitialCustomMeasurementValue("");
     setForm({
       name: getString(animal, "name"), identifier: getString(animal, "identifier"),
       species: getString(animal, "species") || (animalCategory === "dogs_cats" ? getCompanionSpecies(getCompanionType("", domainProfile)) : ""),
@@ -907,6 +911,11 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
                       {speciesSuggestions.map((item) => <option key={item.id} value={item.scientificName} label={item.commonName} />)}
                       {speciesSuggestions.flatMap((item) => [item.commonName, ...item.synonyms.map((synonym) => synonym.name)].map((name) => <option key={item.id + ":" + name} value={name} label={item.scientificName} />))}
                     </datalist>
+                    {speciesSuggestions.length > 0 && <div className="record-list" style={{ maxHeight: 180, overflowY: "auto" }}>
+                      {speciesSuggestions.slice(0, 6).map((item) => <button key={item.id} type="button" className="record-row" style={{ width: "100%", textAlign: "left", border: 0, background: "transparent", cursor: "pointer" }} onClick={() => setForm((current) => ({ ...current, species: item.scientificName, speciesId: item.id, motherAnimalId: "", fatherAnimalId: "" }))}>
+                        <span><strong>{item.scientificName}</strong><small>{item.commonName} · {item.category}{item.synonyms.length ? " · " + (locale === "it" ? "Sinonimi: " : "Synonyms: ") + item.synonyms.map((synonym) => synonym.name).join(", ") : ""}</small></span>
+                      </button>)}
+                    </div>}
                     {form.speciesId && <small className="muted-note">{locale === "it" ? "Specie collegata al catalogo" : "Species linked to catalogue"} · {speciesSuggestions.find((item) => item.id === form.speciesId)?.commonName ?? form.species}</small>}
                   </Field>}
               <Field label={locale === "it" ? "Sesso" : "Sex"}><Select value={form.sex} onChange={(event) => setForm((current) => ({ ...current, sex: event.target.value }))}><option value="unknown">{t("unknown")}</option><option value="male">{t("male")}</option><option value="female">{t("female")}</option></Select></Field>

@@ -6,6 +6,14 @@ import { translate } from "../../lib/i18n";
 import { Alert, Button, Field, Input, PanelHeader } from "../../components/ui";
 
 type Measurement = { id: string; measuredAt: string; weightG: string | number; notes?: string | null };
+type AnimalMeasurement = {
+  id: string;
+  measurementType: string;
+  value: number;
+  unit: string;
+  measuredAt: string;
+  notes: string | null;
+};
 type GrowthResponse = {
   measurements: Measurement[];
   current: { count: number; firstWeightG: number | null; lastWeightG: number | null; changeG: number | null; changePercent: number | null };
@@ -33,6 +41,22 @@ export function WeightGrowthPanel({ animalId, locale, readOnly }: { animalId: st
   const [reminderBusy, setReminderBusy] = useState(false);
   const [reminderMessage, setReminderMessage] = useState("");
   const [exportBusy, setExportBusy] = useState(false);
+  const [measurements, setMeasurements] = useState<AnimalMeasurement[]>([]);
+  const [measurementType, setMeasurementType] = useState("length");
+  const [measurementValue, setMeasurementValue] = useState("");
+  const [measurementUnit, setMeasurementUnit] = useState("cm");
+  const [measurementDate, setMeasurementDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [measurementNotes, setMeasurementNotes] = useState("");
+  const [measurementBusy, setMeasurementBusy] = useState(false);
+  const [measurementError, setMeasurementError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    api.get<{ measurements: AnimalMeasurement[] }>(`/animals/${encodeURIComponent(animalId)}/measurements`)
+      .then((result) => { if (active) setMeasurements(result.measurements); })
+      .catch((reason) => { if (active) setMeasurementError(reason instanceof ApiError ? reason.message : t("operationFailed")); });
+    return () => { active = false; };
+  }, [animalId]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -81,6 +105,29 @@ export function WeightGrowthPanel({ animalId, locale, readOnly }: { animalId: st
     finally { setExportBusy(false); }
   }
 
+  async function saveMeasurement() {
+    const value = Number(measurementValue);
+    if (!Number.isFinite(value) || value <= 0 || !measurementDate) {
+      setMeasurementError(locale === "it" ? "Inserisci una misura positiva e una data valida." : "Enter a positive measurement and a valid date.");
+      return;
+    }
+    setMeasurementBusy(true);
+    setMeasurementError("");
+    try {
+      await api.post(`/animals/${encodeURIComponent(animalId)}/measurements`, {
+        type: measurementType, value, unit: measurementUnit,
+        measuredAt: new Date(measurementDate + "T12:00:00").toISOString(),
+        notes: measurementNotes.trim() || null,
+      });
+      const result = await api.get<{ measurements: AnimalMeasurement[] }>(`/animals/${encodeURIComponent(animalId)}/measurements`);
+      setMeasurements(result.measurements);
+      setMeasurementValue("");
+      setMeasurementNotes("");
+    } catch (reason) {
+      setMeasurementError(reason instanceof ApiError ? reason.message : t("operationFailed"));
+    } finally { setMeasurementBusy(false); }
+  }
+
   const current = data?.current;
   const previous = data?.previous;
   const number = (value: number | null) => value == null ? "—" : `${value > 0 ? "+" : ""}${value.toLocaleString(locale === "it" ? "it-IT" : "en-GB", { maximumFractionDigits: 2 })}`;
@@ -120,6 +167,28 @@ export function WeightGrowthPanel({ animalId, locale, readOnly }: { animalId: st
       <p className="muted-note">{locale === "it" ? "Le soglie sono indicatori orientativi (perdita ≥5% o aumento ≥30% tra due pesate), non una diagnosi veterinaria." : "Thresholds are screening indicators (loss ≥5% or gain ≥30% between weigh-ins), not a veterinary diagnosis."}</p>
       {data?.truncated && <p className="muted-note">{locale === "it" ? "Lo storico visualizzato è limitato alle 2.000 misurazioni più recenti." : "The displayed history is limited to the latest 2,000 measurements."}</p>}
     </>}
+    <section className="animal-measurement-history">
+      <PanelHeader title={locale === "it" ? "Altre misurazioni" : "Other measurements"} description={locale === "it" ? "Lunghezza, altezza, apertura alare e altre misure hanno uno storico separato dal peso." : "Length, height, wingspan and other measurements are stored separately from weight."} />
+      {measurementError && <Alert tone="danger">{measurementError}</Alert>}
+      {measurements.length > 0
+        ? <div className="record-list">{measurements.map((item) => <div className="record-row" key={item.id}><span><strong>{({
+            length: locale === "it" ? "Lunghezza" : "Length",
+            height: locale === "it" ? "Altezza" : "Height",
+            wingspan: locale === "it" ? "Apertura alare" : "Wingspan",
+            tail_length: locale === "it" ? "Lunghezza coda" : "Tail length",
+            body_length: locale === "it" ? "Lunghezza corpo" : "Body length",
+            other: locale === "it" ? "Altra misura" : "Other measurement",
+          } as Record<string, string>)[item.measurementType] ?? item.measurementType}</strong><small>{dateLabel(item.measuredAt, locale)}{item.notes ? " · " + item.notes : ""}</small></span><strong>{item.value.toLocaleString(locale === "it" ? "it-IT" : "en-GB")} {item.unit}</strong></div>)}</div>
+        : <p className="muted-note">{locale === "it" ? "Nessuna misura aggiuntiva registrata." : "No additional measurements recorded."}</p>}
+      {!readOnly && <div className="form-grid">
+        <Field label={locale === "it" ? "Tipo di misura" : "Measurement type"}><select value={measurementType} onChange={(event) => setMeasurementType(event.target.value)}><option value="length">{locale === "it" ? "Lunghezza" : "Length"}</option><option value="height">{locale === "it" ? "Altezza" : "Height"}</option><option value="wingspan">{locale === "it" ? "Apertura alare" : "Wingspan"}</option><option value="tail_length">{locale === "it" ? "Lunghezza coda" : "Tail length"}</option><option value="body_length">{locale === "it" ? "Lunghezza corpo" : "Body length"}</option><option value="other">{locale === "it" ? "Altra misura" : "Other"}</option></select></Field>
+        <Field label={locale === "it" ? "Valore" : "Value"}><Input type="number" min="0.001" step="0.001" value={measurementValue} onChange={(event) => setMeasurementValue(event.target.value)} /></Field>
+        <Field label={locale === "it" ? "Unità" : "Unit"}><select value={measurementUnit} onChange={(event) => setMeasurementUnit(event.target.value)}><option value="mm">mm</option><option value="cm">cm</option><option value="m">m</option></select></Field>
+        <Field label={locale === "it" ? "Data" : "Date"}><Input type="date" value={measurementDate} onChange={(event) => setMeasurementDate(event.target.value)} /></Field>
+        <Field label={locale === "it" ? "Note" : "Notes"}><Input value={measurementNotes} onChange={(event) => setMeasurementNotes(event.target.value)} maxLength={2000} /></Field>
+        <Button type="button" disabled={measurementBusy} onClick={() => void saveMeasurement()}>{measurementBusy ? t("loading") : (locale === "it" ? "Registra misura" : "Save measurement")}</Button>
+      </div>}
+    </section>
     {!readOnly && <div className="weight-growth-reminder">
       <strong>{locale === "it" ? "Promemoria pesature" : "Weighing reminder"}</strong>
       <div className="weight-growth-reminder-fields">

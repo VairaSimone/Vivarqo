@@ -265,7 +265,7 @@ model AnimalIdentifier {
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   animal         Animal   @relation(fields: [animalId, userId], references: [id, userId], onDelete: Cascade)
-  @@unique([userId, identifierType, value], where: raw("\\\"identifier_type\\\" <> 'cites'"), map: "animal_identifiers_user_type_value_key")
+  @@unique([userId, identifierType, value], where: raw("\"identifier_type\" <> 'cites'"), map: "animal_identifiers_user_type_value_key")
   @@index([animalId, identifierType], map: "animal_identifiers_animal_type_idx")
   @@map("animal_identifiers")
 }
