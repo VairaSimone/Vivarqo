@@ -195,6 +195,7 @@ model Animal {
   reproductiveEvents     ReproductiveEvent[]
   originClutch           Clutch?               @relation("AnimalOriginClutch", fields: [originClutchId], references: [id], onDelete: Restrict)
   originOffspringBatch   OffspringBatch?       @relation("AnimalOriginBatch", fields: [originOffspringBatchId], references: [id], onDelete: Restrict)
+  populationOrigin       AquariumPopulationIndividual?
   documents              Document[]
   healthRecords          HealthRecord[]
   fastingPeriods         ReptileFastingPeriod[]
@@ -1566,9 +1567,21 @@ model AquariumPopulation {
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   aquarium        Aquarium @relation(fields: [aquariumId], references: [id], onDelete: Cascade)
+  individuals     AquariumPopulationIndividual[]
   @@unique([aquariumId, speciesKey], map: "aquarium_population_aquarium_species_key")
   @@index([aquariumId, quantity], map: "aquarium_population_aquarium_quantity_idx")
   @@map("aquarium_populations")
+}
+
+model AquariumPopulationIndividual {
+  id          String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  populationId String           @map("population_id") @db.Uuid
+  animalId    String            @unique @map("animal_id") @db.Uuid
+  convertedAt DateTime          @default(now()) @map("converted_at") @db.Timestamptz(6)
+  population  AquariumPopulation @relation(fields: [populationId], references: [id], onDelete: Restrict)
+  animal      Animal            @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  @@index([populationId, convertedAt(sort: Desc)], map: "aquarium_population_individuals_population_converted_idx")
+  @@map("aquarium_population_individuals")
 }
 
 model AquariumPopulationMovement {
