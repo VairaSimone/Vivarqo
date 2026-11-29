@@ -76,7 +76,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
   const [animalEditError, setAnimalEditError] = useState("");
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [animalEditForm, setAnimalEditForm] = useState({
-    name: "", identifier: "", species: "", sex: "unknown", morph: "", geneticsNotes: "",
+    name: "", identifier: "", species: "", sex: "unknown", morph: "", geneticsNotes: "", feedingIntervalDays: "",
     identifiers: { microchip: "", ring: "", cites: "", individual: "" },
     birthDate: "", birthDateEstimated: false, acquiredDate: "", collectionEntryDate: "",
     originType: "", originPlace: "", previousOwner: "", originDescription: "",
@@ -153,6 +153,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
       name: getString(animal, "name"), identifier: getString(animal, "identifier"),
       species: getString(animal, "species"), sex: getString(animal, "sex", "unknown"),
       morph: getString(animal, "morph"), geneticsNotes: getString(animal, "geneticsNotes"),
+      feedingIntervalDays: getString(animal, "feedingIntervalDays"),
       identifiers: {
         microchip: savedIdentifiers.find((item) => item.identifierType === "microchip")?.value ?? String(legacyMicrochip ?? ""),
         ring: savedIdentifiers.find((item) => item.identifierType === "ring")?.value ?? "",
@@ -186,6 +187,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
       identifier: animalEditForm.identifier || null,
       morph: animal?.category === "reptiles" ? (animalEditForm.morph || null) : undefined,
       geneticsNotes: animalEditForm.geneticsNotes || null,
+      feedingIntervalDays: animal?.category === "reptiles" && animalEditForm.feedingIntervalDays.trim() ? Number(animalEditForm.feedingIntervalDays) : null,
       birthDate: animalEditForm.birthDate || null,
       acquiredDate: animalEditForm.acquiredDate || null,
       collectionEntryDate: animalEditForm.collectionEntryDate || null,
@@ -908,9 +910,16 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
           </div></div>
           <div className="form-grid">
             {animal.category === "reptiles" && <>
+              <Field label={locale === "it" ? "Sottospecie" : "Subspecies"}><Input maxLength={160} value={editProfileValue("subspecies")} onChange={(e) => updateAnimalEditProfile("subspecies", e.target.value)} /></Field>
               <Field label={locale === "it" ? "Alloggiamento / terrario" : "Enclosure"}><Input maxLength={120} value={editProfileValue("enclosure")} onChange={(e) => updateAnimalEditProfile("enclosure", e.target.value)} /></Field>
               <Field label={locale === "it" ? "Brumazione" : "Brumation"}><Select value={editProfileValue("brumation")} onChange={(e) => updateAnimalEditProfile("brumation", e.target.value)}><option value="">{locale === "it" ? "Non registrata" : "Not recorded"}</option><option value="not_applicable">{locale === "it" ? "Non applicabile" : "Not applicable"}</option><option value="planned">{locale === "it" ? "Pianificata" : "Planned"}</option><option value="in_progress">{locale === "it" ? "In corso" : "In progress"}</option><option value="completed">{locale === "it" ? "Completata" : "Completed"}</option></Select></Field>
+              <Field label={locale === "it" ? "Tipologia alimentare" : "Diet type"}><Select value={editProfileValue("feedingType")} onChange={(e) => updateAnimalEditProfile("feedingType", e.target.value)}><option value="">{locale === "it" ? "Non specificata" : "Not specified"}</option><option value="carnivore">{locale === "it" ? "Carnivoro" : "Carnivore"}</option><option value="herbivore">{locale === "it" ? "Erbivoro" : "Herbivore"}</option><option value="omnivore">{locale === "it" ? "Onnivoro" : "Omnivore"}</option><option value="insectivore">{locale === "it" ? "Insettivoro" : "Insectivore"}</option><option value="piscivore">{locale === "it" ? "Piscivoro" : "Piscivore"}</option><option value="frugivore">{locale === "it" ? "Frugivoro" : "Frugivore"}</option><option value="other">{locale === "it" ? "Altro" : "Other"}</option></Select></Field>
+              <Field label={locale === "it" ? "Preda abituale" : "Usual prey"}><Input maxLength={160} value={editProfileValue("usualPreyType")} onChange={(e) => updateAnimalEditProfile("usualPreyType", e.target.value)} /></Field>
+              <Field label={locale === "it" ? "Dimensione della preda" : "Prey size"}><Input maxLength={120} value={editProfileValue("preySize")} onChange={(e) => updateAnimalEditProfile("preySize", e.target.value)} /></Field>
+              <Field label={locale === "it" ? "Peso indicativo preda (g)" : "Approximate prey weight (g)"}><Input type="number" min="0.1" max="1000000" step="0.1" value={editProfileValue("preyWeightG")} onChange={(e) => updateAnimalEditProfile("preyWeightG", e.target.value === "" ? "" : Number(e.target.value))} /></Field>
+              <Field label={locale === "it" ? "Intervallo alimentare (giorni)" : "Feeding interval (days)"}><Input type="number" min="1" max="365" value={animalEditForm.feedingIntervalDays} onChange={(e) => setAnimalEditForm((current) => ({ ...current, feedingIntervalDays: e.target.value }))} /></Field>
               <Field label={locale === "it" ? "Note alimentazione" : "Feeding notes"}><Textarea rows={2} value={editProfileValue("feedingNotes")} onChange={(e) => updateAnimalEditProfile("feedingNotes", e.target.value)} /></Field>
+              <Field label={locale === "it" ? "Gestione stagionale" : "Seasonal management"}><Textarea rows={2} value={editProfileValue("seasonalNotes")} onChange={(e) => updateAnimalEditProfile("seasonalNotes", e.target.value)} /></Field>
             </>}
             {animal.category === "fish" && <>
               <Field label={locale === "it" ? "Tipo d'acqua" : "Water type"}><Select value={editProfileValue("waterType")} onChange={(e) => updateAnimalEditProfile("waterType", e.target.value)}><option value="">{locale === "it" ? "Non registrato" : "Not recorded"}</option><option value="freshwater">{locale === "it" ? "Dolce" : "Freshwater"}</option><option value="saltwater">{locale === "it" ? "Marina" : "Saltwater"}</option><option value="brackish">{locale === "it" ? "Salmastra" : "Brackish"}</option></Select></Field>
@@ -918,11 +927,13 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
               <Field label={locale === "it" ? "Dimensione adulta (cm)" : "Adult size (cm)"}><Input type="number" min="0.1" max="500" step="0.1" value={editProfileValue("maxSizeCm")} onChange={(e) => updateAnimalEditProfile("maxSizeCm", e.target.value === "" ? "" : Number(e.target.value))} /></Field>
               <Field label={locale === "it" ? "Alimentazione" : "Diet"}><Input maxLength={160} value={editProfileValue("diet")} onChange={(e) => updateAnimalEditProfile("diet", e.target.value)} /></Field>
               <label className="checkbox-field"><input type="checkbox" checked={Boolean(animalEditForm.domainProfile.shoaling)} onChange={(e) => updateAnimalEditProfile("shoaling", e.target.checked)} /><span>{locale === "it" ? "Specie gregaria" : "Shoaling species"}</span></label>
+              <Field label={locale === "it" ? "Note di compatibilità" : "Compatibility notes"}><Textarea rows={2} value={editProfileValue("compatibilityNotes")} onChange={(e) => updateAnimalEditProfile("compatibilityNotes", e.target.value)} /></Field>
             </>}
             {animal.category === "birds" && <>
               <Field label={locale === "it" ? "Alimentazione" : "Diet"}><Input maxLength={160} value={editProfileValue("diet")} onChange={(e) => updateAnimalEditProfile("diet", e.target.value)} /></Field>
               <Field label={locale === "it" ? "Abitudine al contatto" : "Tameness"}><Select value={editProfileValue("tameness")} onChange={(e) => updateAnimalEditProfile("tameness", e.target.value)}><option value="">{locale === "it" ? "Non registrata" : "Not recorded"}</option><option value="wild">{locale === "it" ? "Selvatico" : "Wild"}</option><option value="socialized">{locale === "it" ? "Socializzato" : "Socialized"}</option><option value="tame">{locale === "it" ? "Addomesticato" : "Tame"}</option></Select></Field>
               <Field label={locale === "it" ? "Capacità di volo" : "Flight status"}><Select value={editProfileValue("flightStatus")} onChange={(e) => updateAnimalEditProfile("flightStatus", e.target.value)}><option value="">{locale === "it" ? "Non registrata" : "Not recorded"}</option><option value="full_flight">{locale === "it" ? "Volo completo" : "Full flight"}</option><option value="clipped">{locale === "it" ? "Remiganti accorciate" : "Clipped"}</option><option value="unknown">{t("unknown")}</option></Select></Field>
+              <Field label={locale === "it" ? "Note comportamentali" : "Behavioural notes"}><Textarea rows={2} value={editProfileValue("behavioralNotes")} onChange={(e) => updateAnimalEditProfile("behavioralNotes", e.target.value)} /></Field>
             </>}
             {isEditingCompanion && <>
               <Field label={locale === "it" ? "Tipo animale" : "Animal type"}><Input readOnly value={editingCompanionType === "cat" ? (locale === "it" ? "Gatto" : "Cat") : (locale === "it" ? "Cane" : "Dog")} /></Field>
