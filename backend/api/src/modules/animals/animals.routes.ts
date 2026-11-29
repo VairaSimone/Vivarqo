@@ -405,7 +405,12 @@ export function createAnimalRouter() {
         orderBy: sort === "name" ? [{ name: "asc" }, { id: "asc" }] : sort === "createdAt" ? { createdAt: "desc" } : { updatedAt: "desc" },
         skip: (pageInput.page - 1) * pageInput.pageSize,
         take: pageInput.pageSize,
-        include: { mother: { select: { id: true, name: true, morph: true, sex: true } }, father: { select: { id: true, name: true, morph: true, sex: true } }, identifiers: { select: { id: true, identifierType: true, value: true, note: true } } },
+        include: {
+          mother: { select: { id: true, name: true, morph: true, sex: true } },
+          father: { select: { id: true, name: true, morph: true, sex: true } },
+          identifiers: { select: { id: true, identifierType: true, value: true, note: true } },
+          populationOrigin: { include: { population: { select: { id: true, aquariumId: true, speciesKey: true, commonName: true, scientificName: true } } } },
+        },
       }),
     ]);
     res.status(200).json({
@@ -603,7 +608,15 @@ export function createAnimalRouter() {
   router.get("/:id", requireSession, async (req, res) => {
     const auth = res.locals.auth as AuthContext;
     const id = parseUuid(req.params.id!);
-    const animal = await prisma.animal.findFirst({ where: { id, userId: auth.userId }, include: { mother: { select: { id: true, name: true, morph: true, sex: true } }, father: { select: { id: true, name: true, morph: true, sex: true } }, identifiers: { select: { id: true, identifierType: true, value: true, note: true } } } });
+    const animal = await prisma.animal.findFirst({
+      where: { id, userId: auth.userId },
+      include: {
+        mother: { select: { id: true, name: true, morph: true, sex: true } },
+        father: { select: { id: true, name: true, morph: true, sex: true } },
+        identifiers: { select: { id: true, identifierType: true, value: true, note: true } },
+        populationOrigin: { include: { population: { select: { id: true, aquariumId: true, speciesKey: true, commonName: true, scientificName: true } } } },
+      },
+    });
     if (!animal) throw new AppError(404, "ANIMAL_NOT_FOUND", "Animal not found");
     await assertAnimalCategoryEnabled(auth.userId, animal.category);
     res.status(200).json({ animal: animalResponse(animal) });
