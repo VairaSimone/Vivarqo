@@ -464,6 +464,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
     usualPreyType: { it: "Preda abituale", en: "Usual prey" },
     preySize: { it: "Dimensione della preda", en: "Prey size" },
     preyWeightG: { it: "Peso indicativo preda", en: "Approximate prey weight" },
+    feedingIntervalDays: { it: "Intervallo alimentare", en: "Feeding interval" },
     seasonalNotes: { it: "Gestione stagionale", en: "Seasonal management" },
     compatibilityNotes: { it: "Note di compatibilità", en: "Compatibility notes" },
     behavioralNotes: { it: "Note comportamentali", en: "Behavioural notes" },
@@ -621,7 +622,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
         <div className="detail-fields">
           <Detail label={locale === "it" ? "Specie del gruppo" : "Source group species"} value={animal.populationOrigin.population.commonName || animal.populationOrigin.population.scientificName || animal.populationOrigin.population.speciesKey} />
           <Detail label={locale === "it" ? "Chiave specie" : "Species key"} value={animal.populationOrigin.population.speciesKey} />
-          <Detail label={locale === "it" ? "Acquario di origine" : "Source aquarium ID"} value={animal.populationOrigin.population.aquariumId} />
+          <Detail label={locale === "it" ? "Acquario di origine" : "Source aquarium"} value={animal.populationOrigin.population.aquarium?.name || animal.populationOrigin.population.aquariumId} />
           <Detail label={locale === "it" ? "Data conversione" : "Conversion date"} value={formatDate(animal.populationOrigin.convertedAt, locale)} />
         </div>
       </Panel>
