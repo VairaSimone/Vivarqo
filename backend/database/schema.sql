@@ -2279,7 +2279,9 @@ WHERE "category" = 'dogs_cats' AND jsonb_typeof("domain_profile") = 'object'
 ON CONFLICT DO NOTHING;
 
 INSERT INTO "animal_identifiers" ("animal_id","user_id","identifier_type","value")
-SELECT bp."animal_id",bp."user_id",'ring',bp."ring_number"
+SELECT bp."animal_id",bp."user_id",
+       CASE WHEN bp."ring_type" = 'microchip' THEN 'microchip' ELSE 'ring' END,
+       bp."ring_number"
 FROM "bird_profiles" bp
 WHERE NULLIF(BTRIM(bp."ring_number"),'') IS NOT NULL
 ON CONFLICT DO NOTHING;
