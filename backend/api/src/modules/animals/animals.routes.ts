@@ -117,41 +117,37 @@ async function persistBirdProfile(
   tx: Prisma.TransactionClient,
   userId: string,
   animalId: string,
-  profile: z.output<typeof createAnimalSchema>["birdProfile"],
+  profile: z.output<typeof createAnimalSchema>["birdProfile"] | undefined,
   identifiers?: IdentifierInput[],
 ) {
-  if (!profile) return;
-  const existing = await tx.birdProfile.findUnique({ where: { animalId }, select: { ringNumber: true, citesNumber: true } });
+  const existing = await tx.birdProfile.findUnique({ where: { animalId } });
+  if (!profile && !identifiers?.length && !existing) return;
   const ringNumber = identifiers
     ? identifiers.find((identifier) => identifier.type === "ring")?.value ?? null
     : existing?.ringNumber ?? null;
   const citesNumber = identifiers
     ? identifiers.find((identifier) => identifier.type === "cites")?.value ?? null
     : existing?.citesNumber ?? null;
+  const ringType = profile?.ringType ?? existing?.ringType ?? "none";
+  const ringYear = profile?.ringYear !== undefined ? profile.ringYear : existing?.ringYear ?? null;
+  const citesAnnex = profile?.citesAnnex !== undefined ? profile.citesAnnex : existing?.citesAnnex ?? null;
+  const citesAuthority = profile?.citesAuthority !== undefined ? profile.citesAuthority : existing?.citesAuthority ?? null;
+  const citesIssuedAt = profile?.citesIssuedAt !== undefined
+    ? (profile.citesIssuedAt ? new Date(profile.citesIssuedAt + "T00:00:00.000Z") : null)
+    : existing?.citesIssuedAt ?? null;
+  const citesExpiresAt = profile?.citesExpiresAt !== undefined
+    ? (profile.citesExpiresAt ? new Date(profile.citesExpiresAt + "T00:00:00.000Z") : null)
+    : existing?.citesExpiresAt ?? null;
+  const notes = profile?.notes !== undefined ? profile.notes : existing?.notes ?? null;
   await tx.birdProfile.upsert({
     where: { animalId },
     create: {
-      userId, animalId,
-      ringType: profile.ringType ?? "none",
-      ringNumber,
-      ringYear: profile.ringYear ?? null,
-      citesNumber,
-      citesAnnex: profile.citesAnnex ?? null,
-      citesAuthority: profile.citesAuthority ?? null,
-      citesIssuedAt: profile.citesIssuedAt ? new Date(profile.citesIssuedAt + "T00:00:00.000Z") : null,
-      citesExpiresAt: profile.citesExpiresAt ? new Date(profile.citesExpiresAt + "T00:00:00.000Z") : null,
-      notes: profile.notes ?? null,
+      userId, animalId, ringType, ringNumber, ringYear, citesNumber,
+      citesAnnex, citesAuthority, citesIssuedAt, citesExpiresAt, notes,
     },
     update: {
-      ringType: profile.ringType ?? "none",
-      ringNumber,
-      ringYear: profile.ringYear ?? null,
-      citesNumber,
-      citesAnnex: profile.citesAnnex ?? null,
-      citesAuthority: profile.citesAuthority ?? null,
-      citesIssuedAt: profile.citesIssuedAt ? new Date(profile.citesIssuedAt + "T00:00:00.000Z") : null,
-      citesExpiresAt: profile.citesExpiresAt ? new Date(profile.citesExpiresAt + "T00:00:00.000Z") : null,
-      notes: profile.notes ?? null,
+      ringType, ringNumber, ringYear, citesNumber,
+      citesAnnex, citesAuthority, citesIssuedAt, citesExpiresAt, notes,
     },
   });
 }
@@ -739,9 +735,8 @@ export function createAnimalRouter() {
           }
         }
         const updated = await tx.animal.update({ where: { id }, data: data as never, include: { mother: { select: { id: true, name: true, morph: true, sex: true } }, father: { select: { id: true, name: true, morph: true, sex: true } }, identifiers: { select: { id: true, identifierType: true, value: true, note: true } } } });
-        if (input.birdProfile !== undefined) {
-          if (existing.category !== "birds") throw new AppError(400, "INVALID_BIRD_PROFILE", "Bird profile data can only be saved for birds");
-          await persistBirdProfile(tx, auth.userId, id, input.birdProfile, input.identifiers);
+        if (input.birdProfile !== undefined && existing.category !== "birds") {
+          throw new AppError(400, "INVALID_BIRD_PROFILE", "Bird profile data can only be saved for birds");
         }
         if (mergedDomainProfile !== undefined) {
           const syncBirdAviary = existing.category !== "birds" || (
@@ -762,6 +757,9 @@ export function createAnimalRouter() {
           const current = await tx.animalIdentifier.findMany({ where: { animalId: id, userId: auth.userId, identifierType: { not: "internal_code" } }, select: { identifierType: true, value: true, note: true } });
           const identifierInput: IdentifierInput[] = input.identifiers ?? current.map((item) => ({ type: item.identifierType as IdentifierInput["type"], value: item.value, note: item.note }));
           await replaceAnimalIdentifiers(tx, auth.userId, id, input.identifier !== undefined ? input.identifier : existing.identifier, identifierInput);
+          if (existing.category === "birds") await persistBirdProfile(tx, auth.userId, id, input.birdProfile, identifierInput);
+        } else if (existing.category === "birds" && input.birdProfile !== undefined) {
+          await persistBirdProfile(tx, auth.userId, id, input.birdProfile);
         }
         
         await tx.auditEvent.create({
