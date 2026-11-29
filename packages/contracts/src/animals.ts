@@ -11,7 +11,9 @@ export interface AnimalDto {
   id: string;
   name: string;
   identifier: string | null;
+  identifiers?: Array<{ id: string; identifierType: "internal_code" | "microchip" | "ring" | "cites" | "individual"; value: string; note: string | null }>;
   species: string;
+  speciesId?: string | null;
   category: AnimalCategoryDto;
   domainProfile: AnimalDomainProfileDto | null;
   sex: AnimalSexDto;
@@ -28,6 +30,10 @@ export interface AnimalDto {
   birthDate: string | null;
   birthDateEstimated: boolean;
   acquiredDate: string | null;
+  collectionEntryDate?: string | null;
+  originType?: string | null;
+  originPlace?: string | null;
+  previousOwner?: string | null;
   originDescription: string | null;
   previousBreeder: string | null;
   locationLabel: string | null;

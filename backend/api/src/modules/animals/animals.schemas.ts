@@ -96,6 +96,25 @@ export function mergeAnimalDomainProfile(
   return { success: true as const, data: { ...legacyFields, ...parsed.data } };
 }
 
+const identifierTypeSchema = z.enum(["internal_code", "microchip", "ring", "cites", "individual"]);
+const animalIdentifierSchema = z.object({
+  type: identifierTypeSchema,
+  value: z.string().trim().min(1).max(120),
+  note: z.string().trim().max(500).nullable().optional(),
+}).strict();
+const initialWeightSchema = z.object({
+  weightG: z.coerce.number().positive().max(100_000_000),
+  measuredAt: z.string().datetime({ offset: true }),
+  notes: z.string().trim().max(2_000).nullable().optional(),
+}).strict();
+const initialMeasurementSchema = z.object({
+  type: z.enum(["length", "height", "wingspan", "tail_length", "body_length", "other"]),
+  value: z.coerce.number().positive().max(100_000),
+  unit: z.enum(["mm", "cm", "m"]),
+  measuredAt: z.string().datetime({ offset: true }),
+  notes: z.string().trim().max(2_000).nullable().optional(),
+}).strict();
+
 export const animalStatusSchema = z.enum(["active", "sold", "transferred", "deceased", "archived"]);
 export const animalSexSchema = z.enum(["male", "female", "unknown"]);
 export const feedingOutcomeSchema = z.enum(["ate", "refused", "not_offered", "unknown"]);
@@ -105,6 +124,7 @@ export const animalFields = {
   name: z.string().trim().min(1).max(120),
   identifier: nullableText(120),
   species: z.string().trim().min(1).max(160),
+  speciesId: z.string().uuid().nullable().optional(),
   category: animalCategorySchema.default("reptiles"),
   domainProfile: z.record(z.string(), z.unknown()).default({}),
   sex: animalSexSchema.default("unknown"),
@@ -117,9 +137,17 @@ export const animalFields = {
   birthDate: dateOnly.nullable().optional(),
   birthDateEstimated: z.boolean().default(false),
   acquiredDate: dateOnly.nullable().optional(),
+  collectionEntryDate: dateOnly.nullable().optional(),
+  originType: z.enum(["bred_in_house", "purchased", "adopted", "rescue", "wild_caught", "transferred", "unknown", "other"]).nullable().optional(),
+  originPlace: nullableText(240),
+  previousOwner: nullableText(160),
   originDescription: z.string().trim().max(5_000).nullable().optional(),
   previousBreeder: nullableText(160),
+  locationId: z.string().uuid().nullable().optional(),
   locationLabel: nullableText(160),
+  identifiers: z.array(animalIdentifierSchema).max(10).default([]),
+  initialWeight: initialWeightSchema.optional(),
+  initialMeasurements: z.array(initialMeasurementSchema).max(8).default([]),
   feedingIntervalDays: z.coerce.number().int().min(1).max(365).nullable().optional(),
   status: animalStatusSchema.default("active"),
   notes: z.string().trim().max(10_000).nullable().optional(),
@@ -130,6 +158,26 @@ export const createAnimalSchema = z.object(animalFields).strict().superRefine((v
   if (!profile.success) {
     for (const issue of profile.error.issues) ctx.addIssue({ ...issue, path: ["domainProfile", ...issue.path] });
   }
+  const allowedIdentifiers: Record<z.infer<typeof animalCategorySchema>, string[]> = {
+    reptiles: ["internal_code", "microchip", "cites"],
+    birds: ["internal_code", "microchip", "ring", "cites"],
+    fish: ["internal_code", "individual"],
+    dogs_cats: ["internal_code", "microchip"],
+  };
+  value.identifiers.forEach((identifier, index) => {
+    if (!allowedIdentifiers[value.category].includes(identifier.type)) {
+      ctx.addIssue({ code: "custom", path: ["identifiers", index, "type"], message: "Identifier type is not valid for this animal category" });
+    }
+  });
+  const distinct = new Set<string>();
+  value.identifiers.forEach((identifier, index) => {
+    const key = identifier.type + ":" + identifier.value.toLocaleLowerCase("it-IT");
+    if (distinct.has(key)) ctx.addIssue({ code: "custom", path: ["identifiers", index, "value"], message: "Duplicate identifier in request" });
+    distinct.add(key);
+  });
+  if (value.category === "dogs_cats" && value.speciesId) {
+    ctx.addIssue({ code: "custom", path: ["speciesId"], message: "Companion animal species is selected automatically" });
+  }
   if (value.status === "archived") {
     ctx.addIssue({ code: "custom", path: ["status"], message: "Use the archive action to archive an animal" });
   }
@@ -139,6 +187,7 @@ export const patchAnimalSchema = z.object({
   name: animalFields.name.optional(),
   identifier: animalFields.identifier,
   species: animalFields.species.optional(),
+  speciesId: animalFields.speciesId,
   category: animalCategorySchema.optional(),
   domainProfile: z.record(z.string(), z.unknown()).optional(),
   sex: animalSexSchema.optional(),
@@ -151,9 +200,15 @@ export const patchAnimalSchema = z.object({
   birthDate: animalFields.birthDate,
   birthDateEstimated: z.boolean().optional(),
   acquiredDate: animalFields.acquiredDate,
+  collectionEntryDate: animalFields.collectionEntryDate,
+  originType: animalFields.originType,
+  originPlace: animalFields.originPlace,
+  previousOwner: animalFields.previousOwner,
   originDescription: animalFields.originDescription,
   previousBreeder: animalFields.previousBreeder,
+  locationId: animalFields.locationId,
   locationLabel: animalFields.locationLabel,
+  identifiers: z.array(animalIdentifierSchema).max(10).optional(),
   feedingIntervalDays: animalFields.feedingIntervalDays,
   status: z.enum(["active", "sold", "transferred", "deceased"]).optional(),
   notes: animalFields.notes,
