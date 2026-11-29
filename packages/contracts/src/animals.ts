@@ -30,6 +30,12 @@ export interface SpeciesSuggestionDto {
   synonyms: Array<{ name: string }>;
 }
 
+export interface AnimalPopulationOriginDto {
+  id: string;
+  convertedAt: string;
+  population: { id: string; aquariumId: string; speciesKey: string; commonName: string | null; scientificName: string | null };
+}
+
 export interface AnimalDto {
   id: string;
   name: string;
@@ -47,6 +53,7 @@ export interface AnimalDto {
   fatherDescription?: string | null;
   originOffspringBatchId?: string | null;
   originClutchId?: string | null;
+  populationOrigin?: AnimalPopulationOriginDto | null;
   mother?: Pick<AnimalDto, "id" | "name" | "morph" | "sex"> | null;
   father?: Pick<AnimalDto, "id" | "name" | "morph" | "sex"> | null;
   geneticsNotes: string | null;
