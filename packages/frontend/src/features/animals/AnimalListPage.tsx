@@ -35,6 +35,51 @@ const emptyAnimal: AnimalForm = {
   previousBreeder: "", locationId: "", locationLabel: "", status: "active", notes: ""
 };
 
+const locationLevelsByCategory: Record<string, string[][]> = {
+  reptiles: [["room"], ["rack"], ["shelf"], ["container"]],
+  birds: [["structure"], ["aviary"], ["cage"]],
+  fish: [["room"], ["aquarium"], ["tank"]],
+  dogs_cats: [["home"], ["room", "area"]],
+};
+
+function getAnimalLocationPath(locationId: string, locations: AnimalLocationOption[]): AnimalLocationOption[] {
+  const byId = new Map(locations.map((location) => [location.id, location]));
+  const path: AnimalLocationOption[] = [];
+  const visited = new Set<string>();
+  let current = byId.get(locationId);
+  while (current && !visited.has(current.id)) {
+    visited.add(current.id);
+    path.unshift(current);
+    current = current.parentId ? byId.get(current.parentId) : undefined;
+  }
+  return path;
+}
+
+function calculateAge(date: string, locale: Locale): string {
+  if (!date) return "";
+  const birth = new Date(date + "T00:00:00.000Z");
+  const now = new Date();
+  if (Number.isNaN(birth.getTime()) || birth > now) return "";
+  let years = now.getUTCFullYear() - birth.getUTCFullYear();
+  let months = now.getUTCMonth() - birth.getUTCMonth();
+  if (now.getUTCDate() < birth.getUTCDate()) months -= 1;
+  if (months < 0) { years -= 1; months += 12; }
+  return locale === "it"
+    ? (years > 0 ? `${years} ${years === 1 ? "anno" : "anni"}` : "") + (years > 0 && months > 0 ? " e " : "") + (months > 0 ? `${months} ${months === 1 ? "mese" : "mesi"}` : (years === 0 ? "meno di un mese" : ""))
+    : (years > 0 ? `${years} ${years === 1 ? "year" : "years"}` : "") + (years > 0 && months > 0 ? " and " : "") + (months > 0 ? `${months} ${months === 1 ? "month" : "months"}` : (years === 0 ? "under a month" : ""));
+}
+
+type CompanionType = "dog" | "cat";
+
+function getCompanionType(species: string, profile: Record<string, unknown>): CompanionType {
+  if (profile.animalType === "dog" || profile.animalType === "cat") return profile.animalType;
+  return /felis|gatt|cat/i.test(species) ? "cat" : "dog";
+}
+
+function getCompanionSpecies(type: CompanionType): string {
+  return type === "cat" ? "Felis catus" : "Canis lupus familiaris";
+}
+
 const animalDomainProfileKeys: Record<string, readonly string[]> = {"reptiles":["subspecies","enclosure","brumation","feedingType","usualPreyType","preySize","preyWeightG","feedingNotes","seasonalNotes"],"fish":["commonName","aquariumId","waterType","temperament","maxSizeCm","shoaling","diet","compatibilityNotes"],"birds":["aviaryId","diet","tameness","flightStatus","behavioralNotes"],"dogs_cats":["animalType","breed","veterinarianName","veterinaryClinic","veterinaryPhone","veterinaryEmail","veterinaryAddress","allergies","chronicConditions","sterilized","vaccinationStatus","coatColor","indoorOutdoor","activityLevel","size","socialization","trainingAndEducation","behavioralNeeds","habitualFood","otherAnimalCohabitation","litterHabits","feedingHabits","weightKg"]};
 
 const animalCategoryCards: Array<{
