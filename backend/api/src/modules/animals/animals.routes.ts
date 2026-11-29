@@ -93,7 +93,7 @@ async function resolveAnimalSpeciesAndLocation(
     const validChains: Record<string, string[][]> = {
       reptiles: [["room"], ["room", "rack"], ["room", "rack", "shelf"], ["room", "rack", "shelf", "container"]],
       birds: [["structure"], ["structure", "aviary"], ["structure", "aviary", "cage"]],
-      fish: [["room", "aquarium"], ["room", "aquarium", "tank"]],
+      fish: [["room"], ["room", "aquarium"], ["room", "aquarium", "tank"]],
       dogs_cats: [["home"], ["home", "room"], ["home", "area"]],
     };
     if (!validChains[input.category].some((candidate) => candidate.join("/") === chain.join("/"))) {
@@ -431,9 +431,11 @@ export function createAnimalRouter() {
     if ("identifiers" in input) delete data.identifiers;
     if ("locationId" in input) {
       // The selected location is checked again inside the transaction below.
+      data.locationId = input.locationId ?? null;
       data.locationLabel = input.locationLabel ?? null;
     } else if ("locationLabel" in input) {
       data.locationId = null;
+      data.locationLabel = input.locationLabel ?? null;
     }
     try {
       const animal = await prisma.$transaction(async (tx) => {
@@ -453,6 +455,14 @@ export function createAnimalRouter() {
           data.locationLabel = chainNodes.map((node) => node.name).join(" / ");
         }
         const updated = await tx.animal.update({ where: { id }, data: data as never, include: { mother: { select: { id: true, name: true, morph: true, sex: true } }, father: { select: { id: true, name: true, morph: true, sex: true } }, identifiers: { select: { id: true, identifierType: true, value: true, note: true } } } });
+        if ("locationId" in input && (input.locationId ?? null) !== existing.locationId) {
+          await tx.animalLocationMove.create({
+            data: {
+              userId: auth.userId, animalId: id, fromLocationId: existing.locationId,
+              toLocationId: input.locationId ?? null, reason: "Updated from animal profile",
+            },
+          });
+        }
         if ("identifier" in input || "identifiers" in input) {
           const current = await tx.animalIdentifier.findMany({ where: { animalId: id, userId: auth.userId, identifierType: { not: "internal_code" } }, select: { identifierType: true, value: true, note: true } });
           const identifierInput: IdentifierInput[] = input.identifiers ?? current.map((item) => ({ type: item.identifierType as IdentifierInput["type"], value: item.value, note: item.note }));

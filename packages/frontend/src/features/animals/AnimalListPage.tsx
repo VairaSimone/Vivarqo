@@ -133,6 +133,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
   const [editing, setEditing] = useState<AnimalDto | null>(null);
   const [form, setForm] = useState<AnimalForm>(emptyAnimal);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [documentFiles, setDocumentFiles] = useState<File[]>([]);
   const [wizardStep, setWizardStep] = useState<0 | 1 | 2>(0);
   const [wizardStepError, setWizardStepError] = useState("");
   const [initialWeight, setInitialWeight] = useState("");
@@ -317,6 +318,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
       domainProfile: initialCategory === "dogs_cats" ? { animalType: "dog" } : {},
     });
     setPhotoFile(null);
+    setDocumentFiles([]);
     setWizardStep(0);
     setWizardStepError("");
     setInitialWeight("");
@@ -332,6 +334,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
   function openEdit(animal: AnimalDto) {
     setEditing(animal);
     setPhotoFile(null);
+    setDocumentFiles([]);
     const animalWithDomain = animal as AnimalDto & { category?: string; domainProfile?: Record<string, unknown> | null };
     const animalCategory = animalWithDomain.category ?? "reptiles";
     const domainProfile = { ...(animalWithDomain.domainProfile ?? {}) };
@@ -341,6 +344,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
     if (animalCategory === "dogs_cats") {
       domainProfile.animalType = getCompanionType(getString(animal, "species"), domainProfile);
     }
+    delete domainProfile.microchip;
     const savedIdentifiers = (animal as AnimalDto & { identifiers?: Array<{ identifierType: string; value: string }> }).identifiers ?? [];
     setWizardStep(0);
     setWizardStepError("");
@@ -517,7 +521,13 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
       } else {
         const created = await api.post<{ animal: AnimalDto }>("/animals", body);
         targetAnimal = created.animal;
-        // Keep the created id when a subsequent photo upload needs to be retried.
+        // The API saved weight and additional measurements in the same transaction as the animal.
+        if (initialWeight.trim()) setInitialWeightSaved(true);
+        setInitialWeight("");
+        setInitialLength("");
+        setInitialHeight("");
+        setInitialCustomMeasurementValue("");
+        // Keep the created id when a subsequent file upload needs to be retried.
         setEditing(created.animal);
       }
       if (editing && initialWeight.trim() && !initialWeightSaved && targetAnimal) {
@@ -542,6 +552,17 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
       }
       if (photoFile && targetAnimal) {
         await api.upload("/animals/" + getString(targetAnimal, "id") + "/photo", photoFile);
+      }
+      if (targetAnimal && documentFiles.length) {
+        for (const file of documentFiles) {
+          await api.upload("/documents", file, {
+            "X-Animal-Id": getString(targetAnimal, "id"),
+            "X-Document-Category": "provenance-identification",
+            "X-Document-Name": file.name,
+            "X-Document-Note": locale === "it" ? "Provenienza e identificazione" : "Provenance and identification",
+          });
+          setDocumentFiles((current) => current.filter((item) => item !== file));
+        }
       }
       setModal(false);
       setPhotoFile(null);
@@ -1056,7 +1077,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
               </>}
               {form.category === "dogs_cats" && <>
                 <Field label={locale === "it" ? "Razza" : "Breed"} hint={locale === "it" ? "La razza è distinta dalla specie scientifica." : "Breed is stored separately from the scientific species."}><Input maxLength={160} value={String(form.domainProfile.breed ?? "")} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, breed: event.target.value } }))} /></Field>
-                <Field label={locale === "it" ? "Microchip" : "Microchip"}><Input maxLength={40} value={String(form.domainProfile.microchip ?? "")} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, microchip: event.target.value } }))} /></Field>
+                <Field label={locale === "it" ? "Microchip" : "Microchip"}><Input maxLength={120} value={form.identifiers.microchip} onChange={(event) => setForm((current) => ({ ...current, identifiers: { ...current.identifiers, microchip: event.target.value } }))} /></Field>
                 <Field label={locale === "it" ? "Colore mantello" : "Coat colour"}><Input maxLength={120} value={String(form.domainProfile.coatColor ?? "")} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, coatColor: event.target.value } }))} /></Field>
                 {companionType === "cat"
                   ? <Field label={locale === "it" ? "Accesso all'esterno" : "Outdoor access"}><Select value={String(form.domainProfile.indoorOutdoor ?? "")} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, indoorOutdoor: event.target.value } }))}><option value="">{locale === "it" ? "Non registrato" : "Not recorded"}</option><option value="indoor">{locale === "it" ? "Solo in casa" : "Indoor only"}</option><option value="outdoor">{locale === "it" ? "Solo esterno" : "Outdoor only"}</option><option value="both">{locale === "it" ? "Dentro e fuori" : "Indoor and outdoor"}</option></Select></Field>
@@ -1141,11 +1162,28 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
             <div className="animal-editor-section-heading">
               <span className="animal-editor-section-icon"><Icon name="file" size={17} /></span>
               <div>
-                <h3>{locale === "it" ? "Documenti" : "Documents"}</h3>
-                <p>{locale === "it" ? "Certificati, documenti CITES, pedigree e ricevute possono essere allegati alla scheda dopo la creazione." : "Certificates, CITES records, pedigrees and receipts can be attached to the profile after creation."}</p>
+                <h3>{locale === "it" ? "Documenti di provenienza e identificazione" : "Provenance and identification documents"}</h3>
+                <p>{locale === "it" ? "Allega certificati CITES, documenti di acquisto o cessione, pedigree e prove di identificazione." : "Attach CITES certificates, purchase or transfer documents, pedigrees and identification records."}</p>
               </div>
+              <span className="animal-editor-optional">{locale === "it" ? "Facoltativi" : "Optional"}</span>
             </div>
-            <p className="muted-note">{locale === "it" ? "Dopo il salvataggio apri la sezione Documenti dell'animale per caricare e organizzare gli allegati." : "After saving, open the animal's Documents section to upload and organize attachments."}</p>
+            <Field label={locale === "it" ? "Seleziona documenti" : "Choose documents"} hint={locale === "it" ? "PDF, JPG, PNG o WEBP · massimo 10 MB per file." : "PDF, JPG, PNG or WEBP · up to 10 MB per file."}>
+              <Input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" onChange={(event) => {
+                const files = Array.from(event.target.files ?? []);
+                const invalid = files.find((file) => file.size > 10 * 1024 * 1024 || !["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(file.type));
+                if (invalid) {
+                  setWizardStepError(locale === "it" ? `Il file ${invalid.name} non è valido: usa PDF/JPG/PNG/WEBP fino a 10 MB.` : `${invalid.name} is not valid: use PDF/JPG/PNG/WEBP files up to 10 MB.`);
+                  event.target.value = "";
+                  return;
+                }
+                setWizardStepError("");
+                setDocumentFiles((current) => [...current, ...files.filter((file) => !current.some((item) => item.name === file.name && item.size === file.size && item.lastModified === file.lastModified))]);
+                event.target.value = "";
+              }} />
+            </Field>
+            {documentFiles.length > 0
+              ? <div className="record-list">{documentFiles.map((file, index) => <div className="record-row" key={file.name + ":" + file.lastModified + ":" + index}><span><strong>{file.name}</strong><small>{(file.size / 1024 / 1024).toFixed(2)} MB</small></span><Button type="button" size="sm" variant="ghost" onClick={() => setDocumentFiles((current) => current.filter((_, itemIndex) => itemIndex !== index))}>{locale === "it" ? "Rimuovi" : "Remove"}</Button></div>)}</div>
+              : <p className="muted-note">{locale === "it" ? "Nessun documento selezionato. Potrai aggiungerli anche dalla scheda animale." : "No documents selected. You can also add them later from the animal profile."}</p>}
           </section>
 
           <section className="animal-wizard-review" aria-label={locale === "it" ? "Riepilogo animale" : "Animal summary"}>
