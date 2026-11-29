@@ -4,17 +4,25 @@ import type { Locale } from "../lib/domain";
 import { Alert, Button } from "../components/ui";
 
 type Bird = { id: string; name: string; species: string; sex: string; identifier: string | null };
-type Profile = { ringType: string; ringNumber: string | null; ringYear: number | null; citesNumber: string | null; citesAnnex: string | null; citesAuthority: string | null; citesIssuedAt: string | null; citesExpiresAt: string | null; notes: string | null };
+type Profile = { ringYear: number | null; citesAnnex: string | null; citesAuthority: string | null; citesIssuedAt: string | null; citesExpiresAt: string | null; notes: string | null };
+type BirdIdentifiers = { microchip: string; ring: string; cites: string };
+type BirdAnimalResponse = {
+  animal: {
+    identifiers?: Array<{ identifierType: string; value: string }>;
+  };
+};
 type Pair = { id: string; femaleAnimalId: string; maleAnimalId: string; pairedAt: string; separatedAt: string | null; status: string; notes: string | null; female: { id: string; name: string; species: string }; male: { id: string; name: string; species: string }; cycle: { id: string; status: string; _count: { clutches: number; offspringBatches: number } } };
 type Maintenance = { id: string; occurredAt: string; action: string; area: string | null; products: string | null; nextDueAt: string | null; notes: string | null };
 
-const emptyProfile: Profile = { ringType: "none", ringNumber: null, ringYear: null, citesNumber: null, citesAnnex: null, citesAuthority: null, citesIssuedAt: null, citesExpiresAt: null, notes: null };
+const emptyProfile: Profile = { ringYear: null, citesAnnex: null, citesAuthority: null, citesIssuedAt: null, citesExpiresAt: null, notes: null };
+const emptyIdentifiers: BirdIdentifiers = { microchip: "", ring: "", cites: "" };
 const dateValue = () => new Date().toISOString().slice(0, 10);
 
 export function BirdManagementPanel({ locale, birds, aviaryId, navigate }: { locale: Locale; birds: Bird[]; aviaryId: string | null; navigate: (path: string) => void }) {
   const it = locale === "it";
   const [birdId, setBirdId] = useState("");
   const [profile, setProfile] = useState<Profile>(emptyProfile);
+  const [identifiers, setIdentifiers] = useState<BirdIdentifiers>(emptyIdentifiers);
   const [pairs, setPairs] = useState<Pair[]>([]);
   const [maintenance, setMaintenance] = useState<Maintenance[]>([]);
   const [femaleId, setFemaleId] = useState("");
@@ -32,9 +40,25 @@ export function BirdManagementPanel({ locale, birds, aviaryId, navigate }: { loc
   useEffect(() => { if (!birds.some(b => b.id === birdId)) setBirdId(birds[0]?.id ?? ""); }, [birds, birdId]);
   useEffect(() => { if (!birds.some(b => b.id === femaleId && b.sex === "female")) setFemaleId(birds.find(b => b.sex === "female")?.id ?? ""); if (!birds.some(b => b.id === maleId && b.sex === "male")) setMaleId(birds.find(b => b.sex === "male")?.id ?? ""); }, [birds, femaleId, maleId]);
   async function load() {
-    if (!birdId) { setProfile(emptyProfile); return; }
-    const p = await api.get<{ profile: Profile | null }>(`/birds/${encodeURIComponent(birdId)}/profile`);
-    setProfile(p.profile ?? emptyProfile);
+    if (!birdId) { setProfile(emptyProfile); setIdentifiers(emptyIdentifiers); return; }
+    const [p, animalResult] = await Promise.all([
+      api.get<{ profile: Profile | null }>(`/birds/${encodeURIComponent(birdId)}/profile`),
+      api.get<BirdAnimalResponse>(`/animals/${encodeURIComponent(birdId)}`),
+    ]);
+    const saved = animalResult.animal.identifiers ?? [];
+    setProfile(p.profile ? {
+      ringYear: p.profile.ringYear,
+      citesAnnex: p.profile.citesAnnex,
+      citesAuthority: p.profile.citesAuthority,
+      citesIssuedAt: p.profile.citesIssuedAt,
+      citesExpiresAt: p.profile.citesExpiresAt,
+      notes: p.profile.notes,
+    } : emptyProfile);
+    setIdentifiers({
+      microchip: saved.find((item) => item.identifierType === "microchip")?.value ?? "",
+      ring: saved.find((item) => item.identifierType === "ring")?.value ?? "",
+      cites: saved.find((item) => item.identifierType === "cites")?.value ?? "",
+    });
   }
   useEffect(() => { void load().catch(e => setError(e instanceof ApiError ? e.message : (it ? "Impossibile caricare la scheda uccello." : "Could not load bird profile."))); }, [birdId, it]);
   useEffect(() => {
@@ -56,8 +80,28 @@ export function BirdManagementPanel({ locale, birds, aviaryId, navigate }: { loc
   function changeProfile<K extends keyof Profile>(key: K, value: Profile[K]) { setProfile(p => ({...p,[key]:value})); }
   async function saveProfile(e: FormEvent) {
     await run(e, async () => {
-      const result = await api.put<{profile:Profile}>(`/birds/${encodeURIComponent(birdId)}/profile`, profile);
-      setProfile(result.profile); setNotice(it?"Identificazione e dati CITES salvati.":"Identification and CITES details saved.");
+      const typedIdentifiers = [
+        ...(identifiers.microchip.trim() ? [{ type: "microchip", value: identifiers.microchip.trim() }] : []),
+        ...(identifiers.ring.trim() ? [{ type: "ring", value: identifiers.ring.trim() }] : []),
+        ...(identifiers.cites.trim() ? [{ type: "cites", value: identifiers.cites.trim() }] : []),
+      ];
+      await api.patch(`/animals/${encodeURIComponent(birdId)}`, { identifiers: typedIdentifiers });
+      const result = await api.put<{profile:Profile}>(`/birds/${encodeURIComponent(birdId)}/profile`, {
+        ...profile,
+        // Clear legacy duplicates after they have been moved to AnimalIdentifier.
+        ringType: "none",
+        ringNumber: null,
+        citesNumber: null,
+      });
+      setProfile({
+        ringYear: result.profile.ringYear,
+        citesAnnex: result.profile.citesAnnex,
+        citesAuthority: result.profile.citesAuthority,
+        citesIssuedAt: result.profile.citesIssuedAt,
+        citesExpiresAt: result.profile.citesExpiresAt,
+        notes: result.profile.notes,
+      });
+      setNotice(it?"Identificativi e dati CITES salvati.":"Identifiers and CITES details saved.");
     });
   }
   async function createPair(e: FormEvent) {
@@ -91,11 +135,13 @@ export function BirdManagementPanel({ locale, birds, aviaryId, navigate }: { loc
       <h3>{it?"Scheda individuale e identificazione":"Individual profile and identification"}</h3>
       <label className="field"><span className="field-label">{it?"Uccello":"Bird"}</span><select className="control" value={birdId} onChange={e=>setBirdId(e.target.value)}>{birds.map(b=><option key={b.id} value={b.id}>{b.name} · {b.species}</option>)}</select></label>
       <form className="form-grid" onSubmit={saveProfile}>
-        <label className="field"><span className="field-label">{it?"Tipo identificativo":"Identification type"}</span><select className="control" value={profile.ringType} onChange={e=>changeProfile("ringType",e.target.value)}><option value="none">{it?"Nessuno":"None"}</option><option value="unspecified">{it?"Non specificato":"Unspecified"}</option><option value="closed">{it?"Anello chiuso":"Closed ring"}</option><option value="open">{it?"Anello aperto":"Open ring"}</option><option value="microchip">Microchip</option></select></label>
-        {field(it?"Numero anello / identificativo":"Ring / identifier number",profile.ringNumber??"",v=>changeProfile("ringNumber",v||null))}
+        <h4>{it?"Identificativi individuali":"Individual identifiers"}</h4>
+        {field("Microchip",identifiers.microchip,v=>setIdentifiers(current=>({...current,microchip:v})))}
+        {field(it?"Numero anello":"Ring number",identifiers.ring,v=>setIdentifiers(current=>({...current,ring:v})))}
+        {field(it?"Numero certificato CITES":"CITES certificate number",identifiers.cites,v=>setIdentifiers(current=>({...current,cites:v})))}
+        <p className="muted-note">{it?"Microchip, anello e CITES sono salvati negli identificativi dell'animale; i dati seguenti sono metadati complementari.":"Microchip, ring and CITES are saved in the animal's identifier records; the following fields are supplementary metadata."}</p>
         {field(it?"Anno anello":"Ring year",profile.ringYear===null?"":String(profile.ringYear),v=>changeProfile("ringYear",v===""?null:Number(v)),"number")}
-        <h4>{it?"Dati CITES (solo se applicabili)":"CITES details (where applicable)"}</h4>
-        {field(it?"Numero certificato CITES":"CITES certificate number",profile.citesNumber??"",v=>changeProfile("citesNumber",v||null))}
+        <h4>{it?"Metadati CITES":"CITES metadata"}</h4>
         {field(it?"Appendice / allegato":"Annex",profile.citesAnnex??"",v=>changeProfile("citesAnnex",v||null))}
         {field(it?"Autorità emittente":"Issuing authority",profile.citesAuthority??"",v=>changeProfile("citesAuthority",v||null))}
         {field(it?"Data rilascio":"Issue date",profile.citesIssuedAt?.slice(0,10)??"",v=>changeProfile("citesIssuedAt",v||null),"date")}

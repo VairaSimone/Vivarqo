@@ -120,6 +120,13 @@ FROM "bird_profiles" bp
 WHERE NULLIF(BTRIM(bp."ring_number"),'') IS NOT NULL
 ON CONFLICT DO NOTHING;
 
+-- Move the old CITES certificate number into the shared typed identifier table.
+INSERT INTO "animal_identifiers" ("animal_id","user_id","identifier_type","value")
+SELECT bp."animal_id",bp."user_id",'cites',bp."cites_number"
+FROM "bird_profiles" bp
+WHERE NULLIF(BTRIM(bp."cites_number"),'') IS NOT NULL
+ON CONFLICT DO NOTHING;
+
 CREATE TABLE "animal_measurements" (
   "id" UUID NOT NULL DEFAULT gen_random_uuid(),
   "animal_id" UUID NOT NULL,

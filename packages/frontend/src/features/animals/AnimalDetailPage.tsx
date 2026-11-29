@@ -466,7 +466,6 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
     animalType: { it: "Tipo animale", en: "Animal type" },
     indoorOutdoor: { it: "Accesso all'esterno", en: "Outdoor access" },
     activityLevel: { it: "Livello di attività", en: "Activity level" },
-    microchip: { it: "Microchip", en: "Microchip" },
     veterinarianName: { it: "Veterinario", en: "Veterinarian" },
     veterinaryClinic: { it: "Clinica veterinaria", en: "Veterinary clinic" },
     veterinaryPhone: { it: "Telefono veterinario", en: "Veterinary phone" },
@@ -479,9 +478,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
     coatColor: { it: "Colore mantello", en: "Coat colour" },
     weightKg: { it: "Peso", en: "Weight" },
     ringType: { it: "Tipo identificativo", en: "Identification type" },
-    ringNumber: { it: "Numero anello", en: "Ring number" },
     ringYear: { it: "Anno anello", en: "Ring year" },
-    citesNumber: { it: "Numero CITES", en: "CITES number" },
     citesAnnex: { it: "Allegato CITES", en: "CITES annex" },
     citesAuthority: { it: "Autorità CITES", en: "CITES authority" },
     citesIssuedAt: { it: "Rilascio CITES", en: "CITES issue date" },
@@ -513,7 +510,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
     reptiles: ["enclosure", "brumation", "feedingNotes"],
     fish: ["waterType", "temperament", "maxSizeCm", "shoaling", "diet"],
     birds: ["diet", "tameness", "flightStatus"],
-    dogs_cats: ["animalType", "breed", "microchip", "coatColor", "weightKg", "vaccinationStatus", "sterilized", "indoorOutdoor", "activityLevel", "veterinarianName", "veterinaryClinic", "veterinaryPhone", "veterinaryEmail", "veterinaryAddress", "allergies", "chronicConditions"],
+    dogs_cats: ["animalType", "breed", "coatColor", "weightKg", "vaccinationStatus", "sterilized", "indoorOutdoor", "activityLevel", "veterinarianName", "veterinaryClinic", "veterinaryPhone", "veterinaryEmail", "veterinaryAddress", "allergies", "chronicConditions"],
   };
   for (const key of categoryProfileKeys[animal.category] ?? []) {
     const value = key === "animalType" && profile.animalType == null
@@ -523,7 +520,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
   }
   if (animal.category === "birds" && birdProfile.data?.profile) {
     const bird = birdProfile.data.profile;
-    for (const key of ["ringType", "ringNumber", "ringYear", "citesNumber", "citesAnnex", "citesAuthority", "citesIssuedAt", "citesExpiresAt"]) {
+    for (const key of ["ringYear", "citesAnnex", "citesAuthority", "citesIssuedAt", "citesExpiresAt"]) {
       addProfileField(key, bird[key as keyof typeof bird]);
     }
   }
