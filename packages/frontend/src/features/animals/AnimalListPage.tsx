@@ -74,7 +74,7 @@ function getCompanionSpecies(type: CompanionType): string {
   return type === "cat" ? "Felis catus" : "Canis lupus familiaris";
 }
 
-const animalDomainProfileKeys: Record<string, readonly string[]> = {"reptiles":["enclosure","brumation","feedingNotes"],"fish":["aquariumId","waterType","temperament","maxSizeCm","shoaling","diet"],"birds":["aviaryId","diet","tameness","flightStatus"],"dogs_cats":["animalType","breed","microchip","veterinarianName","veterinaryClinic","veterinaryPhone","veterinaryEmail","veterinaryAddress","allergies","chronicConditions","sterilized","vaccinationStatus","coatColor","indoorOutdoor","activityLevel","weightKg"]};
+const animalDomainProfileKeys: Record<string, readonly string[]> = {"reptiles":["enclosure","brumation","feedingNotes"],"fish":["aquariumId","waterType","temperament","maxSizeCm","shoaling","diet"],"birds":["aviaryId","diet","tameness","flightStatus"],"dogs_cats":["animalType","breed","veterinarianName","veterinaryClinic","veterinaryPhone","veterinaryEmail","veterinaryAddress","allergies","chronicConditions","sterilized","vaccinationStatus","coatColor","indoorOutdoor","activityLevel","weightKg"]};
 
 const animalCategoryCards: Array<{
   key: string;
@@ -1082,7 +1082,6 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
               </>}
               {form.category === "dogs_cats" && <>
                 <Field label={locale === "it" ? "Razza" : "Breed"} hint={locale === "it" ? "La razza è distinta dalla specie scientifica." : "Breed is stored separately from the scientific species."}><Input maxLength={160} value={String(form.domainProfile.breed ?? "")} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, breed: event.target.value } }))} /></Field>
-                <Field label={locale === "it" ? "Microchip" : "Microchip"}><Input maxLength={120} value={form.identifiers.microchip} onChange={(event) => setForm((current) => ({ ...current, identifiers: { ...current.identifiers, microchip: event.target.value } }))} /></Field>
                 <Field label={locale === "it" ? "Colore mantello" : "Coat colour"}><Input maxLength={120} value={String(form.domainProfile.coatColor ?? "")} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, coatColor: event.target.value } }))} /></Field>
                 {companionType === "cat"
                   ? <Field label={locale === "it" ? "Accesso all'esterno" : "Outdoor access"}><Select value={String(form.domainProfile.indoorOutdoor ?? "")} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, indoorOutdoor: event.target.value } }))}><option value="">{locale === "it" ? "Non registrato" : "Not recorded"}</option><option value="indoor">{locale === "it" ? "Solo in casa" : "Indoor only"}</option><option value="outdoor">{locale === "it" ? "Solo esterno" : "Outdoor only"}</option><option value="both">{locale === "it" ? "Dentro e fuori" : "Indoor and outdoor"}</option></Select></Field>

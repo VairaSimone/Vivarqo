@@ -331,6 +331,55 @@ describe.skipIf(!integrationEnabled)("Animals and care records PostgreSQL integr
     await owner.agent.patch("/api/v1/animals/" + animalId)
       .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
       .send({ notes: "Aggiornamento profilo" }).expect(200);
+
+    const duplicateMicrochip = await owner.agent.post("/api/v1/animals")
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+      .send({
+        name: "Duplicate microchip", species: "Python regius", category: "reptiles",
+        domainProfile: { brumation: "not_applicable" },
+        identifiers: [{ type: "microchip", value: "IT-000123456789" }],
+      }).expect(409);
+    expect(duplicateMicrochip.body.code).toBe("ANIMAL_IDENTIFIER_CONFLICT");
+
+    // Category-specific trees are enforced in the database as well as in the API.
+    await prisma.accountConfiguration.update({
+      where: { userId: owner.userId },
+      data: { animalCategories: ["reptiles", "birds", "fish", "dogs_cats"] },
+    });
+    const structure = await createLocation(owner.agent, owner.csrf, "structure", "Bird structure").expect(201);
+    const aviary = await createLocation(owner.agent, owner.csrf, "aviary", "Outdoor aviary", structure.body.location.id).expect(201);
+    const cage = await createLocation(owner.agent, owner.csrf, "cage", "Cage 02", aviary.body.location.id).expect(201);
+    const bird = await owner.agent.post("/api/v1/animals")
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+      .send({
+        name: "Cockatiel", species: "Nymphicus hollandicus", category: "birds",
+        domainProfile: { flightStatus: "unknown" }, locationId: cage.body.location.id,
+      }).expect(201);
+    expect(bird.body.animal.locationLabel).toBe("Bird structure / Outdoor aviary / Cage 02");
+
+    const aquariumRoom = await createLocation(owner.agent, owner.csrf, "room", "Aquarium room").expect(201);
+    const aquarium = await createLocation(owner.agent, owner.csrf, "aquarium", "Aquarium 01", aquariumRoom.body.location.id).expect(201);
+    const tank = await createLocation(owner.agent, owner.csrf, "tank", "Tank A", aquarium.body.location.id).expect(201);
+    const fish = await owner.agent.post("/api/v1/animals")
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+      .send({
+        name: "Betta", species: "Betta splendens", category: "fish",
+        domainProfile: { waterType: "freshwater" }, locationId: tank.body.location.id,
+      }).expect(201);
+    expect(fish.body.animal.locationLabel).toBe("Aquarium room / Aquarium 01 / Tank A");
+
+    const home = await createLocation(owner.agent, owner.csrf, "home", "Home").expect(201);
+    const area = await createLocation(owner.agent, owner.csrf, "area", "Living room", home.body.location.id).expect(201);
+    const dog = await owner.agent.post("/api/v1/animals")
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+      .send({
+        name: "Dog", species: "Dog", category: "dogs_cats",
+        domainProfile: { animalType: "dog", breed: "Meticcio", activityLevel: "high" },
+        locationId: area.body.location.id,
+      }).expect(201);
+    expect(dog.body.animal.species).toBe("Canis lupus familiaris");
+    expect(dog.body.animal.domainProfile.breed).toBe("Meticcio");
+    expect(dog.body.animal.locationLabel).toBe("Home / Living room");
   });
 
   it("rejects genealogy links to a different animal category or species on create and update", async () => {
