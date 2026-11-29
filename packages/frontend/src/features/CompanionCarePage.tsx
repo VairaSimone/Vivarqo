@@ -6,6 +6,7 @@ import { CompanionCareExtras } from "./CompanionCareExtras";
 
 type CompanionAnimal = { id: string; name: string; species: string };
 type CompanionProfile = { microchip?: string | null; veterinarianName?: string | null; veterinaryClinic?: string | null; veterinaryPhone?: string | null; veterinaryEmail?: string | null; veterinaryAddress?: string | null; allergies?: string | null; chronicConditions?: string | null };
+type CompanionIdentifier = { identifierType: string; value: string; note: string | null };
 type Weight = { id: string; measuredAt: string; weightG: string | number; notes: string | null };
 type CompanionDocument = { id: string; originalFilename: string; category: string; sizeBytes: string; createdAt: string };
 type CareRecord = { id: string; animalId: string; kind: string; title: string; occurredAt: string; nextDueAt: string | null; recurrenceIntervalDays?: number | null; completedAt?: string | null; dueStatus?: "none" | "overdue" | "imminent" | "future" | "upcoming" | "completed"; task?: { id: string; status: string } | null; provider: string | null; clinic?: string | null; treatmentStartAt?: string | null; treatmentEndAt?: string | null; isOngoing?: boolean; dosage: string | null; frequency?: string | null; notes: string | null; animal: CompanionAnimal };
@@ -16,6 +17,7 @@ export function CompanionCarePage({ locale }: { locale: Locale }) {
   const [animals, setAnimals] = useState<CompanionAnimal[]>([]);
   const [records, setRecords] = useState<CareRecord[]>([]);
   const [profile, setProfile] = useState<CompanionProfile>({});
+  const [identifiers, setIdentifiers] = useState<CompanionIdentifier[]>([]);
   const [weights, setWeights] = useState<Weight[]>([]);
   const [documents, setDocuments] = useState<CompanionDocument[]>([]);
   const [weightKg, setWeightKg] = useState("");
@@ -65,15 +67,18 @@ export function CompanionCarePage({ locale }: { locale: Locale }) {
   }, [it]);
 
   useEffect(() => {
-    if (!animalId) { setProfile({}); setWeights([]); setDocuments([]); return; }
+    if (!animalId) { setProfile({}); setIdentifiers([]); setWeights([]); setDocuments([]); return; }
     let active = true;
     Promise.all([
-      api.get<{ animal: { domainProfile?: CompanionProfile | null } }>("/animals/" + animalId),
+      api.get<{ animal: { domainProfile?: CompanionProfile | null; identifiers?: CompanionIdentifier[] } }>("/animals/" + animalId),
       api.get<{ weights: Weight[] }>("/animals/" + animalId + "/weights?page=1&pageSize=50"),
       api.get<{ documents: CompanionDocument[] }>("/documents?animalId=" + animalId + "&page=1&pageSize=50"),
     ]).then(([animalResult, weightResult, documentResult]) => {
       if (!active) return;
-      setProfile(animalResult.animal.domainProfile ?? {});
+      const savedIdentifiers = animalResult.animal.identifiers ?? [];
+      setIdentifiers(savedIdentifiers.filter((identifier) => identifier.identifierType !== "microchip"));
+      const savedMicrochip = savedIdentifiers.find((identifier) => identifier.identifierType === "microchip")?.value;
+      setProfile({ ...(animalResult.animal.domainProfile ?? {}), microchip: savedMicrochip ?? animalResult.animal.domainProfile?.microchip ?? null });
       setWeights(weightResult.weights);
       setDocuments(documentResult.documents);
     }).catch((reason: unknown) => { if (active) setError(reason instanceof ApiError ? reason.message : (it ? "Impossibile caricare la scheda sanitaria." : "Unable to load medical profile.")); });
@@ -83,7 +88,26 @@ export function CompanionCarePage({ locale }: { locale: Locale }) {
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setSaving(true); setError(""); setNotice("");
     try {
-      await api.patch("/animals/" + animalId, { domainProfile: { ...profile, microchip: profile.microchip || null, veterinarianName: profile.veterinarianName || null, veterinaryClinic: profile.veterinaryClinic || null, veterinaryPhone: profile.veterinaryPhone || null, veterinaryEmail: profile.veterinaryEmail || null, veterinaryAddress: profile.veterinaryAddress || null, allergies: profile.allergies || null, chronicConditions: profile.chronicConditions || null } });
+      const nextIdentifiers = [
+        ...identifiers.map((identifier) => ({ type: identifier.identifierType, value: identifier.value, note: identifier.note })),
+        ...(profile.microchip?.trim() ? [{ type: "microchip", value: profile.microchip.trim() }] : []),
+      ];
+      await api.patch("/animals/" + animalId, {
+        identifiers: nextIdentifiers,
+        domainProfile: {
+          ...profile,
+          // Microchip is stored in the normalized identifier table, not duplicated in domain_profile.
+          microchip: null,
+          veterinarianName: profile.veterinarianName || null,
+          veterinaryClinic: profile.veterinaryClinic || null,
+          veterinaryPhone: profile.veterinaryPhone || null,
+          veterinaryEmail: profile.veterinaryEmail || null,
+          veterinaryAddress: profile.veterinaryAddress || null,
+          allergies: profile.allergies || null,
+          chronicConditions: profile.chronicConditions || null,
+        },
+      });
+      setIdentifiers(nextIdentifiers.filter((identifier) => identifier.type !== "microchip").map((identifier) => ({ identifierType: identifier.type, value: identifier.value, note: identifier.note ?? null })));
       setNotice(it ? "Scheda sanitaria aggiornata." : "Medical profile updated.");
     } catch (reason) { setError(reason instanceof ApiError ? reason.message : (it ? "Salvataggio non riuscito." : "Unable to save profile.")); }
     finally { setSaving(false); }
