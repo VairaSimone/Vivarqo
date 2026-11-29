@@ -410,7 +410,7 @@ export function createAnimalRouter() {
           mother: { select: { id: true, name: true, morph: true, sex: true } },
           father: { select: { id: true, name: true, morph: true, sex: true } },
           identifiers: { select: { id: true, identifierType: true, value: true, note: true } },
-          populationOrigin: { include: { population: { select: { id: true, aquariumId: true, speciesKey: true, commonName: true, scientificName: true } } } },
+          populationOrigin: { include: { population: { include: { aquarium: { select: { id: true, name: true } } } } } },
         },
       }),
     ]);
@@ -615,7 +615,7 @@ export function createAnimalRouter() {
         mother: { select: { id: true, name: true, morph: true, sex: true } },
         father: { select: { id: true, name: true, morph: true, sex: true } },
         identifiers: { select: { id: true, identifierType: true, value: true, note: true } },
-        populationOrigin: { include: { population: { select: { id: true, aquariumId: true, speciesKey: true, commonName: true, scientificName: true } } } },
+        populationOrigin: { include: { population: { include: { aquarium: { select: { id: true, name: true } } } } } },
       },
     });
     if (!animal) throw new AppError(404, "ANIMAL_NOT_FOUND", "Animal not found");
