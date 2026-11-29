@@ -224,6 +224,12 @@ export const createAnimalSchema = z.object(animalFields).strict().superRefine((v
       ctx.addIssue({ code: "custom", path: ["identifiers", index, "type"], message: "Identifier type is not valid for this animal category" });
     }
   });
+  if (value.category === "birds") {
+    const ring = value.identifiers.some((identifier) => identifier.type === "ring");
+    if (ring && (!value.birdProfile || !value.birdProfile.ringType || value.birdProfile.ringType === "none")) {
+      ctx.addIssue({ code: "custom", path: ["birdProfile", "ringType"], message: "Choose the ring type when a ring number is entered" });
+    }
+  }
   const distinct = new Set<string>();
   value.identifiers.forEach((identifier, index) => {
     const key = identifier.type + ":" + identifier.value.toLocaleLowerCase("it-IT");
