@@ -4198,6 +4198,7 @@ paths:
   /api/v1/eggs/{id}/measurements/{measurementId}:
     parameters:
       - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/MeasurementId'
     patch:
       operationId: updateEggMeasurement
       tags: [Reproduction]
@@ -6244,6 +6245,11 @@ components:
       schema: { type: string }
     Id:
       name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    MeasurementId:
+      name: measurementId
       in: path
       required: true
       schema: { type: string, format: uuid }

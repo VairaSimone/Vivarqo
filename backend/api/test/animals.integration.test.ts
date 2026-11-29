@@ -218,7 +218,7 @@ describe.skipIf(!integrationEnabled)("Animals and care records PostgreSQL integr
     const synonymSearch = await owner.agent.get("/api/v1/species?q=Royal%20python&category=reptiles").expect(200);
     expect(synonymSearch.body.species.some((item: { id: string }) => item.id === python.id)).toBe(true);
 
-    async function createLocation(agent: ReturnType<typeof request.agent>, csrf: string, kind: string, name: string, parentId?: string) {
+    function createLocation(agent: ReturnType<typeof request.agent>, csrf: string, kind: string, name: string, parentId?: string) {
       return agent.post("/api/v1/animals/locations")
         .set("Origin", origin)
         .set("X-CSRF-Token", csrf)
