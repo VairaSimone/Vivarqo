@@ -96,7 +96,7 @@ async function resolveAnimalSpeciesAndLocation(
       fish: [["room"], ["room", "aquarium"], ["room", "aquarium", "tank"]],
       dogs_cats: [["home"], ["home", "room"], ["home", "area"]],
     };
-    if (!validChains[input.category].some((candidate) => candidate.join("/") === chain.join("/"))) {
+    if (!(validChains[input.category] ?? []).some((candidate) => candidate.join("/") === chain.join("/"))) {
       throw new AppError(400, "INVALID_LOCATION_HIERARCHY", "Selected location hierarchy is not valid for this animal category");
     }
     locationLabel = nodes.map((node) => node.name).join(" / ");
@@ -462,8 +462,14 @@ export function createAnimalRouter() {
     }
     let resultingSpecies = input.species ?? existing.species;
     if (existing.category === "dogs_cats") {
-      const profile = input.domainProfile && typeof input.domainProfile === "object" ? input.domainProfile as Record<string, unknown> : existing.domainProfile as Record<string, unknown> | null;
-      resultingSpecies = profile?.animalType === "cat" ? "Felis catus" : "Canis lupus familiaris";
+      const incomingProfile = input.domainProfile && typeof input.domainProfile === "object"
+        ? input.domainProfile as Record<string, unknown>
+        : null;
+      const existingProfile = existing.domainProfile && typeof existing.domainProfile === "object"
+        ? existing.domainProfile as Record<string, unknown>
+        : null;
+      const animalType = incomingProfile?.animalType ?? existingProfile?.animalType;
+      resultingSpecies = animalType === "cat" ? "Felis catus" : "Canis lupus familiaris";
     } else if (input.speciesId) {
       if (input.speciesId === null) {
         resultingSpecies = input.species ?? existing.species;

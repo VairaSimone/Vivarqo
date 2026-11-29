@@ -487,7 +487,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
       motherDescription: form.motherDescription || null, fatherDescription: form.fatherDescription || null,
       geneticsNotes: form.geneticsNotes || null, birthDate: form.birthDate || null,
       acquiredDate: form.acquiredDate || null, originDescription: form.originDescription || null,
-      previousBreeder: form.previousBreeder || null, locationLabel: form.locationLabel || null,
+      previousBreeder: form.previousBreeder || null,
       status: form.status === "archived" ? undefined : form.status,
       notes: form.notes || null,
       speciesId: form.category === "dogs_cats" ? null : (form.speciesId || null),
