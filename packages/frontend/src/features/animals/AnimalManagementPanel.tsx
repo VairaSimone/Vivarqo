@@ -4,7 +4,8 @@ import { Alert, Button, Field, Input, Panel, PanelHeader, Select, Textarea, useT
 import type { Locale } from "../../lib/domain";
 import { getLocationDescendantIds, getLocationPath } from "./location-tree";
 
-type Location = { id: string; name: string; kind: string; parentId: string | null; sortOrder: number; isActive: boolean; _count?: { animals: number; children: number } };
+type EnvironmentProfile = { temperatureMinC?: number | null; temperatureMaxC?: number | null; humidityMinPct?: number | null; humidityMaxPct?: number | null; lighting?: string | null; photoperiodHours?: number | null; notes?: string | null };
+type Location = { id: string; name: string; kind: string; parentId: string | null; sortOrder: number; isActive: boolean; environmentProfile?: EnvironmentProfile | null; _count?: { animals: number; children: number } };
 type Animal = { id: string; name: string; species: string; identifier?: string | null; locationId?: string | null; status: string };
 
 export function AnimalManagementPanel({ locale }: { locale: Locale }) {
@@ -19,6 +20,7 @@ export function AnimalManagementPanel({ locale }: { locale: Locale }) {
   const [kind, setKind] = useState<string>("room");
   const [parentId, setParentId] = useState("");
   const [name, setName] = useState("");
+  const [environment, setEnvironment] = useState({ temperatureMinC: "", temperatureMaxC: "", humidityMinPct: "", humidityMaxPct: "", lighting: "", photoperiodHours: "", notes: "" });
   const [editing, setEditing] = useState<string | null>(null);
   const [destination, setDestination] = useState("");
   const [filter, setFilter] = useState("");
@@ -47,13 +49,37 @@ export function AnimalManagementPanel({ locale }: { locale: Locale }) {
   const visibleAnimals = animals.filter((a) => !filter || visibleLocationIds.has(a.locationId ?? ""));
   const eligibleParents = locations.filter((location) => location.isActive && (parentKinds[kind] ?? []).includes(location.kind));
 
+  function buildEnvironmentProfile() {
+    const value = {
+      temperatureMinC: environment.temperatureMinC === "" ? null : Number(environment.temperatureMinC),
+      temperatureMaxC: environment.temperatureMaxC === "" ? null : Number(environment.temperatureMaxC),
+      humidityMinPct: environment.humidityMinPct === "" ? null : Number(environment.humidityMinPct),
+      humidityMaxPct: environment.humidityMaxPct === "" ? null : Number(environment.humidityMaxPct),
+      lighting: environment.lighting.trim() || null,
+      photoperiodHours: environment.photoperiodHours === "" ? null : Number(environment.photoperiodHours),
+      notes: environment.notes.trim() || null,
+    };
+    return Object.values(value).some((item) => item !== null) ? value : null;
+  }
+  function loadEnvironmentProfile(profile?: EnvironmentProfile | null) {
+    setEnvironment({
+      temperatureMinC: profile?.temperatureMinC == null ? "" : String(profile.temperatureMinC),
+      temperatureMaxC: profile?.temperatureMaxC == null ? "" : String(profile.temperatureMaxC),
+      humidityMinPct: profile?.humidityMinPct == null ? "" : String(profile.humidityMinPct),
+      humidityMaxPct: profile?.humidityMaxPct == null ? "" : String(profile.humidityMaxPct),
+      lighting: profile?.lighting ?? "",
+      photoperiodHours: profile?.photoperiodHours == null ? "" : String(profile.photoperiodHours),
+      notes: profile?.notes ?? "",
+    });
+  }
   async function saveLocation() {
     setBusy(true); setError("");
     try {
-      if (editing) await api.patch("/animals/locations/" + editing, { name: name.trim() });
-      else await api.post("/animals/locations", { kind, name: name.trim(), parentId: parentId || null, sortOrder: 0 });
-      setName(""); setParentId(""); setEditing(null); await reload();
-      show(it ? "Posizione salvata." : "Location saved.");
+      const payload = { name: name.trim(), environmentProfile: buildEnvironmentProfile() };
+      if (editing) await api.patch("/animals/locations/" + editing, payload);
+      else await api.post("/animals/locations", { kind, name: name.trim(), parentId: parentId || null, sortOrder: 0, environmentProfile: payload.environmentProfile });
+      setName(""); setParentId(""); setEditing(null); loadEnvironmentProfile(null); await reload();
+      show(it ? "Posizione e parametri ambientali salvati." : "Location and environmental settings saved.");
     } catch (e) { setError(e instanceof ApiError ? e.message : "Operation failed"); }
     finally { setBusy(false); }
   }
@@ -82,9 +108,22 @@ export function AnimalManagementPanel({ locale }: { locale: Locale }) {
       </Select></Field>
       {(parentKinds[kind] ?? []).length > 0 && <Field label={it ? "Posizione superiore" : "Parent location"}><Select value={parentId} onChange={(e) => setParentId(e.target.value)}><option value="">{kind === "room" ? (it ? "Nessuna (stanza indipendente)" : "None (standalone room)") : "—"}</option>{eligibleParents.map((l) => <option key={l.id} value={l.id}>{pathOf(l.id)}</option>)}</Select></Field>}
       <Field label={it ? "Nome posizione" : "Location name"}><Input value={name} maxLength={120} onChange={(e) => setName(e.target.value)} placeholder={it ? "Es. Rack 1" : "e.g. Rack 1"} /></Field>
-      <div className="inline-actions" style={{ alignItems: "end" }}><Button disabled={busy || !name.trim() || (kind !== "room" && (parentKinds[kind] ?? []).length > 0 && !parentId)} onClick={() => void saveLocation()}>{editing ? (it ? "Aggiorna" : "Update") : (it ? "Crea posizione" : "Create location")}</Button>{editing && <Button variant="secondary" onClick={() => { setEditing(null); setName(""); }}> {it ? "Annulla" : "Cancel"}</Button>}</div>
+      <div className="animal-location-environment" style={{ gridColumn: "1 / -1" }}>
+        <strong>{it ? "Parametri ambientali condivisi" : "Shared environmental settings"}</strong>
+        <p className="muted-note">{it ? "Sono salvati una sola volta su questa posizione e possono essere condivisi da tutti gli animali che la utilizzano. Non inserirli nelle singole schede." : "Saved once on this location and shared by every animal using it. Do not duplicate them in individual profiles."}</p>
+        <div className="form-grid">
+          <Field label={it ? "Temperatura minima (°C)" : "Minimum temperature (°C)"}><Input type="number" step="0.1" min="-20" max="60" value={environment.temperatureMinC} onChange={(e) => setEnvironment((v) => ({ ...v, temperatureMinC: e.target.value }))} /></Field>
+          <Field label={it ? "Temperatura massima (°C)" : "Maximum temperature (°C)"}><Input type="number" step="0.1" min="-20" max="60" value={environment.temperatureMaxC} onChange={(e) => setEnvironment((v) => ({ ...v, temperatureMaxC: e.target.value }))} /></Field>
+          <Field label={it ? "Umidità minima (%)" : "Minimum humidity (%)"}><Input type="number" step="1" min="0" max="100" value={environment.humidityMinPct} onChange={(e) => setEnvironment((v) => ({ ...v, humidityMinPct: e.target.value }))} /></Field>
+          <Field label={it ? "Umidità massima (%)" : "Maximum humidity (%)"}><Input type="number" step="1" min="0" max="100" value={environment.humidityMaxPct} onChange={(e) => setEnvironment((v) => ({ ...v, humidityMaxPct: e.target.value }))} /></Field>
+          <Field label={it ? "Illuminazione" : "Lighting"}><Input maxLength={500} value={environment.lighting} onChange={(e) => setEnvironment((v) => ({ ...v, lighting: e.target.value }))} placeholder={it ? "Es. UVB 6%, spot basking…" : "e.g. UVB 6%, basking spot…"} /></Field>
+          <Field label={it ? "Fotoperiodo (ore)" : "Photoperiod (hours)"}><Input type="number" min="0" max="24" step="0.5" value={environment.photoperiodHours} onChange={(e) => setEnvironment((v) => ({ ...v, photoperiodHours: e.target.value }))} /></Field>
+          <Field label={it ? "Note ambientali" : "Environmental notes"}><Textarea rows={2} value={environment.notes} onChange={(e) => setEnvironment((v) => ({ ...v, notes: e.target.value }))} /></Field>
+        </div>
+      </div>
+      <div className="inline-actions" style={{ alignItems: "end" }}><Button disabled={busy || !name.trim() || (kind !== "room" && (parentKinds[kind] ?? []).length > 0 && !parentId)} onClick={() => void saveLocation()}>{editing ? (it ? "Aggiorna" : "Update") : (it ? "Crea posizione" : "Create location")}</Button>{editing && <Button variant="secondary" onClick={() => { setEditing(null); setName(""); loadEnvironmentProfile(null); }}> {it ? "Annulla" : "Cancel"}</Button>}</div>
     </div>
-    <div className="record-list" style={{ marginTop: 14 }}>{locations.map((l) => <div className="record-row" key={l.id}><div><strong>{labels[l.kind] ?? l.kind} · {l.name} {!l.isActive ? (it ? "(inattiva)" : "(inactive)") : ""}</strong><small>{pathOf(l.id)} · {l._count?.animals ?? 0} {it ? "animali" : "animals"} · {l._count?.children ?? 0} {it ? "figli" : "children"}</small></div><div className="row-actions"><Button size="sm" variant="secondary" onClick={() => { setEditing(l.id); setName(l.name); }}>{it ? "Modifica" : "Edit"}</Button><Button size="sm" variant="secondary" onClick={() => void api.patch("/animals/locations/" + l.id, { isActive: !l.isActive }).then(reload).catch((e) => setError(e instanceof ApiError ? e.message : "Update failed"))}>{l.isActive ? (it ? "Disattiva" : "Deactivate") : (it ? "Riattiva" : "Reactivate")}</Button><Button size="sm" variant="danger" onClick={() => void deleteLocation(l)}>{it ? "Elimina" : "Delete"}</Button></div></div>)}</div>
+    <div className="record-list" style={{ marginTop: 14 }}>{locations.map((l) => <div className="record-row" key={l.id}><div><strong>{labels[l.kind] ?? l.kind} · {l.name} {!l.isActive ? (it ? "(inattiva)" : "(inactive)") : ""}</strong><small>{pathOf(l.id)} · {l._count?.animals ?? 0} {it ? "animali" : "animals"} · {l._count?.children ?? 0} {it ? "figli" : "children"}</small></div><div className="row-actions"><Button size="sm" variant="secondary" onClick={() => { setEditing(l.id); setName(l.name); loadEnvironmentProfile(l.environmentProfile); }}>{it ? "Modifica" : "Edit"}</Button><Button size="sm" variant="secondary" onClick={() => void api.patch("/animals/locations/" + l.id, { isActive: !l.isActive }).then(reload).catch((e) => setError(e instanceof ApiError ? e.message : "Update failed"))}>{l.isActive ? (it ? "Disattiva" : "Deactivate") : (it ? "Riattiva" : "Reactivate")}</Button><Button size="sm" variant="danger" onClick={() => void deleteLocation(l)}>{it ? "Elimina" : "Delete"}</Button></div></div>)}</div>
     <div className="divider" />
     <PanelHeader title={it ? "Spostamento multiplo" : "Bulk move"} description={it ? "Seleziona gli animali, filtra per posizione e scegli la destinazione." : "Select animals, filter by current location and choose a destination."} />
     <div className="form-grid">
