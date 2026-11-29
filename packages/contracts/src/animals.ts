@@ -33,7 +33,7 @@ export interface SpeciesSuggestionDto {
 export interface AnimalPopulationOriginDto {
   id: string;
   convertedAt: string;
-  population: { id: string; aquariumId: string; speciesKey: string; commonName: string | null; scientificName: string | null };
+  population: { id: string; aquariumId: string; speciesKey: string; commonName: string | null; scientificName: string | null; aquarium?: { id: string; name: string } };
 }
 
 export interface AnimalDto {
