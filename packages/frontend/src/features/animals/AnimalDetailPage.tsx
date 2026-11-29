@@ -481,6 +481,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
     enclosure: { it: "Alloggiamento / terrario", en: "Enclosure" },
     brumation: { it: "Brumazione", en: "Brumation" },
     feedingNotes: { it: "Note alimentazione", en: "Feeding notes" },
+    commonName: { it: "Nome comune", en: "Common name" },
     waterType: { it: "Tipo d'acqua", en: "Water type" },
     temperament: { it: "Temperamento", en: "Temperament" },
     maxSizeCm: { it: "Dimensione adulta", en: "Adult size" },
@@ -536,7 +537,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
   }
   const categoryProfileKeys: Record<string, string[]> = {
     reptiles: ["subspecies", "enclosure", "brumation", "feedingType", "usualPreyType", "preySize", "preyWeightG", "feedingNotes", "seasonalNotes"],
-    fish: ["waterType", "temperament", "maxSizeCm", "shoaling", "diet", "compatibilityNotes"],
+    fish: ["commonName", "waterType", "temperament", "maxSizeCm", "shoaling", "diet", "compatibilityNotes"],
     birds: ["diet", "tameness", "flightStatus", "behavioralNotes"],
     dogs_cats: ["animalType", "breed", "coatColor", "weightKg", "vaccinationStatus", "sterilized", "indoorOutdoor", "activityLevel", "size", "socialization", "trainingAndEducation", "behavioralNeeds", "habitualFood", "otherAnimalCohabitation", "litterHabits", "feedingHabits", "veterinarianName", "veterinaryClinic", "veterinaryPhone", "veterinaryEmail", "veterinaryAddress", "allergies", "chronicConditions"],
   };
@@ -922,6 +923,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
               <Field label={locale === "it" ? "Gestione stagionale" : "Seasonal management"}><Textarea rows={2} value={editProfileValue("seasonalNotes")} onChange={(e) => updateAnimalEditProfile("seasonalNotes", e.target.value)} /></Field>
             </>}
             {animal.category === "fish" && <>
+              <Field label={locale === "it" ? "Nome comune" : "Common name"}><Input maxLength={160} value={editProfileValue("commonName")} onChange={(e) => updateAnimalEditProfile("commonName", e.target.value)} /></Field>
               <Field label={locale === "it" ? "Tipo d'acqua" : "Water type"}><Select value={editProfileValue("waterType")} onChange={(e) => updateAnimalEditProfile("waterType", e.target.value)}><option value="">{locale === "it" ? "Non registrato" : "Not recorded"}</option><option value="freshwater">{locale === "it" ? "Dolce" : "Freshwater"}</option><option value="saltwater">{locale === "it" ? "Marina" : "Saltwater"}</option><option value="brackish">{locale === "it" ? "Salmastra" : "Brackish"}</option></Select></Field>
               <Field label={locale === "it" ? "Temperamento" : "Temperament"}><Input maxLength={120} value={editProfileValue("temperament")} onChange={(e) => updateAnimalEditProfile("temperament", e.target.value)} /></Field>
               <Field label={locale === "it" ? "Dimensione adulta (cm)" : "Adult size (cm)"}><Input type="number" min="0.1" max="500" step="0.1" value={editProfileValue("maxSizeCm")} onChange={(e) => updateAnimalEditProfile("maxSizeCm", e.target.value === "" ? "" : Number(e.target.value))} /></Field>
