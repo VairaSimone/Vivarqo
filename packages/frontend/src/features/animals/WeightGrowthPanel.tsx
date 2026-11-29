@@ -27,7 +27,7 @@ function dateLabel(value: string, locale: Locale): string {
   return new Intl.DateTimeFormat(locale === "it" ? "it-IT" : "en-GB", { day: "2-digit", month: "short" }).format(new Date(value));
 }
 
-export function WeightGrowthPanel({ animalId, locale, readOnly }: { animalId: string; locale: Locale; readOnly: boolean }) {
+export function WeightGrowthPanel({ animalId, category, locale, readOnly }: { animalId: string; category: string; locale: Locale; readOnly: boolean }) {
   const t = (key: string) => translate(locale, key);
   const [period, setPeriod] = useState("90");
   const [data, setData] = useState<GrowthResponse | null>(null);
@@ -130,7 +130,15 @@ export function WeightGrowthPanel({ animalId, locale, readOnly }: { animalId: st
 
   const current = data?.current;
   const previous = data?.previous;
+  const companion = category === "dogs_cats";
   const number = (value: number | null) => value == null ? "—" : `${value > 0 ? "+" : ""}${value.toLocaleString(locale === "it" ? "it-IT" : "en-GB", { maximumFractionDigits: 2 })}`;
+  const formatWeightValue = (weightG: number | null) => {
+    if (weightG == null) return "—";
+    if (!companion) return formatWeight(weightG, locale);
+    return (weightG / 1000).toLocaleString(locale === "it" ? "it-IT" : "en-GB", { maximumFractionDigits: 3 }) + " kg";
+  };
+  const formatWeightChange = (changeG: number | null) =>
+    changeG == null ? "—" : (companion ? number(changeG / 1000) + " kg" : number(changeG) + " g");
   return <div className="weight-growth-analysis">
     <PanelHeader title={locale === "it" ? "Analisi della crescita" : "Growth analysis"} action={<Button size="sm" variant="secondary" disabled={exportBusy || points.length === 0} onClick={() => void exportHistory()}>{exportBusy ? t("loading") : (locale === "it" ? "Esporta CSV" : "Export CSV")}</Button>} />
     <div className="weight-growth-controls">
@@ -146,9 +154,9 @@ export function WeightGrowthPanel({ animalId, locale, readOnly }: { animalId: st
     </div>
     {loading ? <p className="muted-note">{t("loading")}</p> : error ? <Alert tone="danger">{error}</Alert> : <>
       <div className="weight-growth-stats">
-        <div><span>{locale === "it" ? "Variazione periodo" : "Period change"}</span><strong>{number(current?.changeG ?? null)} g</strong><small>{number(current?.changePercent ?? null)}%</small></div>
-        <div><span>{locale === "it" ? "Peso iniziale" : "Starting weight"}</span><strong>{current?.firstWeightG == null ? "—" : formatWeight(current.firstWeightG, locale)}</strong></div>
-        <div><span>{locale === "it" ? "Peso più recente" : "Latest weight"}</span><strong>{current?.lastWeightG == null ? "—" : formatWeight(current.lastWeightG, locale)}</strong></div>
+        <div><span>{locale === "it" ? "Variazione periodo" : "Period change"}</span><strong>{formatWeightChange(current?.changeG ?? null)}</strong><small>{number(current?.changePercent ?? null)}%</small></div>
+        <div><span>{locale === "it" ? "Peso iniziale" : "Starting weight"}</span><strong>{formatWeightValue(current?.firstWeightG ?? null)}</strong></div>
+        <div><span>{locale === "it" ? "Peso più recente" : "Latest weight"}</span><strong>{formatWeightValue(current?.lastWeightG ?? null)}</strong></div>
       </div>
       {chart ? <div className="weight-growth-chart">
         <svg viewBox="0 0 600 160" role="img" aria-label={locale === "it" ? "Grafico dello storico del peso" : "Weight history chart"}>
@@ -160,9 +168,9 @@ export function WeightGrowthPanel({ animalId, locale, readOnly }: { animalId: st
       </div> : <p className="muted-note">{locale === "it" ? "Servono almeno due pesature nel periodo per disegnare il grafico." : "At least two weigh-ins in this period are needed to draw the chart."}</p>}
       {period !== "all" && <div className="weight-growth-comparison">
         <strong>{locale === "it" ? "Confronto con il periodo precedente" : "Compared with previous period"}</strong>
-        <span>{locale === "it" ? "Variazione precedente" : "Previous change"}: {number(previous?.changeG ?? null)} g ({number(previous?.changePercent ?? null)}%)</span>
+        <span>{locale === "it" ? "Variazione precedente" : "Previous change"}: {formatWeightChange(previous?.changeG ?? null)} ({number(previous?.changePercent ?? null)}%)</span>
       </div>}
-      {data?.alerts.map((alert, index) => <Alert key={index} tone={alert.type === "loss" ? "warning" : "info"}>{alert.type === "loss" ? (locale === "it" ? "Perdita di peso rilevata" : "Weight loss detected") : (locale === "it" ? "Variazione marcata rilevata" : "Marked variation detected")} · {dateLabel(alert.measuredAt, locale)} · {number(alert.changeG)} g ({number(alert.changePercent)}%)</Alert>)}
+      {data?.alerts.map((alert, index) => <Alert key={index} tone={alert.type === "loss" ? "warning" : "info"}>{alert.type === "loss" ? (locale === "it" ? "Perdita di peso rilevata" : "Weight loss detected") : (locale === "it" ? "Variazione marcata rilevata" : "Marked variation detected")} · {dateLabel(alert.measuredAt, locale)} · {formatWeightChange(alert.changeG)} ({number(alert.changePercent)}%)</Alert>)}
       {data?.alerts.length === 0 && <p className="muted-note">{locale === "it" ? "Nessuna variazione anomala secondo le soglie automatiche." : "No unusual changes detected by the automatic thresholds."}</p>}
       <p className="muted-note">{locale === "it" ? "Le soglie sono indicatori orientativi (perdita ≥5% o aumento ≥30% tra due pesate), non una diagnosi veterinaria." : "Thresholds are screening indicators (loss ≥5% or gain ≥30% between weigh-ins), not a veterinary diagnosis."}</p>
       {data?.truncated && <p className="muted-note">{locale === "it" ? "Lo storico visualizzato è limitato alle 2.000 misurazioni più recenti." : "The displayed history is limited to the latest 2,000 measurements."}</p>}

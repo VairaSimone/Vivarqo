@@ -231,7 +231,11 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
     setRecordKind(kind); setRecordEdit(existing ?? null); setFormError("");
     setRecordForm({
       date: existing ? dateForInput(getString(existing, kind === "weight" ? "measuredAt" : "occurredAt")) : todayDate(),
-      weight: existing ? String(gramsToWeight(getString(existing, "weightG"))) : "",
+      weight: existing
+        ? String(animal?.category === "dogs_cats"
+          ? Number(getString(existing, "weightG")) / 1000
+          : gramsToWeight(getString(existing, "weightG")))
+        : "",
       outcome: existing ? getString(existing, "outcome", "complete") : "complete",
       category: existing ? getString(existing, "category", "general") : "general",
       title: existing ? getString(existing, "title") : "",
@@ -246,7 +250,10 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
     const recordId = getString(recordEdit, "id");
     try {
       if (recordKind === "weight") {
-        const payload = { measuredAt: dateTimeInputToUtc(recordForm.date + "T12:00"), weightG: weightToGrams(recordForm.weight), notes: recordForm.notes || null };
+        const weightG = animal?.category === "dogs_cats"
+          ? Number(recordForm.weight) * 1000
+          : weightToGrams(recordForm.weight);
+        const payload = { measuredAt: dateTimeInputToUtc(recordForm.date + "T12:00"), weightG, notes: recordForm.notes || null };
         if (isEdit) await api.patch(`/weights/${recordId}`, payload); else await api.post(`/animals/${id}/weights`, payload);
       } else if (recordKind === "shed") {
         if (animal?.category !== "reptiles") throw new Error("Shed records are only available for reptiles");
@@ -677,7 +684,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
         </Panel>
         <Panel><PanelHeader title={t("weightHistory")} action={!isArchived ? <Button size="sm" onClick={() => openRecord("weight")}><Icon name="plus" size={14} />{t("addWeight")}</Button> : undefined} />
           <WeightChart weights={weights.data?.weights ?? []} locale={locale} />
-          <WeightGrowthPanel animalId={id} locale={locale} readOnly={isArchived} />
+          <WeightGrowthPanel animalId={id} category={animal.category} locale={locale} readOnly={isArchived} />
           <RecordList readOnly={isArchived} records={weights.data?.weights ?? []} kind="weight" locale={locale} onEdit={(record) => openRecord("weight", record)} onDelete={(record) => void deleteRecord("weight", record)} />
         </Panel>
         {animal.category === "reptiles" && <Panel><PanelHeader title={t("addShed")} action={!isArchived ? <Button size="sm" onClick={() => openRecord("shed")}><Icon name="plus" size={14} />{t("add")}</Button> : undefined} />
@@ -919,7 +926,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
     {recordKind && <Modal title={recordKind === "weight" ? t("addWeight") : recordKind === "shed" ? t("addShed") : t("addNote")} onClose={() => setRecordKind(null)}>
       <form className="form-stack" onSubmit={saveRecord}>{formError && <Alert tone="danger">{formError}</Alert>}
         <Field label={t("date")}><Input required type="date" value={recordForm.date} onChange={(e) => setRecordForm({ ...recordForm, date: e.target.value })} /></Field>
-        {recordKind === "weight" && <Field label={`${t("weight")} (${weightUnitLabel()})`}><Input required type="number" min="0.01" step="0.01" value={recordForm.weight} onChange={(e) => setRecordForm({ ...recordForm, weight: e.target.value })} /></Field>}
+        {recordKind === "weight" && <Field label={`${t("weight")} (${animal.category === "dogs_cats" ? "kg" : weightUnitLabel()})`}><Input required type="number" min="0.01" step="0.01" value={recordForm.weight} onChange={(e) => setRecordForm({ ...recordForm, weight: e.target.value })} /></Field>}
         {recordKind === "shed" && <Field label={t("outcome")}><Select value={recordForm.outcome} onChange={(e) => setRecordForm({ ...recordForm, outcome: e.target.value })}><option value="complete">{locale === "it" ? "Completa" : "Complete"}</option><option value="partial">{locale === "it" ? "Parziale" : "Partial"}</option><option value="unknown">{t("unknown")}</option></Select></Field>}
         {recordKind === "note" && <><Field label={t("name")}><Input value={recordForm.title} onChange={(e) => setRecordForm({ ...recordForm, title: e.target.value })} /></Field><Field label={t("category")}><Input required value={recordForm.category} onChange={(e) => setRecordForm({ ...recordForm, category: e.target.value })} /></Field><Field label={t("notes")}><Textarea required rows={4} value={recordForm.body} onChange={(e) => setRecordForm({ ...recordForm, body: e.target.value })} /></Field></>}
         {recordKind !== "note" && <Field label={t("notes")}><Textarea rows={3} value={recordForm.notes} onChange={(e) => setRecordForm({ ...recordForm, notes: e.target.value })} /></Field>}
