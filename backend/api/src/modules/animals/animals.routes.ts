@@ -458,7 +458,7 @@ export function createAnimalRouter() {
           const allowed = {
             reptiles: ["room", "room/rack", "room/rack/shelf", "room/rack/shelf/container"],
             birds: ["structure", "structure/aviary", "structure/aviary/cage"],
-            fish: ["room/aquarium", "room/aquarium/tank"],
+            fish: ["room", "room/aquarium", "room/aquarium/tank"],
             dogs_cats: ["home", "home/room", "home/area"],
           }[existing.category] ?? [];
           if (!allowed.includes(chain)) throw new AppError(400, "INVALID_LOCATION_HIERARCHY", "Selected location hierarchy is not valid for this animal category");

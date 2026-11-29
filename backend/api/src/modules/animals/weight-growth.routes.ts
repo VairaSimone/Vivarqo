@@ -1,10 +1,19 @@
 import { Router } from "express";
+import { Router } from "express";
 import { z } from "zod";
 import { AppError } from "../../errors/app-error.js";
 import { prisma } from "../../db/prisma.js";
 import { requireSession, type AuthContext } from "../auth/session.js";
 
 const periodSchema = z.enum(["30", "90", "180", "365", "all"]);
+
+export const animalMeasurementSchema = z.object({
+  type: z.enum(["length", "height", "wingspan", "tail_length", "body_length", "other"]),
+  value: z.number().positive().max(100_000),
+  unit: z.enum(["mm", "cm", "m"]),
+  measuredAt: z.string().datetime({ offset: true }),
+  notes: z.string().trim().max(2_000).nullable().optional(),
+}).strict();
 
 function csvCell(value: unknown): string {
   let text = value == null ? "" : value instanceof Date ? value.toISOString() : String(value);
@@ -36,13 +45,7 @@ export function createWeightGrowthRouter() {
     const auth = res.locals.auth as AuthContext;
     const parsedId = z.string().uuid().safeParse(req.params.animalId);
     if (!parsedId.success) throw new AppError(400, "INVALID_ID", "Invalid animal id");
-    const input = z.object({
-      type: z.enum(["length", "height", "wingspan", "tail_length", "body_length", "other"]),
-      value: z.number().positive().max(100_000),
-      unit: z.enum(["mm", "cm", "m"]),
-      measuredAt: z.string().datetime({ offset: true }),
-      notes: z.string().trim().max(2_000).nullable().optional(),
-    }).strict().safeParse(req.body);
+    const input = animalMeasurementSchema.safeParse(req.body);
     if (!input.success) throw new AppError(400, "VALIDATION_ERROR", "Invalid animal measurement", { issues: input.error.issues });
     const animal = await prisma.animal.findFirst({ where: { id: parsedId.data, userId: auth.userId }, select: { id: true, category: true } });
     if (!animal) throw new AppError(404, "ANIMAL_NOT_FOUND", "Animal not found");

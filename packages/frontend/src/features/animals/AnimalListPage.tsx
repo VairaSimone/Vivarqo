@@ -344,6 +344,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
     if (animalCategory === "dogs_cats") {
       domainProfile.animalType = getCompanionType(getString(animal, "species"), domainProfile);
     }
+    const legacyMicrochip = domainProfile.microchip;
     delete domainProfile.microchip;
     const savedIdentifiers = (animal as AnimalDto & { identifiers?: Array<{ identifierType: string; value: string }> }).identifiers ?? [];
     setWizardStep(0);
@@ -361,7 +362,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
       speciesId: getString(animal, "speciesId"),
       category: animalCategory, domainProfile,
       identifiers: {
-        microchip: savedIdentifiers.find((item) => item.identifierType === "microchip")?.value ?? String(domainProfile.microchip ?? ""),
+        microchip: savedIdentifiers.find((item) => item.identifierType === "microchip")?.value ?? String(legacyMicrochip ?? ""),
         ring: savedIdentifiers.find((item) => item.identifierType === "ring")?.value ?? "",
         cites: savedIdentifiers.find((item) => item.identifierType === "cites")?.value ?? "",
         individual: savedIdentifiers.find((item) => item.identifierType === "individual")?.value ?? "",
@@ -548,10 +549,14 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
           await api.post("/animals/" + getString(targetAnimal, "id") + "/measurements", {
             ...measurement, measuredAt: new Date(initialWeightDate + "T12:00:00").toISOString(),
           });
+          if (measurement.type === "length") setInitialLength("");
+          else if (measurement.type === "height") setInitialHeight("");
+          else setInitialCustomMeasurementValue("");
         }
       }
       if (photoFile && targetAnimal) {
         await api.upload("/animals/" + getString(targetAnimal, "id") + "/photo", photoFile);
+        setPhotoFile(null);
       }
       if (targetAnimal && documentFiles.length) {
         for (const file of documentFiles) {

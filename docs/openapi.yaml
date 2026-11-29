@@ -340,6 +340,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/species:
+    get:
+      operationId: searchSpeciesCatalog
+      tags: [Animals]
+      summary: Cerca specie per nome scientifico, comune o sinonimo
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 120 }
+        - name: category
+          in: query
+          required: false
+          schema: { type: string, enum: [reptiles, birds, fish] }
+      responses:
+        '200':
+          description: Risultati del catalogo, comprensivi di nomi e sinonimi.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpeciesSearchResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
   /api/v1/animals:
     get:
       operationId: getAnimals
@@ -904,6 +929,48 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/WeightEnvelopeResponse'
+  /api/v1/animals/{animalId}/measurements:
+    parameters:
+      - $ref: '#/components/parameters/AnimalId'
+    get:
+      operationId: getAnimalsByAnimalIdMeasurements
+      tags: [Care]
+      summary: Elenca le misurazioni aggiuntive di crescita
+      responses:
+        '200':
+          description: Storico ordinato delle misurazioni aggiuntive.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnimalMeasurementListResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createAnimalsByAnimalIdMeasurements
+      tags: [Care]
+      summary: Registra una misurazione aggiuntiva dell'animale
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/animals/weight-growth.routes.ts
+          symbol: animalMeasurementSchema
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnimalMeasurementWrite'
+      responses:
+        '201':
+          description: Misurazione salvata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnimalMeasurementEnvelopeResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
   /api/v1/animals/{animalId}/sheds:
     parameters:
       - $ref: '#/components/parameters/AnimalId'
@@ -6423,6 +6490,91 @@ components:
             veterinaryAddress: { type: [string, 'null'], maxLength: 300 }
             allergies: { type: [string, 'null'], maxLength: 5000 }
             chronicConditions: { type: [string, 'null'], maxLength: 5000 }
+    AnimalIdentifierWrite:
+      type: object
+      additionalProperties: false
+      required: [type, value]
+      properties:
+        type: { type: string, enum: [internal_code, microchip, ring, cites, individual] }
+        value: { type: string, minLength: 1, maxLength: 120 }
+        note: { type: [string, 'null'], maxLength: 500 }
+    AnimalIdentifierDto:
+      type: object
+      additionalProperties: false
+      required: [id, identifierType, value, note]
+      properties:
+        id: { type: string, format: uuid }
+        identifierType: { type: string, enum: [internal_code, microchip, ring, cites, individual] }
+        value: { type: string }
+        note: { type: [string, 'null'] }
+    InitialWeightWrite:
+      type: object
+      additionalProperties: false
+      required: [weightG, measuredAt]
+      properties:
+        weightG: { type: number, exclusiveMinimum: 0, maximum: 100000000 }
+        measuredAt: { type: string, format: date-time }
+        notes: { type: [string, 'null'], maxLength: 2000 }
+    AnimalMeasurementWrite:
+      type: object
+      additionalProperties: false
+      required: [type, value, unit, measuredAt]
+      properties:
+        type: { type: string, enum: [length, height, wingspan, tail_length, body_length, other] }
+        value: { type: number, exclusiveMinimum: 0, maximum: 100000 }
+        unit: { type: string, enum: [mm, cm, m] }
+        measuredAt: { type: string, format: date-time }
+        notes: { type: [string, 'null'], maxLength: 2000 }
+    AnimalMeasurementDto:
+      type: object
+      additionalProperties: false
+      required: [id, measurementType, value, unit, measuredAt, notes]
+      properties:
+        id: { type: string, format: uuid }
+        measurementType: { type: string, enum: [length, height, wingspan, tail_length, body_length, other] }
+        value: { type: number }
+        unit: { type: string, enum: [mm, cm, m] }
+        measuredAt: { type: string, format: date-time }
+        notes: { type: [string, 'null'] }
+    AnimalMeasurementListResponse:
+      type: object
+      additionalProperties: false
+      required: [measurements]
+      properties:
+        measurements:
+          type: array
+          items: { $ref: '#/components/schemas/AnimalMeasurementDto' }
+    AnimalMeasurementEnvelopeResponse:
+      type: object
+      additionalProperties: false
+      required: [measurement]
+      properties:
+        measurement: { $ref: '#/components/schemas/AnimalMeasurementDto' }
+    SpeciesSuggestionDto:
+      type: object
+      additionalProperties: false
+      required: [id, scientificName, commonName, category, synonyms]
+      properties:
+        id: { type: string, format: uuid }
+        scientificName: { type: string }
+        commonName: { type: string }
+        category: { type: string, enum: [reptiles, birds, fish] }
+        synonyms:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [name]
+            properties:
+              name: { type: string }
+    SpeciesSearchResponse:
+      type: object
+      additionalProperties: false
+      required: [species]
+      properties:
+        species:
+          type: array
+          items: { $ref: '#/components/schemas/SpeciesSuggestionDto' }
     AnimalWrite:
       type: object
       additionalProperties: false
@@ -6431,6 +6583,7 @@ components:
         name: { type: string, minLength: 1, maxLength: 120 }
         identifier: { type: [string, 'null'], maxLength: 120 }
         species: { type: string, minLength: 1, maxLength: 160 }
+        speciesId: { type: [string, 'null'], format: uuid, description: ID of a catalogued species; null for custom species. }
         category: { type: string, enum: [reptiles, fish, birds, dogs_cats], default: reptiles }
         domainProfile:
           allOf:
@@ -6442,9 +6595,26 @@ components:
         birthDate: { type: [string, 'null'], format: date }
         birthDateEstimated: { type: boolean, default: false }
         acquiredDate: { type: [string, 'null'], format: date }
+        collectionEntryDate: { type: [string, 'null'], format: date }
+        originType: { type: [string, 'null'], enum: [bred_in_house, purchased, adopted, rescue, wild_caught, transferred, unknown, other] }
+        originPlace: { type: [string, 'null'], maxLength: 240 }
+        previousOwner: { type: [string, 'null'], maxLength: 160 }
         originDescription: { type: [string, 'null'], maxLength: 5000 }
         previousBreeder: { type: [string, 'null'], maxLength: 160 }
+        locationId: { type: [string, 'null'], format: uuid }
         locationLabel: { type: [string, 'null'], maxLength: 160 }
+        identifiers:
+          type: array
+          maxItems: 10
+          items: { $ref: '#/components/schemas/AnimalIdentifierWrite' }
+        initialWeight:
+          oneOf:
+            - $ref: '#/components/schemas/InitialWeightWrite'
+            - { type: 'null' }
+        initialMeasurements:
+          type: array
+          maxItems: 8
+          items: { $ref: '#/components/schemas/AnimalMeasurementWrite' }
         feedingIntervalDays: { type: [integer, 'null'], minimum: 1, maximum: 365 }
         status: { type: string, enum: [active, sold, transferred, deceased], default: active }
         notes: { type: [string, 'null'], maxLength: 10000 }
@@ -6457,6 +6627,11 @@ components:
         name: { type: string, minLength: 1, maxLength: 120 }
         identifier: { type: [string, 'null'], maxLength: 120 }
         species: { type: string, minLength: 1, maxLength: 160 }
+        speciesId: { type: [string, 'null'], format: uuid }
+        identifiers:
+          type: array
+          maxItems: 10
+          items: { $ref: '#/components/schemas/AnimalIdentifierWrite' }
         domainProfile: { $ref: '#/components/schemas/AnimalDomainProfile' }
         sex: { type: string, enum: [male, female, unknown] }
         morph: { type: [string, 'null'], maxLength: 200 }
@@ -6464,8 +6639,13 @@ components:
         birthDate: { type: [string, 'null'], format: date }
         birthDateEstimated: { type: boolean }
         acquiredDate: { type: [string, 'null'], format: date }
+        collectionEntryDate: { type: [string, 'null'], format: date }
+        originType: { type: [string, 'null'], enum: [bred_in_house, purchased, adopted, rescue, wild_caught, transferred, unknown, other] }
+        originPlace: { type: [string, 'null'], maxLength: 240 }
+        previousOwner: { type: [string, 'null'], maxLength: 160 }
         originDescription: { type: [string, 'null'], maxLength: 5000 }
         previousBreeder: { type: [string, 'null'], maxLength: 160 }
+        locationId: { type: [string, 'null'], format: uuid }
         locationLabel: { type: [string, 'null'], maxLength: 160 }
         feedingIntervalDays: { type: [integer, 'null'], minimum: 1, maximum: 365 }
         status: { type: string, enum: [active, sold, transferred, deceased] }
@@ -8180,6 +8360,17 @@ components:
               "null"
             ]
           },
+          "speciesId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "identifiers": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/AnimalIdentifierDto" }
+          },
           "species": {
             "type": "string"
           },
@@ -8230,6 +8421,10 @@ components:
             ],
             "format": "date"
           },
+          "collectionEntryDate": { "type": ["string", "null"], "format": "date" },
+          "originType": { "type": ["string", "null"] },
+          "originPlace": { "type": ["string", "null"] },
+          "previousOwner": { "type": ["string", "null"] },
           "originDescription": {
             "type": [
               "string",
@@ -8242,6 +8437,7 @@ components:
               "null"
             ]
           },
+          "locationId": { "type": ["string", "null"], "format": "uuid" },
           "locationLabel": {
             "type": [
               "string",

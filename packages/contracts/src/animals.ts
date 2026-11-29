@@ -7,11 +7,34 @@ export type AnimalDomainProfileDto =
   | { aviaryId?: string | null; diet?: string | null; tameness?: "wild" | "socialized" | "tame"; flightStatus?: "full_flight" | "clipped" | "unknown" }
   | { animalType?: "dog" | "cat"; breed?: string | null; microchip?: string | null; veterinarianName?: string | null; veterinaryClinic?: string | null; veterinaryPhone?: string | null; veterinaryEmail?: string | null; veterinaryAddress?: string | null; allergies?: string | null; chronicConditions?: string | null; sterilized?: boolean; vaccinationStatus?: "unknown" | "not_up_to_date" | "up_to_date"; coatColor?: string | null; indoorOutdoor?: "indoor" | "outdoor" | "both"; activityLevel?: "low" | "moderate" | "high"; weightKg?: number | null };
 
+export type AnimalIdentifierTypeDto = "internal_code" | "microchip" | "ring" | "cites" | "individual";
+export interface AnimalIdentifierDto {
+  id: string;
+  identifierType: AnimalIdentifierTypeDto;
+  value: string;
+  note: string | null;
+}
+export interface AnimalMeasurementDto {
+  id: string;
+  measurementType: "length" | "height" | "wingspan" | "tail_length" | "body_length" | "other";
+  value: number;
+  unit: "mm" | "cm" | "m";
+  measuredAt: string;
+  notes: string | null;
+}
+export interface SpeciesSuggestionDto {
+  id: string;
+  scientificName: string;
+  commonName: string;
+  category: "reptiles" | "birds" | "fish";
+  synonyms: Array<{ name: string }>;
+}
+
 export interface AnimalDto {
   id: string;
   name: string;
   identifier: string | null;
-  identifiers?: Array<{ id: string; identifierType: "internal_code" | "microchip" | "ring" | "cites" | "individual"; value: string; note: string | null }>;
+  identifiers?: AnimalIdentifierDto[];
   species: string;
   speciesId?: string | null;
   category: AnimalCategoryDto;

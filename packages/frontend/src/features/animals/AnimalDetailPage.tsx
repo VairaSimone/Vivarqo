@@ -116,6 +116,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
     if (!animal) return;
     setPhotoFile(null);
     const domainProfile = { ...((animal.domainProfile ?? {}) as Record<string, unknown>) };
+    const legacyMicrochip = domainProfile.microchip;
     const savedIdentifiers = animal.identifiers ?? [];
     delete domainProfile.microchip;
     if (animal.category === "dogs_cats" && domainProfile.animalType !== "dog" && domainProfile.animalType !== "cat") {
@@ -126,7 +127,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
       species: getString(animal, "species"), sex: getString(animal, "sex", "unknown"),
       morph: getString(animal, "morph"), geneticsNotes: getString(animal, "geneticsNotes"),
       identifiers: {
-        microchip: savedIdentifiers.find((item) => item.identifierType === "microchip")?.value ?? "",
+        microchip: savedIdentifiers.find((item) => item.identifierType === "microchip")?.value ?? String(legacyMicrochip ?? ""),
         ring: savedIdentifiers.find((item) => item.identifierType === "ring")?.value ?? "",
         cites: savedIdentifiers.find((item) => item.identifierType === "cites")?.value ?? "",
         individual: savedIdentifiers.find((item) => item.identifierType === "individual")?.value ?? "",
