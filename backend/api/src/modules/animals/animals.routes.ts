@@ -228,10 +228,11 @@ async function syncAnimalDomainLinks(
   animalId: string,
   category: string,
   domainProfile: unknown,
+  syncBirdAviary = true,
 ) {
   if (typeof domainProfile !== "object" || domainProfile === null || Array.isArray(domainProfile)) return;
   const profile = domainProfile as Record<string, unknown>;
-  if (category === "birds" && profile.aviaryId) {
+  if (category === "birds" && syncBirdAviary && profile.aviaryId) {
     const aviaryId = String(profile.aviaryId);
     const aviary = await tx.aviary.findFirst({
       where: { id: aviaryId, userId, archivedAt: null },
@@ -253,8 +254,12 @@ async function syncAnimalDomainLinks(
       }
       await tx.aviaryBird.create({ data: { aviaryId, animalId } });
     }
-  } else if (category === "birds") {
-    await tx.aviaryBird.deleteMany({ where: { animalId } });
+  } else if (category === "birds" && syncBirdAviary) {
+    const existing = await tx.aviaryBird.findFirst({ where: { animalId }, select: { id: true, aviaryId: true } });
+    if (existing) {
+      await tx.aviaryBird.delete({ where: { id: existing.id } });
+      await tx.aviaryMovement.create({ data: { animalId, fromAviaryId: existing.aviaryId, toAviaryId: null, notes: "Unassigned from animal profile" } });
+    }
   }
   if (category === "fish" && profile.aquariumId) {
     const aquarium = await tx.aquarium.findFirst({ where: { id: String(profile.aquariumId), userId, archivedAt: null }, select: { id: true } });
@@ -738,7 +743,12 @@ export function createAnimalRouter() {
           if (existing.category !== "birds") throw new AppError(400, "INVALID_BIRD_PROFILE", "Bird profile data can only be saved for birds");
           await persistBirdProfile(tx, auth.userId, id, input.birdProfile, input.identifiers);
         }
-        if (mergedDomainProfile !== undefined) await syncAnimalDomainLinks(tx, auth.userId, id, existing.category, mergedDomainProfile);
+        if (mergedDomainProfile !== undefined) {
+          const syncBirdAviary = existing.category !== "birds" || (
+            input.domainProfile !== undefined && Object.prototype.hasOwnProperty.call(input.domainProfile, "aviaryId")
+          );
+          await syncAnimalDomainLinks(tx, auth.userId, id, existing.category, mergedDomainProfile, syncBirdAviary);
+        }
         const nextLocationId = "locationId" in input ? (input.locationId ?? null) : null;
         if (("locationId" in input || "locationLabel" in input) && nextLocationId !== existing.locationId) {
           await tx.animalLocationMove.create({
