@@ -459,6 +459,22 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
   const profile = (animal.domainProfile ?? {}) as Record<string, unknown>;
   const profileFields: Array<{ label: string; value: string }> = [];
   const profileLabels: Record<string, { it: string; en: string }> = {
+    subspecies: { it: "Sottospecie", en: "Subspecies" },
+    feedingType: { it: "Tipologia alimentare", en: "Diet type" },
+    usualPreyType: { it: "Preda abituale", en: "Usual prey" },
+    preySize: { it: "Dimensione della preda", en: "Prey size" },
+    preyWeightG: { it: "Peso indicativo preda", en: "Approximate prey weight" },
+    seasonalNotes: { it: "Gestione stagionale", en: "Seasonal management" },
+    compatibilityNotes: { it: "Note di compatibilità", en: "Compatibility notes" },
+    behavioralNotes: { it: "Note comportamentali", en: "Behavioural notes" },
+    size: { it: "Taglia", en: "Size" },
+    socialization: { it: "Socializzazione", en: "Socialization" },
+    trainingAndEducation: { it: "Educazione e addestramento", en: "Training and education" },
+    behavioralNeeds: { it: "Esigenze comportamentali", en: "Behavioural needs" },
+    habitualFood: { it: "Alimentazione abituale", en: "Usual diet" },
+    otherAnimalCohabitation: { it: "Convivenza con altri animali", en: "Cohabitation with other animals" },
+    litterHabits: { it: "Utilizzo della lettiera", en: "Litter habits" },
+    feedingHabits: { it: "Abitudini alimentari", en: "Feeding habits" },
     enclosure: { it: "Alloggiamento / terrario", en: "Enclosure" },
     brumation: { it: "Brumazione", en: "Brumation" },
     feedingNotes: { it: "Note alimentazione", en: "Feeding notes" },
@@ -493,6 +509,8 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
   };
   const profileEnums: Record<string, Record<string, string>> = {
     brumation: { not_applicable: locale === "it" ? "Non applicabile" : "Not applicable", planned: locale === "it" ? "Pianificata" : "Planned", in_progress: locale === "it" ? "In corso" : "In progress", completed: locale === "it" ? "Completata" : "Completed" },
+    feedingType: { carnivore: locale === "it" ? "Carnivoro" : "Carnivore", herbivore: locale === "it" ? "Erbivoro" : "Herbivore", omnivore: locale === "it" ? "Onnivoro" : "Omnivore", insectivore: locale === "it" ? "Insettivoro" : "Insectivore", piscivore: locale === "it" ? "Piscivoro" : "Piscivore", frugivore: locale === "it" ? "Frugivoro" : "Frugivore", other: locale === "it" ? "Altro" : "Other" },
+    size: { toy: "Toy", small: locale === "it" ? "Piccola" : "Small", medium: locale === "it" ? "Media" : "Medium", large: locale === "it" ? "Grande" : "Large", giant: locale === "it" ? "Gigante" : "Giant" },
     waterType: { freshwater: locale === "it" ? "Acqua dolce" : "Freshwater", saltwater: locale === "it" ? "Marina" : "Saltwater", brackish: locale === "it" ? "Salmastra" : "Brackish" },
     tameness: { wild: locale === "it" ? "Selvatico" : "Wild", socialized: locale === "it" ? "Socializzato" : "Socialized", tame: locale === "it" ? "Addomesticato" : "Tame" },
     flightStatus: { full_flight: locale === "it" ? "Volo completo" : "Full flight", clipped: locale === "it" ? "Remiganti accorciate" : "Clipped", unknown: locale === "it" ? "Non noto" : "Unknown" },
@@ -506,7 +524,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
     if (value === null || value === undefined || value === "") return;
     let formatted: string;
     if (typeof value === "boolean") formatted = value ? (locale === "it" ? "Sì" : "Yes") : (locale === "it" ? "No" : "No");
-    else if (typeof value === "number") formatted = key === "weightKg" ? value + " kg" : key === "maxSizeCm" ? value + " cm" : String(value);
+    else if (typeof value === "number") formatted = key === "weightKg" ? value + " kg" : key === "maxSizeCm" ? value + " cm" : key === "preyWeightG" ? value + " g" : key === "feedingIntervalDays" ? value + (locale === "it" ? " giorni" : " days") : String(value);
     else if (typeof value === "string") {
       formatted = profileEnums[key]?.[value] ?? value.replace(/_/g, " ");
       if ((key === "citesIssuedAt" || key === "citesExpiresAt") && value) formatted = formatDate(value, locale);
@@ -514,10 +532,10 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
     profileFields.push({ label: profileLabels[key]?.[locale] ?? key, value: formatted });
   }
   const categoryProfileKeys: Record<string, string[]> = {
-    reptiles: ["enclosure", "brumation", "feedingNotes"],
-    fish: ["waterType", "temperament", "maxSizeCm", "shoaling", "diet"],
-    birds: ["diet", "tameness", "flightStatus"],
-    dogs_cats: ["animalType", "breed", "coatColor", "weightKg", "vaccinationStatus", "sterilized", "indoorOutdoor", "activityLevel", "veterinarianName", "veterinaryClinic", "veterinaryPhone", "veterinaryEmail", "veterinaryAddress", "allergies", "chronicConditions"],
+    reptiles: ["subspecies", "enclosure", "brumation", "feedingType", "usualPreyType", "preySize", "preyWeightG", "feedingNotes", "seasonalNotes"],
+    fish: ["waterType", "temperament", "maxSizeCm", "shoaling", "diet", "compatibilityNotes"],
+    birds: ["diet", "tameness", "flightStatus", "behavioralNotes"],
+    dogs_cats: ["animalType", "breed", "coatColor", "weightKg", "vaccinationStatus", "sterilized", "indoorOutdoor", "activityLevel", "size", "socialization", "trainingAndEducation", "behavioralNeeds", "habitualFood", "otherAnimalCohabitation", "litterHabits", "feedingHabits", "veterinarianName", "veterinaryClinic", "veterinaryPhone", "veterinaryEmail", "veterinaryAddress", "allergies", "chronicConditions"],
   };
   for (const key of categoryProfileKeys[animal.category] ?? []) {
     const value = key === "animalType" && profile.animalType == null
@@ -527,10 +545,11 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
   }
   if (animal.category === "birds" && birdProfile.data?.profile) {
     const bird = birdProfile.data.profile;
-    for (const key of ["ringYear", "citesAnnex", "citesAuthority", "citesIssuedAt", "citesExpiresAt"]) {
+    for (const key of ["ringType", "ringYear", "citesAnnex", "citesAuthority", "citesIssuedAt", "citesExpiresAt"]) {
       addProfileField(key, bird[key as keyof typeof bird]);
     }
   }
+  if (animal.category === "reptiles") addProfileField("feedingIntervalDays", animal.feedingIntervalDays);
   const tabItems = [
     ["overview", t("overview")], ["history", t("careHistory")], ["health", locale === "it" ? "Salute" : "Health"], ...(animal.category === "reptiles" ? [["reptile-care", locale === "it" ? "Cura rettili" : "Reptile care"]] : []), ["documents", t("documentsTab")],
     ...(animal.category === "reptiles" ? [["traits", t("traits")]] : []), ["share", t("publicShare")]
@@ -597,6 +616,15 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
 
     {tab === "overview" && <div className="detail-grid">
       <AnimalFeedingInsights id={id} locale={locale} readOnly={isArchived} />
+      {animal.populationOrigin?.population && <Panel>
+        <PanelHeader title={locale === "it" ? "Provenienza dalla popolazione acquario" : "Aquarium population origin"} />
+        <div className="detail-fields">
+          <Detail label={locale === "it" ? "Specie del gruppo" : "Source group species"} value={animal.populationOrigin.population.commonName || animal.populationOrigin.population.scientificName || animal.populationOrigin.population.speciesKey} />
+          <Detail label={locale === "it" ? "Chiave specie" : "Species key"} value={animal.populationOrigin.population.speciesKey} />
+          <Detail label={locale === "it" ? "Acquario di origine" : "Source aquarium ID"} value={animal.populationOrigin.population.aquariumId} />
+          <Detail label={locale === "it" ? "Data conversione" : "Conversion date"} value={formatDate(animal.populationOrigin.convertedAt, locale)} />
+        </div>
+      </Panel>
       {animal.originOffspringBatchId && <Panel>
         <PanelHeader title={locale === "it" ? "Crescita e prime cure" : "Hatchling care"} action={!isArchived ? <Button size="sm" variant="secondary" onClick={openHatchlingCare}>{locale === "it" ? "Aggiorna tappe" : "Update milestones"}</Button> : undefined} />
         <div className="detail-fields">
