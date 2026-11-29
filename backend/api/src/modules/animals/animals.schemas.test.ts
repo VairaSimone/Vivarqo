@@ -73,6 +73,13 @@ describe("multi-domain animal profiles", () => {
     }
   });
 
+  it("stores the common name separately from the scientific species for individual fish", () => {
+    expect(validateAnimalDomainProfile("fish", {
+      commonName: "Betta", waterType: "freshwater", maxSizeCm: 7.5,
+    }).success).toBe(true);
+    expect(validateAnimalDomainProfile("fish", { commonName: "   " }).success).toBe(true);
+  });
+
   it("accepts explicit false boolean profile values", () => {
     expect(validateAnimalDomainProfile("dogs_cats", { sterilized: false }).success).toBe(true);
     expect(validateAnimalDomainProfile("fish", { shoaling: false }).success).toBe(true);
