@@ -508,9 +508,14 @@ export function createAnimalRouter() {
     if (new Set(identifierKeys).size !== identifierKeys.length) {
       throw new AppError(400, "DUPLICATE_IDENTIFIERS_IN_REQUEST", "The request contains repeated identifiers");
     }
-    const hasAdvancedAnimalData = input.animals.some((animal) =>
-      animal.category === "dogs_cats" || Boolean(animal.speciesId || animal.locationId || animal.identifiers.length || animal.initialWeight || animal.initialMeasurements.length),
-    );
+    const hasAdvancedAnimalData = input.animals.some((animal) => {
+      const domainProfile = animal.domainProfile as Record<string, unknown>;
+      return animal.category === "dogs_cats" || Boolean(
+        animal.speciesId || animal.locationId || animal.identifiers.length || animal.initialWeight
+        || animal.initialMeasurements.length || animal.birdProfile || animal.initialGeneticTraits.length
+        || domainProfile.aviaryId || domainProfile.aquariumId,
+      );
+    });
     try {
       const created = await prisma.$transaction(async (tx) => {
         await assertAnimalCapacity(tx, auth.userId, input.animals.length);
@@ -529,6 +534,11 @@ export function createAnimalRouter() {
               data: { ...toAnimalData(animalInput), ...resolved, userId: auth.userId },
             });
             await replaceAnimalIdentifiers(tx, auth.userId, createdAnimal.id, animalInput.identifier, animalInput.identifiers);
+            if (createdAnimal.category === "birds") await persistBirdProfile(tx, auth.userId, createdAnimal.id, animalInput.birdProfile, animalInput.identifiers);
+            await syncAnimalDomainLinks(tx, auth.userId, createdAnimal.id, createdAnimal.category, animalInput.domainProfile);
+            if (animalInput.category === "reptiles" && animalInput.initialGeneticTraits.length) {
+              await persistInitialGeneticTraits(tx, auth.userId, createdAnimal.id, createdAnimal.species, animalInput.initialGeneticTraits);
+            }
             if (animalInput.initialWeight) {
               await tx.weightMeasurement.create({
                 data: {
