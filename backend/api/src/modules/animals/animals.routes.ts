@@ -323,22 +323,94 @@ export function createAnimalRouter() {
     const auth = res.locals.auth as AuthContext;
     const input = parseBody(bulkAnimalsSchema, req.body);
     await Promise.all([...new Set(input.animals.map((animal) => animal.category))].map((category) => assertAnimalCategoryEnabled(auth.userId, category)));
-    // Keep parent compatibility, sex and pedigree-cycle rules identical to single creation.
+    // Resolve catalog IDs and companion species before checking parent links.
     for (const animal of input.animals) {
-      await validateAnimalParents(auth.userId, animal.motherAnimalId, animal.fatherAnimalId, animal.category, animal.species);
+      let parentSpecies = animal.species;
+      if (animal.category === "dogs_cats") {
+        parentSpecies = (animal.domainProfile as Record<string, unknown>).animalType === "cat" ? "Felis catus" : "Canis lupus familiaris";
+      } else if (animal.speciesId) {
+        const selectedSpecies = await prisma.speciesCatalog.findFirst({
+          where: { id: animal.speciesId, category: animal.category },
+          select: { scientificName: true },
+        });
+        if (!selectedSpecies) throw new AppError(400, "SPECIES_NOT_FOUND", "Selected species does not belong to this animal category");
+        parentSpecies = selectedSpecies.scientificName;
+      }
+      await validateAnimalParents(auth.userId, animal.motherAnimalId, animal.fatherAnimalId, animal.category, parentSpecies);
     }
-    const identifiers = input.animals.map((animal) => animal.identifier?.trim().toLocaleLowerCase("it-IT")).filter((value): value is string => Boolean(value));
-    if (new Set(identifiers).size !== identifiers.length) {
-      throw new AppError(400, "DUPLICATE_IDENTIFIERS_IN_REQUEST", "The request contains repeated animal identifiers");
+    const submittedIdentifiers = input.animals.flatMap((animal) => [
+      ...(animal.identifier?.trim() ? [{ type: "internal_code", value: animal.identifier.trim() }] : []),
+      ...animal.identifiers.map((item) => ({ type: item.type, value: item.value.trim() })),
+    ]).filter((item) => item.type !== "cites");
+    const identifierKeys = submittedIdentifiers.map((item) => item.type + ":" + item.value.toLocaleLowerCase("it-IT"));
+    if (new Set(identifierKeys).size !== identifierKeys.length) {
+      throw new AppError(400, "DUPLICATE_IDENTIFIERS_IN_REQUEST", "The request contains repeated identifiers");
     }
+    const hasAdvancedAnimalData = input.animals.some((animal) =>
+      animal.category === "dogs_cats" || Boolean(animal.speciesId || animal.locationId || animal.identifiers.length || animal.initialWeight || animal.initialMeasurements.length),
+    );
     try {
       const created = await prisma.$transaction(async (tx) => {
         await assertAnimalCapacity(tx, auth.userId, input.animals.length);
-        // PostgreSQL can insert and return the batch in one round-trip rather
-        // than issuing one INSERT per animal inside the transaction.
-        const animals = await tx.animal.createManyAndReturn({
-          data: input.animals.map((animalInput) => ({ ...toAnimalData(animalInput), userId: auth.userId })),
-        });
+        let animals;
+        if (!hasAdvancedAnimalData) {
+          // Keep the efficient single INSERT path for legacy/import batches.
+          animals = await tx.animal.createManyAndReturn({
+            data: input.animals.map((animalInput) => ({ ...toAnimalData(animalInput), userId: auth.userId })),
+          });
+        } else {
+          // Advanced creation data needs transactional per-animal records and location validation.
+          animals = [];
+          for (const animalInput of input.animals) {
+            const resolved = await resolveAnimalSpeciesAndLocation(tx, auth.userId, animalInput);
+            const createdAnimal = await tx.animal.create({
+              data: { ...toAnimalData(animalInput), ...resolved, userId: auth.userId },
+            });
+            await replaceAnimalIdentifiers(tx, auth.userId, createdAnimal.id, animalInput.identifier, animalInput.identifiers);
+            if (animalInput.initialWeight) {
+              await tx.weightMeasurement.create({
+                data: {
+                  animalId: createdAnimal.id,
+                  weightG: animalInput.initialWeight.weightG,
+                  measuredAt: new Date(animalInput.initialWeight.measuredAt),
+                  notes: animalInput.initialWeight.notes ?? null,
+                },
+              });
+            }
+            if (animalInput.initialMeasurements.length) {
+              await tx.animalMeasurement.createMany({
+                data: animalInput.initialMeasurements.map((measurement) => ({
+                  animalId: createdAnimal.id,
+                  measurementType: measurement.type,
+                  value: measurement.value,
+                  unit: measurement.unit,
+                  measuredAt: new Date(measurement.measuredAt),
+                  notes: measurement.notes ?? null,
+                })),
+              });
+            }
+            if (animalInput.locationId) {
+              await tx.animalLocationMove.create({
+                data: {
+                  userId: auth.userId,
+                  animalId: createdAnimal.id,
+                  fromLocationId: null,
+                  toLocationId: animalInput.locationId,
+                  reason: "Initial placement",
+                },
+              });
+            }
+            const createdWithIdentifiers = await tx.animal.findUniqueOrThrow({
+              where: { id: createdAnimal.id },
+              include: {
+                mother: { select: { id: true, name: true, morph: true, sex: true } },
+                father: { select: { id: true, name: true, morph: true, sex: true } },
+                identifiers: { select: { id: true, identifierType: true, value: true, note: true } },
+              },
+            });
+            animals.push(createdWithIdentifiers);
+          }
+        }
         await tx.auditEvent.create({
           data: {
             userId: auth.userId,
