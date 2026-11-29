@@ -23,6 +23,7 @@ export function AquariumManagementPanel({ aquarium, aquariums, locale }: { aquar
   const [notice, setNotice] = useState("");
   const [section, setSection] = useState("population");
   const [releaseDestinationId, setReleaseDestinationId] = useState("");
+  const [populationConversion, setPopulationConversion] = useState<{ populationId: string; count: string; namePrefix: string } | null>(null);
   const [water, setWater] = useState({ occurredAt: nowLocal(), volumeLiters: "", percentage: "25", waterSource: "", conditioner: "" });
   const [filter, setFilter] = useState({ occurredAt: nowLocal(), filterName: "", action: "cleaning", material: "", materialChanged: false, nextDueAt: "" });
   const [dose, setDose] = useState({ occurredAt: nowLocal(), productName: "", productType: "fertilizer", doseAmount: "", doseUnit: "ml", targetVolumeL: String(aquarium.volumeLiters) });
@@ -78,7 +79,33 @@ export function AquariumManagementPanel({ aquarium, aquariums, locale }: { aquar
       {section === "population" && <>
         <h3>{it ? "Popolazione attuale" : "Current population"}</h3>
         {data.populations.length === 0 ? <p className="ecosys-empty">{it ? "Nessuna specie registrata. Registra un'introduzione per iniziare." : "No species recorded. Log an introduction to start."}</p> :
-          <div className="ecosys-history">{data.populations.map(row => <div className="ecosys-reading" key={row.id}><strong>{String(row.commonName || row.speciesKey)} · {String(row.quantity)}</strong><span>{String(row.scientificName || row.speciesKey)}</span></div>)}</div>}
+          <div className="ecosys-history">{data.populations.map(row => {
+            const rowId = String(row.id);
+            const remaining = Number(row.quantity);
+            const converted = Number((row._count as { individuals?: number } | undefined)?.individuals ?? 0);
+            const open = populationConversion?.populationId === rowId;
+            return <div className="ecosys-reading" key={rowId}>
+              <strong>{String(row.commonName || row.speciesKey)} · {remaining}</strong>
+              <span>{String(row.scientificName || row.speciesKey)} · {converted} {it ? "esemplari individuali collegati" : "linked individual records"}</span>
+              {remaining > 0 && <Button size="sm" variant="secondary" disabled={saving} onClick={() => setPopulationConversion(open ? null : {
+                populationId: rowId, count: "1", namePrefix: String(row.commonName || row.speciesKey),
+              })}>{open ? (it ? "Annulla conversione" : "Cancel conversion") : (it ? "Converti in schede individuali" : "Convert to individual profiles")}</Button>}
+              {open && <form className="form-grid" onSubmit={(event) => void submit(event, async () => {
+                const quantity = Number(populationConversion.count);
+                const result = await api.post<{ convertedCount: number }>(path + "/populations/" + encodeURIComponent(rowId) + "/convert", {
+                  count: quantity, namePrefix: populationConversion.namePrefix.trim() || null,
+                });
+                setPopulationConversion(null);
+                setNotice(it ? result.convertedCount + " schede individuali create e collegate alla popolazione." : result.convertedCount + " individual profiles created and linked to this population.");
+              })}>
+                {field(it ? "Numero di pesci da convertire" : "Number of fish to convert", populationConversion.count, value => setPopulationConversion(current => current ? { ...current, count: value } : current), "number", true, { min: "1", max: String(remaining), step: "1" })}
+                {field(it ? "Prefisso nome schede" : "Individual profile name prefix", populationConversion.namePrefix, value => setPopulationConversion(current => current ? { ...current, namePrefix: value } : current))}
+                <Button type="submit" disabled={saving || !Number.isInteger(Number(populationConversion.count)) || Number(populationConversion.count) < 1 || Number(populationConversion.count) > remaining}>
+                  {it ? "Crea schede e aggiorna popolazione" : "Create profiles and update population"}
+                </Button>
+              </form>}
+            </div>;
+          })}</div>}
         {(() => {
           const warnings = data.compatibilityRules.filter(rule => {
             const a = String(rule.speciesAKey).toLowerCase(), b = String(rule.speciesBKey).toLowerCase();
