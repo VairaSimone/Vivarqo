@@ -353,14 +353,20 @@ export function createGeneticTraitsRouter() {
       const motherTraits = traits.filter((trait) => trait.animalId === input.motherAnimalId && trait.locusId === locus.id);
       const fatherTraits = traits.filter((trait) => trait.animalId === input.fatherAnimalId && trait.locusId === locus.id);
       const genotypeFor = (records: typeof motherTraits) => {
-        const confirmed = [...new Set(records.flatMap((trait) => trait.confirmedGenotype ? [trait.confirmedGenotype] : []))];
+        // Only confirmed genotypes and explicitly recorded carrier genotypes
+        // are valid inputs for automatic probability calculations. A theoretical
+        // or unverified value stays visible in the animal record, never as certainty.
+        const confirmed = [...new Set(records.flatMap((trait) =>
+          trait.certainty === "confirmed" && trait.confirmedGenotype ? [trait.confirmedGenotype] : []
+        ))];
         if (confirmed.length > 1) return "?|?";
         if (confirmed.length === 1) return confirmed[0]!;
-        const verified = [...new Set(records.flatMap((trait) => ["confirmed", "carrier"].includes(trait.certainty) && trait.genotype ? [trait.genotype] : []))];
+        const verified = [...new Set(records.flatMap((trait) =>
+          trait.certainty === "carrier" && trait.genotype ? [trait.genotype] : []
+        ))];
         if (verified.length > 1) return "?|?";
         if (verified.length === 1) return verified[0]!;
-        const theoretical = [...new Set(records.flatMap((trait) => trait.theoreticalGenotype ? [trait.theoreticalGenotype] : []))];
-        return theoretical.length === 1 ? theoretical[0]! : "?|?";
+        return "?|?";
       };
       const rules: Record<string, string> = {};
       let conflict = false;
