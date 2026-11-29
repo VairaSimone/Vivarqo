@@ -1416,6 +1416,7 @@ model AnimalLocation {
   name String @db.VarChar(120)
   sortOrder Int @default(0) @map("sort_order")
   isActive Boolean @default(true) @map("is_active")
+  environmentProfile Json? @map("environment_profile") @db.JsonB
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
