@@ -63,6 +63,7 @@ function toAnimalData(input: z.output<typeof createAnimalSchema>) {
 
 type IdentifierInput = { type: "internal_code" | "microchip" | "ring" | "cites" | "individual"; value: string; note?: string | null };
 
+// Resolve catalog IDs and account-owned location paths before creating the animal aggregate.
 async function resolveAnimalSpeciesAndLocation(
   tx: Prisma.TransactionClient,
   userId: string,
