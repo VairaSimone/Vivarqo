@@ -165,9 +165,10 @@ function makePreview(
     const suppliedType = raw.animalType;
     delete raw.animalType;
     const profileValue = raw.domainProfile;
-    if (profileValue === undefined) raw.domainProfile = {};
-    if (typeof profileValue === "object" && profileValue !== null && !Array.isArray(profileValue)) {
-      const profile = { ...(profileValue as Record<string, unknown>) };
+    if (profileValue === undefined || (typeof profileValue === "object" && profileValue !== null && !Array.isArray(profileValue))) {
+      // animalType is a first-class CSV column. It must still be merged into
+      // the category profile when the optional domainProfile column is absent.
+      const profile = profileValue === undefined ? {} : { ...(profileValue as Record<string, unknown>) };
       if (categorySubtype) profile.animalType = categorySubtype;
       if (suppliedType !== undefined) profile.animalType = suppliedType;
       if (raw.category === "dogs_cats") {
