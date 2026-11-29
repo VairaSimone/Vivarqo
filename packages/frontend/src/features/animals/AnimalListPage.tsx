@@ -35,7 +35,7 @@ const emptyAnimal: AnimalForm = {
   previousBreeder: "", locationId: "", locationLabel: "", status: "active", notes: ""
 };
 
-const animalDomainProfileKeys: Record<string, readonly string[]> = {"reptiles":["subspecies","enclosure","brumation","feedingType","usualPreyType","preySize","preyWeightG","feedingNotes","seasonalNotes"],"fish":["aquariumId","waterType","temperament","maxSizeCm","shoaling","diet","compatibilityNotes"],"birds":["aviaryId","diet","tameness","flightStatus","behavioralNotes"],"dogs_cats":["animalType","breed","veterinarianName","veterinaryClinic","veterinaryPhone","veterinaryEmail","veterinaryAddress","allergies","chronicConditions","sterilized","vaccinationStatus","coatColor","indoorOutdoor","activityLevel","size","socialization","trainingAndEducation","behavioralNeeds","habitualFood","otherAnimalCohabitation","litterHabits","feedingHabits","weightKg"]};
+const animalDomainProfileKeys: Record<string, readonly string[]> = {"reptiles":["subspecies","enclosure","brumation","feedingType","usualPreyType","preySize","preyWeightG","feedingNotes","seasonalNotes"],"fish":["commonName","aquariumId","waterType","temperament","maxSizeCm","shoaling","diet","compatibilityNotes"],"birds":["aviaryId","diet","tameness","flightStatus","behavioralNotes"],"dogs_cats":["animalType","breed","veterinarianName","veterinaryClinic","veterinaryPhone","veterinaryEmail","veterinaryAddress","allergies","chronicConditions","sterilized","vaccinationStatus","coatColor","indoorOutdoor","activityLevel","size","socialization","trainingAndEducation","behavioralNeeds","habitualFood","otherAnimalCohabitation","litterHabits","feedingHabits","weightKg"]};
 
 const animalCategoryCards: Array<{
   key: string;
@@ -949,14 +949,14 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
                         [item.scientificName, item.commonName, ...item.synonyms.map((synonym) => synonym.name)]
                           .some((name) => name.toLocaleLowerCase() === normalized),
                       );
-                      setForm((current) => ({ ...current, species: match?.scientificName ?? value, speciesId: match?.id ?? "", motherAnimalId: "", fatherAnimalId: "" }));
+                      setForm((current) => ({ ...current, species: match?.scientificName ?? value, speciesId: match?.id ?? "", domainProfile: form.category === "fish" && match ? { ...current.domainProfile, commonName: match.commonName } : current.domainProfile, motherAnimalId: "", fatherAnimalId: "" }));
                     }} />
                     <datalist id={`animal-species-${form.category}`}>
                       {speciesSuggestions.map((item) => <option key={item.id} value={item.scientificName} label={item.commonName} />)}
                       {speciesSuggestions.flatMap((item) => [item.commonName, ...item.synonyms.map((synonym) => synonym.name)].map((name) => <option key={item.id + ":" + name} value={name} label={item.scientificName} />))}
                     </datalist>
                     {speciesSuggestions.length > 0 && <div className="record-list" style={{ maxHeight: 180, overflowY: "auto" }}>
-                      {speciesSuggestions.slice(0, 6).map((item) => <button key={item.id} type="button" className="record-row" style={{ width: "100%", textAlign: "left", border: 0, background: "transparent", cursor: "pointer" }} onClick={() => setForm((current) => ({ ...current, species: item.scientificName, speciesId: item.id, motherAnimalId: "", fatherAnimalId: "" }))}>
+                      {speciesSuggestions.slice(0, 6).map((item) => <button key={item.id} type="button" className="record-row" style={{ width: "100%", textAlign: "left", border: 0, background: "transparent", cursor: "pointer" }} onClick={() => setForm((current) => ({ ...current, species: item.scientificName, speciesId: item.id, domainProfile: form.category === "fish" ? { ...current.domainProfile, commonName: item.commonName } : current.domainProfile, motherAnimalId: "", fatherAnimalId: "" }))}>
                         <span><strong>{item.scientificName}</strong><small>{item.commonName} · {item.category}{item.synonyms.length ? " · " + (locale === "it" ? "Sinonimi: " : "Synonyms: ") + item.synonyms.map((synonym) => synonym.name).join(", ") : ""}</small></span>
                       </button>)}
                     </div>}
@@ -1094,6 +1094,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
                 <Field label={locale === "it" ? "Note sulla gestione stagionale" : "Seasonal management notes"}><Textarea rows={2} value={String(form.domainProfile.seasonalNotes ?? "")} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, seasonalNotes: event.target.value } }))} /></Field>
               </>}
               {form.category === "fish" && <>
+                <Field label={locale === "it" ? "Nome comune" : "Common name"} hint={locale === "it" ? "Compilato automaticamente dal catalogo quando disponibile; puoi correggerlo." : "Filled from the catalogue when available; you can edit it."}><Input maxLength={160} value={String(form.domainProfile.commonName ?? "")} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, commonName: event.target.value } }))} /></Field>
                 <Field label={locale === "it" ? "Tipo d'acqua" : "Water type"}><Select value={String(form.domainProfile.waterType ?? "")} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, waterType: event.target.value } }))}><option value="">{locale === "it" ? "Non registrato" : "Not recorded"}</option><option value="freshwater">{locale === "it" ? "Dolce" : "Freshwater"}</option><option value="saltwater">{locale === "it" ? "Marina" : "Saltwater"}</option><option value="brackish">{locale === "it" ? "Salmastra" : "Brackish"}</option></Select></Field>
                 <Field label={locale === "it" ? "Temperamento" : "Temperament"}><Input maxLength={120} value={String(form.domainProfile.temperament ?? "")} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, temperament: event.target.value } }))} /></Field>
                 <Field label={locale === "it" ? "Dimensione adulta (cm)" : "Adult size (cm)"}><Input type="number" min="0.1" max="500" step="0.1" value={String(form.domainProfile.maxSizeCm ?? "")} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, maxSizeCm: event.target.value === "" ? "" : Number(event.target.value) } }))} /></Field>
