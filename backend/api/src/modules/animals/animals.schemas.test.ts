@@ -10,7 +10,15 @@ describe("multi-domain animal profiles", () => {
   });
 
   it("separates optional identifiers and rejects category mismatches", () => {
-    expect(createAnimalSchema.safeParse({ name: "Bird", species: "Test", category: "birds", identifiers: [{ type: "ring", value: "A-001" }] }).success).toBe(true);
+    expect(createAnimalSchema.safeParse({
+      name: "Bird", species: "Test", category: "birds",
+      identifiers: [{ type: "ring", value: "A-001" }],
+      birdProfile: { ringType: "closed" },
+    }).success).toBe(true);
+    expect(createAnimalSchema.safeParse({
+      name: "Bird without ring type", species: "Test", category: "birds",
+      identifiers: [{ type: "ring", value: "A-002" }],
+    }).success).toBe(false);
     expect(createAnimalSchema.safeParse({ name: "Fish", species: "Test", category: "fish", identifiers: [{ type: "ring", value: "A-001" }] }).success).toBe(false);
   });
 
@@ -125,6 +133,37 @@ describe("multi-domain animal profiles", () => {
 
   it("rejects new unsupported profile keys", () => {
     expect(mergeAnimalDomainProfile("dogs_cats", {}, { arbitraryField: "invalid" }).success).toBe(false);
+  });
+
+  it("validates the expanded reptile, dog and cat specialist fields", () => {
+    expect(validateAnimalDomainProfile("reptiles", {
+      subspecies: "python regius", feedingType: "carnivore", usualPreyType: "rat",
+      preySize: "medium", preyWeightG: 150, seasonalNotes: "Seasonal notes",
+    }).success).toBe(true);
+    expect(validateAnimalDomainProfile("dogs_cats", {
+      animalType: "dog", size: "large", socialization: "Good", trainingAndEducation: "Basic",
+      behavioralNeeds: "Enrichment", habitualFood: "Kibble",
+    }).success).toBe(true);
+    expect(validateAnimalDomainProfile("dogs_cats", {
+      animalType: "cat", otherAnimalCohabitation: "Lives with a dog", litterHabits: "Covered tray",
+      feedingHabits: "Small meals",
+    }).success).toBe(true);
+  });
+
+  it("validates bird CITES metadata and initial genetic traits", () => {
+    expect(createAnimalSchema.safeParse({
+      name: "Parrot", species: "Psittacus erithacus", category: "birds",
+      identifiers: [{ type: "ring", value: "IT-2026-001" }, { type: "cites", value: "CITES-123" }],
+      birdProfile: { ringType: "closed", ringYear: 2026, citesAnnex: "I", citesAuthority: "MASE", citesIssuedAt: "2026-01-01", citesExpiresAt: "2027-01-01" },
+    }).success).toBe(true);
+    expect(createAnimalSchema.safeParse({
+      name: "Boa", species: "Boa constrictor", category: "reptiles",
+      initialGeneticTraits: [{ traitName: "Morph", traitValue: "Declared Pastel", certainty: "unverified", confidenceNote: "Declared by breeder" }],
+    }).success).toBe(true);
+    expect(createAnimalSchema.safeParse({
+      name: "Boa", species: "Boa constrictor", category: "reptiles",
+      initialGeneticTraits: [{ traitName: "Morph", traitValue: "Pastel", confirmedGenotype: "P|p", certainty: "visual" }],
+    }).success).toBe(false);
   });
 
   it("rejects companion fields that do not match the selected type", () => {
