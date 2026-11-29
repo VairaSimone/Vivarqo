@@ -683,9 +683,9 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
           {feedings.data?.pagination && <Pagination page={feedings.data.pagination.page} totalPages={feedings.data.pagination.totalPages} onChange={setFeedingPage} label={t("page")} />}
         </Panel>
         <Panel><PanelHeader title={t("weightHistory")} action={!isArchived ? <Button size="sm" onClick={() => openRecord("weight")}><Icon name="plus" size={14} />{t("addWeight")}</Button> : undefined} />
-          <WeightChart weights={weights.data?.weights ?? []} locale={locale} />
+          <WeightChart weights={weights.data?.weights ?? []} locale={locale} category={animal.category} />
           <WeightGrowthPanel animalId={id} category={animal.category} locale={locale} readOnly={isArchived} />
-          <RecordList readOnly={isArchived} records={weights.data?.weights ?? []} kind="weight" locale={locale} onEdit={(record) => openRecord("weight", record)} onDelete={(record) => void deleteRecord("weight", record)} />
+          <RecordList readOnly={isArchived} records={weights.data?.weights ?? []} kind="weight" category={animal.category} locale={locale} onEdit={(record) => openRecord("weight", record)} onDelete={(record) => void deleteRecord("weight", record)} />
         </Panel>
         {animal.category === "reptiles" && <Panel><PanelHeader title={t("addShed")} action={!isArchived ? <Button size="sm" onClick={() => openRecord("shed")}><Icon name="plus" size={14} />{t("add")}</Button> : undefined} />
           <RecordList readOnly={isArchived} records={sheds.data?.sheds ?? []} kind="shed" locale={locale} onEdit={(record) => openRecord("shed", record)} onDelete={(record) => void deleteRecord("shed", record)} />
@@ -941,17 +941,24 @@ function Detail({ label, value }: { label: string; value: string }) {
   return <div className="detail-field"><span>{label}</span><strong>{value || "—"}</strong></div>;
 }
 
-function RecordList({ records, kind, locale, onEdit, onDelete, readOnly = false }: { records: CareRecordDto[]; readOnly?: boolean; kind: "weight" | "shed" | "note"; locale: Locale; onEdit: (record: CareRecordDto) => void; onDelete: (record: CareRecordDto) => void }) {
-  if (!records.length) return <EmptyState title={translate(locale, "noRecords")} />;
-  return <div className="record-list">{records.map((record) => <div className="record-row" key={getString(record, "id")}><div><strong>{kind === "weight" ? formatWeight(getString(record, "weightG"), locale) : kind === "shed" ? getString(record, "outcome") : getString(record, "title") || getString(record, "category")}</strong><small>{formatDate(kind === "weight" ? getString(record, "measuredAt") : getString(record, "occurredAt"), locale)}</small>{kind === "note" && <p>{getString(record, "body")}</p>}</div>{!readOnly && <div className="row-actions"><IconButton label={translate(locale, "edit")} onClick={() => onEdit(record)}><Icon name="edit" size={15} /></IconButton><IconButton label={translate(locale, "delete")} onClick={() => onDelete(record)}><Icon name="trash" size={15} /></IconButton></div>}</div>)}</div>;
+function formatAnimalWeight(weightG: number, locale: Locale, category?: string): string {
+  if (category === "dogs_cats") {
+    return (weightG / 1000).toLocaleString(locale === "it" ? "it-IT" : "en-GB", { maximumFractionDigits: 3 }) + " kg";
+  }
+  return formatWeight(weightG, locale);
 }
 
-function WeightChart({ weights, locale }: { weights: WeightDto[]; locale: Locale }) {
+function RecordList({ records, kind, locale, onEdit, onDelete, readOnly = false, category }: { records: CareRecordDto[]; readOnly?: boolean; kind: "weight" | "shed" | "note"; category?: string; locale: Locale; onEdit: (record: CareRecordDto) => void; onDelete: (record: CareRecordDto) => void }) {
+  if (!records.length) return <EmptyState title={translate(locale, "noRecords")} />;
+  return <div className="record-list">{records.map((record) => <div className="record-row" key={getString(record, "id")}><div><strong>{kind === "weight" ? formatAnimalWeight(Number(getString(record, "weightG")), locale, category) : kind === "shed" ? getString(record, "outcome") : getString(record, "title") || getString(record, "category")}</strong><small>{formatDate(kind === "weight" ? getString(record, "measuredAt") : getString(record, "occurredAt"), locale)}</small>{kind === "note" && <p>{getString(record, "body")}</p>}</div>{!readOnly && <div className="row-actions"><IconButton label={translate(locale, "edit")} onClick={() => onEdit(record)}><Icon name="edit" size={15} /></IconButton><IconButton label={translate(locale, "delete")} onClick={() => onDelete(record)}><Icon name="trash" size={15} /></IconButton></div>}</div>)}</div>;
+}
+
+function WeightChart({ weights, locale, category }: { weights: WeightDto[]; locale: Locale; category?: string }) {
   const points = [...weights].reverse().map((weight) => Number(weight.weightG)).filter((n) => Number.isFinite(n));
   if (points.length < 2) return <p className="muted-note">{translate(locale, "noWeights")}</p>;
   const min = Math.min(...points); const max = Math.max(...points); const range = Math.max(max - min, 1);
   const coords = points.map((value, index) => `${8 + index * (284 / (points.length - 1))},${84 - ((value - min) / range) * 64}`).join(" ");
-  return <div className="chart-wrap"><svg viewBox="0 0 300 100" role="img" aria-label={translate(locale, "weightHistory")}><path d="M8 84H292" stroke="currentColor" opacity=".15" /><polyline points={coords} fill="none" stroke="var(--forest)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />{points.map((value, index) => <circle key={index} cx={8 + index * (284 / (points.length - 1))} cy={84 - ((value - min) / range) * 64} r="3.5" fill="var(--terracotta)" />)}</svg><div className="chart-caption"><span>{formatWeight(min, locale)}</span><span>{formatWeight(max, locale)}</span></div></div>;
+  return <div className="chart-wrap"><svg viewBox="0 0 300 100" role="img" aria-label={translate(locale, "weightHistory")}><path d="M8 84H292" stroke="currentColor" opacity=".15" /><polyline points={coords} fill="none" stroke="var(--forest)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />{points.map((value, index) => <circle key={index} cx={8 + index * (284 / (points.length - 1))} cy={84 - ((value - min) / range) * 64} r="3.5" fill="var(--terracotta)" />)}</svg><div className="chart-caption"><span>{formatAnimalWeight(min, locale, category)}</span><span>{formatAnimalWeight(max, locale, category)}</span></div></div>;
 }
 
 function PublicSharePanel({ animalId, locale, hasPhoto, resource, reload, show }: { animalId: string; locale: Locale; hasPhoto: boolean; resource: PublicShareDto | null; reload: () => void; show: (message: string) => void }) {
