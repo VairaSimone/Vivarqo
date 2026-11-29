@@ -90,7 +90,7 @@ export function CompanionCarePage({ locale }: { locale: Locale }) {
     try {
       const nextIdentifiers = [
         ...identifiers.map((identifier) => ({ type: identifier.identifierType, value: identifier.value, note: identifier.note })),
-        ...(profile.microchip?.trim() ? [{ type: "microchip", value: profile.microchip.trim() }] : []),
+        ...(profile.microchip?.trim() ? [{ type: "microchip", value: profile.microchip.trim(), note: null }] : []),
       ];
       await api.patch("/animals/" + animalId, {
         identifiers: nextIdentifiers,
