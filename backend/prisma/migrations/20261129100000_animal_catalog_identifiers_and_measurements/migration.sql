@@ -103,20 +103,20 @@ CREATE INDEX "animal_identifiers_animal_type_idx" ON "animal_identifiers"("anima
 -- Preserve the existing single-field internal code and legacy category fields.
 INSERT INTO "animal_identifiers" ("animal_id","user_id","identifier_type","value")
 SELECT "id","user_id",'internal_code',"identifier" FROM "animals" WHERE NULLIF(BTRIM("identifier"),'') IS NOT NULL
-ON CONFLICT ("user_id","identifier_type","value") DO NOTHING;
+ON CONFLICT DO NOTHING;
 
 INSERT INTO "animal_identifiers" ("animal_id","user_id","identifier_type","value")
 SELECT "id","user_id",'microchip',NULLIF(BTRIM("domain_profile"->>'microchip'),'')
 FROM "animals"
 WHERE "category" = 'dogs_cats' AND jsonb_typeof("domain_profile") = 'object'
   AND NULLIF(BTRIM("domain_profile"->>'microchip'),'') IS NOT NULL
-ON CONFLICT ("user_id","identifier_type","value") DO NOTHING;
+ON CONFLICT DO NOTHING;
 
 INSERT INTO "animal_identifiers" ("animal_id","user_id","identifier_type","value")
 SELECT bp."animal_id",bp."user_id",'ring',bp."ring_number"
 FROM "bird_profiles" bp
 WHERE NULLIF(BTRIM(bp."ring_number"),'') IS NOT NULL
-ON CONFLICT ("user_id","identifier_type","value") DO NOTHING;
+ON CONFLICT DO NOTHING;
 
 CREATE TABLE "animal_measurements" (
   "id" UUID NOT NULL DEFAULT gen_random_uuid(),
