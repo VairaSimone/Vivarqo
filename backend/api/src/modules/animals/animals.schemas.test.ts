@@ -2,6 +2,22 @@ import { describe, expect, it } from "vitest";
 import { createAnimalSchema, mergeAnimalDomainProfile, validateAnimalDomainProfile } from "./animals.schemas.js";
 
 describe("multi-domain animal profiles", () => {
+  it("accepts species catalogue selection and a custom free-text species", () => {
+    const custom = createAnimalSchema.safeParse({ name: "Custom", species: "Unlisted gecko", category: "reptiles" });
+    const catalogued = createAnimalSchema.safeParse({ name: "Catalogued", species: "Python regius", speciesId: "a7e8d0d0-26b8-4e42-a601-3d5ab1e2d044", category: "reptiles" });
+    expect(custom.success).toBe(true);
+    expect(catalogued.success).toBe(true);
+  });
+
+  it("separates optional identifiers and rejects category mismatches", () => {
+    expect(createAnimalSchema.safeParse({ name: "Bird", species: "Test", category: "birds", identifiers: [{ type: "ring", value: "A-001" }] }).success).toBe(true);
+    expect(createAnimalSchema.safeParse({ name: "Fish", species: "Test", category: "fish", identifiers: [{ type: "ring", value: "A-001" }] }).success).toBe(false);
+  });
+
+  it("does not allow assigning a catalogue species ID to dogs or cats", () => {
+    expect(createAnimalSchema.safeParse({ name: "Dog", species: "Canis lupus familiaris", category: "dogs_cats", speciesId: "a7e8d0d0-26b8-4e42-a601-3d5ab1e2d044" }).success).toBe(false);
+  });
+
   it("allows creating an animal before optional category-specific details are known", () => {
     for (const category of ["reptiles", "fish", "birds", "dogs_cats"] as const) {
       expect(

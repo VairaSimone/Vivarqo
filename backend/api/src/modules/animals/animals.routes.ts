@@ -266,7 +266,15 @@ export function createAnimalRouter() {
     const auth = res.locals.auth as AuthContext;
     const input = parseBody(createAnimalSchema, req.body);
     await assertAnimalCategoryEnabled(auth.userId, input.category);
-    await validateAnimalParents(auth.userId, input.motherAnimalId, input.fatherAnimalId, input.category, input.species);
+    let parentSpecies = input.species;
+    if (input.category === "dogs_cats") {
+      parentSpecies = (input.domainProfile as Record<string, unknown>).animalType === "cat" ? "Felis catus" : "Canis lupus familiaris";
+    } else if (input.speciesId) {
+      const selectedSpecies = await prisma.speciesCatalog.findFirst({ where: { id: input.speciesId, category: input.category }, select: { scientificName: true } });
+      if (!selectedSpecies) throw new AppError(400, "SPECIES_NOT_FOUND", "Selected species does not belong to this animal category");
+      parentSpecies = selectedSpecies.scientificName;
+    }
+    await validateAnimalParents(auth.userId, input.motherAnimalId, input.fatherAnimalId, input.category, parentSpecies);
     try {
       const animal = await prisma.$transaction(async (tx) => {
         await assertAnimalCapacity(tx, auth.userId, 1);
@@ -371,7 +379,19 @@ export function createAnimalRouter() {
         { currentCategory: existing.category, requestedCategory: input.category },
       );
     }
-    const resultingSpecies = input.species ?? existing.species;
+    let resultingSpecies = input.species ?? existing.species;
+    if (existing.category === "dogs_cats") {
+      const profile = input.domainProfile && typeof input.domainProfile === "object" ? input.domainProfile as Record<string, unknown> : existing.domainProfile as Record<string, unknown> | null;
+      resultingSpecies = profile?.animalType === "cat" ? "Felis catus" : "Canis lupus familiaris";
+    } else if (input.speciesId) {
+      if (input.speciesId === null) {
+        resultingSpecies = input.species ?? existing.species;
+      } else {
+        const selectedSpecies = await prisma.speciesCatalog.findFirst({ where: { id: input.speciesId, category: existing.category }, select: { scientificName: true } });
+        if (!selectedSpecies) throw new AppError(400, "SPECIES_NOT_FOUND", "Selected species does not belong to this animal category");
+        resultingSpecies = selectedSpecies.scientificName;
+      }
+    }
     await validateAnimalParents(
       auth.userId,
       input.motherAnimalId !== undefined ? input.motherAnimalId : existing.motherAnimalId,
@@ -406,6 +426,8 @@ export function createAnimalRouter() {
     if ("birthDate" in input) data.birthDate = input.birthDate ? new Date(`${input.birthDate}T00:00:00.000Z`) : null;
     if ("acquiredDate" in input) data.acquiredDate = input.acquiredDate ? new Date(`${input.acquiredDate}T00:00:00.000Z`) : null;
     if ("collectionEntryDate" in input) data.collectionEntryDate = input.collectionEntryDate ? new Date(`${input.collectionEntryDate}T00:00:00.000Z`) : null;
+    if ("speciesId" in input && input.speciesId) data.species = resultingSpecies;
+    if ("speciesId" in input && input.speciesId === null) data.speciesId = null;
     if ("identifiers" in input) delete data.identifiers;
     if ("locationId" in input) {
       // The selected location is checked again inside the transaction below.

@@ -16,6 +16,42 @@ function csvCell(value: unknown): string {
 export function createWeightGrowthRouter() {
   const router = Router();
 
+  router.get("/animals/:animalId/measurements", requireSession, async (req, res) => {
+    const auth = res.locals.auth as AuthContext;
+    const parsedId = z.string().uuid().safeParse(req.params.animalId);
+    if (!parsedId.success) throw new AppError(400, "INVALID_ID", "Invalid animal id");
+    const animal = await prisma.animal.findFirst({ where: { id: parsedId.data, userId: auth.userId }, select: { id: true } });
+    if (!animal) throw new AppError(404, "ANIMAL_NOT_FOUND", "Animal not found");
+    const measurements = await prisma.animalMeasurement.findMany({
+      where: { animalId: animal.id },
+      orderBy: [{ measuredAt: "desc" }, { id: "desc" }],
+      take: 500,
+      select: { id: true, measurementType: true, value: true, unit: true, measuredAt: true, notes: true },
+    });
+    res.setHeader("Cache-Control", "private, no-store");
+    res.status(200).json({ measurements: measurements.map((item) => ({ ...item, value: Number(item.value) })) });
+  });
+
+  router.post("/animals/:animalId/measurements", requireSession, async (req, res) => {
+    const auth = res.locals.auth as AuthContext;
+    const parsedId = z.string().uuid().safeParse(req.params.animalId);
+    if (!parsedId.success) throw new AppError(400, "INVALID_ID", "Invalid animal id");
+    const input = z.object({
+      type: z.enum(["length", "height", "wingspan", "tail_length", "body_length", "other"]),
+      value: z.number().positive().max(100_000),
+      unit: z.enum(["mm", "cm", "m"]),
+      measuredAt: z.string().datetime({ offset: true }),
+      notes: z.string().trim().max(2_000).nullable().optional(),
+    }).strict().safeParse(req.body);
+    if (!input.success) throw new AppError(400, "VALIDATION_ERROR", "Invalid animal measurement", { issues: input.error.issues });
+    const animal = await prisma.animal.findFirst({ where: { id: parsedId.data, userId: auth.userId }, select: { id: true, category: true } });
+    if (!animal) throw new AppError(404, "ANIMAL_NOT_FOUND", "Animal not found");
+    const measurement = await prisma.animalMeasurement.create({
+      data: { animalId: animal.id, measurementType: input.data.type, value: input.data.value, unit: input.data.unit, measuredAt: new Date(input.data.measuredAt), notes: input.data.notes ?? null },
+    });
+    res.status(201).json({ measurement: { ...measurement, value: Number(measurement.value) } });
+  });
+
   router.get("/animals/:animalId/weight-growth", requireSession, async (req, res) => {
     const auth = res.locals.auth as AuthContext;
     const parsedId = z.string().uuid().safeParse(req.params.animalId);

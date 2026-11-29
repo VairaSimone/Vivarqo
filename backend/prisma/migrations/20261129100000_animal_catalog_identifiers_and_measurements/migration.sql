@@ -95,7 +95,9 @@ CREATE TABLE "animal_identifiers" (
   CONSTRAINT "animal_identifiers_animal_id_user_id_fkey" FOREIGN KEY ("animal_id","user_id") REFERENCES "animals"("id","user_id") ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT "animal_identifiers_type_check" CHECK ("identifier_type" IN ('internal_code','microchip','ring','cites','individual'))
 );
-CREATE UNIQUE INDEX "animal_identifiers_user_type_value_key" ON "animal_identifiers"("user_id","identifier_type","value");
+CREATE UNIQUE INDEX "animal_identifiers_user_type_value_key"
+  ON "animal_identifiers"("user_id","identifier_type","value")
+  WHERE "identifier_type" <> 'cites';
 CREATE INDEX "animal_identifiers_animal_type_idx" ON "animal_identifiers"("animal_id","identifier_type");
 
 -- Preserve the existing single-field internal code and legacy category fields.
