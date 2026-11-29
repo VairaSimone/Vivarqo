@@ -76,7 +76,7 @@ export function CompanionCarePage({ locale }: { locale: Locale }) {
     ]).then(([animalResult, weightResult, documentResult]) => {
       if (!active) return;
       const savedIdentifiers = animalResult.animal.identifiers ?? [];
-      setIdentifiers(savedIdentifiers.filter((identifier) => identifier.identifierType !== "microchip"));
+      setIdentifiers(savedIdentifiers.filter((identifier) => identifier.identifierType !== "microchip" && identifier.identifierType !== "internal_code"));
       const savedMicrochip = savedIdentifiers.find((identifier) => identifier.identifierType === "microchip")?.value;
       setProfile({ ...(animalResult.animal.domainProfile ?? {}), microchip: savedMicrochip ?? animalResult.animal.domainProfile?.microchip ?? null });
       setWeights(weightResult.weights);
