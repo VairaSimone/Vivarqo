@@ -118,16 +118,24 @@ async function persistBirdProfile(
   userId: string,
   animalId: string,
   profile: z.output<typeof createAnimalSchema>["birdProfile"],
+  identifiers?: IdentifierInput[],
 ) {
   if (!profile) return;
+  const existing = await tx.birdProfile.findUnique({ where: { animalId }, select: { ringNumber: true, citesNumber: true } });
+  const ringNumber = identifiers
+    ? identifiers.find((identifier) => identifier.type === "ring")?.value ?? null
+    : existing?.ringNumber ?? null;
+  const citesNumber = identifiers
+    ? identifiers.find((identifier) => identifier.type === "cites")?.value ?? null
+    : existing?.citesNumber ?? null;
   await tx.birdProfile.upsert({
     where: { animalId },
     create: {
       userId, animalId,
       ringType: profile.ringType ?? "none",
-      ringNumber: null,
+      ringNumber,
       ringYear: profile.ringYear ?? null,
-      citesNumber: null,
+      citesNumber,
       citesAnnex: profile.citesAnnex ?? null,
       citesAuthority: profile.citesAuthority ?? null,
       citesIssuedAt: profile.citesIssuedAt ? new Date(profile.citesIssuedAt + "T00:00:00.000Z") : null,
@@ -136,7 +144,9 @@ async function persistBirdProfile(
     },
     update: {
       ringType: profile.ringType ?? "none",
+      ringNumber,
       ringYear: profile.ringYear ?? null,
+      citesNumber,
       citesAnnex: profile.citesAnnex ?? null,
       citesAuthority: profile.citesAuthority ?? null,
       citesIssuedAt: profile.citesIssuedAt ? new Date(profile.citesIssuedAt + "T00:00:00.000Z") : null,
@@ -418,7 +428,7 @@ export function createAnimalRouter() {
           include: { mother: { select: { id: true, name: true, morph: true, sex: true } }, father: { select: { id: true, name: true, morph: true, sex: true } }, identifiers: { select: { id: true, identifierType: true, value: true, note: true } } },
         });
         await replaceAnimalIdentifiers(tx, auth.userId, created.id, input.identifier, input.identifiers);
-        if (created.category === "birds") await persistBirdProfile(tx, auth.userId, created.id, input.birdProfile);
+        if (created.category === "birds") await persistBirdProfile(tx, auth.userId, created.id, input.birdProfile, input.identifiers);
         await syncAnimalDomainLinks(tx, auth.userId, created.id, created.category, input.domainProfile);
         if (input.category === "reptiles" && input.initialGeneticTraits.length) {
           await persistInitialGeneticTraits(tx, auth.userId, created.id, created.species, input.initialGeneticTraits);
@@ -690,7 +700,7 @@ export function createAnimalRouter() {
         const updated = await tx.animal.update({ where: { id }, data: data as never, include: { mother: { select: { id: true, name: true, morph: true, sex: true } }, father: { select: { id: true, name: true, morph: true, sex: true } }, identifiers: { select: { id: true, identifierType: true, value: true, note: true } } } });
         if (input.birdProfile !== undefined) {
           if (existing.category !== "birds") throw new AppError(400, "INVALID_BIRD_PROFILE", "Bird profile data can only be saved for birds");
-          await persistBirdProfile(tx, auth.userId, id, input.birdProfile);
+          await persistBirdProfile(tx, auth.userId, id, input.birdProfile, input.identifiers);
         }
         if (mergedDomainProfile !== undefined) await syncAnimalDomainLinks(tx, auth.userId, id, existing.category, mergedDomainProfile);
         const nextLocationId = "locationId" in input ? (input.locationId ?? null) : null;
