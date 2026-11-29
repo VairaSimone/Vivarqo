@@ -4,16 +4,19 @@ import { Alert, Button, Field, Input, Panel, PanelHeader, Select, Textarea, useT
 import type { Locale } from "../../lib/domain";
 import { getLocationDescendantIds, getLocationPath } from "./location-tree";
 
-type Location = { id: string; name: string; kind: "room" | "rack" | "shelf" | "container"; parentId: string | null; sortOrder: number; _count?: { animals: number; children: number } };
+type Location = { id: string; name: string; kind: string; parentId: string | null; sortOrder: number; isActive: boolean; _count?: { animals: number; children: number } };
 type Animal = { id: string; name: string; species: string; identifier?: string | null; locationId?: string | null; status: string };
 
 export function AnimalManagementPanel({ locale }: { locale: Locale }) {
   const it = locale === "it";
-  const labels = it ? { room: "Stanza", rack: "Rack", shelf: "Ripiano", container: "Contenitore" } : { room: "Room", rack: "Rack", shelf: "Shelf", container: "Container" };
+  const labels: Record<string, string> = it
+    ? { room: "Stanza", rack: "Rack", shelf: "Ripiano", container: "Contenitore", structure: "Struttura", aviary: "Voliera", cage: "Gabbia", aquarium: "Acquario", tank: "Vasca", home: "Abitazione", area: "Area" }
+    : { room: "Room", rack: "Rack", shelf: "Shelf", container: "Container", structure: "Structure", aviary: "Aviary", cage: "Cage", aquarium: "Aquarium", tank: "Tank", home: "Home", area: "Area" };
+  const parentKinds: Record<string, string[]> = { room: [], rack: ["room"], shelf: ["rack"], container: ["shelf"], structure: [], aviary: ["structure"], cage: ["aviary"], aquarium: ["room"], tank: ["aquarium"], home: [], area: ["home"] };
   const [locations, setLocations] = useState<Location[]>([]);
   const [animals, setAnimals] = useState<Animal[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
-  const [kind, setKind] = useState<Location["kind"]>("room");
+  const [kind, setKind] = useState<string>("room");
   const [parentId, setParentId] = useState("");
   const [name, setName] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
@@ -42,8 +45,7 @@ export function AnimalManagementPanel({ locale }: { locale: Locale }) {
   const descendants = (id: string): string[] => getLocationDescendantIds(locations, id);
   const visibleLocationIds = useMemo(() => new Set(filter ? descendants(filter) : []), [filter, locations]);
   const visibleAnimals = animals.filter((a) => !filter || visibleLocationIds.has(a.locationId ?? ""));
-  const parents = locations.filter((l) => l.kind === ({ room: "room", rack: "room", shelf: "rack", container: "shelf" } as const)[kind]);
-  const eligibleParents = kind === "room" ? [] : parents;
+  const eligibleParents = locations.filter((location) => location.isActive && (parentKinds[kind] ?? []).includes(location.kind));
 
   async function saveLocation() {
     setBusy(true); setError("");
@@ -72,15 +74,17 @@ export function AnimalManagementPanel({ locale }: { locale: Locale }) {
   }
   const locationOptions = locations.map((l) => ({ id: l.id, label: pathOf(l.id) }));
   return <Panel>
-    <PanelHeader title={it ? "Posizioni e movimentazione" : "Locations and animal moves"} description={it ? "Organizza stanza → rack → ripiano → contenitore e sposta più esemplari in un'unica operazione." : "Organize room → rack → shelf → container and move multiple animals at once."} />
+    <PanelHeader title={it ? "Posizioni e movimentazione" : "Locations and animal moves"} description={it ? "Organizza le strutture in base alla categoria: stanza → rack, struttura → voliera, stanza → acquario o abitazione → area." : "Organize locations by category: room → rack, structure → aviary, room → aquarium or home → area."} />
     {error && <Alert tone="danger">{error}</Alert>}
     <div className="form-grid">
-      <Field label={it ? "Livello" : "Level"}><Select value={kind} onChange={(e) => { setKind(e.target.value as Location["kind"]); setParentId(""); }}><option value="room">Stanza</option><option value="rack">Rack</option><option value="shelf">Ripiano</option><option value="container">Contenitore</option></Select></Field>
-      {kind !== "room" && <Field label={it ? "Posizione superiore" : "Parent location"}><Select value={parentId} onChange={(e) => setParentId(e.target.value)}><option value="">—</option>{eligibleParents.map((l) => <option key={l.id} value={l.id}>{pathOf(l.id)}</option>)}</Select></Field>}
+      <Field label={it ? "Livello" : "Level"}><Select value={kind} onChange={(e) => { setKind(e.target.value); setParentId(""); }}>
+        {Object.keys(parentKinds).map((value) => <option value={value} key={value}>{labels[value]}</option>)}
+      </Select></Field>
+      {(parentKinds[kind] ?? []).length > 0 && <Field label={it ? "Posizione superiore" : "Parent location"}><Select value={parentId} onChange={(e) => setParentId(e.target.value)}><option value="">—</option>{eligibleParents.map((l) => <option key={l.id} value={l.id}>{pathOf(l.id)}</option>)}</Select></Field>}
       <Field label={it ? "Nome posizione" : "Location name"}><Input value={name} maxLength={120} onChange={(e) => setName(e.target.value)} placeholder={it ? "Es. Rack 1" : "e.g. Rack 1"} /></Field>
-      <div className="inline-actions" style={{ alignItems: "end" }}><Button disabled={busy || !name.trim() || (kind !== "room" && !parentId)} onClick={() => void saveLocation()}>{editing ? (it ? "Aggiorna" : "Update") : (it ? "Crea posizione" : "Create location")}</Button>{editing && <Button variant="secondary" onClick={() => { setEditing(null); setName(""); }}> {it ? "Annulla" : "Cancel"}</Button>}</div>
+      <div className="inline-actions" style={{ alignItems: "end" }}><Button disabled={busy || !name.trim() || ((parentKinds[kind] ?? []).length > 0 && !parentId)} onClick={() => void saveLocation()}>{editing ? (it ? "Aggiorna" : "Update") : (it ? "Crea posizione" : "Create location")}</Button>{editing && <Button variant="secondary" onClick={() => { setEditing(null); setName(""); }}> {it ? "Annulla" : "Cancel"}</Button>}</div>
     </div>
-    <div className="record-list" style={{ marginTop: 14 }}>{locations.map((l) => <div className="record-row" key={l.id}><div><strong>{labels[l.kind]} · {l.name}</strong><small>{pathOf(l.id)} · {l._count?.animals ?? 0} {it ? "animali" : "animals"} · {l._count?.children ?? 0} {it ? "figli" : "children"}</small></div><div className="row-actions"><Button size="sm" variant="secondary" onClick={() => { setEditing(l.id); setName(l.name); }}>{it ? "Modifica" : "Edit"}</Button><Button size="sm" variant="danger" onClick={() => void deleteLocation(l)}>{it ? "Elimina" : "Delete"}</Button></div></div>)}</div>
+    <div className="record-list" style={{ marginTop: 14 }}>{locations.map((l) => <div className="record-row" key={l.id}><div><strong>{labels[l.kind] ?? l.kind} · {l.name} {!l.isActive ? (it ? "(inattiva)" : "(inactive)") : ""}</strong><small>{pathOf(l.id)} · {l._count?.animals ?? 0} {it ? "animali" : "animals"} · {l._count?.children ?? 0} {it ? "figli" : "children"}</small></div><div className="row-actions"><Button size="sm" variant="secondary" onClick={() => { setEditing(l.id); setName(l.name); }}>{it ? "Modifica" : "Edit"}</Button><Button size="sm" variant="secondary" onClick={() => void api.patch("/animals/locations/" + l.id, { isActive: !l.isActive }).then(reload).catch((e) => setError(e instanceof ApiError ? e.message : "Update failed"))}>{l.isActive ? (it ? "Disattiva" : "Deactivate") : (it ? "Riattiva" : "Reactivate")}</Button><Button size="sm" variant="danger" onClick={() => void deleteLocation(l)}>{it ? "Elimina" : "Delete"}</Button></div></div>)}</div>
     <div className="divider" />
     <PanelHeader title={it ? "Spostamento multiplo" : "Bulk move"} description={it ? "Seleziona gli animali, filtra per posizione e scegli la destinazione." : "Select animals, filter by current location and choose a destination."} />
     <div className="form-grid">

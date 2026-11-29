@@ -10,16 +10,58 @@ import { translate } from "../../lib/i18n";
 import { useResource } from "../../hooks/useResource";
 import { RemoteSelect } from "../../components/RemoteSelect";
 import { Alert, Badge, Button, DataTable, EmptyState, ErrorState, Field, Icon, IconButton, Input, ListToolbar, LoadingState, Modal, PageHeader, Pagination, Panel, PanelHeader, Select, Textarea, useToast } from "../../components/ui";
+type AnimalIdentifierValues = { microchip: string; ring: string; cites: string; individual: string };
 type AnimalForm = {
-  name: string; identifier: string; species: string; category: string; domainProfile: Record<string, unknown>;
+  name: string; identifier: string; species: string; speciesId: string; category: string; domainProfile: Record<string, unknown>;
+  identifiers: AnimalIdentifierValues;
   sex: string; morph: string; motherAnimalId: string; fatherAnimalId: string; motherDescription: string; fatherDescription: string; geneticsNotes: string;
-  birthDate: string; birthDateEstimated: boolean; acquiredDate: string; originDescription: string;
-  previousBreeder: string; locationLabel: string; status: string; notes: string;
+  birthDate: string; birthDateEstimated: boolean; acquiredDate: string; collectionEntryDate: string;
+  originType: string; originPlace: string; previousOwner: string; originDescription: string;
+  previousBreeder: string; locationId: string; locationLabel: string; status: string; notes: string;
 };
+type SpeciesSuggestion = { id: string; scientificName: string; commonName: string; category: string; synonyms: Array<{ name: string }> };
+type AnimalLocationOption = { id: string; parentId: string | null; kind: string; name: string; isActive: boolean };
 const emptyAnimal: AnimalForm = {
-  name: "", identifier: "", species: "", category: "reptiles", domainProfile: {}, sex: "unknown", morph: "", motherAnimalId: "", fatherAnimalId: "", motherDescription: "", fatherDescription: "", geneticsNotes: "", birthDate: "",
-  birthDateEstimated: false, acquiredDate: "", originDescription: "", previousBreeder: "", locationLabel: "", status: "active", notes: ""
+  name: "", identifier: "", species: "", speciesId: "", category: "reptiles", domainProfile: {},
+  identifiers: { microchip: "", ring: "", cites: "", individual: "" },
+  sex: "unknown", morph: "", motherAnimalId: "", fatherAnimalId: "", motherDescription: "", fatherDescription: "", geneticsNotes: "", birthDate: "",
+  birthDateEstimated: false, acquiredDate: "", collectionEntryDate: "", originType: "", originPlace: "", previousOwner: "", originDescription: "",
+  previousBreeder: "", locationId: "", locationLabel: "", status: "active", notes: ""
 };
+
+const locationLevelsByCategory: Record<string, string[][]> = {
+  reptiles: [["room"], ["rack"], ["shelf"], ["container"]],
+  birds: [["structure"], ["aviary"], ["cage"]],
+  fish: [["room"], ["aquarium"], ["tank"]],
+  dogs_cats: [["home"], ["room", "area"]],
+};
+
+function getAnimalLocationPath(locationId: string, locations: AnimalLocationOption[]): AnimalLocationOption[] {
+  const byId = new Map(locations.map((location) => [location.id, location]));
+  const path: AnimalLocationOption[] = [];
+  const visited = new Set<string>();
+  let current = byId.get(locationId);
+  while (current && !visited.has(current.id)) {
+    visited.add(current.id);
+    path.unshift(current);
+    current = current.parentId ? byId.get(current.parentId) : undefined;
+  }
+  return path;
+}
+
+function calculateAge(date: string, locale: Locale): string {
+  if (!date) return "";
+  const birth = new Date(date + "T00:00:00.000Z");
+  const now = new Date();
+  if (Number.isNaN(birth.getTime()) || birth > now) return "";
+  let years = now.getUTCFullYear() - birth.getUTCFullYear();
+  let months = now.getUTCMonth() - birth.getUTCMonth();
+  if (now.getUTCDate() < birth.getUTCDate()) months -= 1;
+  if (months < 0) { years -= 1; months += 12; }
+  return locale === "it"
+    ? (years > 0 ? `${years} ${years === 1 ? "anno" : "anni"}` : "") + (years > 0 && months > 0 ? " e " : "") + (months > 0 ? `${months} ${months === 1 ? "mese" : "mesi"}` : (years === 0 ? "meno di un mese" : ""))
+    : (years > 0 ? `${years} ${years === 1 ? "year" : "years"}` : "") + (years > 0 && months > 0 ? " and " : "") + (months > 0 ? `${months} ${months === 1 ? "month" : "months"}` : (years === 0 ? "under a month" : ""));
+}
 
 type CompanionType = "dog" | "cat";
 
@@ -96,6 +138,15 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
   const [initialWeight, setInitialWeight] = useState("");
   const [initialWeightDate, setInitialWeightDate] = useState(todayDate());
   const [initialWeightSaved, setInitialWeightSaved] = useState(false);
+  const [initialWeightNotes, setInitialWeightNotes] = useState("");
+  const [initialLength, setInitialLength] = useState("");
+  const [initialHeight, setInitialHeight] = useState("");
+  const [initialCustomMeasurementType, setInitialCustomMeasurementType] = useState("wingspan");
+  const [initialCustomMeasurementValue, setInitialCustomMeasurementValue] = useState("");
+  const [initialCustomMeasurementUnit, setInitialCustomMeasurementUnit] = useState("cm");
+  const [speciesSuggestions, setSpeciesSuggestions] = useState<SpeciesSuggestion[]>([]);
+  const [locations, setLocations] = useState<AnimalLocationOption[]>([]);
+  const [locationsError, setLocationsError] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const { toast, show } = useToast();
@@ -104,12 +155,44 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
   const selectedCategoryCard = animalCategoryCards.find((card) =>
     card.category === form.category && (!card.animalType || card.animalType === companionType),
   );
+  const locationLevels = locationLevelsByCategory[form.category] ?? [];
+  const selectedLocationPath = useMemo(
+    () => form.locationId ? getAnimalLocationPath(form.locationId, locations) : [],
+    [form.locationId, locations],
+  );
+
+  useEffect(() => {
+    let active = true;
+    api.get<{ locations: AnimalLocationOption[] }>("/animals/locations")
+      .then((result) => { if (active) setLocations(result.locations); })
+      .catch((reason) => { if (active) setLocationsError(reason instanceof ApiError ? reason.message : "Unable to load locations"); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    const queryText = form.species.trim();
+    if (form.category === "dogs_cats" || queryText.length < 2) {
+      setSpeciesSuggestions([]);
+      return;
+    }
+    let active = true;
+    const timer = window.setTimeout(() => {
+      const query = new URLSearchParams({ q: queryText, category: form.category });
+      api.get<{ species: SpeciesSuggestion[] }>(`/species?${query.toString()}`)
+        .then((result) => { if (active) setSpeciesSuggestions(result.species); })
+        .catch(() => { if (active) setSpeciesSuggestions([]); });
+    }, 250);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [form.species, form.category]);
 
   function selectAnimalCategory(category: string, animalType?: CompanionType) {
     setForm((current) => ({
       ...current,
       category,
       species: category === "dogs_cats" ? getCompanionSpecies(animalType ?? "dog") : "",
+      speciesId: "",
+      identifiers: { microchip: "", ring: "", cites: "", individual: "" },
+      locationId: "",
       domainProfile: category === "dogs_cats" ? { animalType: animalType ?? "dog" } : {},
       morph: "",
       geneticsNotes: "",
@@ -122,6 +205,10 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
     setInitialWeight("");
     setInitialWeightDate(todayDate());
     setInitialWeightSaved(false);
+    setInitialWeightNotes("");
+    setInitialLength("");
+    setInitialHeight("");
+    setInitialCustomMeasurementValue("");
     setWizardStepError("");
   }
 
@@ -224,6 +311,9 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
       ...emptyAnimal,
       category: initialCategory,
       species: initialCategory === "dogs_cats" ? getCompanionSpecies("dog") : "",
+      speciesId: "",
+      identifiers: { microchip: "", ring: "", cites: "", individual: "" },
+      locationId: "",
       domainProfile: initialCategory === "dogs_cats" ? { animalType: "dog" } : {},
     });
     setPhotoFile(null);
@@ -232,6 +322,10 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
     setInitialWeight("");
     setInitialWeightDate(todayDate());
     setInitialWeightSaved(false);
+    setInitialWeightNotes("");
+    setInitialLength("");
+    setInitialHeight("");
+    setInitialCustomMeasurementValue("");
     setError("");
     setModal(true);
   }
@@ -247,6 +341,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
     if (animalCategory === "dogs_cats") {
       domainProfile.animalType = getCompanionType(getString(animal, "species"), domainProfile);
     }
+    const savedIdentifiers = (animal as AnimalDto & { identifiers?: Array<{ identifierType: string; value: string }> }).identifiers ?? [];
     setWizardStep(0);
     setWizardStepError("");
     setInitialWeight("");
@@ -255,11 +350,21 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
     setForm({
       name: getString(animal, "name"), identifier: getString(animal, "identifier"),
       species: getString(animal, "species") || (animalCategory === "dogs_cats" ? getCompanionSpecies(getCompanionType("", domainProfile)) : ""),
+      speciesId: getString(animal, "speciesId"),
       category: animalCategory, domainProfile,
+      identifiers: {
+        microchip: savedIdentifiers.find((item) => item.identifierType === "microchip")?.value ?? String(domainProfile.microchip ?? ""),
+        ring: savedIdentifiers.find((item) => item.identifierType === "ring")?.value ?? "",
+        cites: savedIdentifiers.find((item) => item.identifierType === "cites")?.value ?? "",
+        individual: savedIdentifiers.find((item) => item.identifierType === "individual")?.value ?? "",
+      },
       sex: getString(animal, "sex", "unknown"), morph: getString(animal, "morph"), motherAnimalId: getString(animal, "motherAnimalId"), fatherAnimalId: getString(animal, "fatherAnimalId"), motherDescription: getString(animal, "motherDescription"), fatherDescription: getString(animal, "fatherDescription"), geneticsNotes: getString(animal, "geneticsNotes"),
       birthDate: dateForInput(getString(animal, "birthDate") || null), birthDateEstimated: Boolean(animal.birthDateEstimated),
-      acquiredDate: dateForInput(getString(animal, "acquiredDate") || null), originDescription: getString(animal, "originDescription"),
-      previousBreeder: getString(animal, "previousBreeder"), locationLabel: getString(animal, "locationLabel"),
+      acquiredDate: dateForInput(getString(animal, "acquiredDate") || null),
+      collectionEntryDate: dateForInput(getString(animal, "collectionEntryDate") || null),
+      originType: getString(animal, "originType"), originPlace: getString(animal, "originPlace"), previousOwner: getString(animal, "previousOwner"),
+      originDescription: getString(animal, "originDescription"),
+      previousBreeder: getString(animal, "previousBreeder"), locationId: getString(animal, "locationId"), locationLabel: getString(animal, "locationLabel"),
       status: getString(animal, "status", "active"), notes: getString(animal, "notes")
     });
     setError(""); setModal(true);
@@ -284,15 +389,26 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
 
     if (step === 1) {
       if (initialWeight.trim()) {
-        let grams = 0;
-        try { grams = weightToGrams(initialWeight); }
-        catch { return fail(locale === "it" ? "Inserisci un peso numerico valido." : "Enter a valid numeric weight."); }
+        const numericWeight = Number(initialWeight);
+        const grams = form.category === "dogs_cats" ? numericWeight * 1000 : (() => { try { return weightToGrams(initialWeight); } catch { return NaN; } })();
+        if (!Number.isFinite(grams)) return fail(locale === "it" ? "Inserisci un peso numerico valido." : "Enter a valid numeric weight.");
         if (!Number.isFinite(grams) || grams <= 0 || grams > 100_000_000) {
           return fail(locale === "it" ? "Il peso deve essere un numero maggiore di zero e in un intervallo valido." : "Weight must be greater than zero and within the supported range.");
         }
         if (!/^\d{4}-\d{2}-\d{2}$/.test(initialWeightDate)) {
           return fail(locale === "it" ? "Inserisci una data valida per la pesatura." : "Enter a valid weighing date.");
         }
+      }
+      for (const [label, value] of [["lunghezza", initialLength], ["altezza", initialHeight], ["misura", initialCustomMeasurementValue]] as Array<[string, string]>) {
+        if (value.trim() && (!Number.isFinite(Number(value)) || Number(value) <= 0 || Number(value) > 100_000)) {
+          return fail(locale === "it" ? `La ${label} deve essere un valore maggiore di zero.` : `${label} must be a value greater than zero.`);
+        }
+      }
+      if ((initialLength || initialHeight || initialCustomMeasurementValue) && !/^\d{4}-\d{2}-\d{2}$/.test(initialWeightDate)) {
+        return fail(locale === "it" ? "Inserisci una data valida per le misurazioni." : "Enter a valid measurement date.");
+      }
+      if (form.locationId && form.category === "fish" && !selectedLocationPath.some((node) => node.kind === "aquarium")) {
+        return fail(locale === "it" ? "Per i pesci seleziona almeno un acquario." : "Select at least an aquarium for fish.");
       }
       if (form.category === "fish" && form.domainProfile.maxSizeCm !== undefined && form.domainProfile.maxSizeCm !== "") {
         const size = Number(form.domainProfile.maxSizeCm);
@@ -364,7 +480,31 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
       acquiredDate: form.acquiredDate || null, originDescription: form.originDescription || null,
       previousBreeder: form.previousBreeder || null, locationLabel: form.locationLabel || null,
       status: form.status === "archived" ? undefined : form.status,
-      notes: form.notes || null
+      notes: form.notes || null,
+      speciesId: form.category === "dogs_cats" ? null : (form.speciesId || null),
+      locationId: form.locationId || null,
+      locationLabel: form.locationId ? null : (form.locationLabel || null),
+      collectionEntryDate: form.collectionEntryDate || null,
+      originType: form.originType || null,
+      originPlace: form.originPlace || null,
+      previousOwner: form.previousOwner || null,
+      identifiers: (Object.entries(form.identifiers) as Array<[keyof AnimalIdentifierValues, string]>)
+        .filter(([, value]) => value.trim())
+        .map(([type, value]) => ({ type, value: value.trim() })),
+      ...(!editing && initialWeight.trim() ? {
+        initialWeight: {
+          weightG: form.category === "dogs_cats" ? Number(initialWeight) * 1000 : weightToGrams(initialWeight),
+          measuredAt: new Date(initialWeightDate + "T12:00:00").toISOString(),
+          notes: initialWeightNotes.trim() || null,
+        },
+      } : {}),
+      ...(!editing ? {
+        initialMeasurements: [
+          ...(initialLength.trim() ? [{ type: "length", value: Number(initialLength), unit: "cm", measuredAt: new Date(initialWeightDate + "T12:00:00").toISOString() }] : []),
+          ...(initialHeight.trim() ? [{ type: "height", value: Number(initialHeight), unit: "cm", measuredAt: new Date(initialWeightDate + "T12:00:00").toISOString() }] : []),
+          ...(initialCustomMeasurementValue.trim() ? [{ type: initialCustomMeasurementType, value: Number(initialCustomMeasurementValue), unit: initialCustomMeasurementUnit, measuredAt: new Date(initialWeightDate + "T12:00:00").toISOString() }] : []),
+        ],
+      } : {}),
     };
     let targetAnimal = editing;
     try {
@@ -376,12 +516,25 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
         // Keep the created id when a subsequent photo upload needs to be retried.
         setEditing(created.animal);
       }
-      if (initialWeight.trim() && !initialWeightSaved && targetAnimal) {
+      if (editing && initialWeight.trim() && !initialWeightSaved && targetAnimal) {
         await api.post("/animals/" + getString(targetAnimal, "id") + "/weights", {
           measuredAt: new Date(initialWeightDate + "T12:00:00").toISOString(),
-          weightG: weightToGrams(initialWeight),
+          weightG: form.category === "dogs_cats" ? Number(initialWeight) * 1000 : weightToGrams(initialWeight),
+          notes: initialWeightNotes.trim() || null,
         });
         setInitialWeightSaved(true);
+      }
+      if (editing && targetAnimal) {
+        const measurements = [
+          ...(initialLength.trim() ? [{ type: "length", value: Number(initialLength), unit: "cm" }] : []),
+          ...(initialHeight.trim() ? [{ type: "height", value: Number(initialHeight), unit: "cm" }] : []),
+          ...(initialCustomMeasurementValue.trim() ? [{ type: initialCustomMeasurementType, value: Number(initialCustomMeasurementValue), unit: initialCustomMeasurementUnit }] : []),
+        ];
+        for (const measurement of measurements) {
+          await api.post("/animals/" + getString(targetAnimal, "id") + "/measurements", {
+            ...measurement, measuredAt: new Date(initialWeightDate + "T12:00:00").toISOString(),
+          });
+        }
       }
       if (photoFile && targetAnimal) {
         await api.upload("/animals/" + getString(targetAnimal, "id") + "/photo", photoFile);
@@ -740,9 +893,28 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
               <Field label={locale === "it" ? "Nome" : "Name"} required><Input required maxLength={120} autoComplete="off" placeholder={locale === "it" ? "Es. Nala" : "e.g. Nala"} value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} /></Field>
               {isCompanion
                 ? <Field label={locale === "it" ? "Specie" : "Species"} hint={locale === "it" ? "Impostata automaticamente dalla scelta Cane o Gatto; la razza è un dato separato." : "Set automatically from Dog or Cat; breed is stored separately."}><Input value={form.species} readOnly /></Field>
-                : <Field label={locale === "it" ? "Specie" : "Species"} hint={locale === "it" ? "Puoi inserire il nome comune o scientifico." : "Enter the common or scientific name."}><Input required maxLength={160} placeholder={locale === "it" ? "Es. Python regius" : "e.g. Python regius"} value={form.species} onChange={(event) => setForm((current) => ({ ...current, species: event.target.value, motherAnimalId: "", fatherAnimalId: "" }))} /></Field>}
+                : <Field label={locale === "it" ? "Specie" : "Species"} hint={locale === "it" ? "Cerca per nome scientifico, comune o sinonimo. Puoi comunque inserire una specie personalizzata." : "Search by scientific, common or synonym name. You can still enter a custom species."}>
+                    <Input required maxLength={160} list={`animal-species-${form.category}`} placeholder={locale === "it" ? "Es. Python regius o Pitone reale" : "e.g. Python regius or Ball python"} value={form.species} onChange={(event) => {
+                      const value = event.target.value;
+                      const normalized = value.trim().toLocaleLowerCase();
+                      const match = speciesSuggestions.find((item) =>
+                        [item.scientificName, item.commonName, ...item.synonyms.map((synonym) => synonym.name)]
+                          .some((name) => name.toLocaleLowerCase() === normalized),
+                      );
+                      setForm((current) => ({ ...current, species: match?.scientificName ?? value, speciesId: match?.id ?? "", motherAnimalId: "", fatherAnimalId: "" }));
+                    }} />
+                    <datalist id={`animal-species-${form.category}`}>
+                      {speciesSuggestions.map((item) => <option key={item.id} value={item.scientificName} label={item.commonName} />)}
+                      {speciesSuggestions.flatMap((item) => [item.commonName, ...item.synonyms.map((synonym) => synonym.name)].map((name) => <option key={item.id + ":" + name} value={name} label={item.scientificName} />))}
+                    </datalist>
+                    {form.speciesId && <small className="muted-note">{locale === "it" ? "Specie collegata al catalogo" : "Species linked to catalogue"} · {speciesSuggestions.find((item) => item.id === form.speciesId)?.commonName ?? form.species}</small>}
+                  </Field>}
               <Field label={locale === "it" ? "Sesso" : "Sex"}><Select value={form.sex} onChange={(event) => setForm((current) => ({ ...current, sex: event.target.value }))}><option value="unknown">{t("unknown")}</option><option value="male">{t("male")}</option><option value="female">{t("female")}</option></Select></Field>
-              <Field label={locale === "it" ? "Identificativo interno" : "Internal identifier"} hint={locale === "it" ? "Facoltativo: un codice assegnato da te, distinto da microchip e anello." : "Optional: your own code, separate from a microchip or bird ring."}><Input maxLength={120} placeholder={locale === "it" ? "Es. VRQ-001" : "e.g. VRQ-001"} value={form.identifier} onChange={(event) => setForm((current) => ({ ...current, identifier: event.target.value }))} /></Field>
+              <Field label={locale === "it" ? "Identificativo interno" : "Internal identifier"} hint={locale === "it" ? "Codice assegnato da te, indipendente da microchip, anello e CITES." : "Your own code, separate from microchip, ring and CITES numbers."}><Input maxLength={120} placeholder={locale === "it" ? "Es. VRQ-001" : "e.g. VRQ-001"} value={form.identifier} onChange={(event) => setForm((current) => ({ ...current, identifier: event.target.value }))} /></Field>
+              {(form.category === "reptiles" || form.category === "birds" || form.category === "dogs_cats") && <Field label={locale === "it" ? "Microchip" : "Microchip"}><Input maxLength={120} value={form.identifiers.microchip} onChange={(event) => setForm((current) => ({ ...current, identifiers: { ...current.identifiers, microchip: event.target.value } }))} /></Field>}
+              {form.category === "birds" && <Field label={locale === "it" ? "Numero anello" : "Ring number"}><Input maxLength={120} value={form.identifiers.ring} onChange={(event) => setForm((current) => ({ ...current, identifiers: { ...current.identifiers, ring: event.target.value } }))} /></Field>}
+              {(form.category === "reptiles" || form.category === "birds") && <Field label={locale === "it" ? "Certificato CITES" : "CITES certificate"} hint={locale === "it" ? "Il numero del certificato può essere condiviso quando documenta più esemplari." : "A certificate number can be shared when it covers multiple specimens."}><Input maxLength={120} value={form.identifiers.cites} onChange={(event) => setForm((current) => ({ ...current, identifiers: { ...current.identifiers, cites: event.target.value } }))} /></Field>}
+              {form.category === "fish" && <Field label={locale === "it" ? "Identificazione individuale" : "Individual identification"}><Input maxLength={120} value={form.identifiers.individual} onChange={(event) => setForm((current) => ({ ...current, identifiers: { ...current.identifiers, individual: event.target.value } }))} /></Field>}
               {form.category === "reptiles" && <Field label={locale === "it" ? "Morph / variante" : "Morph / variant"} hint={locale === "it" ? "Solo per le specie per cui è significativo; puoi aggiungerlo in seguito." : "Only for species where it is meaningful; you can add it later."}><Input maxLength={200} placeholder={locale === "it" ? "Es. Pastel, Albino…" : "e.g. Pastel, Albino…"} value={form.morph} onChange={(event) => setForm((current) => ({ ...current, morph: event.target.value }))} /></Field>}
             </div>
           </section>
@@ -780,22 +952,39 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
                 <p>{locale === "it" ? "Indica dove si trova l'animale. La descrizione cambia in base alla categoria." : "Record where the animal lives. The hint adapts to its category."}</p>
               </div>
             </div>
-            <Field
-              label={form.category === "reptiles" ? (locale === "it" ? "Stabulazione / rack" : "Housing / rack")
-                : form.category === "fish" ? (locale === "it" ? "Acquario / vasca" : "Aquarium / tank")
-                  : form.category === "birds" ? (locale === "it" ? "Voliera / gabbia" : "Aviary / cage")
-                    : (locale === "it" ? "Ambiente / posizione" : "Living environment / location")}
-              hint={form.category === "reptiles" ? (locale === "it" ? "Rack, terrario o area di stabulazione." : "Rack, terrarium or enclosure area.")
-                : form.category === "fish" ? (locale === "it" ? "Acquario o vasca in cui vive l'esemplare." : "Aquarium or tank where it lives.")
-                  : form.category === "birds" ? (locale === "it" ? "Voliera, gabbia o area di volo." : "Aviary, cage or flight area.")
-                    : (locale === "it" ? "Casa, stanza, giardino o altro ambiente abituale." : "Home, room, garden or other usual environment.")}
-            >
-              <Input maxLength={160} placeholder={form.category === "reptiles" ? (locale === "it" ? "Es. Rack 03" : "e.g. Rack 03")
-                : form.category === "fish" ? (locale === "it" ? "Es. Acquario 1" : "e.g. Aquarium 1")
-                  : form.category === "birds" ? (locale === "it" ? "Es. Voliera esterna" : "e.g. Outdoor aviary")
-                    : (locale === "it" ? "Es. Casa / giardino" : "e.g. Home / garden")}
-                value={form.locationLabel} onChange={(event) => setForm((current) => ({ ...current, locationLabel: event.target.value }))} />
+            <p className="muted-note">{locale === "it" ? "Seleziona una posizione già organizzata oppure usa una descrizione libera." : "Select an existing structured location or enter a free-text position."}</p>
+            {locationsError && <Alert tone="warning">{locale === "it" ? "Non riesco a caricare le posizioni salvate." : "Saved locations could not be loaded."}</Alert>}
+            {locationLevels.map((allowedKinds, index) => {
+              if (index > 0 && !selectedLocationPath[index - 1]) return null;
+              const parentId = index === 0 ? null : selectedLocationPath[index - 1]!.id;
+              const options = locations.filter((location) => location.isActive && allowedKinds.includes(location.kind) && location.parentId === parentId);
+              const selected = selectedLocationPath[index];
+              const labelsByKind: Record<string, { it: string; en: string }> = {
+                room: { it: "Stanza", en: "Room" }, rack: { it: "Rack", en: "Rack" }, shelf: { it: "Ripiano", en: "Shelf" },
+                container: { it: "Box / contenitore", en: "Box / container" }, structure: { it: "Struttura", en: "Structure" },
+                aviary: { it: "Voliera", en: "Aviary" }, cage: { it: "Gabbia", en: "Cage" }, aquarium: { it: "Acquario", en: "Aquarium" },
+                tank: { it: "Vasca", en: "Tank" }, home: { it: "Abitazione", en: "Home" }, area: { it: "Area", en: "Area" },
+              };
+              const levelTitle = allowedKinds.length > 1 ? (locale === "it" ? "Stanza o area" : "Room or area") : labelsByKind[allowedKinds[0]!]![locale];
+              return <Field key={index} label={levelTitle}>
+                <Select value={selected?.id ?? ""} onChange={(event) => {
+                  const value = event.target.value;
+                  const selectedOption = locations.find((location) => location.id === value);
+                  setForm((current) => ({
+                    ...current,
+                    locationId: selectedOption?.id ?? (index > 0 ? selectedLocationPath[index - 1]!.id : ""),
+                    locationLabel: "",
+                  }));
+                }}>
+                  <option value="">{index === 0 ? (locale === "it" ? "Non assegnata" : "Unassigned") : (locale === "it" ? "Nessuna sottoposizione" : "No sub-location")}</option>
+                  {options.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
+                </Select>
+              </Field>;
+            })}
+            <Field label={locale === "it" ? "Posizione libera / descrizione" : "Free-text position"}>
+              <Input maxLength={160} placeholder={locale === "it" ? "Es. Terrario temporaneo, quarantena…" : "e.g. Temporary enclosure, quarantine…"} value={form.locationLabel} onChange={(event) => setForm((current) => ({ ...current, locationId: "", locationLabel: event.target.value }))} />
             </Field>
+            {form.locationId && <small className="muted-note">{locale === "it" ? "Percorso selezionato" : "Selected path"}: {selectedLocationPath.map((node) => node.name).join(" / ")}</small>}
           </section>
 
           <section className="animal-editor-section animal-wizard-section">
@@ -808,10 +997,18 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
               <span className="animal-editor-optional">{locale === "it" ? "Facoltativo" : "Optional"}</span>
             </div>
             <div className="form-grid">
-              <Field label={locale === "it" ? "Peso" : "Weight"} hint={locale === "it" ? "L'unità segue le preferenze del tuo account." : "The unit follows your account preferences."}>
-                <Input type="number" min="0.01" max="100000000" step="0.01" value={initialWeight} onChange={(event) => setInitialWeight(event.target.value)} placeholder={locale === "it" ? "Es. 1250" : "e.g. 1250"} />
+              <Field label={locale === "it" ? "Peso" : "Weight"} hint={form.category === "dogs_cats" ? (locale === "it" ? "Per cani e gatti l'unità è sempre kg." : "Dogs and cats are always recorded in kg.") : (locale === "it" ? "L'unità segue le preferenze del tuo account." : "The unit follows your account preferences.")}>
+                <Input type="number" min="0.01" max={form.category === "dogs_cats" ? "250" : "100000000"} step="0.01" value={initialWeight} onChange={(event) => setInitialWeight(event.target.value)} placeholder={form.category === "dogs_cats" ? "Es. 4,5" : (locale === "it" ? "Es. 1250" : "e.g. 1250")} />
               </Field>
-              <Field label={locale === "it" ? "Data della pesatura" : "Weighing date"}><Input type="date" value={initialWeightDate} onChange={(event) => setInitialWeightDate(event.target.value)} /></Field>
+              <Field label={locale === "it" ? "Data delle misurazioni" : "Measurement date"}><Input type="date" value={initialWeightDate} onChange={(event) => setInitialWeightDate(event.target.value)} /></Field>
+              <Field label={locale === "it" ? "Note sulla pesatura" : "Weighing notes"}><Input maxLength={2000} value={initialWeightNotes} onChange={(event) => setInitialWeightNotes(event.target.value)} /></Field>
+            </div>
+            <div className="form-grid" style={{ marginTop: 12 }}>
+              <Field label={locale === "it" ? "Lunghezza (cm)" : "Length (cm)"}><Input type="number" min="0.1" max="100000" step="0.1" value={initialLength} onChange={(event) => setInitialLength(event.target.value)} /></Field>
+              <Field label={locale === "it" ? "Altezza (cm)" : "Height (cm)"}><Input type="number" min="0.1" max="100000" step="0.1" value={initialHeight} onChange={(event) => setInitialHeight(event.target.value)} /></Field>
+              <Field label={locale === "it" ? "Tipo altra misura" : "Additional measurement type"}><Select value={initialCustomMeasurementType} onChange={(event) => setInitialCustomMeasurementType(event.target.value)}><option value="wingspan">{locale === "it" ? "Apertura alare" : "Wingspan"}</option><option value="tail_length">{locale === "it" ? "Lunghezza coda" : "Tail length"}</option><option value="body_length">{locale === "it" ? "Lunghezza corpo" : "Body length"}</option><option value="other">{locale === "it" ? "Altra misura" : "Other"}</option></Select></Field>
+              <Field label={locale === "it" ? "Valore" : "Value"}><Input type="number" min="0.1" max="100000" step="0.1" value={initialCustomMeasurementValue} onChange={(event) => setInitialCustomMeasurementValue(event.target.value)} /></Field>
+              <Field label={locale === "it" ? "Unità" : "Unit"}><Select value={initialCustomMeasurementUnit} onChange={(event) => setInitialCustomMeasurementUnit(event.target.value)}><option value="mm">mm</option><option value="cm">cm</option><option value="m">m</option></Select></Field>
             </div>
           </section>
 
@@ -904,12 +1101,17 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
               <span className="animal-editor-optional">{locale === "it" ? "Facoltative" : "Optional"}</span>
             </div>
             <div className="form-grid">
-              <Field label={t("birthDate")}><Input type="date" value={form.birthDate} onChange={(event) => setForm((current) => ({ ...current, birthDate: event.target.value }))} /></Field>
+              <Field label={locale === "it" ? "Data di nascita" : "Birth date"}><Input type="date" value={form.birthDate} onChange={(event) => setForm((current) => ({ ...current, birthDate: event.target.value }))} /></Field>
               <Field label={t("acquiredDate")}><Input type="date" value={form.acquiredDate} onChange={(event) => setForm((current) => ({ ...current, acquiredDate: event.target.value }))} /></Field>
-              <Field label={isCompanion ? (locale === "it" ? "Proprietario precedente" : "Previous owner") : t("previousBreeder")}><Input placeholder={isCompanion ? (locale === "it" ? "Nome del precedente proprietario" : "Previous owner's name") : (locale === "it" ? "Nome dell'allevatore" : "Breeder name")} value={form.previousBreeder} onChange={(event) => setForm((current) => ({ ...current, previousBreeder: event.target.value }))} /></Field>
+              <Field label={locale === "it" ? "Ingresso in collezione" : "Collection entry date"}><Input type="date" value={form.collectionEntryDate} onChange={(event) => setForm((current) => ({ ...current, collectionEntryDate: event.target.value }))} /></Field>
+              <Field label={locale === "it" ? "Tipo di origine" : "Origin type"}><Select value={form.originType} onChange={(event) => setForm((current) => ({ ...current, originType: event.target.value }))}><option value="">{locale === "it" ? "Non specificato" : "Not specified"}</option><option value="bred_in_house">{locale === "it" ? "Nato in allevamento" : "Bred in-house"}</option><option value="purchased">{locale === "it" ? "Acquistato" : "Purchased"}</option><option value="adopted">{locale === "it" ? "Adottato" : "Adopted"}</option><option value="rescue">{locale === "it" ? "Recupero / salvataggio" : "Rescue"}</option><option value="wild_caught">{locale === "it" ? "Prelevato in natura" : "Wild-caught"}</option><option value="transferred">{locale === "it" ? "Trasferito" : "Transferred"}</option><option value="unknown">{locale === "it" ? "Sconosciuto" : "Unknown"}</option><option value="other">{locale === "it" ? "Altro" : "Other"}</option></Select></Field>
+              <Field label={locale === "it" ? "Allevatore precedente" : "Previous breeder"}><Input value={form.previousBreeder} onChange={(event) => setForm((current) => ({ ...current, previousBreeder: event.target.value }))} /></Field>
+              <Field label={locale === "it" ? "Proprietario precedente" : "Previous owner"}><Input value={form.previousOwner} onChange={(event) => setForm((current) => ({ ...current, previousOwner: event.target.value }))} /></Field>
+              <Field label={locale === "it" ? "Luogo di provenienza" : "Origin place"}><Input maxLength={240} value={form.originPlace} onChange={(event) => setForm((current) => ({ ...current, originPlace: event.target.value }))} /></Field>
               <Field label={locale === "it" ? "Stato iniziale" : "Initial status"}><Select value={form.status === "archived" ? "active" : form.status} onChange={(event) => setForm((current) => ({ ...current, status: event.target.value }))}>{["active", "sold", "transferred", "deceased"].map((value) => <option value={value} key={value}>{t("animalStatus_" + value)}</option>)}</Select></Field>
             </div>
-            <label className="checkbox-field animal-editor-estimated"><input type="checkbox" checked={form.birthDateEstimated} onChange={(event) => setForm((current) => ({ ...current, birthDateEstimated: event.target.checked }))} />{t("estimatedDate")}</label>
+            <label className="checkbox-field animal-editor-estimated"><input type="checkbox" checked={form.birthDateEstimated} onChange={(event) => setForm((current) => ({ ...current, birthDateEstimated: event.target.checked }))} />{locale === "it" ? "La data di nascita è stimata" : "Birth date is estimated"}</label>
+            {form.birthDate && <p className="muted-note">{form.birthDateEstimated ? (locale === "it" ? "Età stimata" : "Estimated age") : (locale === "it" ? "Età calcolata" : "Calculated age")}: {calculateAge(form.birthDate, locale)}</p>}
             <Field label={t("origin")} hint={locale === "it" ? "Ad esempio: nato in allevamento, acquistato, adottato o trasferito." : "For example: captive-bred, purchased, adopted or transferred."}><Textarea rows={2} maxLength={5000} value={form.originDescription} onChange={(event) => setForm((current) => ({ ...current, originDescription: event.target.value }))} placeholder={locale === "it" ? "Descrivi la provenienza…" : "Describe the animal's origin…"} /></Field>
           </section>
 
@@ -944,9 +1146,10 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
               <div><small>{locale === "it" ? "Categoria" : "Category"}</small><strong>{selectedCategoryCard?.title[locale] ?? "—"}</strong></div>
               <div><small>{locale === "it" ? "Specie" : "Species"}</small><strong>{form.species || "—"}</strong></div>
               <div><small>{locale === "it" ? "Sesso" : "Sex"}</small><strong>{t(form.sex)}</strong></div>
-              <div><small>{locale === "it" ? "Identificativo" : "Identifier"}</small><strong>{form.identifier || "—"}</strong></div>
-              <div><small>{locale === "it" ? "Posizione" : "Location"}</small><strong>{form.locationLabel || "—"}</strong></div>
-              <div><small>{locale === "it" ? "Peso iniziale" : "Initial weight"}</small><strong>{initialWeight ? initialWeight + " " + weightUnitLabel() : "—"}</strong></div>
+              <div><small>{locale === "it" ? "Identificativo interno" : "Internal code"}</small><strong>{form.identifier || "—"}</strong></div>
+              <div><small>{locale === "it" ? "Identificativi aggiuntivi" : "Additional identifiers"}</small><strong>{Object.values(form.identifiers).filter(Boolean).join(" · ") || "—"}</strong></div>
+              <div><small>{locale === "it" ? "Posizione" : "Location"}</small><strong>{form.locationId ? selectedLocationPath.map((node) => node.name).join(" / ") : (form.locationLabel || "—")}</strong></div>
+              <div><small>{locale === "it" ? "Peso iniziale" : "Initial weight"}</small><strong>{initialWeight ? initialWeight + " " + (isCompanion ? "kg" : weightUnitLabel()) : "—"}</strong></div>
               <div><small>{locale === "it" ? "Stato" : "Status"}</small><strong>{t("animalStatus_" + (form.status === "archived" ? "active" : form.status))}</strong></div>
             </div>
           </section>
