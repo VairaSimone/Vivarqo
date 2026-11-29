@@ -379,6 +379,15 @@ export function createAnimalRouter() {
         { currentCategory: existing.category, requestedCategory: input.category },
       );
     }
+    const allowedIdentifierTypes: Record<string, string[]> = {
+      reptiles: ["internal_code", "microchip", "cites"],
+      birds: ["internal_code", "microchip", "ring", "cites"],
+      fish: ["internal_code", "individual"],
+      dogs_cats: ["internal_code", "microchip"],
+    };
+    if (input.identifiers?.some((identifier) => !allowedIdentifierTypes[existing.category]?.includes(identifier.type))) {
+      throw new AppError(400, "INVALID_IDENTIFIER_FOR_CATEGORY", "Identifier type is not valid for this animal category");
+    }
     let resultingSpecies = input.species ?? existing.species;
     if (existing.category === "dogs_cats") {
       const profile = input.domainProfile && typeof input.domainProfile === "object" ? input.domainProfile as Record<string, unknown> : existing.domainProfile as Record<string, unknown> | null;
@@ -426,6 +435,7 @@ export function createAnimalRouter() {
     if ("birthDate" in input) data.birthDate = input.birthDate ? new Date(`${input.birthDate}T00:00:00.000Z`) : null;
     if ("acquiredDate" in input) data.acquiredDate = input.acquiredDate ? new Date(`${input.acquiredDate}T00:00:00.000Z`) : null;
     if ("collectionEntryDate" in input) data.collectionEntryDate = input.collectionEntryDate ? new Date(`${input.collectionEntryDate}T00:00:00.000Z`) : null;
+    if (existing.category === "dogs_cats") data.species = resultingSpecies;
     if ("speciesId" in input && input.speciesId) data.species = resultingSpecies;
     if ("speciesId" in input && input.speciesId === null) data.speciesId = null;
     if ("identifiers" in input) delete data.identifiers;

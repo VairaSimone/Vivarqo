@@ -15,16 +15,33 @@ import { AnimalFeedingInsights } from "./AnimalFeedingInsights";
 import { WeightGrowthPanel } from "./WeightGrowthPanel";
 import { AnimalHealthPanel } from "./AnimalHealthPanel";
 import { ReptileCarePanel } from "./ReptileCarePanel";
+import { getLocationPath } from "./location-tree";
 import { RemoteSelect } from "../../components/RemoteSelect";
 import { Alert, Badge, Button, DataTable, EmptyState, ErrorState, Field, Icon, IconButton, Input, LoadingState, Modal, Pagination, Panel, PanelHeader, Select, Textarea, useToast } from "../../components/ui";
 
 const sourceAnimalDetailEndpoint = (sourceId: string) => "/animals/" + encodeURIComponent(sourceId);
 
-const editableAnimalProfileKeys: Record<string, readonly string[]> = {"reptiles":["enclosure","brumation","feedingNotes"],"fish":["aquariumId","waterType","temperament","maxSizeCm","shoaling","diet"],"birds":["aviaryId","diet","tameness","flightStatus"],"dogs_cats":["animalType","breed","microchip","veterinarianName","veterinaryClinic","veterinaryPhone","veterinaryEmail","veterinaryAddress","allergies","chronicConditions","sterilized","vaccinationStatus","coatColor","indoorOutdoor","activityLevel","weightKg"]};
+const editableAnimalProfileKeys: Record<string, readonly string[]> = {"reptiles":["enclosure","brumation","feedingNotes"],"fish":["aquariumId","waterType","temperament","maxSizeCm","shoaling","diet"],"birds":["aviaryId","diet","tameness","flightStatus"],"dogs_cats":["animalType","breed","veterinarianName","veterinaryClinic","veterinaryPhone","veterinaryEmail","veterinaryAddress","allergies","chronicConditions","sterilized","vaccinationStatus","coatColor","indoorOutdoor","activityLevel","weightKg"]};
+
+function calculateAnimalAge(birthDate: string | null | undefined, locale: Locale): string {
+  if (!birthDate) return "—";
+  const birth = new Date(birthDate);
+  const now = new Date();
+  if (Number.isNaN(birth.getTime()) || birth > now) return "—";
+  let years = now.getFullYear() - birth.getFullYear();
+  let months = now.getMonth() - birth.getMonth();
+  if (now.getDate() < birth.getDate()) months -= 1;
+  if (months < 0) { years -= 1; months += 12; }
+  if (years === 0 && months === 0) return locale === "it" ? "Meno di un mese" : "Under one month";
+  const yearLabel = locale === "it" ? (years === 1 ? "anno" : "anni") : (years === 1 ? "year" : "years");
+  const monthLabel = locale === "it" ? (months === 1 ? "mese" : "mesi") : (months === 1 ? "month" : "months");
+  return [years > 0 ? `${years} ${yearLabel}` : "", months > 0 ? `${months} ${monthLabel}` : ""].filter(Boolean).join(locale === "it" ? " e " : " and ");
+}
 
 export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale: Locale; navigate: (path: string) => void }) {
   const t = (key: string) => translate(locale, key);
   const animalResource = useResource<{ animal: AnimalDto }>(`/animals/${encodeURIComponent(id)}`);
+  const locationsResource = useResource<{ locations: Array<{ id: string; name: string; parentId: string | null; kind: string; isActive: boolean }> }>("/animals/locations");
   const [tab, setTab] = useState("overview");
   const [internalQrBusy, setInternalQrBusy] = useState(false);
   const [animalEditModal, setAnimalEditModal] = useState(false);
@@ -33,8 +50,10 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [animalEditForm, setAnimalEditForm] = useState({
     name: "", identifier: "", species: "", sex: "unknown", morph: "", geneticsNotes: "",
-    birthDate: "", birthDateEstimated: false, acquiredDate: "", originDescription: "",
-    previousBreeder: "", locationLabel: "", status: "active", notes: "",
+    identifiers: { microchip: "", ring: "", cites: "", individual: "" },
+    birthDate: "", birthDateEstimated: false, acquiredDate: "", collectionEntryDate: "",
+    originType: "", originPlace: "", previousOwner: "", originDescription: "",
+    previousBreeder: "", locationId: "", locationLabel: "", status: "active", notes: "",
     domainProfile: {} as Record<string, unknown>,
   });
   const [recordKind, setRecordKind] = useState<"weight" | "shed" | "note" | null>(null);
@@ -97,6 +116,8 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
     if (!animal) return;
     setPhotoFile(null);
     const domainProfile = { ...((animal.domainProfile ?? {}) as Record<string, unknown>) };
+    const savedIdentifiers = animal.identifiers ?? [];
+    delete domainProfile.microchip;
     if (animal.category === "dogs_cats" && domainProfile.animalType !== "dog" && domainProfile.animalType !== "cat") {
       domainProfile.animalType = /felis|gatt|\bcat\b/i.test(getString(animal, "species")) ? "cat" : "dog";
     }
@@ -104,12 +125,21 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
       name: getString(animal, "name"), identifier: getString(animal, "identifier"),
       species: getString(animal, "species"), sex: getString(animal, "sex", "unknown"),
       morph: getString(animal, "morph"), geneticsNotes: getString(animal, "geneticsNotes"),
+      identifiers: {
+        microchip: savedIdentifiers.find((item) => item.identifierType === "microchip")?.value ?? "",
+        ring: savedIdentifiers.find((item) => item.identifierType === "ring")?.value ?? "",
+        cites: savedIdentifiers.find((item) => item.identifierType === "cites")?.value ?? "",
+        individual: savedIdentifiers.find((item) => item.identifierType === "individual")?.value ?? "",
+      },
       birthDate: dateForInput(getString(animal, "birthDate") || null),
       birthDateEstimated: Boolean(animal.birthDateEstimated),
       acquiredDate: dateForInput(getString(animal, "acquiredDate") || null),
+      collectionEntryDate: dateForInput(getString(animal, "collectionEntryDate") || null),
+      originType: getString(animal, "originType"), originPlace: getString(animal, "originPlace"),
+      previousOwner: getString(animal, "previousOwner"),
       originDescription: getString(animal, "originDescription"),
       previousBreeder: getString(animal, "previousBreeder"),
-      locationLabel: getString(animal, "locationLabel"),
+      locationId: getString(animal, "locationId"), locationLabel: getString(animal, "locationLabel"),
       status: getString(animal, "status", "active"),
       notes: getString(animal, "notes"),
       domainProfile,
@@ -130,9 +160,18 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
       geneticsNotes: animalEditForm.geneticsNotes || null,
       birthDate: animalEditForm.birthDate || null,
       acquiredDate: animalEditForm.acquiredDate || null,
+      collectionEntryDate: animalEditForm.collectionEntryDate || null,
+      originType: animalEditForm.originType || null,
+      originPlace: animalEditForm.originPlace || null,
+      previousOwner: animalEditForm.previousOwner || null,
       originDescription: animalEditForm.originDescription || null,
       previousBreeder: animalEditForm.previousBreeder || null,
-      locationLabel: animalEditForm.locationLabel || null,
+      locationId: animalEditForm.locationId || null,
+      locationLabel: animalEditForm.locationId ? null : (animalEditForm.locationLabel || null),
+      identifiers: (Object.entries(animalEditForm.identifiers) as Array<[string, string]>)
+        .filter(([, value]) => value.trim())
+        .map(([type, value]) => ({ type, value: value.trim() })),
+      speciesId: animalEditForm.species === getString(animal, "species") ? getString(animal, "speciesId") || null : null,
       notes: animalEditForm.notes || null,
       domainProfile: Object.fromEntries(
         Object.entries(animalEditForm.domainProfile)
@@ -546,8 +585,16 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
             <Panel><PanelHeader title={t("overview")} /><div className="detail-fields">
         <Detail label={t("identifier")} value={getString(animal, "identifier")} /><Detail label={t("species")} value={getString(animal, "species")} />
         <Detail label={t("sex")} value={getString(animal, "sex") ? t(getString(animal, "sex")) : ""} />{animal.category === "reptiles" && <Detail label={t("morph")} value={getString(animal, "morph")} />}
-        <Detail label={t("birthDate")} value={formatDate(getString(animal, "birthDate"), locale)} /><Detail label={t("acquiredDate")} value={formatDate(getString(animal, "acquiredDate"), locale)} />
-        <Detail label={t("location")} value={getString(animal, "locationLabel")} /><Detail label={t("previousBreeder")} value={getString(animal, "previousBreeder")} />
+        <Detail label={locale === "it" ? "Data di nascita" : "Birth date"} value={formatDate(getString(animal, "birthDate"), locale) + (animal.birthDateEstimated && animal.birthDate ? (locale === "it" ? " · stimata" : " · estimated") : "")} />
+        <Detail label={locale === "it" ? "Età attuale" : "Current age"} value={calculateAnimalAge(animal.birthDate, locale) + (animal.birthDateEstimated && animal.birthDate ? (locale === "it" ? " (stimata)" : " (estimated)") : "")} />
+        <Detail label={t("acquiredDate")} value={formatDate(getString(animal, "acquiredDate"), locale)} />
+        <Detail label={locale === "it" ? "Ingresso in collezione" : "Collection entry"} value={formatDate(getString(animal, "collectionEntryDate"), locale)} />
+        <Detail label={locale === "it" ? "Tipo di origine" : "Origin type"} value={getString(animal, "originType")} />
+        <Detail label={locale === "it" ? "Luogo di provenienza" : "Origin place"} value={getString(animal, "originPlace")} />
+        <Detail label={locale === "it" ? "Allevatore precedente" : "Previous breeder"} value={getString(animal, "previousBreeder")} />
+        <Detail label={locale === "it" ? "Proprietario precedente" : "Previous owner"} value={getString(animal, "previousOwner")} />
+        <Detail label={t("location")} value={getString(animal, "locationLabel")} />
+        {(animal.identifiers ?? []).filter((item) => item.identifierType !== "internal_code").map((item) => <Detail key={item.id} label={({ microchip: "Microchip", ring: locale === "it" ? "Anello" : "Ring", cites: "CITES", individual: locale === "it" ? "Identificazione individuale" : "Individual identification" } as Record<string, string>)[item.identifierType] ?? item.identifierType} value={item.value} />)}
       </div></Panel>
       {profileFields.length > 0 && <Panel>
         <PanelHeader title={locale === "it" ? "Dati specifici della categoria" : "Category-specific details"} />
@@ -770,13 +817,28 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
         <div className="form-grid">
           <Field label={t("name")}><Input required maxLength={120} value={animalEditForm.name} onChange={(e) => setAnimalEditForm({ ...animalEditForm, name: e.target.value })} /></Field>
           <Field label={t("identifier")}><Input maxLength={120} value={animalEditForm.identifier} onChange={(e) => setAnimalEditForm({ ...animalEditForm, identifier: e.target.value })} /></Field>
-          <Field label={t("species")}><Input required maxLength={160} value={animalEditForm.species} onChange={(e) => setAnimalEditForm({ ...animalEditForm, species: e.target.value })} /></Field>
+          <Field label={t("species")}><Input required maxLength={160} readOnly={animal?.category === "dogs_cats"} value={animalEditForm.species} onChange={(e) => setAnimalEditForm({ ...animalEditForm, species: e.target.value })} /></Field>
           <Field label={t("sex")}><Select value={animalEditForm.sex} onChange={(e) => setAnimalEditForm({ ...animalEditForm, sex: e.target.value })}><option value="unknown">{t("unknown")}</option><option value="male">{t("male")}</option><option value="female">{t("female")}</option></Select></Field>
           {animal?.category === "reptiles" && <Field label={t("morph")}><Input maxLength={200} value={animalEditForm.morph} onChange={(e) => setAnimalEditForm({ ...animalEditForm, morph: e.target.value })} /></Field>}
-          <Field label={t("location")}><Input maxLength={160} value={animalEditForm.locationLabel} onChange={(e) => setAnimalEditForm({ ...animalEditForm, locationLabel: e.target.value })} /></Field>
+          <Field label={locale === "it" ? "Codice interno" : "Internal code"}><Input maxLength={120} value={animalEditForm.identifier} onChange={(e) => setAnimalEditForm({ ...animalEditForm, identifier: e.target.value })} /></Field>
+          {(animal?.category === "reptiles" || animal?.category === "birds" || animal?.category === "dogs_cats") && <Field label="Microchip"><Input maxLength={120} value={animalEditForm.identifiers.microchip} onChange={(e) => setAnimalEditForm({ ...animalEditForm, identifiers: { ...animalEditForm.identifiers, microchip: e.target.value } })} /></Field>}
+          {animal?.category === "birds" && <Field label={locale === "it" ? "Numero anello" : "Ring number"}><Input maxLength={120} value={animalEditForm.identifiers.ring} onChange={(e) => setAnimalEditForm({ ...animalEditForm, identifiers: { ...animalEditForm.identifiers, ring: e.target.value } })} /></Field>}
+          {(animal?.category === "reptiles" || animal?.category === "birds") && <Field label="CITES"><Input maxLength={120} value={animalEditForm.identifiers.cites} onChange={(e) => setAnimalEditForm({ ...animalEditForm, identifiers: { ...animalEditForm.identifiers, cites: e.target.value } })} /></Field>}
+          {animal?.category === "fish" && <Field label={locale === "it" ? "Identificazione individuale" : "Individual identification"}><Input maxLength={120} value={animalEditForm.identifiers.individual} onChange={(e) => setAnimalEditForm({ ...animalEditForm, identifiers: { ...animalEditForm.identifiers, individual: e.target.value } })} /></Field>}
+          <Field label={t("location")}>
+            <Select value={animalEditForm.locationId} onChange={(e) => setAnimalEditForm({ ...animalEditForm, locationId: e.target.value, locationLabel: "" })}>
+              <option value="">{locale === "it" ? "Posizione libera / non assegnata" : "Free-text / unassigned location"}</option>
+              {(locationsResource.data?.locations ?? []).filter((location) => location.isActive).map((location) => <option key={location.id} value={location.id}>{getLocationPath(locationsResource.data?.locations ?? [], location.id, "")}</option>)}
+            </Select>
+          </Field>
+          {!animalEditForm.locationId && <Field label={locale === "it" ? "Descrizione posizione libera" : "Free-text location"}><Input maxLength={160} value={animalEditForm.locationLabel} onChange={(e) => setAnimalEditForm({ ...animalEditForm, locationLabel: e.target.value })} /></Field>}
           <Field label={t("birthDate")}><Input type="date" value={animalEditForm.birthDate} onChange={(e) => setAnimalEditForm({ ...animalEditForm, birthDate: e.target.value })} /></Field>
           <Field label={t("acquiredDate")}><Input type="date" value={animalEditForm.acquiredDate} onChange={(e) => setAnimalEditForm({ ...animalEditForm, acquiredDate: e.target.value })} /></Field>
-          <Field label={t("previousBreeder")}><Input maxLength={160} value={animalEditForm.previousBreeder} onChange={(e) => setAnimalEditForm({ ...animalEditForm, previousBreeder: e.target.value })} /></Field>
+          <Field label={locale === "it" ? "Ingresso in collezione" : "Collection entry"}><Input type="date" value={animalEditForm.collectionEntryDate} onChange={(e) => setAnimalEditForm({ ...animalEditForm, collectionEntryDate: e.target.value })} /></Field>
+          <Field label={locale === "it" ? "Tipo di origine" : "Origin type"}><Select value={animalEditForm.originType} onChange={(e) => setAnimalEditForm({ ...animalEditForm, originType: e.target.value })}><option value="">{locale === "it" ? "Non specificato" : "Not specified"}</option><option value="bred_in_house">{locale === "it" ? "Nato in allevamento" : "Bred in-house"}</option><option value="purchased">{locale === "it" ? "Acquistato" : "Purchased"}</option><option value="adopted">{locale === "it" ? "Adottato" : "Adopted"}</option><option value="rescue">{locale === "it" ? "Recuperato" : "Rescued"}</option><option value="wild_caught">{locale === "it" ? "Prelevato in natura" : "Wild-caught"}</option><option value="transferred">{locale === "it" ? "Trasferito" : "Transferred"}</option><option value="unknown">{locale === "it" ? "Sconosciuto" : "Unknown"}</option><option value="other">{locale === "it" ? "Altro" : "Other"}</option></Select></Field>
+          <Field label={locale === "it" ? "Luogo di provenienza" : "Origin place"}><Input maxLength={240} value={animalEditForm.originPlace} onChange={(e) => setAnimalEditForm({ ...animalEditForm, originPlace: e.target.value })} /></Field>
+          <Field label={locale === "it" ? "Allevatore precedente" : "Previous breeder"}><Input maxLength={160} value={animalEditForm.previousBreeder} onChange={(e) => setAnimalEditForm({ ...animalEditForm, previousBreeder: e.target.value })} /></Field>
+          <Field label={locale === "it" ? "Proprietario precedente" : "Previous owner"}><Input maxLength={160} value={animalEditForm.previousOwner} onChange={(e) => setAnimalEditForm({ ...animalEditForm, previousOwner: e.target.value })} /></Field>
           <Field label={t("status")}><Select disabled={isArchived} value={animalEditForm.status} onChange={(e) => setAnimalEditForm({ ...animalEditForm, status: e.target.value })}>{[...(isArchived ? ["archived"] : []), "active", "sold", "transferred", "deceased"].map((value) => <option value={value} key={value}>{t("animalStatus_" + value)}</option>)}</Select></Field>
         </div>
         {animal && <section className="animal-editor-section">
@@ -805,7 +867,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
             {isEditingCompanion && <>
               <Field label={locale === "it" ? "Tipo animale" : "Animal type"}><Input readOnly value={editingCompanionType === "cat" ? (locale === "it" ? "Gatto" : "Cat") : (locale === "it" ? "Cane" : "Dog")} /></Field>
               <Field label={locale === "it" ? "Razza" : "Breed"}><Input maxLength={160} value={editProfileValue("breed")} onChange={(e) => updateAnimalEditProfile("breed", e.target.value)} /></Field>
-              <Field label="Microchip"><Input maxLength={40} value={editProfileValue("microchip")} onChange={(e) => updateAnimalEditProfile("microchip", e.target.value)} /></Field>
+              <p className="muted-note">{locale === "it" ? "Il microchip è gestito nella sezione identificativi, separato dai dati di razza." : "Microchip is managed in the identifiers section, separate from breed details."}</p>
               <Field label={locale === "it" ? "Colore mantello" : "Coat colour"}><Input maxLength={120} value={editProfileValue("coatColor")} onChange={(e) => updateAnimalEditProfile("coatColor", e.target.value)} /></Field>
               <Field label={locale === "it" ? "Peso registrato (kg)" : "Recorded weight (kg)"}><Input type="number" min="0.001" max="250" step="0.001" value={editProfileValue("weightKg")} onChange={(e) => updateAnimalEditProfile("weightKg", e.target.value === "" ? "" : Number(e.target.value))} /></Field>
               <Field label={locale === "it" ? "Vaccinazioni" : "Vaccination status"}><Select value={editProfileValue("vaccinationStatus")} onChange={(e) => updateAnimalEditProfile("vaccinationStatus", e.target.value)}><option value="">{locale === "it" ? "Non registrato" : "Not recorded"}</option><option value="unknown">{t("unknown")}</option><option value="not_up_to_date">{locale === "it" ? "Da aggiornare" : "Not up to date"}</option><option value="up_to_date">{locale === "it" ? "In regola" : "Up to date"}</option></Select></Field>
