@@ -21,7 +21,7 @@ import { Alert, Badge, Button, DataTable, EmptyState, ErrorState, Field, Icon, I
 
 const sourceAnimalDetailEndpoint = (sourceId: string) => "/animals/" + encodeURIComponent(sourceId);
 
-const editableAnimalProfileKeys: Record<string, readonly string[]> = {"reptiles":["enclosure","brumation","feedingNotes"],"fish":["aquariumId","waterType","temperament","maxSizeCm","shoaling","diet"],"birds":["aviaryId","diet","tameness","flightStatus"],"dogs_cats":["animalType","breed","veterinarianName","veterinaryClinic","veterinaryPhone","veterinaryEmail","veterinaryAddress","allergies","chronicConditions","sterilized","vaccinationStatus","coatColor","indoorOutdoor","activityLevel","weightKg"]};
+const editableAnimalProfileKeys: Record<string, readonly string[]> = {"reptiles":["subspecies","enclosure","brumation","feedingType","usualPreyType","preySize","preyWeightG","feedingNotes","seasonalNotes"],"fish":["aquariumId","waterType","temperament","maxSizeCm","shoaling","diet","compatibilityNotes"],"birds":["aviaryId","diet","tameness","flightStatus","behavioralNotes"],"dogs_cats":["animalType","breed","microchip","veterinarianName","veterinaryClinic","veterinaryPhone","veterinaryEmail","veterinaryAddress","allergies","chronicConditions","sterilized","vaccinationStatus","coatColor","indoorOutdoor","activityLevel","size","socialization","trainingAndEducation","behavioralNeeds","habitualFood","otherAnimalCohabitation","litterHabits","feedingHabits","weightKg"]};
 
 type AnimalLocationForSelection = { id: string; name: string; parentId: string | null; kind: string; isActive: boolean };
 
