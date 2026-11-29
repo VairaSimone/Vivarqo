@@ -23,6 +23,33 @@ const sourceAnimalDetailEndpoint = (sourceId: string) => "/animals/" + encodeURI
 
 const editableAnimalProfileKeys: Record<string, readonly string[]> = {"reptiles":["enclosure","brumation","feedingNotes"],"fish":["aquariumId","waterType","temperament","maxSizeCm","shoaling","diet"],"birds":["aviaryId","diet","tameness","flightStatus"],"dogs_cats":["animalType","breed","veterinarianName","veterinaryClinic","veterinaryPhone","veterinaryEmail","veterinaryAddress","allergies","chronicConditions","sterilized","vaccinationStatus","coatColor","indoorOutdoor","activityLevel","weightKg"]};
 
+type AnimalLocationForSelection = { id: string; name: string; parentId: string | null; kind: string; isActive: boolean };
+
+function isAnimalLocationCompatible(
+  locationId: string,
+  category: string,
+  locations: AnimalLocationForSelection[],
+): boolean {
+  const byId = new Map(locations.map((location) => [location.id, location]));
+  const path: AnimalLocationForSelection[] = [];
+  const visited = new Set<string>();
+  let current = byId.get(locationId);
+  while (current && !visited.has(current.id)) {
+    visited.add(current.id);
+    path.unshift(current);
+    current = current.parentId ? byId.get(current.parentId) : undefined;
+  }
+  if (!path.length || path.some((location) => !location.isActive)) return false;
+  const chain = path.map((location) => location.kind).join("/");
+  const allowed: Record<string, string[]> = {
+    reptiles: ["room", "room/rack", "room/rack/shelf", "room/rack/shelf/container"],
+    birds: ["structure", "structure/aviary", "structure/aviary/cage"],
+    fish: ["room", "room/aquarium", "room/aquarium/tank"],
+    dogs_cats: ["home", "home/room", "home/area"],
+  };
+  return (allowed[category] ?? []).includes(chain);
+}
+
 function calculateAnimalAge(birthDate: string | null | undefined, locale: Locale): string {
   if (!birthDate) return "—";
   const birth = new Date(birthDate);
@@ -828,7 +855,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
           <Field label={t("location")}>
             <Select value={animalEditForm.locationId} onChange={(e) => setAnimalEditForm({ ...animalEditForm, locationId: e.target.value, locationLabel: "" })}>
               <option value="">{locale === "it" ? "Posizione libera / non assegnata" : "Free-text / unassigned location"}</option>
-              {(locationsResource.data?.locations ?? []).filter((location) => location.isActive).map((location) => <option key={location.id} value={location.id}>{getLocationPath(locationsResource.data?.locations ?? [], location.id, "")}</option>)}
+              {(locationsResource.data?.locations ?? []).filter((location) => location.id === animalEditForm.locationId || isAnimalLocationCompatible(location.id, animal.category, locationsResource.data?.locations ?? [])).map((location) => <option key={location.id} value={location.id}>{getLocationPath(locationsResource.data?.locations ?? [], location.id, "")}</option>)}
             </Select>
           </Field>
           {!animalEditForm.locationId && <Field label={locale === "it" ? "Descrizione posizione libera" : "Free-text location"}><Input maxLength={160} value={animalEditForm.locationLabel} onChange={(e) => setAnimalEditForm({ ...animalEditForm, locationLabel: e.target.value })} /></Field>}

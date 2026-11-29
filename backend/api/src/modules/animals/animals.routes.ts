@@ -524,17 +524,22 @@ export function createAnimalRouter() {
         if (input.locationId) {
           const selectedLocation = await tx.animalLocation.findFirst({ where: { id: input.locationId, userId: auth.userId }, include: { parent: { include: { parent: { include: { parent: true } } } } } });
           if (!selectedLocation) throw new AppError(400, "LOCATION_NOT_FOUND", "Selected location does not belong to this account");
-          const chainNodes = [selectedLocation, selectedLocation.parent, selectedLocation.parent?.parent, selectedLocation.parent?.parent?.parent].filter(Boolean) as Array<{ id: string; kind: string; name: string; isActive: boolean }>;
-          if (chainNodes.some((node) => !node.isActive)) throw new AppError(400, "LOCATION_INACTIVE", "Selected location or one of its parent locations is inactive");
-          const chain = chainNodes.reverse().map((node) => node.kind).join("/");
-          const allowed = {
-            reptiles: ["room", "room/rack", "room/rack/shelf", "room/rack/shelf/container"],
-            birds: ["structure", "structure/aviary", "structure/aviary/cage"],
-            fish: ["room", "room/aquarium", "room/aquarium/tank"],
-            dogs_cats: ["home", "home/room", "home/area"],
-          }[existing.category] ?? [];
-          if (!allowed.includes(chain)) throw new AppError(400, "INVALID_LOCATION_HIERARCHY", "Selected location hierarchy is not valid for this animal category");
-          data.locationLabel = chainNodes.map((node) => node.name).join(" / ");
+          if (input.locationId !== existing.locationId) {
+            const chainNodes = [selectedLocation, selectedLocation.parent, selectedLocation.parent?.parent, selectedLocation.parent?.parent?.parent].filter(Boolean) as Array<{ id: string; kind: string; name: string; isActive: boolean }>;
+            if (chainNodes.some((node) => !node.isActive)) throw new AppError(400, "LOCATION_INACTIVE", "Selected location or one of its parent locations is inactive");
+            const chain = chainNodes.reverse().map((node) => node.kind).join("/");
+            const allowed = {
+              reptiles: ["room", "room/rack", "room/rack/shelf", "room/rack/shelf/container"],
+              birds: ["structure", "structure/aviary", "structure/aviary/cage"],
+              fish: ["room", "room/aquarium", "room/aquarium/tank"],
+              dogs_cats: ["home", "home/room", "home/area"],
+            }[existing.category] ?? [];
+            if (!allowed.includes(chain)) throw new AppError(400, "INVALID_LOCATION_HIERARCHY", "Selected location hierarchy is not valid for this animal category");
+            data.locationLabel = chainNodes.map((node) => node.name).join(" / ");
+          } else {
+            // Keep an existing (possibly deactivated) location while editing unrelated profile fields.
+            data.locationLabel = existing.locationLabel;
+          }
         }
         const updated = await tx.animal.update({ where: { id }, data: data as never, include: { mother: { select: { id: true, name: true, morph: true, sex: true } }, father: { select: { id: true, name: true, morph: true, sex: true } }, identifiers: { select: { id: true, identifierType: true, value: true, note: true } } } });
         const nextLocationId = "locationId" in input ? (input.locationId ?? null) : null;
