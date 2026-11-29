@@ -204,6 +204,135 @@ describe.skipIf(!integrationEnabled)("Animals and care records PostgreSQL integr
     expect(archived.body.animals.some((item: { id: string }) => item.id === animal.id)).toBe(true);
   });
 
+  it("searches the species catalogue and creates animal identity, location and growth history atomically", async () => {
+    const owner = await account();
+    const other = await account();
+
+    const scientificSearch = await owner.agent.get("/api/v1/species?q=Python%20regius&category=reptiles").expect(200);
+    const python = scientificSearch.body.species.find((item: { scientificName: string }) => item.scientificName === "Python regius");
+    expect(python).toBeDefined();
+    expect(python.commonName).toBe("Pitone reale");
+
+    const commonSearch = await owner.agent.get("/api/v1/species?q=pitone%20reale&category=reptiles").expect(200);
+    expect(commonSearch.body.species.some((item: { id: string }) => item.id === python.id)).toBe(true);
+    const synonymSearch = await owner.agent.get("/api/v1/species?q=Royal%20python&category=reptiles").expect(200);
+    expect(synonymSearch.body.species.some((item: { id: string }) => item.id === python.id)).toBe(true);
+
+    async function createLocation(agent: ReturnType<typeof request.agent>, csrf: string, kind: string, name: string, parentId?: string) {
+      return agent.post("/api/v1/animals/locations")
+        .set("Origin", origin)
+        .set("X-CSRF-Token", csrf)
+        .send({ kind, name, ...(parentId ? { parentId } : {}) });
+    }
+    const room = await createLocation(owner.agent, owner.csrf, "room", "Breeding room").expect(201);
+    const rack = await createLocation(owner.agent, owner.csrf, "rack", "Rack 03", room.body.location.id).expect(201);
+    const shelf = await createLocation(owner.agent, owner.csrf, "shelf", "Ripiano 04", rack.body.location.id).expect(201);
+    const box = await createLocation(owner.agent, owner.csrf, "container", "Box 12", shelf.body.location.id).expect(201);
+
+    const created = await owner.agent.post("/api/v1/animals")
+      .set("Origin", origin)
+      .set("X-CSRF-Token", owner.csrf)
+      .send({
+        name: "Royal",
+        identifier: "VRQ-ROYAL-01",
+        species: "Pitone palla",
+        speciesId: python.id,
+        category: "reptiles",
+        sex: "male",
+        domainProfile: { brumation: "not_applicable" },
+        identifiers: [
+          { type: "microchip", value: "IT-000123456789" },
+          { type: "cites", value: "IT-CITES-2026-001" },
+        ],
+        locationId: box.body.location.id,
+        birthDate: "2025-01-15",
+        birthDateEstimated: true,
+        acquiredDate: "2026-02-01",
+        collectionEntryDate: "2026-02-03",
+        originType: "purchased",
+        originPlace: "Torino",
+        previousBreeder: "Allevamento precedente",
+        previousOwner: "Primo proprietario",
+        initialWeight: {
+          weightG: 780,
+          measuredAt: "2026-11-29T12:00:00.000Z",
+          notes: "Peso iniziale",
+        },
+        initialMeasurements: [{
+          type: "length",
+          value: 48,
+          unit: "cm",
+          measuredAt: "2026-11-29T12:00:00.000Z",
+          notes: "Lunghezza iniziale",
+        }],
+      })
+      .expect(201);
+
+    const animalId = created.body.animal.id as string;
+    expect(created.body.animal.species).toBe("Python regius");
+    expect(created.body.animal.speciesId).toBe(python.id);
+    expect(created.body.animal.identifier).toBe("VRQ-ROYAL-01");
+    expect(created.body.animal.identifiers).toEqual(expect.arrayContaining([
+      expect.objectContaining({ identifierType: "internal_code", value: "VRQ-ROYAL-01" }),
+      expect.objectContaining({ identifierType: "microchip", value: "IT-000123456789" }),
+      expect.objectContaining({ identifierType: "cites", value: "IT-CITES-2026-001" }),
+    ]));
+    expect(created.body.animal.locationLabel).toBe("Breeding room / Rack 03 / Ripiano 04 / Box 12");
+    expect(created.body.animal.birthDateEstimated).toBe(true);
+    expect(created.body.animal.collectionEntryDate).toContain("2026-02-03");
+
+    const [weights, measures, locationMoves] = await Promise.all([
+      prisma.weightMeasurement.findMany({ where: { animalId } }),
+      prisma.animalMeasurement.findMany({ where: { animalId } }),
+      prisma.animalLocationMove.findMany({ where: { animalId } }),
+    ]);
+    expect(weights).toHaveLength(1);
+    expect(Number(weights[0]!.weightG)).toBe(780);
+    expect(weights[0]!.notes).toBe("Peso iniziale");
+    expect(measures).toHaveLength(1);
+    expect(Number(measures[0]!.value)).toBe(48);
+    expect(locationMoves).toHaveLength(1);
+    expect(locationMoves[0]!.toLocationId).toBe(box.body.location.id);
+
+    // CITES references may legitimately be shared by multiple specimens.
+    const sharedCertificate = await owner.agent.post("/api/v1/animals")
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+      .send({
+        name: "Royal sibling", species: "Python regius", category: "reptiles",
+        domainProfile: { brumation: "not_applicable" },
+        identifiers: [{ type: "cites", value: "IT-CITES-2026-001" }],
+      }).expect(201);
+    expect(sharedCertificate.body.animal.id).not.toBe(animalId);
+
+    // A structured location must be owned by the account and remain active.
+    await other.agent.post("/api/v1/animals")
+      .set("Origin", origin).set("X-CSRF-Token", other.csrf)
+      .send({
+        name: "Foreign location attempt", species: "Python regius", category: "reptiles",
+        domainProfile: { brumation: "not_applicable" }, locationId: box.body.location.id,
+      })
+      .expect(400).expect((res) => expect(res.body.code).toBe("LOCATION_NOT_FOUND"));
+
+    await owner.agent.patch("/api/v1/animals/locations/" + rack.body.location.id)
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+      .send({ isActive: false }).expect(200);
+    const beforeInvalidPlacement = await prisma.animal.count({ where: { userId: owner.userId } });
+    await owner.agent.post("/api/v1/animals")
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+      .send({
+        name: "Inactive location attempt", species: "Python regius", category: "reptiles",
+        domainProfile: { brumation: "not_applicable" }, locationId: box.body.location.id,
+      })
+      .expect(400).expect((res) => expect(res.body.code).toBe("LOCATION_INACTIVE"));
+    expect(await prisma.animal.count({ where: { userId: owner.userId } })).toBe(beforeInvalidPlacement);
+    expect(await prisma.weightMeasurement.count({ where: { animalId: animalId } })).toBe(1);
+
+    // The existing inactive position remains visible when editing the profile.
+    await owner.agent.patch("/api/v1/animals/" + animalId)
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+      .send({ notes: "Aggiornamento profilo" }).expect(200);
+  });
+
   it("rejects genealogy links to a different animal category or species on create and update", async () => {
     const owner = await account();
     await prisma.accountConfiguration.update({

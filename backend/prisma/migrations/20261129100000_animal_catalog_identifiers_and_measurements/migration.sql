@@ -138,3 +138,10 @@ CREATE INDEX "animal_measurements_animal_type_measured_idx" ON "animal_measureme
 
 ALTER TABLE "animal_locations"
   ADD COLUMN "is_active" BOOLEAN NOT NULL DEFAULT TRUE;
+
+-- Expand the original reptile-only location kinds without dropping existing data.
+ALTER TABLE "animal_locations"
+  DROP CONSTRAINT IF EXISTS "animal_locations_kind_check";
+ALTER TABLE "animal_locations"
+  ADD CONSTRAINT "animal_locations_kind_check"
+  CHECK ("kind" IN ('room','rack','shelf','container','structure','aviary','cage','aquarium','tank','home','area'));

@@ -1308,7 +1308,7 @@ ALTER TABLE animals ADD COLUMN qr_token varchar(64);
 CREATE UNIQUE INDEX animals_qr_token_unique ON animals(qr_token);
 CREATE TABLE animal_locations (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
- parent_id uuid REFERENCES animal_locations(id) ON DELETE RESTRICT, kind varchar(16) NOT NULL CHECK(kind IN ('room','rack','shelf','container')),
+ parent_id uuid REFERENCES animal_locations(id) ON DELETE RESTRICT, kind varchar(16) NOT NULL CHECK(kind IN ('room','rack','shelf','container','structure','aviary','cage','aquarium','tank','home','area')),
  name varchar(120) NOT NULL, sort_order integer NOT NULL DEFAULT 0, created_at timestamptz(6) NOT NULL DEFAULT now(), updated_at timestamptz(6) NOT NULL DEFAULT now(),
  CONSTRAINT animal_locations_id_user_id_unique UNIQUE(id,user_id)
 );
@@ -2304,3 +2304,9 @@ CREATE INDEX "animal_measurements_animal_type_measured_idx" ON "animal_measureme
 
 ALTER TABLE "animal_locations"
   ADD COLUMN "is_active" BOOLEAN NOT NULL DEFAULT TRUE;
+
+ALTER TABLE "animal_locations"
+  DROP CONSTRAINT IF EXISTS "animal_locations_kind_check";
+ALTER TABLE "animal_locations"
+  ADD CONSTRAINT "animal_locations_kind_check"
+  CHECK ("kind" IN ('room','rack','shelf','container','structure','aviary','cage','aquarium','tank','home','area'));
