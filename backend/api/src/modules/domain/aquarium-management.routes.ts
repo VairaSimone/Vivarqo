@@ -242,10 +242,11 @@ export function createAquariumManagementRouter() {
       if (decremented.count !== 1) {
         throw new AppError(409, "INSUFFICIENT_POPULATION", "The available population changed; reload and try again");
       }
+      const alreadyConverted = await tx.aquariumPopulationIndividual.count({ where: { populationId } });
       const animals = await tx.animal.createManyAndReturn({
         data: Array.from({ length: input.count }, (_, index) => ({
           userId: auth.userId,
-          name: (`${prefix} ${String(index + 1).padStart(2, "0")}`).slice(0, 120),
+          name: (`${prefix} ${String(alreadyConverted + index + 1).padStart(2, "0")}`).slice(0, 120),
           species: existing.scientificName || existing.speciesKey,
           category: "fish",
           sex: "unknown",
