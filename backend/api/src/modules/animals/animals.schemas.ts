@@ -22,6 +22,7 @@ const animalDomainProfiles = {
     seasonalNotes: z.string().trim().max(2_000).nullable().optional(),
   }).strict(),
   fish: z.object({
+    commonName: nullableText(160),
     aquariumId: z.string().uuid().nullable().optional(),
     waterType: z.enum(["freshwater", "saltwater", "brackish"]).optional(),
     temperament: nullableText(120),
@@ -84,7 +85,7 @@ export function validateAnimalDomainProfile(category: z.infer<typeof animalCateg
 
 const animalDomainProfileKeys: Record<z.infer<typeof animalCategorySchema>, readonly string[]> = {
   reptiles: ["subspecies", "enclosure", "brumation", "feedingType", "usualPreyType", "preySize", "preyWeightG", "feedingNotes", "seasonalNotes"],
-  fish: ["aquariumId", "waterType", "temperament", "maxSizeCm", "shoaling", "diet", "compatibilityNotes"],
+  fish: ["commonName", "aquariumId", "waterType", "temperament", "maxSizeCm", "shoaling", "diet", "compatibilityNotes"],
   birds: ["aviaryId", "diet", "tameness", "flightStatus", "behavioralNotes"],
   dogs_cats: ["animalType", "breed", "microchip", "veterinarianName", "veterinaryClinic", "veterinaryPhone", "veterinaryEmail", "veterinaryAddress", "allergies", "chronicConditions", "sterilized", "vaccinationStatus", "coatColor", "indoorOutdoor", "activityLevel", "size", "socialization", "trainingAndEducation", "behavioralNeeds", "habitualFood", "otherAnimalCohabitation", "litterHabits", "feedingHabits", "weightKg"],
 };
