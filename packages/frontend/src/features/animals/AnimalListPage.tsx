@@ -11,70 +11,31 @@ import { useResource } from "../../hooks/useResource";
 import { RemoteSelect } from "../../components/RemoteSelect";
 import { Alert, Badge, Button, DataTable, EmptyState, ErrorState, Field, Icon, IconButton, Input, ListToolbar, LoadingState, Modal, PageHeader, Pagination, Panel, PanelHeader, Select, Textarea, useToast } from "../../components/ui";
 type AnimalIdentifierValues = { microchip: string; ring: string; cites: string; individual: string };
+type BirdProfileForm = { ringType: string; ringYear: string; citesAnnex: string; citesAuthority: string; citesIssuedAt: string; citesExpiresAt: string; notes: string };
+type GeneticTraitDraft = { traitName: string; traitValue: string; locusId: string; inheritanceMode: string; genotype: string; theoreticalGenotype: string; observedPhenotype: string; confirmedGenotype: string; certainty: string; sourceAnimalId: string; confidenceNote: string };
+type GeneticLocusOption = { id: string; name: string; symbol: string; geneName: string; species: string; inheritanceMode: string };
+type SelectOption = { id: string; name: string };
+const emptyBirdProfile: BirdProfileForm = { ringType: "none", ringYear: "", citesAnnex: "", citesAuthority: "", citesIssuedAt: "", citesExpiresAt: "", notes: "" };
+const emptyGeneticTrait = (): GeneticTraitDraft => ({ traitName: "", traitValue: "", locusId: "", inheritanceMode: "", genotype: "", theoreticalGenotype: "", observedPhenotype: "", confirmedGenotype: "", certainty: "unverified", sourceAnimalId: "", confidenceNote: "" });
 type AnimalForm = {
   name: string; identifier: string; species: string; speciesId: string; category: string; domainProfile: Record<string, unknown>;
-  identifiers: AnimalIdentifierValues;
+  identifiers: AnimalIdentifierValues; birdProfile: BirdProfileForm; feedingIntervalDays: string;
   sex: string; morph: string; motherAnimalId: string; fatherAnimalId: string; motherDescription: string; fatherDescription: string; geneticsNotes: string;
   birthDate: string; birthDateEstimated: boolean; acquiredDate: string; collectionEntryDate: string;
   originType: string; originPlace: string; previousOwner: string; originDescription: string;
   previousBreeder: string; locationId: string; locationLabel: string; status: string; notes: string;
 };
 type SpeciesSuggestion = { id: string; scientificName: string; commonName: string; category: string; synonyms: Array<{ name: string }> };
-type AnimalLocationOption = { id: string; parentId: string | null; kind: string; name: string; isActive: boolean };
+type AnimalLocationOption = { id: string; parentId: string | null; kind: string; name: string; isActive: boolean; environmentProfile?: { temperatureMinC?: number | null; temperatureMaxC?: number | null; humidityMinPct?: number | null; humidityMaxPct?: number | null; lighting?: string | null; photoperiodHours?: number | null; notes?: string | null } | null };
 const emptyAnimal: AnimalForm = {
   name: "", identifier: "", species: "", speciesId: "", category: "reptiles", domainProfile: {},
-  identifiers: { microchip: "", ring: "", cites: "", individual: "" },
+  identifiers: { microchip: "", ring: "", cites: "", individual: "" }, birdProfile: { ...emptyBirdProfile }, feedingIntervalDays: "",
   sex: "unknown", morph: "", motherAnimalId: "", fatherAnimalId: "", motherDescription: "", fatherDescription: "", geneticsNotes: "", birthDate: "",
   birthDateEstimated: false, acquiredDate: "", collectionEntryDate: "", originType: "", originPlace: "", previousOwner: "", originDescription: "",
   previousBreeder: "", locationId: "", locationLabel: "", status: "active", notes: ""
 };
 
-const locationLevelsByCategory: Record<string, string[][]> = {
-  reptiles: [["room"], ["rack"], ["shelf"], ["container"]],
-  birds: [["structure"], ["aviary"], ["cage"]],
-  fish: [["room"], ["aquarium"], ["tank"]],
-  dogs_cats: [["home"], ["room", "area"]],
-};
-
-function getAnimalLocationPath(locationId: string, locations: AnimalLocationOption[]): AnimalLocationOption[] {
-  const byId = new Map(locations.map((location) => [location.id, location]));
-  const path: AnimalLocationOption[] = [];
-  const visited = new Set<string>();
-  let current = byId.get(locationId);
-  while (current && !visited.has(current.id)) {
-    visited.add(current.id);
-    path.unshift(current);
-    current = current.parentId ? byId.get(current.parentId) : undefined;
-  }
-  return path;
-}
-
-function calculateAge(date: string, locale: Locale): string {
-  if (!date) return "";
-  const birth = new Date(date + "T00:00:00.000Z");
-  const now = new Date();
-  if (Number.isNaN(birth.getTime()) || birth > now) return "";
-  let years = now.getUTCFullYear() - birth.getUTCFullYear();
-  let months = now.getUTCMonth() - birth.getUTCMonth();
-  if (now.getUTCDate() < birth.getUTCDate()) months -= 1;
-  if (months < 0) { years -= 1; months += 12; }
-  return locale === "it"
-    ? (years > 0 ? `${years} ${years === 1 ? "anno" : "anni"}` : "") + (years > 0 && months > 0 ? " e " : "") + (months > 0 ? `${months} ${months === 1 ? "mese" : "mesi"}` : (years === 0 ? "meno di un mese" : ""))
-    : (years > 0 ? `${years} ${years === 1 ? "year" : "years"}` : "") + (years > 0 && months > 0 ? " and " : "") + (months > 0 ? `${months} ${months === 1 ? "month" : "months"}` : (years === 0 ? "under a month" : ""));
-}
-
-type CompanionType = "dog" | "cat";
-
-function getCompanionType(species: string, profile: Record<string, unknown>): CompanionType {
-  if (profile.animalType === "dog" || profile.animalType === "cat") return profile.animalType;
-  return /felis|gatt|cat/i.test(species) ? "cat" : "dog";
-}
-
-function getCompanionSpecies(type: CompanionType): string {
-  return type === "cat" ? "Felis catus" : "Canis lupus familiaris";
-}
-
-const animalDomainProfileKeys: Record<string, readonly string[]> = {"reptiles":["enclosure","brumation","feedingNotes"],"fish":["aquariumId","waterType","temperament","maxSizeCm","shoaling","diet"],"birds":["aviaryId","diet","tameness","flightStatus"],"dogs_cats":["animalType","breed","veterinarianName","veterinaryClinic","veterinaryPhone","veterinaryEmail","veterinaryAddress","allergies","chronicConditions","sterilized","vaccinationStatus","coatColor","indoorOutdoor","activityLevel","weightKg"]};
+const animalDomainProfileKeys: Record<string, readonly string[]> = {"reptiles":["subspecies","enclosure","brumation","feedingType","usualPreyType","preySize","preyWeightG","feedingNotes","seasonalNotes"],"fish":["aquariumId","waterType","temperament","maxSizeCm","shoaling","diet","compatibilityNotes"],"birds":["aviaryId","diet","tameness","flightStatus","behavioralNotes"],"dogs_cats":["animalType","breed","veterinarianName","veterinaryClinic","veterinaryPhone","veterinaryEmail","veterinaryAddress","allergies","chronicConditions","sterilized","vaccinationStatus","coatColor","indoorOutdoor","activityLevel","size","socialization","trainingAndEducation","behavioralNeeds","habitualFood","otherAnimalCohabitation","litterHabits","feedingHabits","weightKg"]};
 
 const animalCategoryCards: Array<{
   key: string;
@@ -145,6 +106,11 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
   const [initialCustomMeasurementType, setInitialCustomMeasurementType] = useState("wingspan");
   const [initialCustomMeasurementValue, setInitialCustomMeasurementValue] = useState("");
   const [initialCustomMeasurementUnit, setInitialCustomMeasurementUnit] = useState("cm");
+  const [geneticTraits, setGeneticTraits] = useState<GeneticTraitDraft[]>([]);
+  const [geneticLoci, setGeneticLoci] = useState<GeneticLocusOption[]>([]);
+  const [geneticCatalogError, setGeneticCatalogError] = useState("");
+  const [aviaryOptions, setAviaryOptions] = useState<SelectOption[]>([]);
+  const [aquariumOptions, setAquariumOptions] = useState<SelectOption[]>([]);
   const [speciesSuggestions, setSpeciesSuggestions] = useState<SpeciesSuggestion[]>([]);
   const [locations, setLocations] = useState<AnimalLocationOption[]>([]);
   const [locationsError, setLocationsError] = useState("");
@@ -171,6 +137,23 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
   }, []);
 
   useEffect(() => {
+    let active = true;
+    api.get<{ genes: Array<{ id: string; name: string; species: string; loci: Array<{ id: string; name: string; symbol: string; inheritanceMode: string }> }> }>("/genetics/catalog")
+      .then(({ genes }) => {
+        if (!active) return;
+        setGeneticLoci(genes.flatMap((gene) => gene.loci.map((locus) => ({ ...locus, geneName: gene.name, species: gene.species }))));
+      })
+      .catch(() => { if (active) setGeneticCatalogError(locale === "it" ? "Catalogo genetico non disponibile: puoi comunque inserire note e morph." : "Genetics catalogue unavailable; morph notes can still be saved."); });
+    api.get<{ aviaries: Array<{ id: string; name: string }> }>("/aviaries")
+      .then(({ aviaries }) => { if (active) setAviaryOptions(aviaries.map(({ id, name }) => ({ id, name }))); })
+      .catch(() => { if (active) setAviaryOptions([]); });
+    api.get<{ aquariums: Array<{ id: string; name: string }> }>("/aquariums")
+      .then(({ aquariums }) => { if (active) setAquariumOptions(aquariums.map(({ id, name }) => ({ id, name }))); })
+      .catch(() => { if (active) setAquariumOptions([]); });
+    return () => { active = false; };
+  }, [locale]);
+
+  useEffect(() => {
     const queryText = form.species.trim();
     if (form.category === "dogs_cats" || queryText.length < 2) {
       setSpeciesSuggestions([]);
@@ -186,6 +169,13 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
     return () => { active = false; window.clearTimeout(timer); };
   }, [form.species, form.category]);
 
+  function updateGeneticTrait(index: number, patch: Partial<GeneticTraitDraft>) {
+    setGeneticTraits((current) => current.map((trait, itemIndex) => itemIndex === index ? { ...trait, ...patch } : trait));
+  }
+  function addGeneticTrait() {
+    setGeneticTraits((current) => current.length < 50 ? [...current, emptyGeneticTrait()] : current);
+  }
+
   function selectAnimalCategory(category: string, animalType?: CompanionType) {
     setForm((current) => ({
       ...current,
@@ -193,6 +183,8 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
       species: category === "dogs_cats" ? getCompanionSpecies(animalType ?? "dog") : "",
       speciesId: "",
       identifiers: { microchip: "", ring: "", cites: "", individual: "" },
+      birdProfile: { ...emptyBirdProfile },
+      feedingIntervalDays: "",
       locationId: "",
       domainProfile: category === "dogs_cats" ? { animalType: animalType ?? "dog" } : {},
       morph: "",
@@ -210,6 +202,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
     setInitialLength("");
     setInitialHeight("");
     setInitialCustomMeasurementValue("");
+    setGeneticTraits([]);
     setWizardStepError("");
   }
 
@@ -314,6 +307,8 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
       species: initialCategory === "dogs_cats" ? getCompanionSpecies("dog") : "",
       speciesId: "",
       identifiers: { microchip: "", ring: "", cites: "", individual: "" },
+      birdProfile: { ...emptyBirdProfile },
+      feedingIntervalDays: "",
       locationId: "",
       domainProfile: initialCategory === "dogs_cats" ? { animalType: "dog" } : {},
     });
@@ -328,6 +323,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
     setInitialLength("");
     setInitialHeight("");
     setInitialCustomMeasurementValue("");
+    setGeneticTraits([]);
     setError("");
     setModal(true);
   }
@@ -356,11 +352,13 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
     setInitialLength("");
     setInitialHeight("");
     setInitialCustomMeasurementValue("");
+    setGeneticTraits([]);
     setForm({
       name: getString(animal, "name"), identifier: getString(animal, "identifier"),
       species: getString(animal, "species") || (animalCategory === "dogs_cats" ? getCompanionSpecies(getCompanionType("", domainProfile)) : ""),
       speciesId: getString(animal, "speciesId"),
-      category: animalCategory, domainProfile,
+      category: animalCategory, domainProfile, birdProfile: { ...emptyBirdProfile },
+      feedingIntervalDays: getString(animal, "feedingIntervalDays"),
       identifiers: {
         microchip: savedIdentifiers.find((item) => item.identifierType === "microchip")?.value ?? String(legacyMicrochip ?? ""),
         ring: savedIdentifiers.find((item) => item.identifierType === "ring")?.value ?? "",
@@ -491,6 +489,26 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
       status: form.status === "archived" ? undefined : form.status,
       notes: form.notes || null,
       speciesId: form.category === "dogs_cats" ? null : (form.speciesId || null),
+      feedingIntervalDays: form.category === "reptiles" && form.feedingIntervalDays.trim() ? Number(form.feedingIntervalDays) : null,
+      birdProfile: !editing && form.category === "birds" ? {
+        ringType: form.birdProfile.ringType || "none",
+        ringYear: form.birdProfile.ringYear.trim() ? Number(form.birdProfile.ringYear) : null,
+        citesAnnex: form.birdProfile.citesAnnex || null,
+        citesAuthority: form.birdProfile.citesAuthority || null,
+        citesIssuedAt: form.birdProfile.citesIssuedAt || null,
+        citesExpiresAt: form.birdProfile.citesExpiresAt || null,
+        notes: form.birdProfile.notes || null,
+      } : undefined,
+      ...(!editing && form.category === "reptiles" ? {
+        initialGeneticTraits: geneticTraits.filter((trait) => trait.traitName.trim() && trait.traitValue.trim()).map((trait) => ({
+          traitName: trait.traitName.trim(), traitValue: trait.traitValue.trim(),
+          locusId: trait.locusId || null, inheritanceMode: trait.inheritanceMode || null,
+          genotype: trait.genotype || null, theoreticalGenotype: trait.theoreticalGenotype || null,
+          observedPhenotype: trait.observedPhenotype || null, confirmedGenotype: trait.confirmedGenotype || null,
+          certainty: trait.certainty, sourceAnimalId: trait.sourceAnimalId || null,
+          confidenceNote: trait.confidenceNote || null,
+        })),
+      } : {}),
       locationId: form.locationId || null,
       locationLabel: form.locationId ? null : (form.locationLabel || null),
       collectionEntryDate: form.collectionEntryDate || null,
