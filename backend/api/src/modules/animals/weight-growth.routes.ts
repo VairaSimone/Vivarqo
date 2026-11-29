@@ -1,5 +1,4 @@
 import { Router } from "express";
-import { Router } from "express";
 import { z } from "zod";
 import { AppError } from "../../errors/app-error.js";
 import { prisma } from "../../db/prisma.js";
