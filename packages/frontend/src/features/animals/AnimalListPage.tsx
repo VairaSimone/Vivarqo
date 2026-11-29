@@ -1211,6 +1211,44 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
             <Field label={isCompanion ? (locale === "it" ? "Note sanitarie e comportamentali" : "Health and behaviour notes") : t("animalNotes")}><Textarea rows={3} maxLength={10000} placeholder={isCompanion ? (locale === "it" ? "Comportamento, terapie, esigenze particolari…" : "Behaviour, treatments, special needs…") : (locale === "it" ? "Note generali sull'esemplare…" : "General notes about this animal…")} value={form.notes} onChange={(event) => setForm((current) => ({ ...current, notes: event.target.value }))} /></Field>
           </section>
 
+          {form.category === "reptiles" && <section className="animal-editor-section animal-wizard-section">
+            <div className="animal-editor-section-heading">
+              <span className="animal-editor-section-icon"><Icon name="dna" size={17} /></span>
+              <div>
+                <h3>{locale === "it" ? "Tratti genetici iniziali" : "Initial genetic traits"}</h3>
+                <p>{locale === "it" ? "Registra ogni tratto separatamente. Morph visivo o dichiarato non significa genotipo verificato." : "Record each trait separately. A visual or declared morph is not a verified genotype."}</p>
+              </div>
+              <span className="animal-editor-optional">{locale === "it" ? "Facoltativi" : "Optional"}</span>
+            </div>
+            {geneticCatalogError && <Alert tone="warning">{geneticCatalogError}</Alert>}
+            {geneticTraits.map((trait, index) => {
+              const availableLoci = geneticLoci.filter((locus) => locus.species.trim().toLocaleLowerCase() === form.species.trim().toLocaleLowerCase());
+              return <div className="animal-editor-section" key={index}>
+                <div className="subsection-heading">
+                  <strong>{locale === "it" ? "Tratto" : "Trait"} {index + 1}</strong>
+                  <Button type="button" size="sm" variant="ghost" onClick={() => setGeneticTraits((current) => current.filter((_, itemIndex) => itemIndex !== index))}>{locale === "it" ? "Rimuovi" : "Remove"}</Button>
+                </div>
+                <div className="form-grid">
+                  <Field label={locale === "it" ? "Tratto" : "Trait"}><Input maxLength={160} value={trait.traitName} onChange={(event) => updateGeneticTrait(index, { traitName: event.target.value })} placeholder={locale === "it" ? "Es. Pastel" : "e.g. Pastel"} /></Field>
+                  <Field label={locale === "it" ? "Valore / morph dichiarato" : "Value / declared morph"}><Input maxLength={240} value={trait.traitValue} onChange={(event) => updateGeneticTrait(index, { traitValue: event.target.value })} /></Field>
+                  <Field label={locale === "it" ? "Locus del catalogo" : "Catalogue locus"}><Select value={trait.locusId} onChange={(event) => {
+                    const locus = availableLoci.find((item) => item.id === event.target.value);
+                    updateGeneticTrait(index, { locusId: event.target.value, inheritanceMode: locus?.inheritanceMode ?? trait.inheritanceMode });
+                  }}><option value="">{locale === "it" ? "Non collegato" : "Not linked"}</option>{availableLoci.map((locus) => <option key={locus.id} value={locus.id}>{locus.geneName} · {locus.name}</option>)}</Select></Field>
+                  <Field label={locale === "it" ? "Modalità di ereditarietà" : "Inheritance mode"}><Select value={trait.inheritanceMode} onChange={(event) => updateGeneticTrait(index, { inheritanceMode: event.target.value })}><option value="">{locale === "it" ? "Non conosciuta" : "Unknown"}</option><option value="autosomal_recessive">{locale === "it" ? "Autosomica recessiva" : "Autosomal recessive"}</option><option value="dominant">{locale === "it" ? "Dominante" : "Dominant"}</option><option value="incomplete_dominant">{locale === "it" ? "Dominanza incompleta" : "Incomplete dominance"}</option><option value="codominant">{locale === "it" ? "Codominante" : "Codominant"}</option></Select></Field>
+                  <Field label={locale === "it" ? "Genotipo" : "Genotype"}><Input maxLength={32} value={trait.genotype} onChange={(event) => updateGeneticTrait(index, { genotype: event.target.value })} placeholder="A|a" /></Field>
+                  <Field label={locale === "it" ? "Genotipo teorico" : "Theoretical genotype"}><Input maxLength={64} value={trait.theoreticalGenotype} onChange={(event) => updateGeneticTrait(index, { theoreticalGenotype: event.target.value })} /></Field>
+                  <Field label={locale === "it" ? "Fenotipo osservato" : "Observed phenotype"}><Input maxLength={240} value={trait.observedPhenotype} onChange={(event) => updateGeneticTrait(index, { observedPhenotype: event.target.value })} /></Field>
+                  <Field label={locale === "it" ? "Genotipo confermato" : "Confirmed genotype"}><Input maxLength={64} value={trait.confirmedGenotype} onChange={(event) => updateGeneticTrait(index, { confirmedGenotype: event.target.value, certainty: event.target.value ? "confirmed" : trait.certainty })} /></Field>
+                  <Field label={locale === "it" ? "Attendibilità" : "Certainty"}><Select value={trait.certainty} onChange={(event) => updateGeneticTrait(index, { certainty: event.target.value, confirmedGenotype: event.target.value === "confirmed" ? trait.confirmedGenotype : "" })}><option value="unverified">{locale === "it" ? "Non verificato" : "Unverified"}</option><option value="visual">{locale === "it" ? "Osservato visivamente" : "Visual"}</option><option value="possible">{locale === "it" ? "Possibile" : "Possible"}</option><option value="carrier">{locale === "it" ? "Portatore" : "Carrier"}</option><option value="confirmed">{locale === "it" ? "Confermato" : "Confirmed"}</option></Select></Field>
+                  <Field label={locale === "it" ? "Animale fonte del dato (ID)" : "Source animal (ID)"}><Input maxLength={36} value={trait.sourceAnimalId} onChange={(event) => updateGeneticTrait(index, { sourceAnimalId: event.target.value })} placeholder="UUID" /></Field>
+                  <Field label={locale === "it" ? "Note sulla certezza / provenienza" : "Confidence / provenance notes"}><Textarea rows={2} maxLength={10000} value={trait.confidenceNote} onChange={(event) => updateGeneticTrait(index, { confidenceNote: event.target.value })} /></Field>
+                </div>
+                {trait.certainty !== "confirmed" && <p className="muted-note">{locale === "it" ? "Questo dato resta non verificato ai fini dei calcoli genetici automatici." : "This trait remains unverified for automatic genetic calculations."}</p>}
+              </div>;
+            })}
+            <Button type="button" variant="secondary" disabled={geneticTraits.length >= 50} onClick={addGeneticTrait}>{locale === "it" ? "Aggiungi tratto genetico" : "Add genetic trait"}</Button>
+          </section>}
           <section className="animal-editor-section animal-wizard-documents">
             <div className="animal-editor-section-heading">
               <span className="animal-editor-section-icon"><Icon name="file" size={17} /></span>
