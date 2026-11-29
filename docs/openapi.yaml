@@ -5751,6 +5751,49 @@ paths:
           content:
             application/json:
               schema: { type: object, required: [maintenance], properties: { maintenance: { type: object } } }
+  /api/v1/aquariums/{id}/populations/{populationId}/convert:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: populationId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      operationId: convertAquariumPopulationToIndividualAnimals
+      tags: [Ecosystems]
+      summary: Converte una parte della popolazione in schede individuali collegate alla popolazione di origine
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/domain/aquarium-management.routes.ts
+          symbol: populationConversionSchema
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [count]
+              properties:
+                count: { type: integer, minimum: 1, maximum: 10000 }
+                namePrefix: { type: [string, 'null'], maxLength: 100 }
+      responses:
+        '201':
+          description: Schede individuali create e collegate in modo transazionale; quantità della popolazione aggiornata.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [animals, population, movement, convertedCount]
+                properties:
+                  animals: { type: array, items: { type: object } }
+                  population: { type: object }
+                  movement: { type: object }
+                  convertedCount: { type: integer }
+        '409': { $ref: '#/components/responses/Error' }
   /api/v1/aquariums/{id}/population-movements:
     parameters:
       - name: id
