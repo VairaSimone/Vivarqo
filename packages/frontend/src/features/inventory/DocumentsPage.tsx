@@ -145,8 +145,13 @@ export function DocumentsPage({ locale, path, navigate }: { locale: Locale; path
             </div>
           </div>
         </article>;
-      })}</div> : <DataTable headers={[t("file"), t("documentCategory"), t("date"), locale === "it" ? "Scadenza" : "Expiry", t("animalDetail"), t("actions")]} rows={(resource.data?.documents ?? []).map((document) => [}
-      {resource.data?.pagination && <Pagination page={page} totalPages={resource.data.pagination.totalPages} onChange={setPage} label={t("page")} />}
+      })}</div> : <DataTable headers={[t("file"), t("documentCategory"), t("date"), locale === "it" ? "Scadenza" : "Expiry", t("animalDetail"), t("actions")]} rows={(resource.data?.documents ?? []).map((document) => [
+        <div className="document-name"><span className="item-symbol"><Icon name="file" /></span><span><strong>{getString(document, "originalFilename")}</strong><small>{formatNumber(getString(document, "sizeBytes"), locale, 0)} bytes</small></span></div>,
+        getString(document, "category"), formatDate(getString(document, "createdAt"), locale),
+        getString(document, "expiresAt") ? formatDate(getString(document, "expiresAt"), locale) : "—",
+        getString(document.animal, "name") || getString(document.cycle, "name") || (getString(document, "animalId") ? t("navAnimals") : t("cycles")),
+        <div className="row-actions"><IconButton label={t("download")} onClick={() => void api.download(`/documents/${getString(document, "id")}/download`, getString(document, "originalFilename", "document"))}><Icon name="download" /></IconButton><IconButton label={t("edit")} onClick={() => openEdit(document)}><Icon name="edit" /></IconButton><IconButton label={t("delete")} onClick={() => void remove(document)}><Icon name="trash" /></IconButton></div>
+      ])} empty={t("noDocuments")} />}      {resource.data?.pagination && <Pagination page={page} totalPages={resource.data.pagination.totalPages} onChange={setPage} label={t("page")} />}
     </Panel>
     {deletionResource.data?.deletions.length ? <Panel>
       <div className="list-meta">

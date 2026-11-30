@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { api, ApiError } from "../../lib/api";
 import { dateTimeInputToUtc, dateTimeInputValue, formatDate, formatDateTime, getArray, getString, localDateTimeValue, queryString, todayDate } from "../../lib/domain";
 import type { Locale } from "../../lib/domain";
@@ -7,6 +7,7 @@ import { translate } from "../../lib/i18n";
 import { useResource } from "../../hooks/useResource";
 import { RemoteSelect } from "../../components/RemoteSelect";
 import { Alert, Badge, Button, EmptyState, ErrorState, Field, Icon, IconButton, Input, ListToolbar, LoadingState, Modal, PageHeader, Pagination, Panel, PanelHeader, Select, Textarea, useToast } from "../../components/ui";
+import { eventDayInTimezone } from "./date-utils";
 const categories = ["feeding", "weighing", "shed_check", "cleaning", "reproduction", "incubation", "document", "inventory", "health", "custom"] as const;
 
 export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale; path: string; timezone: string; navigate: (path: string) => void }) {
@@ -117,16 +118,7 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
 
   const list = tasks.data?.tasks ?? [];
   const todayKey = todayDate(new Date(), timezone);
-  const agendaGroups = useMemo(() => {
-    const keyFor = (dueAt: string) => {
-      const date = new Date(dueAt);
-      if (Number.isNaN(date.getTime())) return "unknown";
-      try {
-        return new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: timezone }).format(date);
-      } catch {
-        return dueAt.slice(0, 10);
-      }
-    };
+  const agendaGroups = (() => {
     const grouped = new Map<string, TaskDto[]>();
     const ordered = [...list].sort((a, b) => {
       const aTime = Date.parse(getString(a, "dueAt"));
@@ -134,7 +126,7 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
       return (Number.isFinite(aTime) ? aTime : Number.POSITIVE_INFINITY) - (Number.isFinite(bTime) ? bTime : Number.POSITIVE_INFINITY);
     });
     for (const task of ordered) {
-      const key = keyFor(getString(task, "dueAt"));
+      const key = eventDayInTimezone(getString(task, "dueAt"), timezone) || "unknown";
       const group = grouped.get(key) ?? [];
       group.push(task);
       grouped.set(key, group);
@@ -142,7 +134,7 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
     return [...grouped.entries()]
       .sort(([a], [b]) => a === "unknown" ? 1 : b === "unknown" ? -1 : a.localeCompare(b))
       .map(([key, groupTasks]) => ({ key, tasks: groupTasks }));
-  }, [list, timezone]);
+  })();
   return <div className="page-stack">
     <PageHeader eyebrow={t("navWorkspace")} title={t("tasksTitle")} description={t("tasksSubtitle")} action={<div className="inline-actions"><Button variant="secondary" onClick={() => navigate("/calendar")}><Icon name="calendar" />{t("calendarTitle")}</Button><Button onClick={tab === "reminders" ? () => openReminder() : openCreate}><Icon name="plus" size={15} />{tab === "reminders" ? t("createReminder") : t("addTask")}</Button></div>} />
     <div className="tabs-line"><button className={tab === "tasks" ? "selected" : ""} onClick={() => navigate("/tasks")}>{t("tasksTitle")}</button><button className={tab === "reminders" ? "selected" : ""} onClick={() => navigate("/tasks?tab=reminders")}>{t("reminders")}</button></div>
@@ -160,7 +152,7 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
               ? (locale === "it" ? "Data non disponibile" : "Date unavailable")
               : new Intl.DateTimeFormat(locale === "it" ? "it-IT" : "en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${group.key}T12:00:00.000Z`));
             const isToday = group.key === todayKey;
-            const isOverdue = group.key !== "unknown" && group.key < todayKey;
+            const isOverdue = group.key !== "unknown" && group.key < todayKey && group.tasks.some((task) => getString(task, "status") === "open");
             return <section className="task-agenda-day" data-today={isToday ? "true" : "false"} data-overdue={isOverdue ? "true" : "false"} key={group.key}>
               <header className="task-agenda-heading">
                 <div><span>{isToday ? (locale === "it" ? "OGGI" : "TODAY") : isOverdue ? (locale === "it" ? "SCADUTE" : "OVERDUE") : (locale === "it" ? "SCADENZA" : "DUE DATE")}</span><strong>{dateLabel}</strong></div>
