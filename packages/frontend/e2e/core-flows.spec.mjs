@@ -1409,7 +1409,7 @@ test("animal hierarchy, bulk moves, QR, printable profile and transfer workflow"
   expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
   expect(pdf.length).toBeGreaterThan(1000);
 
-  await page.getByRole("tab", { name: "Panoramica", exact: true }).click();
+  await page.getByRole("tab", { name: "Storico cure", exact: true }).click();
   await page.getByLabel("Tipo", { exact: true }).selectOption("sale");
   await page.getByLabel("Destinatario").fill("E2E Recipient");
   await page.getByLabel("Email").fill("recipient@vivarqo.test");
