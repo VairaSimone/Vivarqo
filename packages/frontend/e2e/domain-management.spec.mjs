@@ -187,7 +187,7 @@ test("animal creation wizard guides category changes and saves an initial weight
   await dialog.getByLabel("Razza").fill("Europeo");
   await dialog.getByLabel("Accesso all'esterno").selectOption("indoor");
   await dialog.getByLabel("Posizione libera / descrizione", { exact: true }).fill("Casa");
-  await dialog.getByLabel("Peso").fill("1250");
+  await dialog.getByLabel("Peso").fill("4.5");
   await dialog.getByLabel("Data delle misurazioni", { exact: true }).fill("2026-11-28");
 
   await dialog.getByRole("button", { name: "Indietro", exact: true }).click();
@@ -195,22 +195,20 @@ test("animal creation wizard guides category changes and saves an initial weight
   await expect(dialog.getByRole("button", { name: /Gatti/ })).toHaveAttribute("aria-pressed", "true");
   await dialog.getByRole("button", { name: "Continua", exact: true }).click();
   await expect(dialog.getByLabel("Razza")).toHaveValue("Europeo");
-  await expect(dialog.getByLabel("Peso")).toHaveValue("1250");
+  await expect(dialog.getByLabel("Peso")).toHaveValue("4.5");
   await dialog.getByRole("button", { name: "Continua", exact: true }).click();
 
   await expect(dialog.getByRole("heading", { name: "Controlla la scheda prima di salvarla" })).toBeVisible();
+  const saveButton = dialog.getByRole("button", { name: "Salta dettagli e salva", exact: true });
+  await expect(saveButton).toBeEnabled();
   const createRequest = page.waitForRequest((request) =>
     request.method() === "POST" && new URL(request.url()).pathname === "/api/v1/animals"
   );
   const createResponse = page.waitForResponse((response) =>
     response.request().method() === "POST" && new URL(response.url()).pathname === "/api/v1/animals"
   );
-  const weightResponse = page.waitForResponse((response) =>
-    response.request().method() === "POST" && /^\/api\/v1\/animals\/[^/]+\/weights$/.test(new URL(response.url()).pathname)
-  );
-  await dialog.getByRole("button", { name: "Salta dettagli e salva", exact: true }).click();
-  const request = await createRequest;
-  const created = await createResponse;
+  await saveButton.click();
+  const [request, created] = await Promise.all([createRequest, createResponse]);
   expect(created.status(), await created.text()).toBe(201);
   const payload = request.postDataJSON();
   expect(payload).toMatchObject({
@@ -219,13 +217,13 @@ test("animal creation wizard guides category changes and saves an initial weight
     species: "Felis catus",
     domainProfile: { animalType: "cat", breed: "Europeo", indoorOutdoor: "indoor" },
     locationLabel: "Casa",
+    initialWeight: { weightG: 4500 },
   });
+  expect(payload.initialWeight.measuredAt).toContain("2026-11-28");
   expect(payload.domainProfile).not.toHaveProperty("activityLevel");
   expect(payload.domainProfile).not.toHaveProperty("enclosure");
   expect(payload).not.toHaveProperty("morph");
 
-  const weight = await weightResponse;
-  expect(weight.status(), await weight.text()).toBe(201);
   expect((await created.json()).animal.id).toBeTruthy();
   await expect(dialog).not.toBeVisible();
 });
