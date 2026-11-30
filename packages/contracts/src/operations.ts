@@ -91,7 +91,7 @@ export function parseDashboardTodayResponse(value: unknown): DashboardTodayDto {
 
 
 const dashboardActivityDaySchema = z.object({
-  date: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   feedings: z.number().int().nonnegative(),
   completedTasks: z.number().int().nonnegative(),
   careRecords: z.number().int().nonnegative(),
