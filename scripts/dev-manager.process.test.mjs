@@ -32,7 +32,7 @@ test("attende la terminazione dell'intero albero di processi", async () => {
     'const descendant = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });',
     'console.log(descendant.pid);',
     'setInterval(() => {}, 1000);'
-  ].join("\\n");
+  ].join("\n");
   const parent = spawn(process.execPath, ["-e", source], {
     stdio: ["ignore", "pipe", "ignore"],
     windowsHide: true,
@@ -45,7 +45,7 @@ test("attende la terminazione dell'intero albero di processi", async () => {
     parent.stdout.setEncoding("utf8");
     parent.stdout.on("data", chunk => {
       output += chunk;
-      const line = output.split(/\\r?\\n/, 1)[0].trim();
+      const line = output.split(/\r?\n/, 1)[0].trim();
       if (line) {
         clearTimeout(timer);
         resolve(Number(line));
