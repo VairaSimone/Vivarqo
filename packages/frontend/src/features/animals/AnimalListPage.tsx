@@ -1398,15 +1398,22 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
                     {form.speciesId && <small className="muted-note">{locale === "it" ? "Specie collegata al catalogo" : "Species linked to catalogue"} · {speciesSuggestions.find((item) => item.id === form.speciesId)?.commonName ?? form.species}</small>}
                   </Field>}
               <Field label={locale === "it" ? "Sesso" : "Sex"}><Select value={form.sex} onChange={(event) => setForm((current) => ({ ...current, sex: event.target.value }))}><option value="unknown">{t("unknown")}</option><option value="male">{t("male")}</option><option value="female">{t("female")}</option></Select></Field>
+            </div>
+            <details className="form-optional-details" open={Boolean(form.identifier || form.morph || Object.values(form.identifiers).some(Boolean))}>
+              <summary>{locale === "it" ? "Identificativi aggiuntivi e varianti (facoltativi)" : "Additional identifiers and variants (optional)"}</summary>
+              <div className="form-grid">
               <Field label={locale === "it" ? "Identificativo interno" : "Internal identifier"} hint={locale === "it" ? "Codice assegnato da te, indipendente da microchip, anello e CITES." : "Your own code, separate from microchip, ring and CITES numbers."}><Input maxLength={120} placeholder={locale === "it" ? "Es. VRQ-001" : "e.g. VRQ-001"} value={form.identifier} onChange={(event) => setForm((current) => ({ ...current, identifier: event.target.value }))} /></Field>
               {(form.category === "reptiles" || form.category === "birds" || form.category === "dogs_cats") && <Field label={locale === "it" ? "Microchip" : "Microchip"}><Input maxLength={120} value={form.identifiers.microchip} onChange={(event) => setForm((current) => ({ ...current, identifiers: { ...current.identifiers, microchip: event.target.value } }))} /></Field>}
               {form.category === "birds" && <Field label={locale === "it" ? "Numero anello" : "Ring number"}><Input maxLength={120} value={form.identifiers.ring} onChange={(event) => setForm((current) => ({ ...current, identifiers: { ...current.identifiers, ring: event.target.value } }))} /></Field>}
               {(form.category === "reptiles" || form.category === "birds") && <Field label={locale === "it" ? "Certificato CITES" : "CITES certificate"} hint={locale === "it" ? "Il numero del certificato può essere condiviso quando documenta più esemplari." : "A certificate number can be shared when it covers multiple specimens."}><Input maxLength={120} value={form.identifiers.cites} onChange={(event) => setForm((current) => ({ ...current, identifiers: { ...current.identifiers, cites: event.target.value } }))} /></Field>}
               {form.category === "fish" && <Field label={locale === "it" ? "Identificazione individuale" : "Individual identification"}><Input maxLength={120} value={form.identifiers.individual} onChange={(event) => setForm((current) => ({ ...current, identifiers: { ...current.identifiers, individual: event.target.value } }))} /></Field>}
               {form.category === "reptiles" && <Field label={locale === "it" ? "Morph / variante" : "Morph / variant"} hint={locale === "it" ? "Solo per le specie per cui è significativo; puoi aggiungerlo in seguito." : "Only for species where it is meaningful; you can add it later."}><Input maxLength={200} placeholder={locale === "it" ? "Es. Pastel, Albino…" : "e.g. Pastel, Albino…"} value={form.morph} onChange={(event) => setForm((current) => ({ ...current, morph: event.target.value }))} /></Field>}
-            </div>
+              </div>
+            </details>
           </section>
 
+          <details className="form-optional-details" open={Boolean(photoFile || editing?.photoUrl)}>
+            <summary>{locale === "it" ? "Aggiungi fotografia (facoltativa)" : "Add a photograph (optional)"}</summary>
           <section className="animal-editor-section animal-wizard-section">
             <div className="animal-editor-section-heading">
               <span className="animal-editor-section-icon"><Icon name="camera" size={17} /></span>
@@ -1428,11 +1435,12 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
               {editing?.photoUrl && <Button type="button" size="sm" variant="danger" disabled={busy} onClick={() => void removePhoto()}>{t("removePhoto")}</Button>}
             </div>
             <p className="animal-editor-photo-hint">{t("animalPhotoHint")}</p>
+          </details>
           </section>
         </>}
 
         {wizardStep === 1 && <>
-          {!editing && <section className="animal-editor-section animal-wizard-section">
+          {!editing && <details className="form-optional-details" open={initialReminders.length > 0}><summary>{locale === "it" ? "Aggiungi promemoria iniziali (facoltativo)" : "Add initial reminders (optional)"}</summary><section className="animal-editor-section animal-wizard-section">
             <div className="animal-editor-section-heading"><span className="animal-editor-section-icon"><Icon name="calendar-clock" size={17} /></span><div>
               <h3>{locale === "it" ? "Promemoria iniziali" : "Initial reminders"}</h3>
               <p>{locale === "it" ? "Crea regole ricorrenti collegate all'animale; quelle equivalenti già attive non verranno duplicate." : "Create recurring rules linked to this animal; equivalent active rules are not duplicated."}</p>
@@ -1449,8 +1457,10 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
               <div><Button type="button" variant="secondary" disabled={initialReminders.length >= 20} onClick={() => setInitialReminders((current) => [...current, newInitialReminderDraft()])}>{locale === "it" ? "Aggiungi promemoria" : "Add reminder"}</Button></div>
               {initialReminders.length === 0 && <p className="muted-note">{locale === "it" ? "Nessun promemoria aggiuntivo. Puoi aggiungere più regole, per esempio vaccini e antiparassitari." : "No additional reminders. Add multiple rules, such as vaccination and parasite prevention."}</p>}
             </div>
-          </section>}
+           </section></details>}
 
+          <details className="form-optional-details" open={Boolean(form.locationId || form.locationLabel)}>
+            <summary>{locale === "it" ? "Imposta posizione e sistemazione (facoltativo)" : "Set location and housing (optional)"}</summary>
           <section className="animal-editor-section animal-wizard-section">
             <div className="animal-editor-section-heading">
               <span className="animal-editor-section-icon"><Icon name="home" size={17} /></span>
@@ -1492,8 +1502,11 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
               <Input maxLength={160} placeholder={locale === "it" ? "Es. Terrario temporaneo, quarantena…" : "e.g. Temporary enclosure, quarantine…"} value={form.locationLabel} onChange={(event) => setForm((current) => ({ ...current, locationId: "", locationLabel: event.target.value }))} />
             </Field>
             {form.locationId && <small className="muted-note">{locale === "it" ? "Percorso selezionato" : "Selected path"}: {selectedLocationPath.map((node) => node.name).join(" / ")}</small>}
+          </details>
           </section>
 
+          <details className="form-optional-details" open={Boolean(initialWeight || initialWeightNotes || initialLength || initialHeight || initialCustomMeasurementValue)}>
+            <summary>{locale === "it" ? "Aggiungi peso e misure iniziali (facoltativo)" : "Add initial weight and measurements (optional)"}</summary>
           <section className="animal-editor-section animal-wizard-section">
             <div className="animal-editor-section-heading">
               <span className="animal-editor-section-icon"><Icon name="weight" size={17} /></span>
@@ -1517,8 +1530,11 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
               <Field label={locale === "it" ? "Valore" : "Value"}><Input type="number" min="0.1" max="100000" step="0.1" value={initialCustomMeasurementValue} onChange={(event) => setInitialCustomMeasurementValue(event.target.value)} /></Field>
               <Field label={locale === "it" ? "Unità" : "Unit"}><Select value={initialCustomMeasurementUnit} onChange={(event) => setInitialCustomMeasurementUnit(event.target.value)}><option value="mm">mm</option><option value="cm">cm</option><option value="m">m</option></Select></Field>
             </div>
+          </details>
           </section>
 
+          <details className="form-optional-details" open={Boolean(editing)}>
+            <summary>{locale === "it" ? "Completa i dettagli specifici della categoria (facoltativo)" : "Complete category-specific details (optional)"}</summary>
           <section className="animal-editor-section animal-wizard-section">
             <div className="animal-editor-section-heading">
               <span className="animal-editor-section-icon"><Icon name="settings" size={17} /></span>
@@ -1595,6 +1611,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
 
               </>}
             </div>
+          </details>
           </section>
 
           {["dogs_cats", "reptiles", "birds"].includes(form.category) && <section className="animal-editor-section animal-wizard-section">
