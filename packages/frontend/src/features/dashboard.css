@@ -149,3 +149,5 @@
   .dashboard-v2-metric > strong { font-size: 22px; }
   .dashboard-v2-chart-column > small { font-size: 10px; }
 }
+
+.dashboard-v2-anchor { scroll-margin-top: 20px; }
