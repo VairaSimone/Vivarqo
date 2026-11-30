@@ -1410,7 +1410,7 @@ test("animal hierarchy, bulk moves, QR, printable profile and transfer workflow"
   expect(pdf.length).toBeGreaterThan(1000);
 
   await page.getByRole("tab", { name: "Storico cure", exact: true }).click();
-  await page.getByLabel("Tipo", { exact: true }).selectOption("sale");
+  await page.getByRole("combobox", { name: "Tipo", exact: true }).selectOption("sale");
   await page.getByLabel("Destinatario").fill("E2E Recipient");
   await page.getByLabel("Email").fill("recipient@vivarqo.test");
   await page.getByLabel("Prezzo (€)").fill("125.50");
