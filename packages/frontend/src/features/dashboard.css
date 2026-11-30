@@ -57,7 +57,7 @@
 .dashboard-v2-task-groups { display: flex; flex-direction: column; gap: 14px; }
 .dashboard-v2-task-group + .dashboard-v2-task-group { padding-top: 12px; border-top: 1px solid var(--border); }
 .dashboard-v2-group-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 5px; }
-.dashboard-v2-group-heading > strong { font-size: 14px; }
+.dashboard-v2-group-heading > h3 { margin: 0; font-size: 14px; line-height: 1.35; }
 .dashboard-v2-task { display: flex; min-width: 0; align-items: center; gap: 10px; padding: 9px 5px; border-bottom: 1px solid var(--border); }
 .dashboard-v2-task:last-child { border-bottom: 0; }
 .dashboard-v2-task.is-overdue { border-radius: 8px; border-left: 3px solid var(--danger, #b84d42); padding-left: 8px; background: color-mix(in srgb, var(--danger-bg, #f8e9e6) 58%, transparent); }
