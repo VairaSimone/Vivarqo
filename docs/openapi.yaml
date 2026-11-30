@@ -365,6 +365,401 @@ paths:
           $ref: '#/components/responses/Error'
         '401':
           $ref: '#/components/responses/Error'
+  /api/v1/animal-productivity/templates:
+    get:
+      operationId: getAnimalProductivityTemplates
+      tags: [Animals]
+      summary: Elenca i modelli di specie dell'utente
+      parameters:
+        - name: category
+          in: query
+          required: false
+          schema: { type: string, enum: [reptiles, fish, birds, dogs_cats] }
+      responses:
+        '200':
+          description: Modelli di specie e suggerimenti configurati.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [templates]
+                properties:
+                  templates: { type: array, items: { type: object, additionalProperties: true } }
+    post:
+      operationId: createAnimalProductivityTemplate
+      tags: [Animals]
+      summary: Crea un modello di specie personalizzato
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/animals/animal-productivity.routes.ts
+          symbol: templateSchema
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, category, species]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 120 }
+                category: { type: string, enum: [reptiles, fish, birds, dogs_cats] }
+                species: { type: string, minLength: 1, maxLength: 160 }
+                speciesId: { type: [string, 'null'], format: uuid }
+                defaults: { type: object, additionalProperties: true, default: {} }
+      responses:
+        '201':
+          description: Modello creato.
+          content:
+            application/json:
+              schema: { type: object, required: [template], properties: { template: { type: object, additionalProperties: true } } }
+        '400':
+          $ref: '#/components/responses/Error'
+  /api/v1/animal-productivity/templates/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      operationId: updateAnimalProductivityTemplate
+      tags: [Animals]
+      summary: Modifica un modello di specie
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/animals/animal-productivity.routes.ts
+          symbol: templateSchema
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name: { type: string, minLength: 1, maxLength: 120 }
+                category: { type: string, enum: [reptiles, fish, birds, dogs_cats] }
+                species: { type: string, minLength: 1, maxLength: 160 }
+                speciesId: { type: [string, 'null'], format: uuid }
+                defaults: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: Modello aggiornato.
+          content:
+            application/json:
+              schema: { type: object, required: [template], properties: { template: { type: object, additionalProperties: true } } }
+        '404':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteAnimalProductivityTemplate
+      tags: [Animals]
+      summary: Elimina un modello senza cancellare i dati degli animali già creati
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '204':
+          description: Modello eliminato.
+        '404':
+          $ref: '#/components/responses/Error'
+  /api/v1/animal-productivity/custom-fields:
+    get:
+      operationId: getAnimalProductivityCustomFields
+      tags: [Animals]
+      summary: Elenca i campi personalizzati per categoria
+      parameters:
+        - name: category
+          in: query
+          required: false
+          schema: { type: string, enum: [reptiles, fish, birds, dogs_cats] }
+      responses:
+        '200':
+          description: Definizioni dei campi personalizzati.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [fields]
+                properties:
+                  fields: { type: array, items: { type: object, additionalProperties: true } }
+    post:
+      operationId: createAnimalProductivityCustomField
+      tags: [Animals]
+      summary: Definisce un campo personalizzato per categoria o modello
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/animals/animal-productivity.routes.ts
+          symbol: fieldSchema
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [category, key, label, fieldType]
+              properties:
+                category: { type: string, enum: [reptiles, fish, birds, dogs_cats] }
+                speciesTemplateId: { type: [string, 'null'], format: uuid }
+                key: { type: string, minLength: 1, maxLength: 60, pattern: '^[a-zA-Z][a-zA-Z0-9_]*$' }
+                label: { type: string, minLength: 1, maxLength: 120 }
+                fieldType: { type: string, enum: [text, number, date, select, multi_select, boolean] }
+                options: { type: array, items: { type: string }, maxItems: 100 }
+                unit: { type: [string, 'null'], maxLength: 24 }
+                isSearchable: { type: boolean, default: true }
+                isRequired: { type: boolean, default: false }
+                sortOrder: { type: integer, minimum: 0, maximum: 10000, default: 0 }
+      responses:
+        '201':
+          description: Campo personalizzato creato.
+          content:
+            application/json:
+              schema: { type: object, required: [field], properties: { field: { type: object, additionalProperties: true } } }
+        '400':
+          $ref: '#/components/responses/Error'
+  /api/v1/animal-productivity/custom-fields/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      operationId: updateAnimalProductivityCustomField
+      tags: [Animals]
+      summary: Modifica una definizione di campo personalizzato
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/animals/animal-productivity.routes.ts
+          symbol: fieldPatchSchema
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                category: { type: string, enum: [reptiles, fish, birds, dogs_cats] }
+                speciesTemplateId: { type: [string, 'null'], format: uuid }
+                key: { type: string, minLength: 1, maxLength: 60, pattern: '^[a-zA-Z][a-zA-Z0-9_]*$' }
+                label: { type: string, minLength: 1, maxLength: 120 }
+                fieldType: { type: string, enum: [text, number, date, select, multi_select, boolean] }
+                options: { type: array, items: { type: string }, maxItems: 100 }
+                unit: { type: [string, 'null'], maxLength: 24 }
+                isSearchable: { type: boolean }
+                isRequired: { type: boolean }
+                sortOrder: { type: integer, minimum: 0, maximum: 10000 }
+      responses:
+        '200':
+          description: Definizione aggiornata.
+          content:
+            application/json:
+              schema: { type: object, required: [field], properties: { field: { type: object, additionalProperties: true } } }
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteAnimalProductivityCustomField
+      tags: [Animals]
+      summary: Elimina un campo e i valori associati
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '204':
+          description: Campo eliminato.
+        '404':
+          $ref: '#/components/responses/Error'
+  /api/v1/animal-productivity/tags:
+    get:
+      operationId: getAnimalProductivityTags
+      tags: [Animals]
+      summary: Elenca le etichette riutilizzabili
+      responses:
+        '200':
+          description: Etichette e conteggio degli animali associati.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tags]
+                properties:
+                  tags: { type: array, items: { type: object, additionalProperties: true } }
+    post:
+      operationId: createAnimalProductivityTag
+      tags: [Animals]
+      summary: Crea un'etichetta riutilizzabile
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/animals/animal-productivity.routes.ts
+          symbol: tagSchema
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 60 }
+                color: { type: string, pattern: '^#[0-9A-Fa-f]{6}$', default: '#64748b' }
+      responses:
+        '201':
+          description: Etichetta creata.
+          content:
+            application/json:
+              schema: { type: object, required: [tag], properties: { tag: { type: object, additionalProperties: true } } }
+        '409':
+          $ref: '#/components/responses/Error'
+  /api/v1/animal-productivity/tags/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      operationId: updateAnimalProductivityTag
+      tags: [Animals]
+      summary: Modifica un'etichetta
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/animals/animal-productivity.routes.ts
+          symbol: tagSchema
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name: { type: string, minLength: 1, maxLength: 60 }
+                color: { type: string, pattern: '^#[0-9A-Fa-f]{6}$' }
+      responses:
+        '200':
+          description: Etichetta aggiornata.
+          content:
+            application/json:
+              schema: { type: object, required: [tag], properties: { tag: { type: object, additionalProperties: true } } }
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteAnimalProductivityTag
+      tags: [Animals]
+      summary: Elimina un'etichetta e le sue associazioni
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '204':
+          description: Etichetta eliminata.
+        '404':
+          $ref: '#/components/responses/Error'
+  /api/v1/animal-productivity/animals/{animalId}/tags:
+    parameters:
+      - $ref: '#/components/parameters/AnimalId'
+    put:
+      operationId: replaceAnimalProductivityAnimalTags
+      tags: [Animals]
+      summary: Sostituisce le etichette associate a un animale
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/animals/animal-productivity.routes.ts
+          symbol: animalTagsSchema
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [tagIds]
+              properties:
+                tagIds: { type: array, maxItems: 50, uniqueItems: true, items: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Etichette aggiornate.
+          content:
+            application/json:
+              schema: { type: object, required: [tagIds], properties: { tagIds: { type: array, items: { type: string, format: uuid } } } }
+        '404':
+          $ref: '#/components/responses/Error'
+  /api/v1/animal-productivity/animals/{animalId}/custom-fields:
+    parameters:
+      - $ref: '#/components/parameters/AnimalId'
+    put:
+      operationId: replaceAnimalProductivityAnimalCustomFields
+      tags: [Animals]
+      summary: Salva i valori dei campi personalizzati di un animale
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/animals/animal-productivity.routes.ts
+          symbol: animalCustomFieldsSchema
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [values]
+              properties:
+                values:
+                  type: array
+                  maxItems: 100
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [fieldId, value]
+                    properties:
+                      fieldId: { type: string, format: uuid }
+                      value:
+                        oneOf:
+                          - { type: string }
+                          - { type: number }
+                          - { type: integer }
+                          - { type: boolean }
+                          - { type: array, items: { type: string } }
+                          - { type: object, additionalProperties: true }
+                          - { type: 'null' }
+      responses:
+        '200':
+          description: Valori salvati.
+          content:
+            application/json:
+              schema: { type: object, required: [saved], properties: { saved: { type: integer, minimum: 0 } } }
+        '404':
+          $ref: '#/components/responses/Error'
+  /api/v1/animal-productivity/tags/assign:
+    put:
+      operationId: assignAnimalProductivityTags
+      tags: [Animals]
+      summary: Assegna etichette a più animali senza rimuovere quelle esistenti
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/animals/animal-productivity.routes.ts
+          symbol: bulkAssignmentSchema
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [animalIds, tagIds]
+              properties:
+                animalIds: { type: array, minItems: 1, maxItems: 500, uniqueItems: true, items: { type: string, format: uuid } }
+                tagIds: { type: array, maxItems: 50, uniqueItems: true, items: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Numero di animali e di etichette assegnate.
+          content:
+            application/json:
+              schema: { type: object, required: [assignedAnimals, assignedTags], properties: { assignedAnimals: { type: integer, minimum: 0 }, assignedTags: { type: integer, minimum: 0 } } }
+        '400':
+          $ref: '#/components/responses/Error'
+
   /api/v1/animals:
     get:
       operationId: getAnimals

@@ -56,6 +56,12 @@ const bulkAssignmentSchema = z.object({
   animalIds: z.array(z.string().uuid()).min(1).max(500),
   tagIds: z.array(z.string().uuid()).max(50),
 }).strict();
+const animalTagsSchema = z.object({
+  tagIds: z.array(z.string().uuid()).max(50),
+}).strict();
+const animalCustomFieldsSchema = z.object({
+  values: z.array(z.object({ fieldId: z.string().uuid(), value: z.unknown() }).strict()).max(100),
+}).strict();
 const slug = (value: string) => value.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLocaleLowerCase("it-IT")
   .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
 
@@ -213,7 +219,7 @@ export function createAnimalProductivityRouter() {
   router.put("/animals/:animalId/tags", requireSession, async (req, res) => {
     const auth = res.locals.auth as AuthContext;
     const animalId = parseId(req.params.animalId!);
-    const input = parse(z.object({ tagIds: z.array(z.string().uuid()).max(50) }).strict(), req.body);
+    const input = parse(animalTagsSchema, req.body);
     const animal = await prisma.animal.findFirst({ where: { id: animalId, userId: auth.userId }, select: { id: true } });
     if (!animal) throw new AppError(404, "ANIMAL_NOT_FOUND", "Animal not found");
     const ids = [...new Set(input.tagIds)];
@@ -228,7 +234,7 @@ export function createAnimalProductivityRouter() {
   router.put("/animals/:animalId/custom-fields", requireSession, async (req, res) => {
     const auth = res.locals.auth as AuthContext;
     const animalId = parseId(req.params.animalId!);
-    const input = parse(z.object({ values: z.array(z.object({ fieldId: z.string().uuid(), value: z.unknown() }).strict()).max(100) }).strict(), req.body);
+    const input = parse(animalCustomFieldsSchema, req.body);
     const animal = await prisma.animal.findFirst({ where: { id: animalId, userId: auth.userId }, select: { id: true, category: true, speciesTemplateId: true } });
     if (!animal) throw new AppError(404, "ANIMAL_NOT_FOUND", "Animal not found");
     await prisma.$transaction(async (tx) => {
