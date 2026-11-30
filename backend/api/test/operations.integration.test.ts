@@ -352,4 +352,37 @@ describe.skipIf(!integrationEnabled)("Operations, reminders, Today and calendar 
     const forbidden = await task(owner, { animalId: foreignAnimal.id }).expect(404);
     expect(forbidden.body.code).toBe("ANIMAL_NOT_FOUND");
   });
+
+  it("returns a seven-day activity trend scoped to the signed-in account", async () => {
+    const owner = await account();
+    const other = await account();
+
+    const ownTask = await task(owner, { title: "Complete dashboard task" }).expect(201);
+    await owner.agent
+      .post(`/api/v1/tasks/${ownTask.body.task.id}/complete`)
+      .set("Origin", origin)
+      .set("X-CSRF-Token", owner.csrf)
+      .send({})
+      .expect(200);
+
+    const otherTask = await task(other, { title: "Private dashboard task" }).expect(201);
+    await other.agent
+      .post(`/api/v1/tasks/${otherTask.body.task.id}/complete`)
+      .set("Origin", origin)
+      .set("X-CSRF-Token", other.csrf)
+      .send({})
+      .expect(200);
+
+    const ownActivity = await owner.agent.get("/api/v1/home/today/activity").expect(200);
+    const otherActivity = await other.agent.get("/api/v1/home/today/activity").expect(200);
+    const today = localDate(new Date());
+    const todayRow = ownActivity.body.days.find((day: { date: string }) => day.date === today);
+
+    expect(ownActivity.body.days).toHaveLength(7);
+    expect(ownActivity.body.days[0].date < ownActivity.body.days[6].date).toBe(true);
+    expect(todayRow.completedTasks).toBe(1);
+    expect(ownActivity.body.totals.completedTasks).toBe(1);
+    expect(otherActivity.body.totals.total).toBe(0);
+  });
+
 });
