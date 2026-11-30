@@ -184,7 +184,7 @@ export function DashboardPage({ locale, timezone, navigate }: { locale: Locale; 
         <div className="dashboard-v2-hero-actions">
           <Button onClick={() => navigate("/feeding?bulk=1")}><Icon name="feed" size={16} />{locale === "it" ? "Registra pasti" : "Record feedings"}</Button>
           <Button variant="secondary" onClick={() => navigate("/tasks?create=1")}><Icon name="plus" size={16} />{t("addTask")}</Button>
-          <Button variant="ghost" onClick={refreshDashboard} aria-label={locale === "it" ? "Aggiorna dashboard" : "Refresh dashboard"}><Icon name="refresh-cw" size={16} />{locale === "it" ? "Aggiorna" : "Refresh"}</Button>
+          <Button variant="ghost" onClick={refreshDashboard} aria-label={locale === "it" ? "Aggiorna dashboard" : "Refresh dashboard"}><Icon name="refresh" size={16} />{locale === "it" ? "Aggiorna" : "Refresh"}</Button>
         </div>
       </section>
 
