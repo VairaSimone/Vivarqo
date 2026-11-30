@@ -129,7 +129,7 @@ export function DashboardPage({ locale, timezone, navigate }: { locale: Locale; 
         >
           <Icon name="check" size={15} />
         </button>
-        <button className="dashboard-v2-task-main" onClick={() => navigate(target)}>
+        <button className="dashboard-v2-task-main" aria-label={`${locale === "it" ? "Apri attività" : "Open task"}: ${task.title}`} onClick={() => navigate(target)}>
           <strong>{task.title}</strong>
           <span>
             {categoryLabels[task.category] ?? categoryLabels.custom}
@@ -147,14 +147,15 @@ export function DashboardPage({ locale, timezone, navigate }: { locale: Locale; 
 
   const taskGroups = taskFilter === "all"
     ? [
-        { key: "overdue", title: locale === "it" ? "Da recuperare" : "Overdue", count: overdueCount, items: overdue.slice(0, 3), isOverdue: true },
-        { key: "today", title: locale === "it" ? "In programma oggi" : "Scheduled today", count: dueTodayCount, items: dueToday.slice(0, 4), isOverdue: false },
+        { key: "overdue", title: locale === "it" ? "In ritardo" : "Overdue", count: overdueCount, items: overdue.slice(0, 3), isOverdue: true },
+        { key: "today", title: locale === "it" ? "Da fare oggi" : "Due today", count: dueTodayCount, items: dueToday.slice(0, 4), isOverdue: false },
+        { key: "upcoming", title: locale === "it" ? "Nei prossimi 7 giorni" : "Next 7 days", count: upcomingCount, items: upcoming.slice(0, 3), isOverdue: false },
       ]
     : taskFilter === "overdue"
-      ? [{ key: "overdue", title: locale === "it" ? "Da recuperare" : "Overdue", count: overdueCount, items: overdue.slice(0, 8), isOverdue: true }]
+      ? [{ key: "overdue", title: locale === "it" ? "In ritardo" : "Overdue", count: overdueCount, items: overdue.slice(0, 8), isOverdue: true }]
       : taskFilter === "today"
-        ? [{ key: "today", title: locale === "it" ? "In programma oggi" : "Scheduled today", count: dueTodayCount, items: dueToday.slice(0, 8), isOverdue: false }]
-        : [{ key: "upcoming", title: locale === "it" ? "Prossimi 7 giorni" : "Next 7 days", count: upcomingCount, items: upcoming.slice(0, 8), isOverdue: false }];
+        ? [{ key: "today", title: locale === "it" ? "Da fare oggi" : "Due today", count: dueTodayCount, items: dueToday.slice(0, 8), isOverdue: false }]
+        : [{ key: "upcoming", title: locale === "it" ? "Nei prossimi 7 giorni" : "Next 7 days", count: upcomingCount, items: upcoming.slice(0, 8), isOverdue: false }];
 
   const noTasksInSelection = taskGroups.every((group) => group.items.length === 0);
   const activityMax = Math.max(1, ...(activity?.days ?? []).map((day) => day.total));
@@ -184,6 +185,7 @@ export function DashboardPage({ locale, timezone, navigate }: { locale: Locale; 
         <div className="dashboard-v2-hero-actions">
           <Button onClick={() => navigate("/feeding?bulk=1")}><Icon name="feed" size={16} />{locale === "it" ? "Registra pasti" : "Record feedings"}</Button>
           <Button variant="secondary" onClick={() => navigate("/tasks?create=1")}><Icon name="plus" size={16} />{t("addTask")}</Button>
+          <Button variant="ghost" onClick={() => navigate("/animals")}><Icon name="weight" size={16} />{locale === "it" ? "Registra pesi" : "Record weights"}</Button>
           <Button variant="ghost" onClick={refreshDashboard} aria-label={locale === "it" ? "Aggiorna dashboard" : "Refresh dashboard"}><Icon name="refresh" size={16} />{locale === "it" ? "Aggiorna" : "Refresh"}</Button>
         </div>
       </section>
@@ -241,7 +243,7 @@ export function DashboardPage({ locale, timezone, navigate }: { locale: Locale; 
                   {taskGroups.filter((group) => group.items.length > 0).map((group) => (
                     <section className="dashboard-v2-task-group" key={group.key}>
                       <div className="dashboard-v2-group-heading">
-                        <strong>{group.title}</strong>
+                        <h3>{group.title}</h3>
                         <Badge tone={group.isOverdue ? "danger" : "warning"}>{group.count}</Badge>
                       </div>
                       {group.items.map((task) => renderTask(task, group.isOverdue))}
