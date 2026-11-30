@@ -4878,3 +4878,39 @@ body {
   .incubator-select-row > .btn { justify-self: start; }
   .wizard-actions { position: sticky; bottom: -24px; padding: 12px 0; background: var(--surface); }
 }
+
+
+/* Animal history: one scan-friendly sequence across care record categories. */
+.animal-history-timeline { min-width: 0; }
+.animal-history-filters { display: flex; flex-wrap: wrap; gap: 7px; padding: 2px 0 12px; border-bottom: 1px solid var(--border); }
+.animal-history-filters button {
+  display: inline-flex; min-height: 34px; align-items: center; gap: 7px;
+  padding: 5px 10px; border: 1px solid var(--border); border-radius: 999px;
+  background: transparent; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer;
+}
+.animal-history-filters button span { min-width: 18px; padding: 1px 5px; border-radius: 99px; background: var(--surface-soft); color: var(--text); font-size: 11px; text-align: center; }
+.animal-history-filters button.is-active { border-color: var(--forest-2); background: color-mix(in srgb, var(--sage) 20%, var(--surface)); color: var(--forest-2); font-weight: 700; }
+.animal-history-list { display: flex; flex-direction: column; gap: 0; margin: 0; padding: 8px 0 0; list-style: none; }
+.animal-history-event { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: start; gap: 11px; padding: 13px 3px; border-bottom: 1px solid var(--border); }
+.animal-history-event:last-child { border-bottom: 0; }
+.animal-history-event-icon { display: grid; width: 32px; height: 32px; place-items: center; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-soft); color: var(--forest-2); }
+.animal-history-event-icon.is-feeding { color: var(--forest-2); }
+.animal-history-event-icon.is-weight { color: var(--terracotta); }
+.animal-history-event-icon.is-shed { color: var(--sage); }
+.animal-history-event-icon.is-note { color: var(--muted); }
+.animal-history-event-body { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; gap: 4px; }
+.animal-history-event-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; color: var(--muted); font-size: 12px; }
+.animal-history-event-body > strong { color: var(--text); font-size: 14px; overflow-wrap: anywhere; }
+.animal-history-event-body > p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.animal-history-animal-link { display: inline-flex; align-items: center; gap: 3px; padding: 1px 0; border: 0; background: transparent; color: var(--forest-2); font-size: 12px; font-weight: 650; cursor: pointer; }
+.animal-history-event-actions { align-self: center; }
+.animal-history-pagination { display: flex; flex-direction: column; gap: 3px; padding-top: 12px; border-top: 1px solid var(--border); }
+.animal-history-pagination > p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
+@media (max-width: 620px) {
+  .animal-history-event { grid-template-columns: 30px minmax(0, 1fr); gap: 8px; padding: 11px 1px; }
+  .animal-history-event-icon { width: 29px; height: 29px; }
+  .animal-history-event-actions { grid-column: 2; justify-self: start; }
+  .animal-history-event-meta { gap: 5px; font-size: 11px; }
+  .animal-history-event-body > strong { font-size: 14px; }
+  .animal-history-event-body > p { font-size: 12px; }
+}
