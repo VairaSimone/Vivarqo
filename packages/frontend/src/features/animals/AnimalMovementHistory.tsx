@@ -178,7 +178,7 @@ export function AnimalMovementHistory({ id, locale, readOnly, onTransferRecorded
       : events.length
         ? <ol className="animal-movement-timeline">
             {events.map((event) => <li className="animal-movement-event" key={event.id}>
-              <span className={"animal-movement-marker is-" + event.kind}><Icon name={event.kind === "move" ? "map-pin" : "arrow-left-right"} size={15} /></span>
+              <span className={"animal-movement-marker is-" + event.kind}><Icon name={event.kind === "move" ? "leaf" : "file"} size={15} /></span>
               <div>
                 <div className="animal-movement-meta"><time dateTime={event.occurredAt}>{formatDateTime(event.occurredAt, locale)}</time><Badge>{event.kind === "move" ? (it ? "Spostamento" : "Move") : (it ? "Cessione" : "Transfer")}</Badge></div>
                 <strong>{event.title}</strong>
