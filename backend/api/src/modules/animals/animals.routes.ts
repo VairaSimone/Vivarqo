@@ -297,11 +297,18 @@ async function replaceAnimalIdentifiers(
 
 
 function animalResponse<T extends { id: string; photoKey: string | null; qrToken?: string | null; updatedAt: Date }>(animal: T) {
+  const metadata = animal as T & { _count?: { weightMeasurements?: number; feedingEntries?: number; documents?: number; geneticTraits?: number } };
   const { photoKey, qrToken: _qrToken, ...safeAnimal } = animal;
   void _qrToken;
   return {
     ...safeAnimal,
     photoUrl: photoKey ? "/api/v1/animals/" + animal.id + "/photo?v=" + animal.updatedAt.getTime() : null,
+    ...(metadata._count ? {
+      hasWeightMeasurement: (metadata._count.weightMeasurements ?? 0) > 0,
+      hasFeedingRecord: (metadata._count.feedingEntries ?? 0) > 0,
+      hasDocuments: (metadata._count.documents ?? 0) > 0,
+      hasGeneticTraits: (metadata._count.geneticTraits ?? 0) > 0,
+    } : {}),
   };
 }
 
@@ -376,6 +383,8 @@ export function createAnimalRouter() {
     if (tagId && !z.string().uuid().safeParse(tagId).success) throw new AppError(400, "VALIDATION_ERROR", "Invalid tag filter");
     const morph = typeof req.query.morph === "string" ? req.query.morph.trim().slice(0, 200) : "";
     const location = typeof req.query.location === "string" ? req.query.location.trim().slice(0, 160) : "";
+    const parent = typeof req.query.parent === "string" ? req.query.parent.trim().slice(0, 160) : "";
+    const completeness = typeof req.query.completeness === "string" ? req.query.completeness : "";
     const sort = typeof req.query.sort === "string" ? req.query.sort : "updatedAt";
     const allowedStatuses = ["active", "sold", "transferred", "deceased", "archived"];
     if (status && status !== "all" && !allowedStatuses.includes(status)) {
@@ -386,6 +395,9 @@ export function createAnimalRouter() {
     }
     if (category && !["reptiles", "fish", "birds", "dogs_cats"].includes(category)) {
       throw new AppError(400, "VALIDATION_ERROR", "Invalid animal category filter");
+    }
+    if (completeness && !["complete", "incomplete"].includes(completeness)) {
+      throw new AppError(400, "VALIDATION_ERROR", "Invalid profile completeness filter");
     }
     if (!["name", "createdAt", "updatedAt"].includes(sort)) {
       throw new AppError(400, "VALIDATION_ERROR", "Invalid sort option");
@@ -402,6 +414,7 @@ export function createAnimalRouter() {
     else if (species) where.species = { contains: species, mode: "insensitive" };
     if (morph) where.morph = { contains: morph, mode: "insensitive" };
     if (location) where.locationLabel = { contains: location, mode: "insensitive" };
+    const additionalFilters: Record<string, unknown>[] = [];
     if (q) {
       const customMatches = await prisma.$queryRaw<Array<{ animal_id: string }>>(Prisma.sql`
         SELECT DISTINCT v.animal_id
@@ -411,11 +424,92 @@ export function createAnimalRouter() {
           AND f.is_searchable = TRUE
           AND COALESCE(v.value #>> '{}', v.value::text) ILIKE ${"%" + q + "%"}
       `);
-      where.OR = [
-        { name: { contains: q, mode: "insensitive" } },
-        { identifier: { contains: q, mode: "insensitive" } },
-        ...(customMatches.length ? [{ id: { in: customMatches.map((item) => item.animal_id) } }] : []),
-      ];
+      additionalFilters.push({
+        OR: [
+          { name: { contains: q, mode: "insensitive" } },
+          { identifier: { contains: q, mode: "insensitive" } },
+          { identifiers: { some: { value: { contains: q, mode: "insensitive" } } } },
+          ...(customMatches.length ? [{ id: { in: customMatches.map((item) => item.animal_id) } }] : []),
+        ],
+      });
+    }
+    if (parent) additionalFilters.push({
+      OR: [
+        { mother: { is: { name: { contains: parent, mode: "insensitive" } } } },
+        { father: { is: { name: { contains: parent, mode: "insensitive" } } } },
+        { motherDescription: { contains: parent, mode: "insensitive" } },
+        { fatherDescription: { contains: parent, mode: "insensitive" } },
+      ],
+    });
+    if (additionalFilters.length) where.AND = additionalFilters;
+
+    if (completeness) {
+      const completeRows = await prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+        SELECT a.id FROM animals a
+        WHERE a.user_id = ${auth.userId}::uuid
+          AND NULLIF(BTRIM(a.name), '') IS NOT NULL
+          AND NULLIF(BTRIM(a.species), '') IS NOT NULL
+          AND NULLIF(BTRIM(a.sex), '') IS NOT NULL
+          AND (a.location_id IS NOT NULL OR NULLIF(BTRIM(a.location_label), '') IS NOT NULL)
+          AND NULLIF(BTRIM(a.photo_key), '') IS NOT NULL
+          AND (
+            EXISTS (SELECT 1 FROM weight_measurements w WHERE w.animal_id = a.id)
+            OR (a.category = 'dogs_cats' AND NULLIF(BTRIM(a.domain_profile->>'weightKg'), '') IS NOT NULL
+              AND (a.domain_profile->>'weightKg')::numeric > 0)
+          )
+          AND (
+            a.mother_animal_id IS NOT NULL OR a.father_animal_id IS NOT NULL
+            OR NULLIF(BTRIM(a.mother_description), '') IS NOT NULL
+            OR NULLIF(BTRIM(a.father_description), '') IS NOT NULL
+          )
+          AND (
+            EXISTS (SELECT 1 FROM feeding_entries f WHERE f.animal_id = a.id)
+            OR CASE a.category
+              WHEN 'reptiles' THEN a.feeding_interval_days IS NOT NULL
+                OR NULLIF(BTRIM(a.domain_profile->>'feedingType'), '') IS NOT NULL
+                OR NULLIF(BTRIM(a.domain_profile->>'usualPreyType'), '') IS NOT NULL
+                OR NULLIF(BTRIM(a.domain_profile->>'preySize'), '') IS NOT NULL
+                OR NULLIF(BTRIM(a.domain_profile->>'preyWeightG'), '') IS NOT NULL
+                OR NULLIF(BTRIM(a.domain_profile->>'feedingNotes'), '') IS NOT NULL
+              WHEN 'birds' THEN NULLIF(BTRIM(a.domain_profile->>'diet'), '') IS NOT NULL
+              WHEN 'fish' THEN NULLIF(BTRIM(a.domain_profile->>'diet'), '') IS NOT NULL
+              WHEN 'dogs_cats' THEN NULLIF(BTRIM(a.domain_profile->>'habitualFood'), '') IS NOT NULL
+                OR NULLIF(BTRIM(a.domain_profile->>'feedingHabits'), '') IS NOT NULL
+              ELSE FALSE
+            END
+          )
+          AND CASE a.category
+            WHEN 'reptiles' THEN a.morph IS NOT NULL
+              OR NULLIF(BTRIM(a.domain_profile->>'subspecies'), '') IS NOT NULL
+              OR NULLIF(BTRIM(a.domain_profile->>'enclosure'), '') IS NOT NULL
+              OR NULLIF(BTRIM(a.domain_profile->>'brumation'), '') IS NOT NULL
+              OR NULLIF(BTRIM(a.genetics_notes), '') IS NOT NULL
+              OR EXISTS (SELECT 1 FROM animal_genetic_traits g WHERE g.animal_id = a.id)
+            WHEN 'birds' THEN NULLIF(BTRIM(a.domain_profile->>'aviaryId'), '') IS NOT NULL
+              OR NULLIF(BTRIM(a.domain_profile->>'tameness'), '') IS NOT NULL
+              OR NULLIF(BTRIM(a.domain_profile->>'flightStatus'), '') IS NOT NULL
+              OR NULLIF(BTRIM(a.domain_profile->>'behavioralNotes'), '') IS NOT NULL
+              OR NULLIF(BTRIM(a.domain_profile->>'diet'), '') IS NOT NULL
+              OR EXISTS (SELECT 1 FROM animal_identifiers i WHERE i.animal_id = a.id AND i.identifier_type IN ('ring', 'cites'))
+            WHEN 'fish' THEN NULLIF(BTRIM(a.domain_profile->>'aquariumId'), '') IS NOT NULL
+              OR NULLIF(BTRIM(a.domain_profile->>'waterType'), '') IS NOT NULL
+              OR NULLIF(BTRIM(a.domain_profile->>'temperament'), '') IS NOT NULL
+              OR NULLIF(BTRIM(a.domain_profile->>'commonName'), '') IS NOT NULL
+              OR NULLIF(BTRIM(a.domain_profile->>'maxSizeCm'), '') IS NOT NULL
+              OR a.domain_profile->>'shoaling' IN ('true', 'false')
+              OR NULLIF(BTRIM(a.domain_profile->>'diet'), '') IS NOT NULL
+            WHEN 'dogs_cats' THEN NULLIF(BTRIM(a.domain_profile->>'breed'), '') IS NOT NULL
+              OR NULLIF(BTRIM(a.domain_profile->>'vaccinationStatus'), '') IS NOT NULL
+              OR NULLIF(BTRIM(a.domain_profile->>'coatColor'), '') IS NOT NULL
+              OR NULLIF(BTRIM(a.domain_profile->>'allergies'), '') IS NOT NULL
+              OR NULLIF(BTRIM(a.domain_profile->>'chronicConditions'), '') IS NOT NULL
+              OR NULLIF(BTRIM(a.domain_profile->>'indoorOutdoor'), '') IS NOT NULL
+              OR a.domain_profile->>'sterilized' IN ('true', 'false')
+            ELSE FALSE
+          END
+      `);
+      const completeIds = completeRows.map((row) => row.id);
+      where.id = completeness === "complete" ? { in: completeIds } : { notIn: completeIds };
     }
 
     const [total, animals] = await Promise.all([
@@ -433,6 +527,7 @@ export function createAnimalRouter() {
         speciesTemplate: { select: { id: true, name: true, species: true } },
         tags: { include: { tag: { select: { id: true, name: true, color: true } } } },
         customFieldValues: { include: { field: { select: { id: true, key: true, label: true, fieldType: true, unit: true } } } },
+        _count: { select: { weightMeasurements: true, feedingEntries: true, documents: true, geneticTraits: true } },
         },
       }),
     ]);

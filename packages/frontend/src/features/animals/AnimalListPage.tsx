@@ -6,6 +6,7 @@ import { dateForInput, formatDate, formatDateTime, formatWeight, getArray, getSt
 import type { Locale } from "../../lib/domain";
 import type { AnimalDto } from "@vivarqo/contracts/animals";
 import { AnimalManagementPanel } from "./AnimalManagementPanel";
+import { calculateAnimalCompleteness } from "../../lib/animal-completeness";
 
 import { translate } from "../../lib/i18n";
 import { useResource } from "../../hooks/useResource";
@@ -124,6 +125,8 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
   const [species, setSpecies] = useState("");
   const [morph, setMorph] = useState("");
   const [location, setLocation] = useState("");
+  const [parentFilter, setParentFilter] = useState(query.get("parent") ?? "");
+  const [completeness, setCompleteness] = useState(query.get("completeness") ?? "");
   const [sex, setSex] = useState("");
   const [category, setCategory] = useState(query.get("category") ?? "");
   const [enabledCategories, setEnabledCategories] = useState<string[]>([]);
@@ -329,7 +332,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
     if (query.get("weigh") === "1") setWeightQuickModal(true);
   }, [path]);
 
-  const url = "/animals" + queryString({ page, pageSize: 25, q, category, species, morph, location, sex, tagId: tagFilter, status: status || "all", sort });
+  const url = "/animals" + queryString({ page, pageSize: 25, q, category, species, morph, location, parent: parentFilter, completeness, sex, tagId: tagFilter, status: status || "all", sort });
   const resource = useResource<{ animals: AnimalDto[]; pagination: { page: number; pageSize: number; total: number; totalPages: number } }>(url);
   const animals = resource.data?.animals ?? [];
   const pager = resource.data?.pagination;
@@ -375,7 +378,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
     const name = window.prompt(locale === "it" ? "Nome del filtro da salvare" : "Name this saved filter");
     if (!name?.trim()) return;
     try {
-      await api.post("/animals/filters", { name: name.trim(), filters: { q, species, morph, location, sex, status, sort } });
+      await api.post("/animals/filters", { name: name.trim(), filters: { q, species, morph, location, parent: parentFilter, completeness, sex, status, sort } });
       savedFiltersResource.reload();
       show(locale === "it" ? "Filtro salvato." : "Filter saved.");
     } catch (reason) {
@@ -405,6 +408,8 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
     setSpecies(String(value.species ?? ""));
     setMorph(String(value.morph ?? ""));
     setLocation(String(value.location ?? ""));
+    setParentFilter(String(value.parent ?? ""));
+    setCompleteness(String(value.completeness ?? ""));
     setSex(String(value.sex ?? ""));
     setStatus(String(value.status ?? "active"));
     setSort(String(value.sort ?? "updatedAt"));
@@ -973,9 +978,37 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
   }
 
   const showMorphColumn = animals.some((animal) => animal.category === "reptiles");
+  const reviewSpecificValues = form.category === "reptiles"
+    ? [form.morph, form.domainProfile.subspecies, form.domainProfile.enclosure, form.geneticsNotes]
+    : form.category === "birds"
+      ? [form.identifiers.ring, form.identifiers.cites, form.domainProfile.aviaryId, form.domainProfile.tameness, form.domainProfile.flightStatus]
+      : form.category === "fish"
+        ? [form.domainProfile.commonName, form.domainProfile.aquariumId, form.domainProfile.waterType, form.domainProfile.temperament]
+        : [form.domainProfile.breed, form.domainProfile.vaccinationStatus, form.domainProfile.veterinaryClinic, form.domainProfile.allergies];
+  const reviewFeedingValues = form.category === "reptiles"
+    ? [form.feedingIntervalDays, form.domainProfile.feedingType, form.domainProfile.usualPreyType, form.domainProfile.preySize, form.domainProfile.preyWeightG]
+    : form.category === "dogs_cats"
+      ? [form.domainProfile.habitualFood, form.domainProfile.feedingHabits]
+      : [form.domainProfile.diet];
+  const reviewSpecificSummary = reviewSpecificValues.filter((value) => value !== null && value !== undefined && String(value).trim()).map(String).join(" · ");
+  const reviewFeedingSummary = reviewFeedingValues.filter((value) => value !== null && value !== undefined && String(value).trim()).map(String).join(" · ");
+  const reviewGenealogySummary = [
+    form.motherAnimalId ? (locale === "it" ? "Madre collegata" : "Mother linked") : form.motherDescription,
+    form.fatherAnimalId ? (locale === "it" ? "Padre collegato" : "Father linked") : form.fatherDescription,
+  ].filter(Boolean).join(" · ");
+  const reviewPhotoSummary = photoFile?.name || (editing?.photoUrl ? (locale === "it" ? "Fotografia già presente" : "Existing photo") : (locale === "it" ? "Non inserita" : "Not added"));
+  const missingOptionalReviewItems = [
+    !photoFile && !editing?.photoUrl ? (locale === "it" ? "Fotografia" : "Photo") : "",
+    !initialWeight.trim() && !form.domainProfile.weightKg ? (locale === "it" ? "Peso iniziale" : "Initial weight") : "",
+    !reviewGenealogySummary ? (locale === "it" ? "Genitori" : "Parents") : "",
+    !reviewFeedingSummary ? (locale === "it" ? "Informazioni alimentari" : "Feeding information") : "",
+    !reviewSpecificSummary ? (locale === "it" ? "Informazioni specifiche" : "Category details") : "",
+    documentFiles.length === 0 ? (locale === "it" ? "Documenti" : "Documents") : "",
+  ].filter(Boolean);
 
   const rows = animals.map((animal) => {
     const id = animal.id;
+    const completion = calculateAnimalCompleteness(animal, locale);
     return [
       <input
         type="checkbox"
@@ -984,7 +1017,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
         disabled={animal.status !== "active"}
         onChange={(event) => updateAnimalSelection(animal, event.target.checked)}
       />,
-      <button className="animal-name-cell" onClick={() => navigate(`/animals/${id}`)}><span className="animal-avatar">{getString(animal, "photoUrl") ? <img className="animal-avatar-image" src={getString(animal, "photoUrl")} alt="" loading="lazy" /> : <Icon name="snake" size={16} />}</span><span><strong>{getString(animal, "name")}</strong><small>{getString(animal, "identifier") || getString(animal, "species")}</small>{(animal as AnimalDto & { tags?: Array<{ tag?: ProductivityTag }> }).tags?.length ? <span className="animal-card-tags">{(animal as AnimalDto & { tags: Array<{ tag?: ProductivityTag }> }).tags.map((assignment) => assignment.tag).filter((tag): tag is ProductivityTag => Boolean(tag)).map((tag) => <span key={tag.id} style={{ borderColor: tag.color, color: tag.color }}>{tag.name}</span>)}</span> : null}</span></button>,
+      <button className="animal-name-cell" onClick={() => navigate(`/animals/${id}`)}><span className="animal-avatar">{getString(animal, "photoUrl") ? <img className="animal-avatar-image" src={getString(animal, "photoUrl")} alt="" loading="lazy" /> : <Icon name="snake" size={16} />}</span><span><strong>{getString(animal, "name")}</strong><small>{getString(animal, "identifier") || getString(animal, "species")}</small><small className="animal-completeness-inline">{completion.percentage}% · {completion.complete ? (locale === "it" ? "Profilo completo" : "Profile complete") : (locale === "it" ? "Da completare" : "To complete")}</small>{(animal as AnimalDto & { tags?: Array<{ tag?: ProductivityTag }> }).tags?.length ? <span className="animal-card-tags">{(animal as AnimalDto & { tags: Array<{ tag?: ProductivityTag }> }).tags.map((assignment) => assignment.tag).filter((tag): tag is ProductivityTag => Boolean(tag)).map((tag) => <span key={tag.id} style={{ borderColor: tag.color, color: tag.color }}>{tag.name}</span>)}</span> : null}</span></button>,
       <span>{getString(animal, "species")}</span>,
       ...(showMorphColumn ? [<span>{animal.category === "reptiles" ? (getString(animal, "morph") || "—") : "—"}</span>] : []),
       <span>{getString(animal, "sex") ? t(getString(animal, "sex")) : "—"}</span>,
@@ -1006,9 +1039,15 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
         <Input aria-label={t("species")} placeholder={t("species")} value={species} onChange={(e) => { setSpecies(e.target.value); setPage(1); }} />
         {(!category || category === "reptiles") && <Input aria-label={t("morph")} placeholder={t("morph")} value={morph} onChange={(e) => { setMorph(e.target.value); setPage(1); }} />}
         <Input aria-label={t("location")} placeholder={t("location")} value={location} onChange={(e) => { setLocation(e.target.value); setPage(1); }} />
+        <Input aria-label={locale === "it" ? "Genitori" : "Parents"} placeholder={locale === "it" ? "Genitori" : "Parents"} value={parentFilter} onChange={(e) => { setParentFilter(e.target.value); setPage(1); }} />
+        <Select aria-label={locale === "it" ? "Completezza del profilo" : "Profile completeness"} value={completeness} onChange={(e) => { setCompleteness(e.target.value); setPage(1); }}>
+          <option value="">{locale === "it" ? "Qualsiasi completezza" : "Any completeness"}</option>
+          <option value="complete">{locale === "it" ? "Profilo completo" : "Complete profile"}</option>
+          <option value="incomplete">{locale === "it" ? "Da completare" : "To complete"}</option>
+        </Select>
         <Select aria-label={t("sort")} value={sort} onChange={(e) => { setSort(e.target.value); setPage(1); }}><option value="updatedAt">{t("recentlyUpdated")}</option><option value="createdAt">{t("recentlyCreated")}</option><option value="name">{t("name")}</option></Select></>}
-        activeFilterCount={[q, category, status !== "active" ? status : "", sex, species, morph, location, tagFilter].filter(Boolean).length}
-        onClearFilters={() => { setSearch(""); setQ(""); setCategory(""); setStatus("active"); setSex(""); setSpecies(""); setMorph(""); setLocation(""); setTagFilter(""); setSort("updatedAt"); setPage(1); }}
+        activeFilterCount={[q, category, status !== "active" ? status : "", sex, species, morph, location, parentFilter, completeness, tagFilter].filter(Boolean).length}
+        onClearFilters={() => { setSearch(""); setQ(""); setCategory(""); setStatus("active"); setSex(""); setSpecies(""); setMorph(""); setLocation(""); setParentFilter(""); setCompleteness(""); setTagFilter(""); setSort("updatedAt"); setPage(1); }}
         resultCount={pager?.total ?? 0} onRefresh={resource.reload} loading={resource.loading} />
       {animals.length > 0 && <label className="checkbox-field animal-select-page">
         <input type="checkbox" checked={allVisibleAnimalsSelected} disabled={selectableAnimals.length === 0} onChange={(event) => updatePageSelection(event.target.checked)} />
@@ -1017,7 +1056,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
           : `Select all active animals on this page (${selectableAnimals.length})`}
       </label>}
       {resource.loading && !resource.data ? <LoadingState /> : resource.error ? <ErrorState message={resource.error.message} retry={resource.reload} /> :
-        rows.length === 0 && (pager?.total ?? 0) === 0 && !q && !species && !morph && !location && !sex && status === "active"
+        rows.length === 0 && (pager?.total ?? 0) === 0 && !q && !species && !morph && !location && !parentFilter && !completeness && !sex && status === "active"
           ? <EmptyState title={locale === "it" ? "Non hai ancora aggiunto animali" : "You haven't added any animals yet"} description={locale === "it" ? "Crea la scheda del primo esemplare oppure importa la tua collezione da Excel per iniziare a gestire alimentazioni, pesi e mute." : "Create your first animal profile or import your collection from Excel to start tracking feedings, weights and sheds."} action={<Button onClick={openCreate} disabled={enabledCategories.length === 0}><Icon name="plus" size={15} />{t("animalNew")}</Button>} />
           : <DataTable headers={[locale === "it" ? "Seleziona" : "Select", t("name"), t("species"), ...(showMorphColumn ? [t("morph")] : []), t("sex"), t("location"), t("status"), t("actions")]} rows={rows} empty={t("noAnimals")} />}
       {pager && <Pagination page={pager.page} totalPages={pager.totalPages} onChange={setPage} label={t("page")} />}
@@ -1730,7 +1769,13 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
               <div><small>{locale === "it" ? "Identificativo interno" : "Internal code"}</small><strong>{form.identifier || "—"}</strong></div>
               <div><small>{locale === "it" ? "Identificativi aggiuntivi" : "Additional identifiers"}</small><strong>{Object.values(form.identifiers).filter(Boolean).join(" · ") || "—"}</strong></div>
               <div><small>{locale === "it" ? "Posizione" : "Location"}</small><strong>{form.locationId ? selectedLocationPath.map((node) => node.name).join(" / ") : (form.locationLabel || "—")}</strong></div>
-              <div><small>{locale === "it" ? "Peso iniziale" : "Initial weight"}</small><strong>{initialWeight ? initialWeight + " " + (isCompanion ? "kg" : weightUnitLabel()) : "—"}</strong></div>
+              <div><small>{locale === "it" ? "Fotografia" : "Photo"}</small><strong>{reviewPhotoSummary}</strong></div>
+              <div><small>{locale === "it" ? "Peso iniziale" : "Initial weight"}</small><strong>{initialWeight ? initialWeight + " " + (isCompanion ? "kg" : weightUnitLabel()) : (form.domainProfile.weightKg ? String(form.domainProfile.weightKg) + " kg" : "—")}</strong></div>
+              <div><small>{locale === "it" ? "Informazioni alimentari" : "Feeding information"}</small><strong>{reviewFeedingSummary || "—"}</strong></div>
+              <div><small>{locale === "it" ? "Informazioni specifiche" : "Category-specific information"}</small><strong>{reviewSpecificSummary || "—"}</strong></div>
+              <div><small>{locale === "it" ? "Genealogia" : "Genealogy"}</small><strong>{reviewGenealogySummary || "—"}</strong></div>
+              <div><small>{locale === "it" ? "Documenti" : "Documents"}</small><strong>{documentFiles.length ? documentFiles.map((item) => item.file.name).join(" · ") : (locale === "it" ? "Nessun documento selezionato" : "No documents selected")}</strong></div>
+              <div><small>{locale === "it" ? "Dati facoltativi mancanti" : "Missing optional data"}</small><strong>{missingOptionalReviewItems.length ? missingOptionalReviewItems.join(" · ") : (locale === "it" ? "Nessuno" : "None")}</strong></div>
               <div><small>{locale === "it" ? "Stato" : "Status"}</small><strong>{t("animalStatus_" + (form.status === "archived" ? "active" : form.status))}</strong></div>
             </div>
           </section>

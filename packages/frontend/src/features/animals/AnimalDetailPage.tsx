@@ -16,6 +16,7 @@ import { WeightGrowthPanel } from "./WeightGrowthPanel";
 import { AnimalHealthPanel } from "./AnimalHealthPanel";
 import { ReptileCarePanel } from "./ReptileCarePanel";
 import { getLocationPath } from "./location-tree";
+import { calculateAnimalCompleteness } from "../../lib/animal-completeness";
 import { RemoteSelect } from "../../components/RemoteSelect";
 import { Alert, Badge, Button, DataTable, EmptyState, ErrorState, Field, Icon, IconButton, Input, LoadingState, Modal, Pagination, Panel, PanelHeader, Select, Textarea, useToast } from "../../components/ui";
 
@@ -471,6 +472,11 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
   const latestFeedingSession = summaryFeedings.data?.sessions?.[0];
   const latestFeedingEntry = latestFeedingSession?.entries.find((entry) => getString(entry, "animalId") === id);
   const profile = (animal.domainProfile ?? {}) as Record<string, unknown>;
+  const completeness = calculateAnimalCompleteness({
+    ...animal,
+    hasWeightMeasurement: Boolean(latestWeight || animal.hasWeightMeasurement),
+    hasFeedingRecord: Boolean(latestFeedingEntry || animal.hasFeedingRecord),
+  }, locale);
   const profileFields: Array<{ label: string; value: string }> = [];
   const profileLabels: Record<string, { it: string; en: string }> = {
     subspecies: { it: "Sottospecie", en: "Subspecies" },
@@ -621,6 +627,30 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
         <Button variant="secondary" onClick={() => window.print()}><Icon name="download" size={16} />{locale === "it" ? "Stampa / PDF" : "Print / PDF"}</Button><Button variant="secondary" onClick={() => void downloadInternalQr()} disabled={internalQrBusy}><Icon name="qr-code" size={16} />{locale === "it" ? "QR interno" : "Internal QR"}</Button><Button variant="secondary" onClick={openAnimalEdit}><Icon name="edit" size={16} />{t("edit")}</Button>
         {isArchived && <Button onClick={() => void restoreAnimal()}><Icon name="restore" size={16} />{t("restoreAnimal")}</Button>}
       </div>
+    </section>
+    <section className="animal-completeness-panel" aria-label={locale === "it" ? "Completezza del profilo" : "Profile completeness"}>
+      <div className="animal-completeness-header">
+        <div>
+          <strong>{completeness.complete ? (locale === "it" ? "Profilo completo" : "Profile complete") : (locale === "it" ? "Da completare" : "To complete")}</strong>
+          <small>{locale === "it" ? "La completezza è un aiuto: nessun dato facoltativo blocca la gestione." : "Completeness is guidance: missing optional data never blocks animal management."}</small>
+        </div>
+        <strong className="animal-completeness-score">{completeness.percentage}%</strong>
+      </div>
+      <div className="animal-completeness-track" role="progressbar"
+        aria-label={locale === "it" ? "Completezza del profilo" : "Profile completeness"}
+        aria-valuemin={0} aria-valuemax={100} aria-valuenow={completeness.percentage}>
+        <span style={{ width: completeness.percentage + "%" }} />
+      </div>
+      <div className="animal-completeness-items">
+        {completeness.items.map((item) => <div key={item.key} className={item.complete ? "is-complete" : "is-missing"}>
+          <span aria-hidden="true">{item.complete ? "✓" : "○"}</span><span>{item.label}</span>
+        </div>)}
+      </div>
+      <p className="animal-completeness-note">
+        {animal.hasDocuments
+          ? (locale === "it" ? "Documenti: presenti." : "Documents: attached.")
+          : (locale === "it" ? "Documenti: non inseriti. Potrai aggiungerli dalla sezione Documenti." : "Documents: none attached. You can add them from the Documents section.")}
+      </p>
     </section>
     {isArchived && <Alert tone="warning">{t("archivedAnimalNotice")}</Alert>}
     <section className="animal-summary-grid" aria-label={t("recentActivity")}>

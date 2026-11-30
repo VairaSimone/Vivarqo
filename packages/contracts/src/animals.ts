@@ -73,6 +73,10 @@ export interface AnimalDto {
   status: AnimalStatusDto;
   notes: string | null;
   photoUrl?: string | null;
+  hasWeightMeasurement?: boolean;
+  hasFeedingRecord?: boolean;
+  hasDocuments?: boolean;
+  hasGeneticTraits?: boolean;
   createdAt: string;
   updatedAt: string;
   archivedAt?: string | null;

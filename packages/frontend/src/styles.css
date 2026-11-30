@@ -4011,3 +4011,23 @@ kbd { font-size: 11px; }
   .animal-wizard-footer-back, .animal-wizard-footer-back .btn, .animal-wizard-footer-next, .animal-wizard-footer-next .btn { width: 100%; }
   .animal-wizard-footer-next { display: grid; grid-template-columns: 1fr; }
 }
+
+
+/* Profile completeness: advisory progress, never a validation gate. */
+.animal-completeness-panel { display:flex; flex-direction:column; gap:12px; min-width:0; padding:18px 20px; border:1px solid var(--border); border-radius:14px; background:var(--surface); }
+.animal-completeness-header { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }
+.animal-completeness-header > div { display:flex; flex-direction:column; gap:4px; min-width:0; }
+.animal-completeness-header strong { font-size:15px; }
+.animal-completeness-header small, .animal-completeness-note { color:var(--muted); font-size:13px; }
+.animal-completeness-score { color:var(--forest); font-family:Manrope,sans-serif; font-size:25px !important; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.animal-completeness-track { overflow:hidden; height:9px; border-radius:99px; background:var(--surface-soft); }
+.animal-completeness-track > span { display:block; height:100%; border-radius:inherit; background:var(--forest-2); transition:width .2s ease; }
+.animal-completeness-items { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px 14px; }
+.animal-completeness-items > div { display:flex; align-items:center; gap:7px; min-width:0; color:var(--muted); font-size:13px; }
+.animal-completeness-items > div > span:first-child { flex:0 0 auto; font-size:15px; }
+.animal-completeness-items > .is-complete { color:var(--forest-2); }
+.animal-completeness-items > .is-missing > span:first-child { color:var(--muted); }
+.animal-completeness-note { margin:0; }
+.animal-completeness-inline { color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
+@media (max-width:760px) { .animal-completeness-panel { padding:15px; } .animal-completeness-items { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:390px) { .animal-completeness-items { grid-template-columns:minmax(0,1fr); } }
