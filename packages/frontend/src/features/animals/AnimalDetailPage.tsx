@@ -805,7 +805,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
             <IconButton label={t("delete")} onClick={() => void deleteGeneticTrait(trait)}><Icon name="trash" size={15} /></IconButton>
           </div>}
         </div>
-      )) : <EmptyState title={t("noRecords")} />}
+      )) : <EmptyState title={locale === "it" ? "Nessun tratto genetico registrato" : "No genetic traits recorded"} description={locale === "it" ? "I tratti e i morph associati a questo esemplare compariranno qui quando li registri." : "Traits and morphs associated with this animal will appear here after you record them."} nextStep={locale === "it" ? "Aggiungi il nome del tratto e il valore osservato; fonte genetica e note di affidabilità sono facoltative." : "Add the trait name and observed value; genetic source and confidence notes are optional."} action={!isArchived ? <Button size="sm" onClick={() => openGeneticTrait()}><Icon name="plus" size={14} />{t("addGeneticTrait")}</Button> : undefined} />}
     </Panel>}
 
     {tab === "share" && <PublicSharePanel animalId={id} locale={locale} hasPhoto={Boolean(getString(animal, "photoUrl"))} resource={share.data?.share ?? null} reload={share.reload} show={show} />}
