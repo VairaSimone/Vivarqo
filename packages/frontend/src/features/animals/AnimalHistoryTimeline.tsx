@@ -15,6 +15,7 @@ type TimelineEvent =
 interface Props {
   animal: { id: string; name: string; category: string };
   locale: Locale;
+  navigate: (path: string) => void;
   readOnly: boolean;
   sessions: FeedingSessionDto[];
   weights: WeightDto[];
@@ -32,7 +33,7 @@ interface Props {
 }
 
 export function AnimalHistoryTimeline({
-  animal, locale, readOnly, sessions, weights, sheds, notes, feedingPagination,
+  animal, locale, navigate, readOnly, sessions, weights, sheds, notes, feedingPagination,
   onFeedingPageChange, onEditFeeding, onDeleteFeeding, onEditCare, onDeleteCare,
   onNewFeeding, onNewWeight, onNewNote,
 }: Props) {
@@ -158,7 +159,7 @@ export function AnimalHistoryTimeline({
                   </div>
                   <strong>{event.title}</strong>
                   {event.detail && <p>{event.detail}</p>}
-                  <button type="button" className="animal-history-animal-link" onClick={() => window.dispatchEvent(new CustomEvent("vivarqo:navigate", { detail: "/animals/" + encodeURIComponent(animal.id) }))}>
+                  <button type="button" className="animal-history-animal-link" onClick={() => navigate("/animals/" + encodeURIComponent(animal.id))}>
                     {animal.name} <Icon name="chevron" size={12} />
                   </button>
                 </div>
