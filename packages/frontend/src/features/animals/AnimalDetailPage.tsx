@@ -752,7 +752,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
         <WeightChart weights={weights.data?.weights ?? []} locale={locale} category={animal.category} />
         <WeightGrowthPanel animalId={id} category={animal.category} locale={locale} readOnly={isArchived} />
       </Panel>}
-      {(feedings.loading && !feedings.data) || (notes.loading && !notes.data) || (animal.category === "reptiles" && sheds.loading && !sheds.data)
+      {(feedings.loading && !feedings.data) || (weights.loading && !weights.data) || (notes.loading && !notes.data) || (animal.category === "reptiles" && sheds.loading && !sheds.data)
         ? <Panel><LoadingState /></Panel>
         : <AnimalHistoryTimeline
             animal={{ id, name: animal.name, category: animal.category }}
@@ -771,6 +771,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
             onDeleteCare={(kind, record) => void deleteRecord(kind, record)}
             onNewFeeding={() => navigate("/feeding?animalId=" + encodeURIComponent(id) + "&create=1")}
             onNewWeight={() => openRecord("weight")}
+            onNewShed={() => openRecord("shed")}
             onNewNote={() => openRecord("note")}
           />}
       <AnimalMovementHistory id={id} locale={locale} readOnly={isArchived} onTransferRecorded={animalResource.reload} />
