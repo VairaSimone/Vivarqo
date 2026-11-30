@@ -935,12 +935,12 @@ test("reproduction cycle, event, clutch, eggs, incubation and offspring persist"
   const conversionDialog = page.getByRole("dialog");
   await expect(conversionDialog).toBeVisible();
   const firstOffspring = conversionDialog.locator(".animal-editor-section").first();
-  await firstOffspring.getByRole("combobox", { name: /^Specie/ }).fill("Python regius");
-  await firstOffspring.getByLabel("Nome", { exact: true }).fill("E2E Baby 1");
+  await firstOffspring.getByRole("textbox", { name: "Specie", exact: true }).fill("Python regius");
+  await firstOffspring.getByRole("textbox", { name: "Nome", exact: true }).fill("E2E Baby 1");
   await conversionDialog.getByRole("button", { name: "Aggiungi piccolo" }).click();
   const secondOffspring = conversionDialog.locator(".animal-editor-section").last();
-  await secondOffspring.getByRole("combobox", { name: /^Specie/ }).fill("Python regius");
-  await secondOffspring.getByLabel("Nome", { exact: true }).fill("E2E Baby 2");
+  await secondOffspring.getByRole("textbox", { name: "Specie", exact: true }).fill("Python regius");
+  await secondOffspring.getByRole("textbox", { name: "Nome", exact: true }).fill("E2E Baby 2");
   const conversionResponsePromise = page.waitForResponse((response) =>
     response.url().includes("/api/v1/offspring-batches/" + batch.id + "/animals") &&
     response.request().method() === "POST"
@@ -1409,8 +1409,8 @@ test("animal hierarchy, bulk moves, QR, printable profile and transfer workflow"
   expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
   expect(pdf.length).toBeGreaterThan(1000);
 
-  await page.getByRole("tab", { name: "Storico cure" }).click();
-  await page.getByLabel("Tipo").selectOption("sale");
+  await page.getByRole("tab", { name: "Storico cure", exact: true }).click();
+  await page.getByRole("combobox", { name: "Tipo", exact: true }).selectOption("sale");
   await page.getByLabel("Destinatario").fill("E2E Recipient");
   await page.getByLabel("Email").fill("recipient@vivarqo.test");
   await page.getByLabel("Prezzo (€)").fill("125.50");
