@@ -29,13 +29,14 @@ interface Props {
   onDeleteCare: (kind: "weight" | "shed" | "note", record: CareRecordDto) => void;
   onNewFeeding: () => void;
   onNewWeight: () => void;
+  onNewShed: () => void;
   onNewNote: () => void;
 }
 
 export function AnimalHistoryTimeline({
   animal, locale, navigate, readOnly, sessions, weights, sheds, notes, feedingPagination,
   onFeedingPageChange, onEditFeeding, onDeleteFeeding, onEditCare, onDeleteCare,
-  onNewFeeding, onNewWeight, onNewNote,
+  onNewFeeding, onNewWeight, onNewShed, onNewNote,
 }: Props) {
   const it = locale === "it";
   const [filter, setFilter] = useState<"all" | HistoryKind>("all");
@@ -122,6 +123,7 @@ export function AnimalHistoryTimeline({
         action={!readOnly ? <div className="inline-actions">
           <Button size="sm" variant="secondary" onClick={onNewFeeding}><Icon name="feed" size={14} />{it ? "Pasto" : "Feeding"}</Button>
           <Button size="sm" variant="ghost" onClick={onNewWeight}><Icon name="weight" size={14} />{it ? "Peso" : "Weight"}</Button>
+          {animal.category === "reptiles" && <Button size="sm" variant="ghost" onClick={onNewShed}><Icon name="leaf" size={14} />{it ? "Muta" : "Shed"}</Button>}
           <Button size="sm" variant="ghost" onClick={onNewNote}><Icon name="plus" size={14} />{it ? "Nota" : "Note"}</Button>
         </div> : undefined}
       />
