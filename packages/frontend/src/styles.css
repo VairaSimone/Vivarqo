@@ -4914,3 +4914,25 @@ body {
   .animal-history-event-body > strong { font-size: 14px; }
   .animal-history-event-body > p { font-size: 12px; }
 }
+
+
+/* Animal movement/ownership timeline and progressive form details. */
+.animal-movement-timeline { display: flex; flex-direction: column; margin: 0; padding: 8px 0 0; list-style: none; }
+.animal-movement-event { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 10px; padding: 12px 2px; border-bottom: 1px solid var(--border); }
+.animal-movement-event:last-child { border-bottom: 0; }
+.animal-movement-marker { display: grid; width: 30px; height: 30px; place-items: center; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-soft); color: var(--forest-2); }
+.animal-movement-marker.is-transfer { color: var(--terracotta); }
+.animal-movement-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; color: var(--muted); font-size: 12px; }
+.animal-movement-event > div { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; gap: 4px; }
+.animal-movement-event strong { color: var(--text); font-size: 14px; overflow-wrap: anywhere; }
+.animal-movement-event p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.animal-transfer-form { margin: 8px 0 14px; padding: 13px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-soft); }
+.animal-history-pagination .pagination, .animal-movement-history .pagination { margin-top: 8px; }
+.timeline-event-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--muted); font-size: 12px; }
+.timeline-animal-link { display: inline-flex; align-items: center; gap: 3px; margin-top: 2px; font-size: 12px; font-weight: 650; }
+.form-optional-details { min-width: 0; }
+.form-optional-details > summary { min-height: 36px; }
+@media (max-width: 620px) {
+  .animal-transfer-form { padding: 10px; }
+  .animal-movement-event { gap: 8px; padding: 10px 1px; }
+}
