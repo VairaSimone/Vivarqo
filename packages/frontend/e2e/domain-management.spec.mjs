@@ -167,9 +167,9 @@ test("animal creation wizard guides category changes and saves an initial weight
   await expect(dialog.getByRole("alert")).toContainText("Inserisci il nome dell'animale");
 
   const name = "E2E Wizard Cat " + Date.now();
-  await dialog.getByLabel("Nome", { exact: true }).fill(name);
+  await dialog.getByRole("textbox", { name: "Nome", exact: true }).fill(name);
   await dialog.getByRole("button", { name: /Cani/ }).click();
-  await expect(dialog.getByLabel("Specie")).toHaveValue("Canis lupus familiaris");
+  await expect(dialog.getByRole("textbox", { name: /^Specie/ })).toHaveValue("Canis lupus familiaris");
   await dialog.getByRole("button", { name: "Continua", exact: true }).click();
 
   await dialog.getByLabel("Razza").fill("Labrador");
@@ -178,7 +178,7 @@ test("animal creation wizard guides category changes and saves an initial weight
   await dialog.getByRole("button", { name: "Indietro", exact: true }).click();
 
   await dialog.getByRole("button", { name: /Gatti/ }).click();
-  await expect(dialog.getByLabel("Specie")).toHaveValue("Felis catus");
+  await expect(dialog.getByRole("textbox", { name: /^Specie/ })).toHaveValue("Felis catus");
   await dialog.getByRole("button", { name: "Continua", exact: true }).click();
   await expect(dialog.getByLabel("Razza")).toHaveValue("");
   await expect(dialog.getByLabel("Accesso all'esterno")).toBeVisible();
@@ -191,7 +191,7 @@ test("animal creation wizard guides category changes and saves an initial weight
   await dialog.getByLabel("Data della pesatura").fill("2026-11-28");
 
   await dialog.getByRole("button", { name: "Indietro", exact: true }).click();
-  await expect(dialog.getByLabel("Nome", { exact: true })).toHaveValue(name);
+  await expect(dialog.getByRole("textbox", { name: "Nome", exact: true })).toHaveValue(name);
   await expect(dialog.getByRole("button", { name: /Gatti/ })).toHaveAttribute("aria-pressed", "true");
   await dialog.getByRole("button", { name: "Continua", exact: true }).click();
   await expect(dialog.getByLabel("Razza")).toHaveValue("Europeo");
