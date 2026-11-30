@@ -4179,7 +4179,7 @@ body {
 .btn-secondary { border-color: var(--border-strong); }
 .btn-secondary:hover:not(:disabled) { box-shadow: 0 4px 12px rgba(31,68,53,.07); }
 .btn-sm {
-  min-height: 38px;
+  min-height: 40px;
   padding-inline: 12px;
   font-size: 13px !important;
 }
