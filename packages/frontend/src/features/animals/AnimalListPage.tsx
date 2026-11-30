@@ -1351,8 +1351,8 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
             {wizardStep === 1 && <Button type="button" variant="ghost" disabled={busy} onClick={() => { setWizardStepError(""); setWizardStep(2); }}>{locale === "it" ? "Salta gestione" : "Skip management"}<Icon name="arrow" size={15} /></Button>}
             {wizardStep === 2 && <Button type="button" variant="ghost" disabled={busy} onClick={() => void save()}>{locale === "it" ? "Salta dettagli e salva" : "Skip details and save"}</Button>}
             {wizardStep < 2
-              ? <Button type="button" disabled={busy} onClick={goToNextWizardStep}>{locale === "it" ? "Continua" : "Continue"}<Icon name="arrow" size={15} /></Button>
-              : <Button type="submit" disabled={busy}>{busy ? t("loading") : (editing ? t("save") : (locale === "it" ? "Crea animale" : "Create animal"))}</Button>}
+              ? <Button key="wizard-continue" type="button" disabled={busy} onClick={goToNextWizardStep}>{locale === "it" ? "Continua" : "Continue"}<Icon name="arrow" size={15} /></Button>
+              : <Button key="wizard-submit" type="submit" disabled={busy}>{busy ? t("loading") : (editing ? t("save") : (locale === "it" ? "Crea animale" : "Create animal"))}</Button>}
           </div>
         </div>
       </form>
