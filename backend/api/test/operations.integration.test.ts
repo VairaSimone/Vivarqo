@@ -382,7 +382,9 @@ describe.skipIf(!integrationEnabled)("Operations, reminders, Today and calendar 
     expect(ownActivity.body.days[0].date < ownActivity.body.days[6].date).toBe(true);
     expect(todayRow.completedTasks).toBe(1);
     expect(ownActivity.body.totals.completedTasks).toBe(1);
-    expect(otherActivity.body.totals.total).toBe(0);
+    expect(ownActivity.body.totals.total).toBe(1);
+    expect(otherActivity.body.totals.completedTasks).toBe(1);
+    expect(otherActivity.body.totals.total).toBe(1);
   });
 
 });
