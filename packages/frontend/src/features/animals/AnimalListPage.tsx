@@ -1409,8 +1409,8 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
               {form.category === "fish" && <Field label={locale === "it" ? "Identificazione individuale" : "Individual identification"}><Input maxLength={120} value={form.identifiers.individual} onChange={(event) => setForm((current) => ({ ...current, identifiers: { ...current.identifiers, individual: event.target.value } }))} /></Field>}
               {form.category === "reptiles" && <Field label={locale === "it" ? "Morph / variante" : "Morph / variant"} hint={locale === "it" ? "Solo per le specie per cui è significativo; puoi aggiungerlo in seguito." : "Only for species where it is meaningful; you can add it later."}><Input maxLength={200} placeholder={locale === "it" ? "Es. Pastel, Albino…" : "e.g. Pastel, Albino…"} value={form.morph} onChange={(event) => setForm((current) => ({ ...current, morph: event.target.value }))} /></Field>}
               </div>
-            </details>
-          </section>
+            </section>
+          </details>
 
           <details className="form-optional-details" open={Boolean(photoFile || editing?.photoUrl)}>
             <summary>{locale === "it" ? "Aggiungi fotografia (facoltativa)" : "Add a photograph (optional)"}</summary>
@@ -1435,8 +1435,8 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
               {editing?.photoUrl && <Button type="button" size="sm" variant="danger" disabled={busy} onClick={() => void removePhoto()}>{t("removePhoto")}</Button>}
             </div>
             <p className="animal-editor-photo-hint">{t("animalPhotoHint")}</p>
-          </details>
           </section>
+          </details>
         </>}
 
         {wizardStep === 1 && <>
@@ -1502,8 +1502,8 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
               <Input maxLength={160} placeholder={locale === "it" ? "Es. Terrario temporaneo, quarantena…" : "e.g. Temporary enclosure, quarantine…"} value={form.locationLabel} onChange={(event) => setForm((current) => ({ ...current, locationId: "", locationLabel: event.target.value }))} />
             </Field>
             {form.locationId && <small className="muted-note">{locale === "it" ? "Percorso selezionato" : "Selected path"}: {selectedLocationPath.map((node) => node.name).join(" / ")}</small>}
-          </details>
           </section>
+          </details>
 
           <details className="form-optional-details" open={Boolean(initialWeight || initialWeightNotes || initialLength || initialHeight || initialCustomMeasurementValue)}>
             <summary>{locale === "it" ? "Aggiungi peso e misure iniziali (facoltativo)" : "Add initial weight and measurements (optional)"}</summary>
@@ -1530,8 +1530,8 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
               <Field label={locale === "it" ? "Valore" : "Value"}><Input type="number" min="0.1" max="100000" step="0.1" value={initialCustomMeasurementValue} onChange={(event) => setInitialCustomMeasurementValue(event.target.value)} /></Field>
               <Field label={locale === "it" ? "Unità" : "Unit"}><Select value={initialCustomMeasurementUnit} onChange={(event) => setInitialCustomMeasurementUnit(event.target.value)}><option value="mm">mm</option><option value="cm">cm</option><option value="m">m</option></Select></Field>
             </div>
-          </details>
           </section>
+          </details>
 
           <details className="form-optional-details" open={Boolean(editing)}>
             <summary>{locale === "it" ? "Completa i dettagli specifici della categoria (facoltativo)" : "Complete category-specific details (optional)"}</summary>
@@ -1611,8 +1611,8 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
 
               </>}
             </div>
-          </details>
           </section>
+          </details>
 
           {["dogs_cats", "reptiles", "birds"].includes(form.category) && <section className="animal-editor-section animal-wizard-section">
             <div className="animal-editor-section-heading">
