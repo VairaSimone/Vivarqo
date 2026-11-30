@@ -11,7 +11,7 @@ import { calculateAnimalCompleteness } from "../../lib/animal-completeness";
 import { translate } from "../../lib/i18n";
 import { useResource } from "../../hooks/useResource";
 import { RemoteSelect } from "../../components/RemoteSelect";
-import { Alert, Badge, Button, DataTable, EmptyState, ErrorState, Field, Icon, IconButton, Input, ListToolbar, LoadingState, Modal, PageHeader, WorkflowGuide, Pagination, Panel, PanelHeader, Select, Textarea, useToast } from "../../components/ui";
+import { Alert, Badge, Button, DataTable, EmptyState, ErrorState, Field, Icon, IconButton, Input, ListToolbar, LoadingState, Modal, PageHeader, WorkflowGuide, Pagination, Panel, PanelHeader, Select, Textarea, ViewSwitcher, useToast } from "../../components/ui";
 type AnimalIdentifierValues = { microchip: string; ring: string; cites: string; individual: string };
 type BirdProfileForm = { ringType: string; ringYear: string; citesAnnex: string; citesAuthority: string; citesIssuedAt: string; citesExpiresAt: string; notes: string };
 type GeneticTraitDraft = { traitName: string; traitValue: string; locusId: string; inheritanceMode: string; genotype: string; theoreticalGenotype: string; observedPhenotype: string; confirmedGenotype: string; certainty: string; sourceAnimalId: string; confidenceNote: string };
@@ -131,6 +131,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
   const [category, setCategory] = useState(query.get("category") ?? "");
   const [enabledCategories, setEnabledCategories] = useState<string[]>([]);
   const [status, setStatus] = useState("active");
+  const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
   const [sort, setSort] = useState("updatedAt");
   const [page, setPage] = useState(1);
   const [selectedSavedFilterId, setSelectedSavedFilterId] = useState("");
@@ -1038,6 +1039,10 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
     <AnimalManagementPanel locale={locale} />
     <AnimalProductivityPanel locale={locale} onChange={() => { void reloadProductivity(); }} />
     <Panel>
+      <PanelHeader
+        title={locale === "it" ? "Collezione animali" : "Animal collection"}
+        action={<ViewSwitcher value={viewMode} onChange={setViewMode} label={locale === "it" ? "Modalità di visualizzazione" : "Display mode"} cardsLabel={locale === "it" ? "Schede" : "Cards"} tableLabel={locale === "it" ? "Tabella" : "Table"} />}
+      />
       <ListToolbar searchValue={search} onSearchChange={(value) => { setSearch(value); setPage(1); }} searchPlaceholder={t("search")}
         filters={<><Select aria-label={t("status")} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}><option value="active">{t("active")}</option><option value="all">{t("allStatuses")}</option><option value="sold">{t("animalStatus_sold")}</option><option value="transferred">{t("animalStatus_transferred")}</option><option value="deceased">{t("animalStatus_deceased")}</option><option value="archived">{t("archived")}</option></Select>
         <Select aria-label={locale === "it" ? "Categoria" : "Category"} value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }}><option value="">{locale === "it" ? "Tutte le categorie" : "All categories"}</option>{enabledCategories.map((value) => <option key={value} value={value}>{value === "dogs_cats" ? (locale === "it" ? "Cani e gatti" : "Dogs and cats") : value === "reptiles" ? (locale === "it" ? "Rettili" : "Reptiles") : value === "fish" ? (locale === "it" ? "Pesci" : "Fish") : (locale === "it" ? "Uccelli" : "Birds")}</option>)}</Select>
@@ -1064,7 +1069,49 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
       {resource.loading && !resource.data ? <LoadingState /> : resource.error ? <ErrorState message={resource.error.message} retry={resource.reload} /> :
         rows.length === 0 && (pager?.total ?? 0) === 0 && !q && !species && !morph && !location && !parentFilter && !completeness && !sex && status === "active"
           ? <EmptyState title={locale === "it" ? "Non hai ancora aggiunto animali" : "You haven't added any animals yet"} description={locale === "it" ? "Crea la scheda del primo esemplare oppure importa la tua collezione da Excel per iniziare a gestire alimentazioni, pesi e mute." : "Create your first animal profile or import your collection from Excel to start tracking feedings, weights and sheds."} action={<Button onClick={openCreate} disabled={enabledCategories.length === 0}><Icon name="plus" size={15} />{t("animalNew")}</Button>} />
-          : <DataTable headers={[locale === "it" ? "Seleziona" : "Select", t("name"), t("species"), ...(showMorphColumn ? [t("morph")] : []), t("sex"), t("location"), t("status"), t("actions")]} rows={rows} empty={t("noAnimals")} />}
+          : viewMode === "cards" ? <div className="animal-card-grid">{animals.map((animal) => {
+            const completion = calculateAnimalCompleteness(animal, locale);
+            const animalStatus = getString(animal, "status");
+            const tags = (animal as AnimalDto & { tags?: Array<{ tag?: ProductivityTag }> }).tags
+              ?.map((assignment) => assignment.tag).filter((tag): tag is ProductivityTag => Boolean(tag)) ?? [];
+            return <article className="animal-record-card" key={animal.id}>
+              <div className="animal-card-top">
+                <label className="animal-card-select" aria-label={locale === "it" ? `Seleziona ${animal.name}` : `Select ${animal.name}`}>
+                  <input type="checkbox" checked={selectedAnimalIds.includes(animal.id)} disabled={animalStatus !== "active"} onChange={(event) => updateAnimalSelection(animal, event.target.checked)} />
+                </label>
+                <span className="animal-card-avatar">
+                  {animal.photoUrl ? <img src={animal.photoUrl} alt="" loading="lazy" /> : <Icon name="snake" size={22} />}
+                </span>
+                <Badge tone={animalStatus === "active" ? "success" : "neutral"}>{t(`animalStatus_${animalStatus}`)}</Badge>
+              </div>
+              <button className="animal-card-title" onClick={() => navigate(`/animals/${animal.id}`)}>
+                <strong>{animal.name}</strong>
+                <span>{animal.identifier || animal.species}</span>
+              </button>
+              <div className="animal-card-meta">
+                <span><small>{t("species")}</small><strong>{animal.species || "—"}</strong></span>
+                <span><small>{t("sex")}</small><strong>{animal.sex ? t(animal.sex) : "—"}</strong></span>
+                {animal.category === "reptiles" && <span><small>{t("morph")}</small><strong>{animal.morph || "—"}</strong></span>}
+                <span><small>{t("location")}</small><strong>{animal.locationLabel || "—"}</strong></span>
+              </div>
+              <div className="animal-card-completeness">
+                <div><span>{locale === "it" ? "Completezza scheda" : "Profile completeness"}</span><strong>{completion.percentage}%</strong></div>
+                <span className="animal-completeness-track"><span style={{ width: `${completion.percentage}%` }} /></span>
+              </div>
+              {tags.length > 0 && <div className="animal-card-tags">{tags.map((tag) => <span key={tag.id} style={{ borderColor: tag.color, color: tag.color }}>{tag.name}</span>)}</div>}
+              <div className="animal-card-actions">
+                <Button size="sm" variant="secondary" onClick={() => navigate(`/animals/${animal.id}`)}>{t("details")}</Button>
+                <div className="row-actions">
+                  <IconButton label={locale === "it" ? "Duplica scheda animale" : "Duplicate animal profile"} onClick={() => openDuplicate(animal)}><Icon name="copy" size={16} /></IconButton>
+                  <IconButton label={t("edit")} onClick={() => openEdit(animal)}><Icon name="edit" size={16} /></IconButton>
+                  {animalStatus === "archived"
+                    ? <IconButton label={t("restore")} onClick={() => void updateStatus(animal, "restore")}><Icon name="restore" size={16} /></IconButton>
+                    : <IconButton label={t("archive")} onClick={() => void updateStatus(animal, "archive")}><Icon name="archive" size={16} /></IconButton>}
+                  <IconButton label={t("delete")} onClick={() => void updateStatus(animal, "delete")}><Icon name="trash" size={16} /></IconButton>
+                </div>
+              </div>
+            </article>;
+          })}</div> : <DataTable headers={[locale === "it" ? "Seleziona" : "Select", t("name"), t("species"), ...(showMorphColumn ? [t("morph")] : []), t("sex"), t("location"), t("status"), t("actions")]} rows={rows} empty={t("noAnimals")} />}
       {pager && <Pagination page={pager.page} totalPages={pager.totalPages} onChange={setPage} label={t("page")} />}
     </Panel>
     {bulkCareModal && <Modal title={locale === "it" ? "Registrazione multipla" : "Bulk care record"} onClose={() => setBulkCareModal(false)} wide>

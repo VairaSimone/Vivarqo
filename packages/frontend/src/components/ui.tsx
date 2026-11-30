@@ -12,6 +12,8 @@ export function Icon({ name, size = 18, className }: { name: string; size?: numb
     feed: <><path d="M4 7h16l-2 13H6z"/><path d="M8 7c0-3 2-4 4-4s4 1 4 4M8 12h8"/></>,
     box: <><path d="m3 7 9-4 9 4-9 5z"/><path d="M3 7v10l9 4 9-4V7M12 12v9"/></>,
     file: <><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></>,
+    grid: <><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></>,
+    table: <><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/></>,
     wallet: <><rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 9h18M16 15h2"/></>,
     settings: <><circle cx="12" cy="12" r="3"/><path d="m19 13 2 1-2 4-2-1-2 1v2H9v-2l-2-1-2 1-2-4 2-1v-2l-2-1 2-4 2 1 2-1V4h4v2l2 1 2-1 2 4-2 1z"/></>,
     bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></>,
@@ -151,6 +153,22 @@ export function WorkflowGuide({ label, title, description, steps }: {
       </li>)}
     </ol>
   </section>;
+}
+export function ViewSwitcher({ value, onChange, label, cardsLabel, tableLabel }: {
+  value: "cards" | "table";
+  onChange: (value: "cards" | "table") => void;
+  label: string;
+  cardsLabel: string;
+  tableLabel: string;
+}) {
+  return <div className="record-view-switcher" role="group" aria-label={label}>
+    <Button size="sm" variant={value === "cards" ? "secondary" : "ghost"} aria-pressed={value === "cards"} onClick={() => onChange("cards")}>
+      <Icon name="grid" size={15} />{cardsLabel}
+    </Button>
+    <Button size="sm" variant={value === "table" ? "secondary" : "ghost"} aria-pressed={value === "table"} onClick={() => onChange("table")}>
+      <Icon name="table" size={15} />{tableLabel}
+    </Button>
+  </div>;
 }
 export function ListToolbar({ searchValue, onSearchChange, searchPlaceholder, filters, activeFilterCount = 0, onClearFilters, resultCount, onRefresh, loading = false }: {
   searchValue?: string;

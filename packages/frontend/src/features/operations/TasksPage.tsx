@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { api, ApiError } from "../../lib/api";
-import { dateTimeInputToUtc, dateTimeInputValue, formatDate, formatDateTime, getArray, getString, localDateTimeValue, queryString } from "../../lib/domain";
+import { dateTimeInputToUtc, dateTimeInputValue, formatDate, formatDateTime, getArray, getString, localDateTimeValue, queryString, todayDate } from "../../lib/domain";
 import type { Locale } from "../../lib/domain";
 import type { CalendarItemDto, ReminderRuleDto, TaskDto } from "@vivarqo/contracts/operations";
 import { translate } from "../../lib/i18n";
@@ -116,6 +116,33 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
   if (taskId && (detail.error || !detail.data?.task)) return <ErrorState message={detail.error?.message ?? t("noRecords")} retry={detail.reload} />;
 
   const list = tasks.data?.tasks ?? [];
+  const todayKey = todayDate(new Date(), timezone);
+  const agendaGroups = useMemo(() => {
+    const keyFor = (dueAt: string) => {
+      const date = new Date(dueAt);
+      if (Number.isNaN(date.getTime())) return "unknown";
+      try {
+        return new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: timezone }).format(date);
+      } catch {
+        return dueAt.slice(0, 10);
+      }
+    };
+    const grouped = new Map<string, TaskDto[]>();
+    const ordered = [...list].sort((a, b) => {
+      const aTime = Date.parse(getString(a, "dueAt"));
+      const bTime = Date.parse(getString(b, "dueAt"));
+      return (Number.isFinite(aTime) ? aTime : Number.POSITIVE_INFINITY) - (Number.isFinite(bTime) ? bTime : Number.POSITIVE_INFINITY);
+    });
+    for (const task of ordered) {
+      const key = keyFor(getString(task, "dueAt"));
+      const group = grouped.get(key) ?? [];
+      group.push(task);
+      grouped.set(key, group);
+    }
+    return [...grouped.entries()]
+      .sort(([a], [b]) => a === "unknown" ? 1 : b === "unknown" ? -1 : a.localeCompare(b))
+      .map(([key, groupTasks]) => ({ key, tasks: groupTasks }));
+  }, [list, timezone]);
   return <div className="page-stack">
     <PageHeader eyebrow={t("navWorkspace")} title={t("tasksTitle")} description={t("tasksSubtitle")} action={<div className="inline-actions"><Button variant="secondary" onClick={() => navigate("/calendar")}><Icon name="calendar" />{t("calendarTitle")}</Button><Button onClick={tab === "reminders" ? () => openReminder() : openCreate}><Icon name="plus" size={15} />{tab === "reminders" ? t("createReminder") : t("addTask")}</Button></div>} />
     <div className="tabs-line"><button className={tab === "tasks" ? "selected" : ""} onClick={() => navigate("/tasks")}>{t("tasksTitle")}</button><button className={tab === "reminders" ? "selected" : ""} onClick={() => navigate("/tasks?tab=reminders")}>{t("reminders")}</button></div>
@@ -128,7 +155,20 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
           onClearFilters={() => { setQ(""); setStatus("open"); setCategory(""); setPage(1); }}
           resultCount={tasks.data?.pagination.total} onRefresh={tasks.reload} loading={tasks.loading} />
         {tasks.loading && !tasks.data ? <LoadingState /> : tasks.error ? <ErrorState message={tasks.error.message} retry={tasks.reload} /> :
-          <div className="task-list">{list.length ? list.map((task) => <TaskRow key={getString(task, "id")} task={task} locale={locale} timezone={timezone} onComplete={() => void updateTask(task, "complete")} onDismiss={() => void updateTask(task, "dismiss")} onEdit={() => openEdit(task)} onDelete={() => void updateTask(task, "delete")} onOpen={() => navigate(getString(task, "category") === "health" ? "/companion-care" : "/tasks/" + getString(task, "id"))} t={t} />) : <EmptyState title={t("noTasksList")} description={t("emptyHint")} action={<Button onClick={openCreate}>{t("addTask")}</Button>} />}</div>}
+          <div className="task-agenda">{list.length ? agendaGroups.map((group) => {
+            const dateLabel = group.key === "unknown"
+              ? (locale === "it" ? "Data non disponibile" : "Date unavailable")
+              : new Intl.DateTimeFormat(locale === "it" ? "it-IT" : "en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${group.key}T12:00:00.000Z`));
+            const isToday = group.key === todayKey;
+            const isOverdue = group.key !== "unknown" && group.key < todayKey;
+            return <section className="task-agenda-day" data-today={isToday ? "true" : "false"} data-overdue={isOverdue ? "true" : "false"} key={group.key}>
+              <header className="task-agenda-heading">
+                <div><span>{isToday ? (locale === "it" ? "OGGI" : "TODAY") : isOverdue ? (locale === "it" ? "SCADUTE" : "OVERDUE") : (locale === "it" ? "SCADENZA" : "DUE DATE")}</span><strong>{dateLabel}</strong></div>
+                <Badge>{group.tasks.length} {locale === "it" ? (group.tasks.length === 1 ? "attività" : "attività") : (group.tasks.length === 1 ? "task" : "tasks")}</Badge>
+              </header>
+              <div className="task-list">{group.tasks.map((task) => <TaskRow key={getString(task, "id")} task={task} locale={locale} timezone={timezone} onComplete={() => void updateTask(task, "complete")} onDismiss={() => void updateTask(task, "dismiss")} onEdit={() => openEdit(task)} onDelete={() => void updateTask(task, "delete")} onOpen={() => navigate(getString(task, "category") === "health" ? "/companion-care" : "/tasks/" + getString(task, "id"))} t={t} />)}</div>
+            </section>;
+          }) : <EmptyState title={t("noTasksList")} description={t("emptyHint")} action={<Button onClick={openCreate}>{t("addTask")}</Button>} />}</div>}
         {tasks.data?.pagination && <Pagination page={tasks.data.pagination.page} totalPages={tasks.data.pagination.totalPages} onChange={setPage} label={t("page")} />}
       </Panel>
     </> : <Panel><PanelHeader title={t("reminders")} action={<Button onClick={() => openReminder()}><Icon name="plus" />{t("createReminder")}</Button>} />

@@ -6,11 +6,12 @@ import type { Locale } from "../../lib/domain";
 import { translate } from "../../lib/i18n";
 import { useResource } from "../../hooks/useResource";
 import { RemoteSelect } from "../../components/RemoteSelect";
-import { Alert, Badge, Button, DataTable, EmptyState, ErrorState, Field, Icon, IconButton, Input, ListToolbar, LoadingState, Modal, PageHeader, Pagination, Panel, PanelHeader, Select, Textarea, useToast } from "../../components/ui";
+import { Alert, Badge, Button, DataTable, EmptyState, ErrorState, Field, Icon, IconButton, Input, ListToolbar, LoadingState, Modal, PageHeader, Pagination, Panel, PanelHeader, Select, Textarea, ViewSwitcher, useToast } from "../../components/ui";
 export function DocumentsPage({ locale, path, navigate }: { locale: Locale; path: string; navigate: (path: string) => void }) {
   const t = (key: string) => translate(locale, key);
   const params = new URLSearchParams(path.includes("?") ? path.slice(path.indexOf("?")) : "");
   const [page, setPage] = useState(1);
+  const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
   const [animalId, setAnimalId] = useState(params.get("animalId") ?? "");
   const [cycleId, setCycleId] = useState(params.get("cycleId") ?? "");
   const [search, setSearch] = useState(params.get("q") ?? "");
@@ -99,6 +100,10 @@ export function DocumentsPage({ locale, path, navigate }: { locale: Locale; path
   return <div className="page-stack">
     <PageHeader eyebrow={t("navResources")} title={t("documentsTitle")} description={t("documentsSubtitle")} action={<Button onClick={() => setUploadModal(true)}><Icon name="upload" />{t("uploadDocument")}</Button>} />
     <Panel>
+      <PanelHeader
+        title={locale === "it" ? "Archivio documenti" : "Document archive"}
+        action={<ViewSwitcher value={viewMode} onChange={setViewMode} label={locale === "it" ? "Modalità di visualizzazione" : "Display mode"} cardsLabel={locale === "it" ? "Schede" : "Cards"} tableLabel={locale === "it" ? "Tabella" : "Table"} />}
+      />
       <ListToolbar searchValue={search} onSearchChange={(value) => { setSearch(value); setPage(1); }} searchPlaceholder={t("search")}
         filters={<><RemoteSelect label={t("animalDetail")} value={animalId} onChange={(value) => { setAnimalId(value); setPage(1); setCycleId(""); }} endpoint="/animals" responseKey="animals" filters={{ status: "all", sort: "name" }} detailEndpoint={(id) => "/animals/" + encodeURIComponent(id)} detailKey="animal" locale={locale} emptyLabel={t("all")} />
         <RemoteSelect label={t("cycles")} value={cycleId} onChange={(value) => { setCycleId(value); setPage(1); setAnimalId(""); }} endpoint="/reproduction-cycles" responseKey="cycles" filters={{ status: "all" }} detailEndpoint={(id) => "/reproduction-cycles/" + encodeURIComponent(id)} detailKey="cycle" locale={locale} emptyLabel={t("all")} /></>}
@@ -106,13 +111,41 @@ export function DocumentsPage({ locale, path, navigate }: { locale: Locale; path
         onClearFilters={() => { setSearch(""); setAnimalId(""); setCycleId(""); setPage(1); }}
         resultCount={resource.data?.pagination.total} onRefresh={resource.reload} loading={resource.loading} />
       <div className="list-meta"><span className="muted-note">{t("privateStorage")}</span></div>
-      {resource.loading && !resource.data ? <LoadingState /> : resource.error ? <ErrorState message={resource.error.message} retry={resource.reload} /> : (resource.data?.documents.length ?? 0) === 0 && !search && !animalId && !cycleId ? <EmptyState title={locale === "it" ? "Non hai ancora caricato documenti" : "No documents uploaded yet"} description={locale === "it" ? "Carica schede, certificati, referti o altri file e collegali a un animale o a un ciclo riproduttivo." : "Upload records, certificates, reports or other files and link them to an animal or breeding cycle."} action={<Button onClick={() => setUploadModal(true)}><Icon name="upload" size={15} />{t("uploadDocument")}</Button>} /> : <DataTable headers={[t("file"), t("documentCategory"), t("date"), locale === "it" ? "Scadenza" : "Expiry", t("animalDetail"), t("actions")]} rows={(resource.data?.documents ?? []).map((document) => [
-        <div className="document-name"><span className="item-symbol"><Icon name="file" /></span><span><strong>{getString(document, "originalFilename")}</strong><small>{formatNumber(getString(document, "sizeBytes"), locale, 0)} bytes</small></span></div>,
-        getString(document, "category"), formatDate(getString(document, "createdAt"), locale),
-        getString(document, "expiresAt") ? formatDate(getString(document, "expiresAt"), locale) : "—",
-        getString(document.animal, "name") || getString(document.cycle, "name") || (getString(document, "animalId") ? t("navAnimals") : t("cycles")),
-        <div className="row-actions"><IconButton label={t("download")} onClick={() => void api.download(`/documents/${getString(document, "id")}/download`, getString(document, "originalFilename", "document"))}><Icon name="download" /></IconButton><IconButton label={t("edit")} onClick={() => openEdit(document)}><Icon name="edit" /></IconButton><IconButton label={t("delete")} onClick={() => void remove(document)}><Icon name="trash" /></IconButton></div>
-      ])} empty={t("noDocuments")} />}
+      {resource.loading && !resource.data ? <LoadingState /> : resource.error ? <ErrorState message={resource.error.message} retry={resource.reload} /> : (resource.data?.documents.length ?? 0) === 0 && !search && !animalId && !cycleId ? <EmptyState title={locale === "it" ? "Non hai ancora caricato documenti" : "No documents uploaded yet"} description={locale === "it" ? "Carica schede, certificati, referti o altri file e collegali a un animale o a un ciclo riproduttivo." : "Upload records, certificates, reports or other files and link them to an animal or breeding cycle."} action={<Button onClick={() => setUploadModal(true)}><Icon name="upload" size={15} />{t("uploadDocument")}</Button>} /> : viewMode === "cards" ? <div className="document-card-grid">{(resource.data?.documents ?? []).map((document) => {
+        const filename = getString(document, "originalFilename", "document");
+        const extensionStart = filename.lastIndexOf(".");
+        const fileType = extensionStart > 0 ? filename.slice(extensionStart + 1).toUpperCase() : "FILE";
+        const expiresAt = getString(document, "expiresAt");
+        const expiryTime = expiresAt ? Date.parse(expiresAt) : Number.NaN;
+        const isExpired = Number.isFinite(expiryTime) && expiryTime < Date.now();
+        const expiresSoon = Number.isFinite(expiryTime) && !isExpired && expiryTime <= Date.now() + 30 * 86_400_000;
+        const linkedRecord = getString(document.animal, "name") || getString(document.cycle, "name") || (getString(document, "animalId") ? t("navAnimals") : t("cycles"));
+        const categoryLabel = getString(document, "category", "other").replaceAll("_", " ");
+        return <article className="document-card" key={getString(document, "id")}>
+          <div className="document-card-preview">
+            <span className="document-file-type">{fileType}</span>
+            <Icon name="file" size={30} />
+            <small>{formatNumber(getString(document, "sizeBytes"), locale, 0)} bytes</small>
+          </div>
+          <div className="document-card-content">
+            <div className="document-card-topline">
+              <Badge>{categoryLabel}</Badge>
+              {isExpired ? <Badge tone="danger">{locale === "it" ? "Scaduto" : "Expired"}</Badge>
+                : expiresSoon ? <Badge tone="warning">{locale === "it" ? "In scadenza" : "Expiring soon"}</Badge>
+                : <Badge tone="neutral">{expiresAt ? (locale === "it" ? "Valido" : "Valid") : (locale === "it" ? "Senza scadenza" : "No expiry")}</Badge>}
+            </div>
+            <h3 title={filename}>{filename}</h3>
+            <p className="document-card-meta">{locale === "it" ? "Caricato il " : "Uploaded "}{formatDate(getString(document, "createdAt"), locale)}</p>
+            <div className="document-card-link"><Icon name="link" size={14} /><span>{linkedRecord}</span></div>
+            {expiresAt && <p className="document-card-expiry">{locale === "it" ? "Scadenza: " : "Expires: "}{formatDate(expiresAt, locale)}</p>}
+            {getString(document, "note") && <p className="document-card-note">{getString(document, "note")}</p>}
+            <div className="document-card-actions">
+              <Button size="sm" variant="secondary" onClick={() => void api.download(`/documents/${getString(document, "id")}/download`, filename)}><Icon name="download" size={14} />{t("download")}</Button>
+              <div className="row-actions"><IconButton label={t("edit")} onClick={() => openEdit(document)}><Icon name="edit" /></IconButton><IconButton label={t("delete")} onClick={() => void remove(document)}><Icon name="trash" /></IconButton></div>
+            </div>
+          </div>
+        </article>;
+      })}</div> : <DataTable headers={[t("file"), t("documentCategory"), t("date"), locale === "it" ? "Scadenza" : "Expiry", t("animalDetail"), t("actions")]} rows={(resource.data?.documents ?? []).map((document) => [}
       {resource.data?.pagination && <Pagination page={page} totalPages={resource.data.pagination.totalPages} onChange={setPage} label={t("page")} />}
     </Panel>
     {deletionResource.data?.deletions.length ? <Panel>

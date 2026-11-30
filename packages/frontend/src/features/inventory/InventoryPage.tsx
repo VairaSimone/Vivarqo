@@ -7,7 +7,7 @@ import type { Locale } from "../../lib/domain";
 import { translate } from "../../lib/i18n";
 import { useResource } from "../../hooks/useResource";
 import { RemoteSelect } from "../../components/RemoteSelect";
-import { Alert, Badge, Button, DataTable, EmptyState, ErrorState, Field, Icon, IconButton, Input, ListToolbar, LoadingState, Modal, PageHeader, WorkflowGuide, Pagination, Panel, PanelHeader, Select, Textarea, useToast } from "../../components/ui";
+import { Alert, Badge, Button, DataTable, EmptyState, ErrorState, Field, Icon, IconButton, Input, ListToolbar, LoadingState, Modal, PageHeader, WorkflowGuide, Pagination, Panel, PanelHeader, Select, Textarea, ViewSwitcher, useToast } from "../../components/ui";
 type InventorySummaryDto = {
   periodDays: number;
   lowStock: Array<{ id: string; name: string; quantityOnHand: number | string; minimumQuantity: number | string; unit: string }>;
@@ -29,6 +29,7 @@ export function InventoryPage({ locale, path }: { locale: Locale; path: string }
   const [active, setActive] = useState("true");
   const [lowStock, setLowStock] = useState(initialQuery.get("lowStock") === "true");
   const [category, setCategory] = useState("");
+  const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
   const [itemModal, setItemModal] = useState(false);
   const [editing, setEditing] = useState<InventoryItemDto | null>(null);
   const [form, setForm] = useState({ name: "", category: "food", unit: "unit", quantityOnHand: "0", minimumQuantity: "", notes: "" });
@@ -234,6 +235,10 @@ export function InventoryPage({ locale, path }: { locale: Locale; path: string }
       </>}
     </Panel>
     <Panel>
+      <PanelHeader
+        title={locale === "it" ? "Articoli in magazzino" : "Inventory items"}
+        action={<ViewSwitcher value={viewMode} onChange={setViewMode} label={locale === "it" ? "Modalità di visualizzazione" : "Display mode"} cardsLabel={locale === "it" ? "Schede" : "Cards"} tableLabel={locale === "it" ? "Tabella" : "Table"} />}
+      />
       <ListToolbar searchValue={q} onSearchChange={(value) => { setQ(value); setPage(1); }} searchPlaceholder={t("search")}
         filters={<><Select aria-label={t("active")} value={active} onChange={(e) => { setActive(e.target.value); setPage(1); }}><option value="true">{t("active")}</option><option value="all">{t("all")}</option><option value="false">{t("archived")}</option></Select>
         <Select aria-label={t("category")} value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }}><option value="">{t("category")} · {t("all")}</option>{inventoryCategories.map((value) => <option value={value} key={value}>{t("item_" + value)}</option>)}</Select>
@@ -241,7 +246,30 @@ export function InventoryPage({ locale, path }: { locale: Locale; path: string }
         activeFilterCount={[q, active !== "true" ? active : "", category, lowStock ? "lowStock" : ""].filter(Boolean).length}
         onClearFilters={() => { setQ(""); setActive("true"); setCategory(""); setLowStock(false); setPage(1); }}
         resultCount={resource.data?.pagination.total} onRefresh={resource.reload} loading={resource.loading} />
-      {resource.loading && !resource.data ? <LoadingState /> : resource.error ? <ErrorState message={resource.error.message} retry={resource.reload} /> : rows.length === 0 && !q && !category && !lowStock && active === "true" ? <EmptyState title={locale === "it" ? "Il magazzino è ancora vuoto" : "Your inventory is empty"} description={locale === "it" ? "Aggiungi alimenti, substrati e attrezzature per monitorare quantità, scorte minime e movimenti." : "Add food, substrate and equipment to track quantities, minimum stock and movements."} action={<Button onClick={() => openItem()}><Icon name="plus" size={15} />{t("addItem")}</Button>} /> : <DataTable headers={[t("itemName"), t("quantity"), t("minimumQuantity"), t("status"), t("actions")]} rows={rows} empty={t("noInventory")} />}
+      {resource.loading && !resource.data ? <LoadingState /> : resource.error ? <ErrorState message={resource.error.message} retry={resource.reload} /> : rows.length === 0 && !q && !category && !lowStock && active === "true" ? <EmptyState title={locale === "it" ? "Il magazzino è ancora vuoto" : "Your inventory is empty"} description={locale === "it" ? "Aggiungi alimenti, substrati e attrezzature per monitorare quantità, scorte minime e movimenti." : "Add food, substrate and equipment to track quantities, minimum stock and movements."} action={<Button onClick={() => openItem()}><Icon name="plus" size={15} />{t("addItem")}</Button>} /> : viewMode === "cards" ? <div className="inventory-card-grid">{(resource.data?.items ?? []).map((item) => {
+        const quantity = Number(item.quantityOnHand);
+        const minimum = item.minimumQuantity === null ? null : Number(item.minimumQuantity);
+        const isLow = Boolean(item.isActive) && minimum !== null && quantity <= minimum;
+        return <article className="inventory-item-card" data-low-stock={isLow ? "true" : "false"} key={item.id}>
+          <div className="inventory-item-card-top">
+            <span className="item-symbol"><Icon name="box" size={19} /></span>
+            <Badge tone={isLow ? "warning" : item.isActive ? "success" : "neutral"}>{isLow ? t("lowStock") : item.isActive ? t("active") : t("archived")}</Badge>
+          </div>
+          <div className="inventory-item-heading"><h3>{item.name}</h3><span>{t(`item_${item.category}`)}</span></div>
+          <div className="inventory-stock-values">
+            <div><small>{t("available")}</small><strong>{formatNumber(getString(item, "quantityOnHand"), locale, 3)} <em>{item.unit}</em></strong></div>
+            <div><small>{t("minimumQuantity")}</small><strong>{minimum === null ? "—" : `${formatNumber(getString(item, "minimumQuantity"), locale, 3)} ${item.unit}`}</strong></div>
+          </div>
+          {isLow && <p className="inventory-low-stock-note"><Icon name="alert" size={14} />{locale === "it" ? "Da riordinare: quantità pari o inferiore alla soglia." : "Reorder needed: stock is at or below its threshold."}</p>}
+          {getString(item, "notes") && <p className="inventory-item-notes">{getString(item, "notes")}</p>}
+          <div className="inventory-item-actions">
+            <IconButton label={locale === "it" ? "Lotti e scadenze" : "Lots and expiry"} onClick={() => void openLots(item)}><Icon name="layers" /></IconButton>
+            <IconButton label={t("movements")} onClick={() => openMovement(item)}><Icon name="clock" /></IconButton>
+            <IconButton label={t("edit")} onClick={() => openItem(item)}><Icon name="edit" /></IconButton>
+            {Boolean(item.isActive) && <IconButton label={t("archive")} onClick={() => void archiveItem(item)}><Icon name="archive" /></IconButton>}
+          </div>
+        </article>;
+      })}</div> : <DataTable headers={[t("itemName"), t("quantity"), t("minimumQuantity"), t("status"), t("actions")]} rows={rows} empty={t("noInventory")} />}
       {resource.data?.pagination && <Pagination page={page} totalPages={resource.data.pagination.totalPages} onChange={setPage} label={t("page")} />}
     </Panel>
     {itemModal && <Modal title={editing ? t("edit") : t("addItem")} onClose={() => setItemModal(false)}>

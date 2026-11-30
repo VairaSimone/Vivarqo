@@ -156,15 +156,33 @@ export function CycleList({ locale, path, navigate }: { locale: Locale; path: st
 
       <Panel className="filters-panel"><div className="filter-row"><Select aria-label={t("status")} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}><option value="all">{t("allStatuses")}</option>{cycleStatuses.map((value) => <option value={value} key={value}>{t(`cycleStatus_${value}`)}</option>)}</Select><span className="muted-note">{cycles.data?.pagination.total ?? 0} {t("cycles")}</span></div></Panel>
       {cycles.loading && !cycles.data ? <LoadingState /> : cycles.error ? <ErrorState message={cycles.error.message} retry={cycles.reload} /> :
-        cycles.data?.cycles.length ? <div className="cycle-grid">{cycles.data.cycles.map((cycle) => {
+        cycles.data?.cycles.length ? <div className="cycle-timeline">{cycles.data.cycles.map((cycle) => {
           const parentA = cycle.parentA; const parentB = cycle.parentB; const count = cycle._count;
-          return <article className="cycle-card" key={getString(cycle, "id")}>
-            <div className="cycle-card-top"><span className="cycle-symbol"><Icon name="leaf" size={21} /></span><Badge tone={getString(cycle, "status") === "active" ? "success" : "neutral"}>{t(`cycleStatus_${getString(cycle, "status")}`)}</Badge></div>
-            <button className="cycle-title" onClick={() => navigate(`/reproduction-cycles/${getString(cycle, "id")}`)}><strong>{getString(cycle, "name") || t("cycles")}</strong><span>{formatDate(getString(cycle, "startedOn"), locale)}{getString(cycle, "endedOn") ? ` – ${formatDate(getString(cycle, "endedOn"), locale)}` : ""}</span></button>
-            <div className="cycle-parents"><span>{locale === "it" ? "Madre" : "Mother"}: <b>{getString(parentA, "name") || "—"}</b></span><span>{locale === "it" ? "Padre" : "Father"}: <b>{getString(parentB, "name") || "—"}</b></span></div>
-            <div className="cycle-card-bottom"><span>{Number(count?.events ?? 0)} {t("events")} · {Number(count?.clutches ?? 0)} {t("clutches")} · {Number(count?.offspringBatches ?? 0)} {t("offspring")}</span><div className="row-actions"><IconButton label={t("edit")} onClick={() => openCycle(cycle)}><Icon name="edit" /></IconButton><IconButton label={t("delete")} onClick={() => void deleteCycle(cycle)}><Icon name="trash" /></IconButton><IconButton label={t("details")} onClick={() => navigate(`/reproduction-cycles/${getString(cycle, "id")}`)}><Icon name="chevron" /></IconButton></div></div>
-          </article>;
-        })}</div> : status === "all" ? <EmptyState title={locale === "it" ? "Non hai ancora registrato riproduzioni" : "You haven't recorded any breeding cycles yet"} description={locale === "it" ? "Crea il tuo primo ciclo per collegare i riproduttori, annotare gli eventi e tenere sotto controllo covate e piccoli." : "Create your first cycle to link the breeding animals, record events and keep track of clutches and offspring."} action={<Button onClick={() => openCycle()}><Icon name="plus" size={15} />{locale === "it" ? "Crea il primo ciclo" : "Create your first cycle"}</Button>} /> : <EmptyState title={t("noRecords")} description={locale === "it" ? "Nessun ciclo corrisponde ai filtri selezionati." : "No cycles match the selected filters."} />}
+          const cycleStatus = getString(cycle, "status");
+          return <div className="cycle-timeline-entry" key={getString(cycle, "id")}>
+            <div className="cycle-timeline-date">
+              <span className="cycle-timeline-marker" aria-hidden="true" />
+              <strong>{formatDate(getString(cycle, "startedOn"), locale)}</strong>
+              <small>{getString(cycle, "endedOn")
+                ? (locale === "it" ? "Concluso il " : "Ended ") + formatDate(getString(cycle, "endedOn"), locale)
+                : cycleStatus === "active" ? (locale === "it" ? "In corso" : "In progress")
+                : cycleStatus === "planned" ? (locale === "it" ? "Pianificato" : "Planned")
+                : (locale === "it" ? "Data di chiusura non indicata" : "No end date recorded")}</small>
+            </div>
+            <article className="cycle-card">
+              <div className="cycle-card-top"><span className="cycle-symbol"><Icon name="leaf" size={21} /></span><Badge tone={cycleStatus === "active" ? "success" : "neutral"}>{t(`cycleStatus_${cycleStatus}`)}</Badge></div>
+              <button className="cycle-title" onClick={() => navigate(`/reproduction-cycles/${getString(cycle, "id")}`)}><strong>{getString(cycle, "name") || t("cycles")}</strong><span>{formatDate(getString(cycle, "startedOn"), locale)}{getString(cycle, "endedOn") ? ` – ${formatDate(getString(cycle, "endedOn"), locale)}` : ""}</span></button>
+              <div className="cycle-parents"><span>{locale === "it" ? "Madre" : "Mother"}: <b>{getString(parentA, "name") || "—"}</b></span><span>{locale === "it" ? "Padre" : "Father"}: <b>{getString(parentB, "name") || "—"}</b></span></div>
+              <div className="cycle-timeline-milestones">
+                <span><i className="cycle-milestone-dot" />{locale === "it" ? "Avvio" : "Started"}</span>
+                <span><i className="cycle-milestone-dot" />{Number(count?.events ?? 0)} {t("events")}</span>
+                <span><i className="cycle-milestone-dot" />{Number(count?.clutches ?? 0)} {t("clutches")}</span>
+                <span><i className="cycle-milestone-dot" />{Number(count?.offspringBatches ?? 0)} {t("offspring")}</span>
+              </div>
+              <div className="cycle-card-bottom"><span>{Number(count?.events ?? 0)} {t("events")} · {Number(count?.clutches ?? 0)} {t("clutches")} · {Number(count?.offspringBatches ?? 0)} {t("offspring")}</span><div className="row-actions"><IconButton label={t("edit")} onClick={() => openCycle(cycle)}><Icon name="edit" /></IconButton><IconButton label={t("delete")} onClick={() => void deleteCycle(cycle)}><Icon name="trash" /></IconButton><IconButton label={t("details")} onClick={() => navigate(`/reproduction-cycles/${getString(cycle, "id")}`)}><Icon name="chevron" /></IconButton></div></div>
+            </article>
+          </div>;
+        })}</div> /div> : status === "all" ? <EmptyState title={locale === "it" ? "Non hai ancora registrato riproduzioni" : "You haven't recorded any breeding cycles yet"} description={locale === "it" ? "Crea il tuo primo ciclo per collegare i riproduttori, annotare gli eventi e tenere sotto controllo covate e piccoli." : "Create your first cycle to link the breeding animals, record events and keep track of clutches and offspring."} action={<Button onClick={() => openCycle()}><Icon name="plus" size={15} />{locale === "it" ? "Crea il primo ciclo" : "Create your first cycle"}</Button>} /> : <EmptyState title={t("noRecords")} description={locale === "it" ? "Nessun ciclo corrisponde ai filtri selezionati." : "No cycles match the selected filters."} />}
       {cycles.data?.pagination && <Pagination page={page} totalPages={cycles.data.pagination.totalPages} onChange={setPage} label={t("page")} />}
     </> : <Panel><PanelHeader title={t("offspring")} action={<Button onClick={() => setOffspringModal(true)}><Icon name="plus" />{t("addOffspring")}</Button>} />
       {batches.loading && !batches.data ? <LoadingState /> : batches.error ? <ErrorState message={batches.error.message} retry={batches.reload} /> :
