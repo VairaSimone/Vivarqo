@@ -171,6 +171,21 @@ export function ViewSwitcher({ value, onChange, label, cardsLabel, tableLabel }:
     </Button>
   </div>;
 }
+export function FormStepper({ steps, activeStep }: { steps: string[]; activeStep: number }) {
+  const language = typeof document !== "undefined" && document.documentElement.lang === "en" ? "en" : "it";
+  return <ol className="form-stepper" aria-label={language === "it" ? "Passaggi del modulo" : "Form steps"}>
+    {steps.map((step, index) => <li className={index === activeStep ? "is-current" : index < activeStep ? "is-complete" : ""} key={step} aria-current={index === activeStep ? "step" : undefined}>
+      <span className="form-stepper-number">{index < activeStep ? <Icon name="check" size={14} /> : index + 1}</span>
+      <span className="form-stepper-label">{step}</span>
+    </li>)}
+  </ol>;
+}
+export function FormSection({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
+  return <section className="form-section">
+    <header><h3>{title}</h3>{description && <p>{description}</p>}</header>
+    <div className="form-section-content">{children}</div>
+  </section>;
+}
 export function ListToolbar({ searchValue, onSearchChange, searchPlaceholder, filters, activeFilterCount = 0, onClearFilters, resultCount, onRefresh, loading = false }: {
   searchValue?: string;
   onSearchChange?: (value: string) => void;

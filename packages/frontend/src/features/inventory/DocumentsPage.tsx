@@ -6,7 +6,7 @@ import type { Locale } from "../../lib/domain";
 import { translate } from "../../lib/i18n";
 import { useResource } from "../../hooks/useResource";
 import { RemoteSelect } from "../../components/RemoteSelect";
-import { Alert, Badge, Button, DataTable, EmptyState, ErrorState, Field, Icon, IconButton, Input, ListToolbar, LoadingState, Modal, PageHeader, Pagination, Panel, PanelHeader, Select, Textarea, ViewSwitcher, useToast } from "../../components/ui";
+import { Alert, Badge, Button, DataTable, EmptyState, ErrorState, Field, FormSection, Icon, IconButton, Input, ListToolbar, LoadingState, Modal, PageHeader, Pagination, Panel, PanelHeader, Select, Textarea, ViewSwitcher, useToast } from "../../components/ui";
 export function DocumentsPage({ locale, path, navigate }: { locale: Locale; path: string; navigate: (path: string) => void }) {
   const t = (key: string) => translate(locale, key);
   const params = new URLSearchParams(path.includes("?") ? path.slice(path.indexOf("?")) : "");
@@ -171,26 +171,39 @@ export function DocumentsPage({ locale, path, navigate }: { locale: Locale; path
         })}
       </div>
     </Panel> : null}
-    {uploadModal && <Modal title={t("uploadDocument")} onClose={() => setUploadModal(false)}>
-      <form className="form-stack" onSubmit={upload}>{error && <Alert tone="danger">{error}</Alert>}
-        <Field label={t("file")}><Input required type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></Field>
-        <Field label={t("documentCategory")}><Select value={category} onChange={(e) => setCategory(e.target.value)}>
-          <option value="other">{locale === "it" ? "Altro" : "Other"}</option>
-          <option value="cites_certificate">Certificato CITES</option>
-          <option value="birth_certificate">{locale === "it" ? "Certificato di nascita" : "Birth certificate"}</option>
-          <option value="purchase_document">{locale === "it" ? "Documento di acquisto" : "Purchase document"}</option>
-          <option value="veterinary_report">{locale === "it" ? "Referto veterinario" : "Veterinary report"}</option>
-          <option value="health_certificate">{locale === "it" ? "Certificato sanitario" : "Health certificate"}</option>
-          <option value="pedigree">Pedigree</option>
-          <option value="additional_photograph">{locale === "it" ? "Fotografia aggiuntiva" : "Additional photograph"}</option>
-        </Select></Field>
-        <Field label={locale === "it" ? "Scadenza (facoltativa)" : "Expiry date (optional)"}><Input type="date" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} /></Field>
-        {expiresAt && <Field label={locale === "it" ? "Promemoria prima della scadenza (giorni)" : "Reminder before expiry (days)"}><Input type="number" min="0" max="3650" value={reminderDays} onChange={(e) => setReminderDays(e.target.value)} /></Field>}
-        <RemoteSelect label={t("animalDetail")} value={animalId} onChange={(value) => { setAnimalId(value); if (value) setCycleId(""); }} endpoint="/animals" responseKey="animals" filters={{ status: "all", sort: "name" }} detailEndpoint={(id) => `/animals/${encodeURIComponent(id)}`} detailKey="animal" locale={locale} />
-        <RemoteSelect label={t("cycles")} value={cycleId} onChange={(value) => { setCycleId(value); if (value) setAnimalId(""); }} endpoint="/reproduction-cycles" responseKey="cycles" filters={{ status: "all" }} detailEndpoint={(id) => `/reproduction-cycles/${encodeURIComponent(id)}`} detailKey="cycle" locale={locale} />
-        <Field label={t("notes")}><Textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
-        <p className="muted-note">{locale === "it" ? "Formati ammessi: PDF, JPG, PNG e WEBP. Dimensione massima: 10 MB." : "Allowed formats: PDF, JPG, PNG and WEBP. Maximum size: 10 MB."}</p>
-        <div className="modal-actions"><Button variant="secondary" type="button" onClick={() => setUploadModal(false)}>{t("cancel")}</Button><Button type="submit" disabled={busy || !file}>{busy ? t("loading") : t("uploadDocument")}</Button></div>
+    {uploadModal && <Modal title={t("uploadDocument")} onClose={() => setUploadModal(false)} wide>
+      <form className="form-stack guided-form" onSubmit={upload}>{error && <Alert tone="danger">{error}</Alert>}
+        <FormSection title={locale === "it" ? "File e classificazione" : "File and category"} description={locale === "it" ? "Carica un documento e scegli una categoria per ritrovarlo facilmente nell'archivio." : "Upload a file and choose a category so it is easy to find in the archive."}>
+          <Field label={t("file")} hint={locale === "it" ? "PDF, JPG, PNG o WEBP. Dimensione massima 10 MB." : "PDF, JPG, PNG or WEBP. Maximum size 10 MB."}>
+            <Input required type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          </Field>
+          {file && <div className="selected-file-summary"><Icon name="file" size={18} /><span><strong>{file.name}</strong><small>{formatNumber(file.size, locale, 0)} bytes</small></span></div>}
+          <Field label={t("documentCategory")}>
+            <Select value={category} onChange={(e) => setCategory(e.target.value)}>
+              <option value="other">{locale === "it" ? "Altro" : "Other"}</option>
+              <option value="cites_certificate">Certificato CITES</option>
+              <option value="birth_certificate">{locale === "it" ? "Certificato di nascita" : "Birth certificate"}</option>
+              <option value="purchase_document">{locale === "it" ? "Documento di acquisto" : "Purchase document"}</option>
+              <option value="veterinary_report">{locale === "it" ? "Referto veterinario" : "Veterinary report"}</option>
+              <option value="health_certificate">{locale === "it" ? "Certificato sanitario" : "Health certificate"}</option>
+              <option value="pedigree">Pedigree</option>
+              <option value="additional_photograph">{locale === "it" ? "Fotografia aggiuntiva" : "Additional photograph"}</option>
+            </Select>
+          </Field>
+        </FormSection>
+        <FormSection title={locale === "it" ? "Collegamento" : "Link to a record"} description={locale === "it" ? "Ogni documento deve essere collegato a un animale oppure a un ciclo riproduttivo." : "Every document must be linked to an animal or a breeding cycle."}>
+          <RemoteSelect label={t("animalDetail")} value={animalId} onChange={(value) => { setAnimalId(value); if (value) setCycleId(""); }} endpoint="/animals" responseKey="animals" filters={{ status: "all", sort: "name" }} detailEndpoint={(id) => `/animals/${encodeURIComponent(id)}`} detailKey="animal" locale={locale} />
+          <div className="form-choice-divider"><span>{locale === "it" ? "oppure" : "or"}</span></div>
+          <RemoteSelect label={t("cycles")} value={cycleId} onChange={(value) => { setCycleId(value); if (value) setAnimalId(""); }} endpoint="/reproduction-cycles" responseKey="cycles" filters={{ status: "all" }} detailEndpoint={(id) => `/reproduction-cycles/${encodeURIComponent(id)}`} detailKey="cycle" locale={locale} />
+          {!animalId && !cycleId && <p className="field-hint">{locale === "it" ? "Seleziona uno dei due collegamenti per abilitare il caricamento." : "Select one of these links to enable upload."}</p>}
+        </FormSection>
+        <details className="form-optional-details" open={Boolean(expiresAt || note.trim())}>
+          <summary>{locale === "it" ? "Scadenza e note (facoltative)" : "Expiry and notes (optional)"}</summary>
+          <Field label={locale === "it" ? "Scadenza" : "Expiry date"} hint={locale === "it" ? "Imposta una scadenza solo quando il documento ne prevede una." : "Set an expiry only when the document has one."}><Input type="date" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} /></Field>
+          {expiresAt && <Field label={locale === "it" ? "Promemoria prima della scadenza (giorni)" : "Reminder before expiry (days)"}><Input type="number" min="0" max="3650" value={reminderDays} onChange={(e) => setReminderDays(e.target.value)} /></Field>}
+          <Field label={t("notes")}><Textarea rows={3} maxLength={20000} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
+        </details>
+        <div className="modal-actions"><Button variant="secondary" type="button" onClick={() => setUploadModal(false)}>{t("cancel")}</Button><Button type="submit" disabled={busy || !file || (!animalId && !cycleId)}>{busy ? t("loading") : t("uploadDocument")}</Button></div>
       </form>
     </Modal>}
     {editing && <Modal title={t("edit")} onClose={() => setEditing(null)}><form className="form-stack" onSubmit={saveMetadata}>{error && <Alert tone="danger">{error}</Alert>}<Field label={t("documentCategory")}><Input value={editCategory} onChange={(e) => setEditCategory(e.target.value)} /></Field><Field label={t("notes")}><Textarea rows={3} value={editNote} onChange={(e) => setEditNote(e.target.value)} /></Field>

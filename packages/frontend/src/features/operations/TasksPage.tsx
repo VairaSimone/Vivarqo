@@ -6,7 +6,7 @@ import type { CalendarItemDto, ReminderRuleDto, TaskDto } from "@vivarqo/contrac
 import { translate } from "../../lib/i18n";
 import { useResource } from "../../hooks/useResource";
 import { RemoteSelect } from "../../components/RemoteSelect";
-import { Alert, Badge, Button, EmptyState, ErrorState, Field, Icon, IconButton, Input, ListToolbar, LoadingState, Modal, PageHeader, Pagination, Panel, PanelHeader, Select, Textarea, useToast } from "../../components/ui";
+import { Alert, Badge, Button, EmptyState, ErrorState, Field, FormSection, Icon, IconButton, Input, ListToolbar, LoadingState, Modal, PageHeader, Pagination, Panel, PanelHeader, Select, Textarea, useToast } from "../../components/ui";
 import { eventDayInTimezone } from "./date-utils";
 const categories = ["feeding", "weighing", "shed_check", "cleaning", "reproduction", "incubation", "document", "inventory", "health", "custom"] as const;
 
@@ -169,13 +169,22 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
     </Panel>}
 
     {modal && <Modal title={editing ? t("edit") : t("addTask")} onClose={() => { setModal(false); setTaskDirty(false); }} hasUnsavedChanges={taskDirty} discardMessage={locale === "en" ? "Discard unsaved task changes?" : "Scartare le modifiche non salvate all'attività?"}>
-      <form className="form-stack" onSubmit={saveTask}>{error && <Alert tone="danger">{error}</Alert>}
-        <Field label={t("taskTitle")}><Input required maxLength={160} value={form.title} onChange={(e) => { setForm({ ...form, title: e.target.value }); setTaskDirty(true); }} /></Field>
-        <div className="form-grid"><Field label={t("category")}><Select value={form.category} onChange={(e) => { setForm({ ...form, category: e.target.value }); setTaskDirty(true); }}>{categories.map((value) => <option key={value} value={value}>{t(`category${value[0]!.toUpperCase()}${value.slice(1)}`)}</option>)}</Select></Field>
-          <Field label={t("dueAt")}><Input required type="datetime-local" value={form.dueAt} onChange={(e) => { setForm({ ...form, dueAt: e.target.value }); setTaskDirty(true); }} /></Field></div>
-        <RemoteSelect label={t("animalDetail")} value={form.animalId} onChange={(animalId) => { setForm({ ...form, animalId }); setTaskDirty(true); }} endpoint="/animals" responseKey="animals" filters={{ status: "active", sort: "name" }} detailEndpoint={(id) => `/animals/${encodeURIComponent(id)}`} detailKey="animal" locale={locale} />
-        <Field label={t("description")}><Textarea rows={3} value={form.description} onChange={(e) => { setForm({ ...form, description: e.target.value }); setTaskDirty(true); }} /></Field>
-        <div className="modal-actions"><Button variant="secondary" type="button" onClick={() => { if (!taskDirty || window.confirm(locale === "en" ? "Discard unsaved task changes?" : "Scartare le modifiche non salvate all'attività?")) { setModal(false); setTaskDirty(false); } }}>{t("cancel")}</Button><Button type="submit" disabled={busy}>{t("save")}</Button></div>
+      <form className="form-stack guided-form" onSubmit={saveTask}>{error && <Alert tone="danger">{error}</Alert>}
+        <FormSection title={locale === "it" ? "Attività e scadenza" : "Task and due date"} description={locale === "it" ? "Definisci cosa bisogna fare e quando. Il collegamento a un animale è facoltativo." : "Define what needs to be done and when. Linking an animal is optional."}>
+          <Field label={t("taskTitle")} hint={locale === "it" ? "Scrivi un'azione concreta, per esempio “Pesare la femmina adulta”." : "Use a concrete action, for example “Weigh the adult female”."}>
+            <Input required maxLength={160} value={form.title} onChange={(e) => { setForm({ ...form, title: e.target.value }); setTaskDirty(true); }} />
+          </Field>
+          <div className="form-grid">
+            <Field label={t("category")}><Select value={form.category} onChange={(e) => { setForm({ ...form, category: e.target.value }); setTaskDirty(true); }}>{categories.map((value) => <option key={value} value={value}>{t(`category${value[0]!.toUpperCase()}${value.slice(1)}`)}</option>)}</Select></Field>
+            <Field label={t("dueAt")} hint={locale === "it" ? "La data viene interpretata nel fuso orario del tuo account." : "The date is interpreted in your account timezone."}><Input required type="datetime-local" value={form.dueAt} onChange={(e) => { setForm({ ...form, dueAt: e.target.value }); setTaskDirty(true); }} /></Field>
+          </div>
+        </FormSection>
+        <details className="form-optional-details" open={Boolean(form.animalId || form.description.trim())}>
+          <summary>{locale === "it" ? "Collega un animale e aggiungi dettagli" : "Link an animal and add details"}</summary>
+          <RemoteSelect label={t("animalDetail")} value={form.animalId} onChange={(animalId) => { setForm({ ...form, animalId }); setTaskDirty(true); }} endpoint="/animals" responseKey="animals" filters={{ status: "active", sort: "name" }} detailEndpoint={(id) => `/animals/${encodeURIComponent(id)}`} detailKey="animal" locale={locale} />
+          <Field label={t("description")} hint={locale === "it" ? "Aggiungi istruzioni o dettagli utili per completare l'attività." : "Add instructions or context that will help complete the task."}><Textarea rows={3} maxLength={20000} value={form.description} onChange={(e) => { setForm({ ...form, description: e.target.value }); setTaskDirty(true); }} /></Field>
+        </details>
+        <div className="modal-actions"><Button variant="secondary" type="button" onClick={() => { if (!taskDirty || window.confirm(locale === "en" ? "Discard unsaved task changes?" : "Scartare le modifiche non salvate all'attività?")) { setModal(false); setTaskDirty(false); } }}>{t("cancel")}</Button><Button type="submit" disabled={busy}>{busy ? t("loading") : t("save")}</Button></div>
       </form>
     </Modal>}
     {reminderModal && <Modal title={reminderEdit ? t("edit") : t("createReminder")} onClose={() => { setReminderModal(false); setReminderDirty(false); }} hasUnsavedChanges={reminderDirty} discardMessage={locale === "en" ? "Discard unsaved reminder changes?" : "Scartare le modifiche non salvate al promemoria?"}>

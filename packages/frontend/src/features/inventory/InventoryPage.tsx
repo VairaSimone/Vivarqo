@@ -7,7 +7,7 @@ import type { Locale } from "../../lib/domain";
 import { translate } from "../../lib/i18n";
 import { useResource } from "../../hooks/useResource";
 import { RemoteSelect } from "../../components/RemoteSelect";
-import { Alert, Badge, Button, DataTable, EmptyState, ErrorState, Field, Icon, IconButton, Input, ListToolbar, LoadingState, Modal, PageHeader, WorkflowGuide, Pagination, Panel, PanelHeader, Select, Textarea, ViewSwitcher, useToast } from "../../components/ui";
+import { Alert, Badge, Button, DataTable, EmptyState, ErrorState, Field, FormSection, Icon, IconButton, Input, ListToolbar, LoadingState, Modal, PageHeader, WorkflowGuide, Pagination, Panel, PanelHeader, Select, Textarea, ViewSwitcher, useToast } from "../../components/ui";
 type InventorySummaryDto = {
   periodDays: number;
   lowStock: Array<{ id: string; name: string; quantityOnHand: number | string; minimumQuantity: number | string; unit: string }>;
@@ -58,11 +58,19 @@ export function InventoryPage({ locale, path }: { locale: Locale; path: string }
     setError(""); setItemModal(true);
   }
   async function saveItem(event: FormEvent) {
-    event.preventDefault(); setBusy(true); setError("");
+    event.preventDefault();
+    const quantity = Number(form.quantityOnHand);
+    const minimum = form.minimumQuantity === "" ? null : Number(form.minimumQuantity);
+    if (!form.name.trim() || !form.unit.trim() || (!editing && (!Number.isFinite(quantity) || quantity < 0))
+      || (minimum !== null && (!Number.isFinite(minimum) || minimum < 0))) {
+      setError(locale === "it" ? "Controlla nome, unità di misura e quantità: devono essere valori validi e non negativi." : "Check the name, unit and quantities: values must be valid and non-negative.");
+      return;
+    }
+    setBusy(true); setError("");
     try {
       const shared = {
-        name: form.name, category: form.category, unit: form.unit,
-        minimumQuantity: form.minimumQuantity === "" ? null : Number(form.minimumQuantity),
+        name: form.name.trim(), category: form.category, unit: form.unit.trim(),
+        minimumQuantity: minimum,
         notes: form.notes || null
       };
       if (editing) await api.patch("/inventory/items/" + getString(editing, "id"), shared);
@@ -273,12 +281,28 @@ export function InventoryPage({ locale, path }: { locale: Locale; path: string }
       {resource.data?.pagination && <Pagination page={page} totalPages={resource.data.pagination.totalPages} onChange={setPage} label={t("page")} />}
     </Panel>
     {itemModal && <Modal title={editing ? t("edit") : t("addItem")} onClose={() => setItemModal(false)}>
-      <form className="form-stack" onSubmit={saveItem}>{error && <Alert tone="danger">{error}</Alert>}
-        <Field label={t("itemName")}><Input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-        <div className="form-grid"><Field label={t("category")}><Select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>{inventoryCategories.map((value) => <option key={value} value={value}>{t(`item_${value}`)}</option>)}</Select></Field><Field label={t("unit")}><Input required maxLength={24} value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} /></Field></div>
-        {!editing && <Field label={t("quantity")}><Input type="number" min="0" max="999999999.999" step="0.001" value={form.quantityOnHand} onChange={(e) => setForm({ ...form, quantityOnHand: e.target.value })} /></Field>}
-        <Field label={t("minimumQuantity")}><Input type="number" min="0" max="999999999.999" step="0.001" value={form.minimumQuantity} onChange={(e) => setForm({ ...form, minimumQuantity: e.target.value })} /></Field>
-        <Field label={t("notes")}><Textarea rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></Field>
+      <form className="form-stack guided-form" onSubmit={saveItem}>{error && <Alert tone="danger">{error}</Alert>}
+        <FormSection title={locale === "it" ? "Identità dell'articolo" : "Item details"} description={locale === "it" ? "Descrivi il materiale in modo da ritrovarlo rapidamente nel magazzino." : "Describe the item so you can find it quickly in inventory."}>
+          <Field label={t("itemName")} hint={locale === "it" ? "Usa un nome specifico, ad esempio “Topi adulti congelati”." : "Use a specific name, such as “Frozen adult mice”."}>
+            <Input required maxLength={160} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          </Field>
+          <div className="form-grid">
+            <Field label={t("category")}><Select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>{inventoryCategories.map((value) => <option key={value} value={value}>{t(`item_${value}`)}</option>)}</Select></Field>
+            <Field label={t("unit")} hint={locale === "it" ? "Esempi: pezzi, kg, confezioni, litri." : "Examples: pieces, kg, packs, litres."}><Input required maxLength={24} value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} /></Field>
+          </div>
+        </FormSection>
+        <FormSection title={locale === "it" ? "Quantità e riordino" : "Stock and reorder"} description={locale === "it" ? "La soglia minima genera un avviso quando la disponibilità la raggiunge o scende sotto." : "The minimum threshold raises an alert when stock reaches or falls below it."}>
+          {!editing && <Field label={t("quantity")} hint={locale === "it" ? "Quantità attualmente presente. I movimenti futuri aggiorneranno questo valore." : "Current quantity on hand. Future movements update this value."}>
+            <Input type="number" min="0" max="999999999.999" step="0.001" value={form.quantityOnHand} onChange={(e) => setForm({ ...form, quantityOnHand: e.target.value })} />
+          </Field>}
+          <Field label={t("minimumQuantity")} hint={locale === "it" ? "Lascia vuoto per non ricevere avvisi di scorta minima." : "Leave blank to disable minimum-stock alerts."}>
+            <Input type="number" min="0" max="999999999.999" step="0.001" value={form.minimumQuantity} onChange={(e) => setForm({ ...form, minimumQuantity: e.target.value })} />
+          </Field>
+        </FormSection>
+        <details className="form-optional-details" open={Boolean(form.notes.trim())}>
+          <summary>{locale === "it" ? "Aggiungi note" : "Add notes"}</summary>
+          <Field label={t("notes")}><Textarea rows={3} maxLength={20000} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></Field>
+        </details>
         <div className="modal-actions"><Button variant="secondary" type="button" onClick={() => setItemModal(false)}>{t("cancel")}</Button><Button type="submit" disabled={busy}>{t("save")}</Button></div>
       </form>
     </Modal>}

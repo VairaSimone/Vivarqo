@@ -8,7 +8,7 @@ import type { Locale } from "../../lib/domain";
 import { translate } from "../../lib/i18n";
 import { useResource } from "../../hooks/useResource";
 import { RemoteSelect } from "../../components/RemoteSelect";
-import { Alert, Badge, Button, DataTable, EmptyState, ErrorState, Field, Icon, IconButton, Input, LoadingState, Modal, PageHeader, WorkflowGuide, Pagination, Panel, PanelHeader, Select, Textarea, useToast } from "../../components/ui";
+import { Alert, Badge, Button, DataTable, EmptyState, ErrorState, Field, FormSection, FormStepper, Icon, IconButton, Input, LoadingState, Modal, PageHeader, WorkflowGuide, Pagination, Panel, PanelHeader, Select, Textarea, useToast } from "../../components/ui";
 export function CycleList({ locale, path, navigate }: { locale: Locale; path: string; navigate: (path: string) => void }) {
   const t = (key: string) => translate(locale, key);
   const params = new URLSearchParams(path.includes("?") ? path.slice(path.indexOf("?")) : "");
@@ -18,6 +18,7 @@ export function CycleList({ locale, path, navigate }: { locale: Locale; path: st
   const [batchPage, setBatchPage] = useState(1);
   const [status, setStatus] = useState("all");
   const [modal, setModal] = useState(false);
+  const [cycleStep, setCycleStep] = useState(0);
   const [editing, setEditing] = useState<ReproductionCycleSummaryDto | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -31,6 +32,12 @@ export function CycleList({ locale, path, navigate }: { locale: Locale; path: st
   );
   const batches = useResource<{ offspringBatches: OffspringBatchDto[]; pagination: { page: number; totalPages: number; total: number } }>(
     tab === "offspring" ? `/offspring-batches${queryString({ page: batchPage, pageSize: 25 })}` : null
+  );
+  const cycleMotherResource = useResource<{ animal: { id: string; name: string } }>(
+    cycleForm.parentAAnimalId ? `/animals/${encodeURIComponent(cycleForm.parentAAnimalId)}` : null
+  );
+  const cycleFatherResource = useResource<{ animal: { id: string; name: string } }>(
+    cycleForm.parentBAnimalId ? `/animals/${encodeURIComponent(cycleForm.parentBAnimalId)}` : null
   );
   const statistics = useResource<{
     summary: { cycleCount: number; pairingCount: number; clutchCount: number; declaredEggCount: number; registeredEggCount: number; fertilityRatePct: number | null; hatchRatePct: number | null; lossRatePct: number | null; avgPairingToDepositionDays: number | null; avgDepositionToHatchDays: number | null };
@@ -48,19 +55,52 @@ export function CycleList({ locale, path, navigate }: { locale: Locale; path: st
       parentAAnimalId: getString(cycle, "parentAAnimalId"), parentBAnimalId: getString(cycle, "parentBAnimalId"),
       notes: getString(cycle, "notes")
     });
+    setCycleStep(0);
     setError(""); setModal(true);
   }
   useEffect(() => {
     if (!createRequested || tab !== "cycles") return;
     setEditing(null);
     setCycleForm({ name: "", startedOn: todayDate(), endedOn: "", status: "planned", parentAAnimalId: "", parentBAnimalId: "", notes: "" });
+    setCycleStep(0);
     setError("");
     setModal(true);
   }, [createRequested, tab]);
 
+  function continueCycleStep() {
+    if (cycleStep === 0) {
+      if (!cycleForm.startedOn) {
+        setError(locale === "it" ? "Inserisci la data di inizio del ciclo." : "Choose the cycle start date.");
+        return;
+      }
+      if (cycleForm.endedOn && cycleForm.endedOn < cycleForm.startedOn) {
+        setError(locale === "it" ? "La data di conclusione non può precedere quella di inizio." : "The end date cannot be before the start date.");
+        return;
+      }
+    }
+    if (cycleStep === 1 && cycleForm.parentAAnimalId && cycleForm.parentAAnimalId === cycleForm.parentBAnimalId) {
+      setError(locale === "it" ? "Seleziona due animali diversi come genitori." : "Choose two different animals as parents.");
+      return;
+    }
+    setError("");
+    setCycleStep((current) => Math.min(2, current + 1));
+  }
+
   async function saveCycle(event: FormEvent) {
-    event.preventDefault(); setBusy(true); setError("");
-    const body = { name: cycleForm.name || null, startedOn: cycleForm.startedOn, endedOn: cycleForm.endedOn || null, status: cycleForm.status, parentAAnimalId: cycleForm.parentAAnimalId || null, parentBAnimalId: cycleForm.parentBAnimalId || null, notes: cycleForm.notes || null };
+    if (cycleStep < 2) {
+      event.preventDefault();
+      continueCycleStep();
+      return;
+    }
+    event.preventDefault();
+    if (!cycleForm.startedOn || (cycleForm.endedOn && cycleForm.endedOn < cycleForm.startedOn)
+      || (cycleForm.parentAAnimalId && cycleForm.parentAAnimalId === cycleForm.parentBAnimalId)) {
+      setError(locale === "it" ? "Controlla date e riproduttori prima di salvare." : "Review the dates and breeding animals before saving.");
+      setCycleStep(cycleForm.endedOn && cycleForm.endedOn < cycleForm.startedOn ? 0 : 1);
+      return;
+    }
+    setBusy(true); setError("");
+    const body = { name: cycleForm.name.trim() || null, startedOn: cycleForm.startedOn, endedOn: cycleForm.endedOn || null, status: cycleForm.status, parentAAnimalId: cycleForm.parentAAnimalId || null, parentBAnimalId: cycleForm.parentBAnimalId || null, notes: cycleForm.notes.trim() || null };
     try {
       if (editing) await api.patch(`/reproduction-cycles/${getString(editing, "id")}`, body);
       else await api.post("/reproduction-cycles", body);
@@ -190,17 +230,56 @@ export function CycleList({ locale, path, navigate }: { locale: Locale; path: st
     {tab === "offspring" && batches.data?.pagination && <Pagination page={batchPage} totalPages={batches.data.pagination.totalPages} onChange={setBatchPage} label={t("page")} />}
     {conversionBatch && <OffspringConversionModal key={getString(conversionBatch, "id")} batch={conversionBatch} locale={locale} busy={conversionBusy} onClose={() => setConversionBatch(null)} onSubmit={convertBatchAnimals} />}
 
-    {modal && <Modal title={editing ? t("edit") : t("newCycle")} onClose={() => setModal(false)} wide>
-      <form className="form-stack" onSubmit={saveCycle}>{error && <Alert tone="danger">{error}</Alert>}
-        <Field label={t("cycleName")}><Input value={cycleForm.name} onChange={(e) => setCycleForm({ ...cycleForm, name: e.target.value })} /></Field>
-        <div className="form-grid"><Field label={t("startedOn")}><Input required type="date" value={cycleForm.startedOn} onChange={(e) => setCycleForm({ ...cycleForm, startedOn: e.target.value })} /></Field><Field label={t("endedOn")}><Input type="date" value={cycleForm.endedOn} onChange={(e) => setCycleForm({ ...cycleForm, endedOn: e.target.value })} /></Field>
-        <Field label={t("status")}><Select value={cycleForm.status} onChange={(e) => setCycleForm({ ...cycleForm, status: e.target.value })}>{cycleStatuses.map((value) => <option value={value} key={value}>{t(`cycleStatus_${value}`)}</option>)}</Select></Field></div>
-        <div className="form-grid">
-          <RemoteSelect label={locale === "it" ? "Madre (femmina)" : "Mother (female)"} value={cycleForm.parentAAnimalId} onChange={(parentAAnimalId) => setCycleForm({ ...cycleForm, parentAAnimalId })} endpoint="/animals" responseKey="animals" filters={{ status: "active", sex: "female", sort: "name" }} detailEndpoint={(id) => `/animals/${encodeURIComponent(id)}`} detailKey="animal" locale={locale} />
-          <RemoteSelect label={locale === "it" ? "Padre (maschio)" : "Father (male)"} value={cycleForm.parentBAnimalId} onChange={(parentBAnimalId) => setCycleForm({ ...cycleForm, parentBAnimalId })} endpoint="/animals" responseKey="animals" filters={{ status: "active", sex: "male", sort: "name" }} detailEndpoint={(id) => `/animals/${encodeURIComponent(id)}`} detailKey="animal" locale={locale} />
+    {modal && <Modal title={editing ? (locale === "it" ? "Modifica ciclo" : "Edit cycle") : (locale === "it" ? "Nuovo ciclo riproduttivo" : "New breeding cycle")} onClose={() => { setModal(false); setCycleStep(0); setError(""); }} wide>
+      <form className="form-stack guided-form" onSubmit={saveCycle}>
+        <FormStepper steps={locale === "it" ? ["Dati del ciclo", "Riproduttori", "Riepilogo"] : ["Cycle details", "Breeding animals", "Review"]} activeStep={cycleStep} />
+        {error && <Alert tone="danger">{error}</Alert>}
+        {cycleStep === 0 && <FormSection title={locale === "it" ? "Imposta il ciclo" : "Set up the cycle"} description={locale === "it" ? "Definisci il periodo e lo stato. I dati possono essere completati anche in seguito." : "Set the period and status. You can complete additional details later."}>
+          <Field label={t("cycleName")} hint={locale === "it" ? "Facoltativo: usa un nome riconoscibile, ad esempio “Stagione 2026 – coppia A”." : "Optional: use a recognizable name, such as “2026 season – pair A”."}>
+            <Input maxLength={160} value={cycleForm.name} onChange={(e) => setCycleForm({ ...cycleForm, name: e.target.value })} placeholder={locale === "it" ? "Es. Stagione 2026" : "E.g. 2026 season"} />
+          </Field>
+          <div className="form-grid">
+            <Field label={t("startedOn")} hint={locale === "it" ? "Data in cui inizia il monitoraggio del ciclo." : "When monitoring of this cycle begins."}>
+              <Input required type="date" value={cycleForm.startedOn} aria-invalid={!cycleForm.startedOn || Boolean(cycleForm.endedOn && cycleForm.endedOn < cycleForm.startedOn)} onChange={(e) => setCycleForm({ ...cycleForm, startedOn: e.target.value })} />
+            </Field>
+            <Field label={t("status")}>
+              <Select value={cycleForm.status} onChange={(e) => setCycleForm({ ...cycleForm, status: e.target.value, endedOn: e.target.value === "completed" || e.target.value === "cancelled" ? cycleForm.endedOn : "" })}>
+                {cycleStatuses.map((value) => <option value={value} key={value}>{t(`cycleStatus_${value}`)}</option>)}
+              </Select>
+            </Field>
+          </div>
+          {(cycleForm.status === "completed" || cycleForm.status === "cancelled" || cycleForm.endedOn) && <Field label={t("endedOn")} error={cycleForm.endedOn && cycleForm.endedOn < cycleForm.startedOn ? (locale === "it" ? "La conclusione deve essere successiva o uguale all'inizio." : "The end date must be on or after the start date.") : undefined} hint={locale === "it" ? "Facoltativa: inseriscila quando il ciclo viene concluso." : "Optional: enter it when the cycle is closed."}>
+            <Input type="date" min={cycleForm.startedOn || undefined} value={cycleForm.endedOn} aria-invalid={Boolean(cycleForm.endedOn && cycleForm.endedOn < cycleForm.startedOn)} onChange={(e) => setCycleForm({ ...cycleForm, endedOn: e.target.value })} />
+          </Field>}
+        </FormSection>}
+        {cycleStep === 1 && <FormSection title={locale === "it" ? "Collega i riproduttori" : "Link the breeding animals"} description={locale === "it" ? "La madre e il padre sono facoltativi: puoi registrarli ora o aggiungerli più avanti." : "Mother and father are optional: link them now or add them later."}>
+          <RemoteSelect label={locale === "it" ? "Madre (femmina)" : "Mother (female)"} value={cycleForm.parentAAnimalId} onChange={(parentAAnimalId) => { setCycleForm({ ...cycleForm, parentAAnimalId }); setError(""); }} endpoint="/animals" responseKey="animals" filters={{ status: "active", sex: "female", sort: "name" }} detailEndpoint={(id) => `/animals/${encodeURIComponent(id)}`} detailKey="animal" locale={locale} />
+          <RemoteSelect label={locale === "it" ? "Padre (maschio)" : "Father (male)"} value={cycleForm.parentBAnimalId} onChange={(parentBAnimalId) => { setCycleForm({ ...cycleForm, parentBAnimalId }); setError(""); }} endpoint="/animals" responseKey="animals" filters={{ status: "active", sex: "male", sort: "name" }} detailEndpoint={(id) => `/animals/${encodeURIComponent(id)}`} detailKey="animal" locale={locale} />
+          {cycleForm.parentAAnimalId && cycleForm.parentAAnimalId === cycleForm.parentBAnimalId && <p className="field-error" role="alert">{locale === "it" ? "Madre e padre devono essere due animali diversi." : "Mother and father must be different animals."}</p>}
+          <details className="form-optional-details">
+            <summary>{locale === "it" ? "Aggiungi note al ciclo" : "Add cycle notes"}</summary>
+            <Field label={t("notes")} hint={locale === "it" ? "Annota obiettivi, osservazioni o informazioni utili per questo ciclo." : "Record goals, observations or useful context for this cycle."}>
+              <Textarea rows={3} maxLength={20000} value={cycleForm.notes} onChange={(e) => setCycleForm({ ...cycleForm, notes: e.target.value })} />
+            </Field>
+          </details>
+        </FormSection>}
+        {cycleStep === 2 && <FormSection title={locale === "it" ? "Controlla prima di salvare" : "Review before saving"} description={locale === "it" ? "Verifica le informazioni principali. Potrai sempre modificare il ciclo in seguito." : "Check the main details. You can edit the cycle later."}>
+          <div className="form-review-list">
+            <div><span>{t("cycleName")}</span><strong>{cycleForm.name.trim() || (locale === "it" ? "Senza nome" : "Unnamed cycle")}</strong></div>
+            <div><span>{t("startedOn")}</span><strong>{cycleForm.startedOn ? formatDate(cycleForm.startedOn, locale) : "—"}</strong></div>
+            <div><span>{t("endedOn")}</span><strong>{cycleForm.endedOn ? formatDate(cycleForm.endedOn, locale) : (locale === "it" ? "Non impostata" : "Not set")}</strong></div>
+            <div><span>{t("status")}</span><strong>{t(`cycleStatus_${cycleForm.status}`)}</strong></div>
+            <div><span>{locale === "it" ? "Madre" : "Mother"}</span><strong>{cycleForm.parentAAnimalId ? (getString(cycleMotherResource.data?.animal, "name") || (locale === "it" ? "Animale selezionato" : "Animal selected")) : (locale === "it" ? "Non collegata" : "Not linked")}</strong></div>
+            <div><span>{locale === "it" ? "Padre" : "Father"}</span><strong>{cycleForm.parentBAnimalId ? (getString(cycleFatherResource.data?.animal, "name") || (locale === "it" ? "Animale selezionato" : "Animal selected")) : (locale === "it" ? "Non collegato" : "Not linked")}</strong></div>
+            {cycleForm.notes.trim() && <div><span>{t("notes")}</span><strong>{cycleForm.notes.trim()}</strong></div>}
+          </div>
+        </FormSection>}
+        <div className="modal-actions wizard-actions">
+          <Button variant="secondary" type="button" onClick={() => cycleStep === 0 ? (setModal(false), setCycleStep(0)) : setCycleStep((current) => Math.max(0, current - 1))}>{cycleStep === 0 ? t("cancel") : (locale === "it" ? "Indietro" : "Back")}</Button>
+          {cycleStep < 2
+            ? <Button type="button" onClick={continueCycleStep}>{locale === "it" ? "Continua" : "Continue"} <Icon name="arrow" size={15} /></Button>
+            : <Button type="submit" disabled={busy}>{busy ? t("loading") : (editing ? (locale === "it" ? "Salva modifiche" : "Save changes") : (locale === "it" ? "Crea ciclo" : "Create cycle"))}</Button>}
         </div>
-        <Field label={t("notes")}><Textarea rows={3} value={cycleForm.notes} onChange={(e) => setCycleForm({ ...cycleForm, notes: e.target.value })} /></Field>
-        <div className="modal-actions"><Button variant="secondary" type="button" onClick={() => setModal(false)}>{t("cancel")}</Button><Button type="submit" disabled={busy}>{t("save")}</Button></div>
       </form>
     </Modal>}
     {offspringModal && <Modal title={t("addOffspring")} onClose={() => setOffspringModal(false)}>
