@@ -222,8 +222,15 @@ export function Skeleton({ rows = 3, className = "" }: { rows?: number; classNam
     {Array.from({ length: Math.max(1, Math.min(rows, 8)) }, (_, index) => <span className="skeleton-line" key={index} />)}
   </div>;
 }
-export function EmptyState({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
-  return <div className="empty-state"><span className="empty-icon"><Icon name="leaf" size={20} /></span><h3>{title}</h3>{description && <p>{description}</p>}{action}</div>;
+export function EmptyState({ title, description, nextStep, nextStepLabel, action, secondaryAction }: { title: string; description?: string; nextStep?: string; nextStepLabel?: string; action?: ReactNode; secondaryAction?: ReactNode }) {
+  const fallbackStepLabel = typeof document !== "undefined" && document.documentElement.lang === "en" ? "First step" : "Primo passo";
+  return <div className="empty-state">
+    <span className="empty-icon"><Icon name="leaf" size={20} /></span>
+    <h3>{title}</h3>
+    {description && <p>{description}</p>}
+    {nextStep && <div className="empty-state-next-step"><strong>{nextStepLabel ?? fallbackStepLabel}</strong><span>{nextStep}</span></div>}
+    {(action || secondaryAction) && <div className="empty-state-actions">{action}{secondaryAction}</div>}
+  </div>;
 }
 export function ErrorState({ message, retry }: { message: string; retry?: () => void }) {
   const retryLabel = typeof document !== "undefined" && document.documentElement.lang === "en" ? "Retry" : "Riprova";
