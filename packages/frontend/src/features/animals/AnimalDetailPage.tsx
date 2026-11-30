@@ -11,6 +11,7 @@ import { translate } from "../../lib/i18n";
 import { suggestedInventoryQuantity } from "../../lib/prey-inventory";
 import { useResource } from "../../hooks/useResource";
 import { AnimalMovementHistory } from "./AnimalMovementHistory";
+import { AnimalHistoryTimeline } from "./AnimalHistoryTimeline";
 import { AnimalFeedingInsights } from "./AnimalFeedingInsights";
 import { WeightGrowthPanel } from "./WeightGrowthPanel";
 import { AnimalHealthPanel } from "./AnimalHealthPanel";
@@ -742,54 +743,36 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
     </div>}
 
     {tab === "history" && <div className="page-stack">
-      <div className="detail-grid">
-        <Panel>
-          <PanelHeader title={t("feedingHistory")} action={!isArchived ? <Button size="sm" onClick={() => navigate("/feeding?animalId=" + encodeURIComponent(id) + "&create=1")}><Icon name="feed" size={14} />{t("newFeeding")}</Button> : undefined} />
-          {feedings.loading && !feedings.data ? <LoadingState /> : feedings.error ? <ErrorState message={feedings.error.message} retry={feedings.reload} /> : feedings.data?.sessions.length ? <div className="session-list">
-            {feedings.data.sessions.map((session) => {
-              const entries = session.entries;
-              const entry = entries.find((candidate) => getString(candidate, "animalId") === id);
-              if (!entry) return null;
-              const outcomeValue = getString(entry, "outcome");
-              const foodWeight = getString(entry, "foodWeightG");
-              return <article className="session-card" key={getString(entry, "id")}>
-                <div className="session-date">
-                  <span>{formatDateTime(getString(session, "performedAt"), locale)}</span>
-                  <Badge tone={outcomeValue === "ate" ? "success" : outcomeValue === "refused" ? "warning" : "neutral"}>{t(outcomeValue === "unknown" ? "feedingUnknown" : outcomeValue)}</Badge>
-                </div>
-                <div className="feeding-entry">
-                  <div className="feeding-detail">
-                    <span>{getString(entry, "foodType") || "—"} · {getString(entry, "foodSize") || "—"}</span>
-                    {foodWeight ? <small>{formatWeight(foodWeight, locale)}</small> : null}
-                    {animal.category === "reptiles" && <>
-                      <small>{({ unknown: locale === "it" ? "Stato preda non specificato" : "Prey condition unspecified", frozen: locale === "it" ? "Congelata" : "Frozen", thawed: locale === "it" ? "Scongelata" : "Thawed", live: locale === "it" ? "Viva" : "Live" } as Record<string, string>)[getString(entry, "preyState", "unknown")]}</small>
-                      {getString(entry, "inventoryItemId") && <small>{Boolean(entry.inventoryDeducted) ? (locale === "it" ? "Scaricata dal magazzino" : "Deducted from inventory") : (locale === "it" ? "Collegata al magazzino · non scaricata" : "Linked to inventory · not deducted")}</small>}
-                    </>}
-                  </div>
-                  {!isArchived && <div className="row-actions">
-                    <IconButton label={t("edit")} onClick={() => openFeedingEdit(session, entry)}><Icon name="edit" size={15} /></IconButton>
-                    <IconButton label={t("delete")} onClick={() => void deleteFeedingEntry(entry)}><Icon name="trash" size={15} /></IconButton>
-                  </div>}
-                </div>
-                {getString(entry, "notes") && <p className="muted-note">{getString(entry, "notes")}</p>}
-                {getString(session, "notes") && <p className="muted-note">{getString(session, "notes")}</p>}
-              </article>;
-            })}
-          </div> : <EmptyState title={t("noFeedings")} description={t("emptyHint")} />}
-          {feedings.data?.pagination && <Pagination page={feedings.data.pagination.page} totalPages={feedings.data.pagination.totalPages} onChange={setFeedingPage} label={t("page")} />}
-        </Panel>
-        <Panel><PanelHeader title={t("weightHistory")} action={!isArchived ? <Button size="sm" onClick={() => openRecord("weight")}><Icon name="plus" size={14} />{t("addWeight")}</Button> : undefined} />
-          <WeightChart weights={weights.data?.weights ?? []} locale={locale} category={animal.category} />
-          <WeightGrowthPanel animalId={id} category={animal.category} locale={locale} readOnly={isArchived} />
-          <RecordList readOnly={isArchived} records={weights.data?.weights ?? []} kind="weight" category={animal.category} locale={locale} onEdit={(record) => openRecord("weight", record)} onDelete={(record) => void deleteRecord("weight", record)} />
-        </Panel>
-        {animal.category === "reptiles" && <Panel><PanelHeader title={t("addShed")} action={!isArchived ? <Button size="sm" onClick={() => openRecord("shed")}><Icon name="plus" size={14} />{t("add")}</Button> : undefined} />
-          <RecordList readOnly={isArchived} records={sheds.data?.sheds ?? []} kind="shed" locale={locale} onEdit={(record) => openRecord("shed", record)} onDelete={(record) => void deleteRecord("shed", record)} />
-        </Panel>}
-        <Panel><PanelHeader title={t("animalNotes")} action={!isArchived ? <Button size="sm" onClick={() => openRecord("note")}><Icon name="plus" size={14} />{t("add")}</Button> : undefined} />
-          <RecordList readOnly={isArchived} records={notes.data?.notes ?? []} kind="note" locale={locale} onEdit={(record) => openRecord("note", record)} onDelete={(record) => void deleteRecord("note", record)} />
-        </Panel>
-      </div>
+      {weights.error && <ErrorState message={weights.error.message} retry={weights.reload} />}
+      {sheds.error && <ErrorState message={sheds.error.message} retry={sheds.reload} />}
+      {notes.error && <ErrorState message={notes.error.message} retry={notes.reload} />}
+      {feedings.error && <ErrorState message={feedings.error.message} retry={feedings.reload} />}
+      {weights.loading && !weights.data ? <Panel><LoadingState /></Panel> : <Panel>
+        <PanelHeader title={t("weightHistory")} description={locale === "it" ? "Andamento delle pesature registrate." : "Trend of recorded weight measurements."} />
+        <WeightChart weights={weights.data?.weights ?? []} locale={locale} category={animal.category} />
+        <WeightGrowthPanel animalId={id} category={animal.category} locale={locale} readOnly={isArchived} />
+      </Panel>}
+      {(feedings.loading && !feedings.data) || (notes.loading && !notes.data) || (animal.category === "reptiles" && sheds.loading && !sheds.data)
+        ? <Panel><LoadingState /></Panel>
+        : <AnimalHistoryTimeline
+            animal={{ id, name: animal.name, category: animal.category }}
+            locale={locale}
+            navigate={navigate}
+            readOnly={isArchived}
+            sessions={feedings.data?.sessions ?? []}
+            weights={weights.data?.weights ?? []}
+            sheds={sheds.data?.sheds ?? []}
+            notes={notes.data?.notes ?? []}
+            feedingPagination={feedings.data?.pagination ? { page: feedings.data.pagination.page, totalPages: feedings.data.pagination.totalPages } : undefined}
+            onFeedingPageChange={setFeedingPage}
+            onEditFeeding={openFeedingEdit}
+            onDeleteFeeding={(entry) => void deleteFeedingEntry(entry)}
+            onEditCare={(kind, record) => openRecord(kind, record)}
+            onDeleteCare={(kind, record) => void deleteRecord(kind, record)}
+            onNewFeeding={() => navigate("/feeding?animalId=" + encodeURIComponent(id) + "&create=1")}
+            onNewWeight={() => openRecord("weight")}
+            onNewNote={() => openRecord("note")}
+          />}
       <AnimalMovementHistory id={id} locale={locale} readOnly={isArchived} onTransferRecorded={animalResource.reload} />
     </div>}
 
