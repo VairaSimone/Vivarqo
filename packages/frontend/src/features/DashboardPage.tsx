@@ -114,11 +114,6 @@ export function DashboardPage({ locale, timezone, navigate }: { locale: Locale; 
     health: locale === "it" ? "Salute" : "Health",
     custom: locale === "it" ? "Personalizzata" : "Custom",
   };
-  const categoryIcons: Record<string, string> = {
-    feeding: "feed", weighing: "weight", shed_check: "leaf", cleaning: "sparkles",
-    reproduction: "egg", incubation: "egg", document: "file", inventory: "box",
-    health: "heart", custom: "calendar",
-  };
 
   function renderTask(task: DashboardTaskDto, isOverdue = false) {
     const target = task.category === "health" ? "/companion-care" : `/tasks/${encodeURIComponent(task.id)}`;
@@ -271,7 +266,8 @@ export function DashboardPage({ locale, timezone, navigate }: { locale: Locale; 
         </Panel>
 
         <div className="dashboard-v2-side">
-          <Panel id="dashboard-v2-animals" className="dashboard-v2-panel">
+          <div id="dashboard-v2-animals" className="dashboard-v2-anchor">
+          <Panel className="dashboard-v2-panel">
             <PanelHeader
               title={locale === "it" ? "Quali animali richiedono attenzione?" : "Which animals need attention?"}
               action={<Badge tone={feedingAlerts.length ? "warning" : "success"}>{feedingAlerts.length}</Badge>}
@@ -310,6 +306,7 @@ export function DashboardPage({ locale, timezone, navigate }: { locale: Locale; 
                   </div>}
             {feedingAlerts.length > 5 && <Button size="sm" variant="ghost" onClick={() => navigate("/animals")}>{locale === "it" ? `Vedi tutti i ${feedingAlerts.length} animali` : `View all ${feedingAlerts.length} animals`} <Icon name="arrow" size={13} /></Button>}
           </Panel>
+          </div>
 
           <Panel className="dashboard-v2-panel dashboard-v2-stock">
             <PanelHeader
