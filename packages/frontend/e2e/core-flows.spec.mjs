@@ -43,6 +43,35 @@ async function enableAllAnimalCategories(page) {
   await page.waitForURL(/\/settings(?:\?.*)?$/);
 }
 
+// The editor is a three-step wizard. Most API-focused flows still create a real
+// animal through the UI, but intentionally skip optional housing and details.
+async function completeNewAnimalWizard(page, dialog) {
+  await dialog.getByRole("button", { name: "Continua", exact: true }).click();
+  await dialog.getByRole("button", { name: "Salta gestione", exact: true }).click();
+  const responsePromise = page.waitForResponse((response) =>
+    response.request().method() === "POST" &&
+    new URL(response.url()).pathname === "/api/v1/animals"
+  );
+  await dialog.getByRole("button", { name: "Salta dettagli e salva", exact: true }).click();
+  const response = await responsePromise;
+  expect(response.status(), "Animal creation failed: " + await response.text()).toBe(201);
+  return response;
+}
+
+async function createReptileThroughWizard(page, { name, sex = "unknown" }) {
+  await page.locator(".page-header .page-actions")
+    .getByRole("button", { name: "Nuovo animale", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Nuovo animale" });
+  await expect(dialog).toBeVisible();
+  await dialog.locator(".animal-editor input[required]").first().fill(name);
+  await dialog.getByRole("combobox", { name: /^Specie/ }).fill("Python regius");
+  await dialog.getByRole("combobox", { name: "Sesso", exact: true }).selectOption(sex);
+  const response = await completeNewAnimalWizard(page, dialog);
+  const animal = (await response.json()).animal;
+  await expect(page.getByText(name, { exact: true })).toBeVisible();
+  return { animal, response };
+}
+
 
 async function expectNoA11yViolations(page, context) {
   const results = await new AxeBuilder({ page })
@@ -258,9 +287,10 @@ test("real API authentication, CSRF, animal persistence, account isolation and r
   await expect(continueAnimalButton).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(closeDialogButton).toBeFocused();
-  await page.locator(".animal-editor").locator('input[required]').first().fill(animalName);
-  await page.getByRole("dialog").getByRole("combobox", { name: /^Specie/ }).fill("Python regius");
-  await page.getByRole("button", { name: "Salva modifiche" }).click();
+  const identityDialog = page.getByRole("dialog", { name: "Nuovo animale" });
+  await identityDialog.locator(".animal-editor input[required]").first().fill(animalName);
+  await identityDialog.getByRole("combobox", { name: /^Specie/ }).fill("Python regius");
+  await completeNewAnimalWizard(page, identityDialog);
   await expect(page.getByText(animalName, { exact: true })).toBeVisible();
 
   const ownListResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/animals?page=1&pageSize=25&status=active");
@@ -320,11 +350,7 @@ test("responsive fixture: create an animal for detail-route coverage", async ({ 
   await signIn(page, owner);
   const animalName = "E2E Responsive Python Regius";
   await page.goto("/animals");
-  await page.locator(".page-header .page-actions").getByRole("button", { name: "Nuovo animale" }).click();
-  await page.locator(".animal-editor").locator('input[required]').first().fill(animalName);
-  await page.getByRole("dialog").getByRole("combobox", { name: /^Specie/ }).fill("Python regius");
-  await page.getByRole("button", { name: "Salva modifiche" }).click();
-  await expect(page.getByText(animalName, { exact: true })).toBeVisible();
+  await createReptileThroughWizard(page, { name: animalName });
 
   const listResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/animals?page=1&pageSize=25&status=active");
   expect(listResponse.status()).toBe(200);
@@ -542,11 +568,7 @@ test("care, tasks, finance and inventory mutations persist through the live API"
 
   const animalName = "E2E Domain Python Regius";
   await page.goto("/animals");
-  await page.locator(".page-header .page-actions").getByRole("button", { name: "Nuovo animale" }).click();
-  await page.locator(".animal-editor").locator('input[required]').first().fill(animalName);
-  await page.getByRole("dialog").getByRole("combobox", { name: /^Specie/ }).fill("Python regius");
-  await page.getByRole("button", { name: "Salva modifiche" }).click();
-  await expect(page.getByText(animalName, { exact: true })).toBeVisible();
+  await createReptileThroughWizard(page, { name: animalName });
   const animalsResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/animals?page=1&pageSize=25&status=active");
   expect(animalsResponse.status()).toBe(200);
   const animalsBody = await animalsResponse.json();
@@ -793,13 +815,11 @@ test("reproduction cycle, event, clutch, eggs, incubation and offspring persist"
 
   const parentNames = ["E2E Breeding Parent A", "E2E Breeding Parent B"];
   await page.goto("/animals");
-  for (const name of parentNames) {
-    await page.locator(".page-header .page-actions").getByRole("button", { name: "Nuovo animale" }).click();
-    await page.locator(".animal-editor").locator('input[required]').first().fill(name);
-    await page.getByRole("dialog").getByRole("combobox", { name: /^Specie/ }).fill("Python regius");
-    await page.getByRole("dialog").getByLabel("Sesso").selectOption(name === parentNames[0] ? "female" : "male");
-    await page.getByRole("button", { name: "Salva modifiche" }).click();
-    await expect(page.getByText(name, { exact: true })).toBeVisible();
+  for (let index = 0; index < parentNames.length; index += 1) {
+    await createReptileThroughWizard(page, {
+      name: parentNames[index],
+      sex: index === 0 ? "female" : "male",
+    });
   }
   const animalsResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/animals?page=1&pageSize=100&status=active");
   const animals = (await animalsResponse.json()).animals;
@@ -943,18 +963,8 @@ test("private document upload, metadata edit, download and delete", async ({ pag
 
   const animalName = "E2E Document Python";
   await page.goto("/animals");
-  await page.locator(".page-header .page-actions").getByRole("button", { name: "Nuovo animale" }).click();
-  await page.locator(".animal-editor").locator('input[required]').first().fill(animalName);
-  await page.getByRole("dialog").getByRole("combobox", { name: /^Specie/ }).fill("Python regius");
-  const createAnimalResponsePromise = page.waitForResponse((response) =>
-    response.url().endsWith("/api/v1/animals") && response.request().method() === "POST"
-  );
-  await page.getByRole("button", { name: "Salva modifiche" }).click();
-  const createAnimalResponse = await createAnimalResponsePromise;
-  expect(createAnimalResponse.status()).toBe(201);
-  const animal = (await createAnimalResponse.json()).animal;
+  const { animal } = await createReptileThroughWizard(page, { name: animalName });
   expect(animal?.id).toBeTruthy();
-  await expect(page.getByText(animalName, { exact: true })).toBeVisible();
 
   await page.goto("/documents");
   await page.getByRole("button", { name: "Carica documento" }).first().click();
@@ -1349,17 +1359,7 @@ test("animal hierarchy, bulk moves, QR, printable profile and transfer workflow"
   await signIn(page, owner);
 
   await page.goto("/animals");
-  await page.locator(".page-header .page-actions").getByRole("button", { name: "Nuovo animale" }).click();
-  await page.locator(".animal-editor").locator('input[required]').first().fill(name);
-  await page.getByRole("dialog").getByRole("combobox", { name: /^Specie/ }).fill("Python regius");
-  const createdResponse = page.waitForResponse((response) =>
-    response.request().method() === "POST" &&
-    new URL(response.url()).pathname === "/api/v1/animals" &&
-    response.status() === 201
-  );
-  await page.getByRole("button", { name: "Salva modifiche" }).click();
-  await createdResponse;
-  await expect(page.getByText(name, { exact: true })).toBeVisible();
+  await createReptileThroughWizard(page, { name });
 
   const management = page.locator(".panel").filter({ hasText: "Posizioni e movimentazione" });
   await management.getByLabel("Livello").selectOption("room");
