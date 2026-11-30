@@ -231,7 +231,7 @@ const customFieldValueInputSchema = z.object({ fieldId: z.string().uuid(), value
 const initialReminderInputSchema = z.object({
   title: z.string().trim().min(1).max(160),
   description: z.string().trim().max(5_000).nullable().optional(),
-  category: z.enum(["feeding", "weighing", "shed_check", "cleaning", "reproduction", "document", "inventory", "custom"]),
+  category: z.enum(["feeding", "weighing", "shed_check", "cleaning", "reproduction", "incubation", "document", "inventory", "health", "custom"]),
   intervalDays: z.coerce.number().int().min(1).max(3650),
   nextDueAt: z.string().datetime({ offset: true }).optional(),
 }).strict();
