@@ -974,7 +974,7 @@ test("private document upload, metadata edit, download and delete", async ({ pag
     buffer: Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF", "utf8")
   });
   const uploadDialog = page.getByRole("dialog");
-  await uploadDialog.getByLabel("Categoria").fill("Veterinario");
+  await uploadDialog.getByLabel("Categoria").selectOption("veterinary_report");
   await uploadDialog.getByRole("combobox", { name: "Scheda animale" }).selectOption(animal.id);
   const uploadResponsePromise = page.waitForResponse((response) =>
     response.url().includes("/api/v1/documents") && response.request().method() === "POST"
