@@ -158,7 +158,7 @@ export function DashboardPage({ locale, timezone, navigate }: { locale: Locale; 
 
   const noTasksInSelection = taskGroups.every((group) => group.items.length === 0);
   const activityMax = Math.max(1, ...(activity?.days ?? []).map((day) => day.total));
-  const metricValue = (value: number | undefined, loading: boolean, hasData: boolean) => loading && !hasData ? "…" : value ?? 0;
+  const metricValue = (value: number | undefined, loading: boolean, hasData: boolean, failed: boolean) => loading && !hasData ? "…" : failed && !hasData ? "—" : value ?? 0;
   const suggestions = smartSuggestions.slice(0, 3);
 
   return (
@@ -191,22 +191,22 @@ export function DashboardPage({ locale, timezone, navigate }: { locale: Locale; 
       <section className="dashboard-v2-metrics" aria-label={locale === "it" ? "Indicatori operativi" : "Operational indicators"}>
         <button className="dashboard-v2-metric metric-danger" onClick={() => setTaskFilter("overdue")}>
           <span>{locale === "it" ? "Scadute" : "Overdue"}</span>
-          <strong>{metricValue(counts?.overdue, tasksResource.loading, Boolean(taskData))}</strong>
+          <strong>{metricValue(counts?.overdue, tasksResource.loading, Boolean(taskData), Boolean(tasksResource.error))}</strong>
           <small>{locale === "it" ? "Attività da recuperare" : "Tasks to catch up"}</small>
         </button>
         <button className="dashboard-v2-metric metric-warning" onClick={() => setTaskFilter("today")}>
           <span>{locale === "it" ? "Oggi" : "Today"}</span>
-          <strong>{metricValue(counts?.dueToday, tasksResource.loading, Boolean(taskData))}</strong>
+          <strong>{metricValue(counts?.dueToday, tasksResource.loading, Boolean(taskData), Boolean(tasksResource.error))}</strong>
           <small>{locale === "it" ? "Attività in programma" : "Scheduled tasks"}</small>
         </button>
         <button className="dashboard-v2-metric metric-attention" onClick={() => document.getElementById("dashboard-v2-animals")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
           <span>{locale === "it" ? "Animali da controllare" : "Animals to check"}</span>
-          <strong>{metricValue(feedingAlerts.length, feedingAlertsResource.loading, Boolean(feedingAlertsResource.data))}</strong>
+          <strong>{metricValue(feedingAlerts.length, feedingAlertsResource.loading, Boolean(feedingAlertsResource.data), Boolean(feedingAlertsResource.error))}</strong>
           <small>{locale === "it" ? "Intervallo alimentare" : "Feeding interval"}</small>
         </button>
         <button className="dashboard-v2-metric metric-stock" onClick={() => navigate("/inventory?lowStock=true")}>
           <span>{locale === "it" ? "Scorte insufficienti" : "Low stock"}</span>
-          <strong>{metricValue(overview?.lowStockCount, overviewResource.loading, Boolean(overview))}</strong>
+          <strong>{metricValue(overview?.lowStockCount, overviewResource.loading, Boolean(overview), Boolean(overviewResource.error))}</strong>
           <small>{locale === "it" ? "Sotto la soglia impostata" : "Below configured threshold"}</small>
         </button>
       </section>
