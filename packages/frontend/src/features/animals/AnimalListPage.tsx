@@ -1533,7 +1533,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
           </section>
           </details>
 
-          <details className="form-optional-details" open={Boolean(editing)}>
+          <details className="form-optional-details" open={Boolean(editing || Object.entries(form.domainProfile).some(([key, value]) => key !== "animalType" && (typeof value === "string" ? value.trim() !== "" : typeof value === "number" && value !== 0)))}>
             <summary>{locale === "it" ? "Completa i dettagli specifici della categoria (facoltativo)" : "Complete category-specific details (optional)"}</summary>
           <section className="animal-editor-section animal-wizard-section">
             <div className="animal-editor-section-heading">
