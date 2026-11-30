@@ -115,7 +115,7 @@ export function createHomeCalendarRouter() {
     const rows = await prisma.$queryRaw<ActivityRow[]> `
       WITH calendar_days AS (
         SELECT (${today}::date - day_offset)::date AS activity_date
-        FROM generate_series(0, 6) AS day_offset
+        FROM generate_series(0, 6) AS day_series(day_offset)
       ),
       activity_events AS (
         SELECT
