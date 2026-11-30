@@ -324,7 +324,7 @@ export function CycleDetail({ id, locale, navigate }: { id: string; locale: Loca
         return <div className="timeline-item" key={getString(event, "id")}>
           <span className="timeline-dot" />
           <div className="timeline-copy">
-            <div className="timeline-event-meta"><span>{formatDateTime(getString(event, "occurredAt"), locale)}</span><Badge>{t("event_" + eventType)}</Badge></div>
+            <div className="timeline-event-meta"><span>{formatDateTime(getString(event, "occurredAt"), locale)}</span><Badge>{locale === "it" ? "Riproduzione" : "Reproduction"}</Badge></div>
             <strong>{t("event_" + eventType)}</strong>
             {getString(event, "details") && <p>{getString(event, "details")}</p>}
             {animalId && animalName
