@@ -1136,7 +1136,18 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
               return <tr key={row.rowId} data-invalid={!rowValid ? "true" : undefined}>
                 <td><Input aria-label={"Nome riga " + (index + 1)} aria-invalid={!row.name.trim()} value={row.name} onChange={(event) => setBulkRows((current) => current.map((item) => item.rowId === row.rowId ? { ...item, name: event.target.value } : item))} /></td>
                 <td><Input aria-label={"Specie riga " + (index + 1)} aria-invalid={!row.species.trim()} value={row.species} onChange={(event) => setBulkRows((current) => current.map((item) => item.rowId === row.rowId ? { ...item, species: event.target.value } : item))} /></td>
-                <td><Select aria-label={"Categoria riga " + (index + 1)} value={row.category} onChange={(event) => setBulkRows((current) => current.map((item) => item.rowId === row.rowId ? { ...item, category: event.target.value, species: event.target.value === "dogs_cats" ? getCompanionSpecies("dog") : "", templateId: "", feedingIntervalDays: "", domainProfile: event.target.value === "dogs_cats" ? { animalType: "dog" } : {} } : item))}>
+                <td><Select aria-label={"Categoria riga " + (index + 1)} value={row.category} onChange={(event) => setBulkRows((current) => current.map((item) => {
+                  if (item.rowId !== row.rowId || item.category === event.target.value) return item;
+                  return {
+                    ...item,
+                    category: event.target.value,
+                    species: event.target.value === "dogs_cats" ? getCompanionSpecies("dog") : "",
+                    speciesId: "",
+                    templateId: "",
+                    feedingIntervalDays: "",
+                    domainProfile: event.target.value === "dogs_cats" ? { animalType: "dog" } : {},
+                  };
+                }))}>
                   {enabledCategories.map((value) => <option key={value} value={value}>{value === "dogs_cats" ? "Cani e gatti" : value === "reptiles" ? "Rettili" : value === "fish" ? "Pesci" : "Uccelli"}</option>)}
                 </Select></td>
                 <td><Select aria-label={"Sesso riga " + (index + 1)} value={row.sex} onChange={(event) => setBulkRows((current) => current.map((item) => item.rowId === row.rowId ? { ...item, sex: event.target.value } : item))}><option value="unknown">{t("unknown")}</option><option value="female">{t("female")}</option><option value="male">{t("male")}</option></Select></td>

@@ -269,15 +269,15 @@ test("bulk animal creation respects each row category", async ({ page }) => {
   await expect(dialog).toBeVisible();
 
   await dialog.getByLabel("Nome riga 1").fill("E2E Bulk reptile " + stamp);
-  await dialog.getByLabel("Specie riga 1").fill("Python regius");
   await dialog.getByLabel("Categoria riga 1").selectOption("reptiles");
+  await dialog.getByLabel("Specie riga 1").fill("Python regius");
   await dialog.getByLabel("Sesso riga 1").selectOption("female");
   await dialog.getByLabel("Morph riga 1").fill("Pastel");
 
   await dialog.getByRole("button", { name: "Aggiungi riga", exact: true }).click();
   await dialog.getByLabel("Nome riga 2").fill("E2E Bulk fish " + stamp);
-  await dialog.getByLabel("Specie riga 2").fill("Betta splendens");
   await dialog.getByLabel("Categoria riga 2").selectOption("fish");
+  await dialog.getByLabel("Specie riga 2").fill("Betta splendens");
   await dialog.getByLabel("Sesso riga 2").selectOption("unknown");
 
   const requestPromise = page.waitForRequest((request) =>
