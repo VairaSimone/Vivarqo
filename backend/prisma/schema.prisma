@@ -68,6 +68,11 @@ model User {
   aquariumCompatibilityRules AquariumCompatibilityRule[]
   birdProfiles            BirdProfile[]
   birdBreedingPairs       BirdBreedingPair[]
+  speciesTemplates        SpeciesTemplate[]
+  customFieldDefinitions  CustomFieldDefinition[]
+  animalCustomFieldValues AnimalCustomFieldValue[]
+  animalTags              AnimalTag[]
+  animalTagAssignments    AnimalTagAssignment[]
   @@map("users")
 }
 
@@ -143,6 +148,7 @@ model Animal {
   identifier             String?               @db.Citext
   species                String                @db.VarChar(160)
   speciesId              String?               @map("species_id") @db.Uuid
+  speciesTemplateId      String?               @map("species_template_id") @db.Uuid
   sex                    String                @default("unknown") @db.VarChar(12)
   category               String                @default("reptiles") @db.VarChar(24)
   domainProfile          Json?                 @map("domain_profile") @db.JsonB
@@ -176,6 +182,7 @@ model Animal {
   updatedAt              DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   user                   User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
   speciesCatalog         SpeciesCatalog?        @relation(fields: [speciesId], references: [id], onDelete: SetNull)
+  speciesTemplate        SpeciesTemplate?       @relation(fields: [speciesTemplateId], references: [id], onDelete: SetNull)
   identifiers            AnimalIdentifier[]
   measurements           AnimalMeasurement[]
   location               AnimalLocation?       @relation(fields: [locationId], references: [id], onDelete: SetNull)
@@ -218,6 +225,8 @@ model Animal {
   companionReproductionsAsMale   CompanionReproduction[] @relation("CompanionReproductionMale")
   companionCareLogs      CompanionCareLog[]
   companionPolicies      CompanionPolicy[]
+  customFieldValues      AnimalCustomFieldValue[]
+  tags                   AnimalTagAssignment[]
   @@unique([id, userId], map: "animals_id_user_id_unique")
   @@unique([userId, identifier], where: raw("\"identifier\" IS NOT NULL"), map: "animals_user_identifier_unique")
   @@index([userId, category, status], map: "animals_user_category_status_idx")
@@ -225,12 +234,101 @@ model Animal {
   @@index([userId, name], map: "animals_user_name_idx")
   @@index([userId, species], map: "animals_user_species_idx")
   @@index([speciesId], map: "animals_species_id_idx")
+  @@index([speciesTemplateId], map: "animals_species_template_idx")
   @@index([motherAnimalId], map: "animals_mother_idx")
   @@index([fatherAnimalId], map: "animals_father_idx")
   @@index([userId, locationLabel], map: "animals_user_location_idx")
   @@index([originClutchId], map: "animals_origin_clutch_idx")
   @@index([originOffspringBatchId], map: "animals_origin_batch_idx")
   @@map("animals")
+}
+
+
+model SpeciesTemplate {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  name        String   @db.VarChar(120)
+  category    String   @db.VarChar(24)
+  species     String   @db.VarChar(160)
+  speciesId   String?  @map("species_id") @db.Uuid
+  defaults    Json     @default("{}") @db.JsonB
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  speciesCatalog SpeciesCatalog? @relation(fields: [speciesId], references: [id], onDelete: SetNull)
+  customFields CustomFieldDefinition[]
+  animals      Animal[]
+  @@index([userId, category, species], map: "species_templates_user_category_species_idx")
+  @@map("species_templates")
+}
+
+model CustomFieldDefinition {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId            String   @map("user_id") @db.Uuid
+  category          String   @db.VarChar(24)
+  speciesTemplateId String?  @map("species_template_id") @db.Uuid
+  key               String   @db.VarChar(60)
+  label             String   @db.VarChar(120)
+  fieldType         String   @map("field_type") @db.VarChar(20)
+  options           Json?    @db.JsonB
+  unit              String?  @db.VarChar(24)
+  isSearchable      Boolean  @default(true) @map("is_searchable")
+  isRequired        Boolean  @default(false) @map("is_required")
+  sortOrder         Int      @default(0) @map("sort_order")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  speciesTemplate   SpeciesTemplate? @relation(fields: [speciesTemplateId], references: [id], onDelete: SetNull)
+  values            AnimalCustomFieldValue[]
+  @@unique([userId, category, key], map: "custom_field_definitions_user_category_key")
+  @@index([userId, category, sortOrder], map: "custom_field_definitions_user_category_sort_idx")
+  @@index([speciesTemplateId], map: "custom_field_definitions_template_idx")
+  @@map("custom_field_definitions")
+}
+
+model AnimalCustomFieldValue {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  animalId  String   @map("animal_id") @db.Uuid
+  fieldId   String   @map("field_id") @db.Uuid
+  value     Json     @db.JsonB
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  animal    Animal   @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  field     CustomFieldDefinition @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  @@unique([animalId, fieldId], map: "animal_custom_field_values_animal_field_key")
+  @@index([userId, fieldId], map: "animal_custom_field_values_user_field_idx")
+  @@map("animal_custom_field_values")
+}
+
+model AnimalTag {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  name       String   @db.VarChar(60)
+  slug       String   @db.VarChar(60)
+  color      String   @default("#64748b") @db.VarChar(7)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignments AnimalTagAssignment[]
+  @@unique([userId, slug], map: "animal_tags_user_slug_key")
+  @@index([userId, name], map: "animal_tags_user_name_idx")
+  @@map("animal_tags")
+}
+
+model AnimalTagAssignment {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  animalId  String   @map("animal_id") @db.Uuid
+  tagId     String   @map("tag_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  animal    Animal   @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  tag       AnimalTag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  @@unique([animalId, tagId], map: "animal_tag_assignments_animal_tag_key")
+  @@index([userId, tagId], map: "animal_tag_assignments_user_tag_idx")
+  @@map("animal_tag_assignments")
 }
 
 model SpeciesCatalog {
@@ -242,6 +340,7 @@ model SpeciesCatalog {
   updatedAt      DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   synonyms       SpeciesSynonym[]
   animals        Animal[]
+  templates      SpeciesTemplate[]
   @@unique([category, scientificName], map: "species_catalog_category_scientific_name_key")
   @@index([category, commonName], map: "species_catalog_category_common_name_idx")
   @@map("species_catalog")

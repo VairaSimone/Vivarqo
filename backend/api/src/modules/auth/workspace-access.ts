@@ -10,7 +10,7 @@ const personalPrefixes = [
   "/push", "/public", "/webhooks", "/healthz", "/readyz",
 ];
 const workspacePrefixes = [
-  "/animals", "/feeding-sessions", "/feeding-entries", "/feeding",
+  "/animals", "/animal-productivity", "/feeding-sessions", "/feeding-entries", "/feeding",
   "/aquariums", "/aviaries", "/birds", "/bird-breeding-pairs", "/aviary-maintenance",
   "/quarantines", "/aquarium-treatments", "/companion-care",
   "/weights", "/sheds", "/animal-notes", "/health-records",
@@ -42,7 +42,7 @@ function canWriteAsOperator(path: string): boolean {
   if (["/animals/locations", "/animals/move", "/animals/filters"].some((prefix) => startsWithPath(path, prefix))) return true;
   if (/^\/animals\/[^/]+\/(?:weights|sheds|notes|health-records)$/.test(path)) return true;
   return [
-    "/aquariums", "/aviaries", "/birds", "/aviary-maintenance",
+    "/animal-productivity", "/aquariums", "/aviaries", "/birds", "/aviary-maintenance",
     "/quarantines", "/aquarium-treatments", "/companion-care",
     "/feeding-sessions", "/feeding-entries", "/weights", "/sheds",
     "/animal-notes", "/health-records", "/tasks", "/reminder-rules",

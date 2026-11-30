@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { AnimalProductivityPanel } from "./AnimalProductivityPanel";
 import { api, ApiError } from "../../lib/api";
 import { downloadQrSvg, qrMatrix } from "../../lib/qr";
 import { dateForInput, formatDate, formatDateTime, formatWeight, getArray, getString, gramsToWeight, queryString, todayDate, weightToGrams, weightUnitLabel } from "../../lib/domain";
@@ -31,6 +32,16 @@ type AnimalForm = {
   originType: string; originScope: string; acquisitionValue: string; originPlace: string; previousOwner: string; originDescription: string;
   previousBreeder: string; locationId: string; locationLabel: string; status: string; notes: string;
 };
+type ProductivityTemplate = { id: string; name: string; category: string; species: string; speciesId?: string | null; defaults: Record<string, unknown> };
+type ProductivityField = { id: string; category: string; speciesTemplateId?: string | null; key: string; label: string; fieldType: "text" | "number" | "date" | "select" | "multi_select" | "boolean"; options?: string[] | null; unit?: string | null; isRequired: boolean; isSearchable: boolean };
+type ProductivityTag = { id: string; name: string; color: string };
+type BulkAnimalRow = { rowId: string; name: string; species: string; speciesId: string; category: string; sex: string; morph: string; locationId: string; templateId: string; feedingIntervalDays: string; domainProfile: Record<string, unknown> };
+const newBulkAnimalRow = (category: string): BulkAnimalRow => ({
+  rowId: "row-" + Math.random().toString(36).slice(2) + Date.now().toString(36),
+  name: "", species: category === "dogs_cats" ? "Canis lupus familiaris" : "", speciesId: "", category,
+  sex: "unknown", morph: "", locationId: "", templateId: "", feedingIntervalDays: "",
+  domainProfile: category === "dogs_cats" ? { animalType: "dog" } : {},
+});
 type SpeciesSuggestion = { id: string; scientificName: string; commonName: string; category: string; synonyms: Array<{ name: string }> };
 type AnimalLocationOption = { id: string; parentId: string | null; kind: string; name: string; isActive: boolean; environmentProfile?: { temperatureMinC?: number | null; temperatureMaxC?: number | null; humidityMinPct?: number | null; humidityMaxPct?: number | null; lighting?: string | null; photoperiodHours?: number | null; notes?: string | null } | null };
 const emptyAnimal: AnimalForm = {
@@ -120,10 +131,11 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
   const [selectedSavedFilterId, setSelectedSavedFilterId] = useState("");
   const [modal, setModal] = useState(false);
   const [bulkModal, setBulkModal] = useState(false);
-  const [bulkText, setBulkText] = useState("");
-  const [bulkDefaultCategory, setBulkDefaultCategory] = useState("");
+  const [bulkRows, setBulkRows] = useState<BulkAnimalRow[]>([]);
+  const [bulkSharedLocationId, setBulkSharedLocationId] = useState("");
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkError, setBulkError] = useState("");
+  const [tagFilter, setTagFilter] = useState("");
   const [weightQuickModal, setWeightQuickModal] = useState(false);
   const [quickAnimalId, setQuickAnimalId] = useState("");
   const [quickWeight, setQuickWeight] = useState("");
@@ -144,6 +156,22 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
 
   const [editing, setEditing] = useState<AnimalDto | null>(null);
   const [form, setForm] = useState<AnimalForm>(emptyAnimal);
+  const [productivityTemplates, setProductivityTemplates] = useState<ProductivityTemplate[]>([]);
+  const [productivityFields, setProductivityFields] = useState<ProductivityField[]>([]);
+  const [productivityTags, setProductivityTags] = useState<ProductivityTag[]>([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState("");
+  const [customFieldValues, setCustomFieldValues] = useState<Record<string, unknown>>({});
+  const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
+  const [initialReminderTitle, setInitialReminderTitle] = useState("");
+  const [initialReminderCategory, setInitialReminderCategory] = useState("weighing");
+  const [initialReminderInterval, setInitialReminderInterval] = useState("");
+  const [initialReminderNextDueAt, setInitialReminderNextDueAt] = useState("");
+  const [bulkTagModal, setBulkTagModal] = useState(false);
+  const [bulkTagSelection, setBulkTagSelection] = useState<string[]>([]);
+  const [bulkTagBusy, setBulkTagBusy] = useState(false);
+  const [bulkTagError, setBulkTagError] = useState("");
+  const [duplicateSource, setDuplicateSource] = useState<AnimalDto | null>(null);
+  const [duplicateOptions, setDuplicateOptions] = useState({ species: true, category: true, location: true, housing: true, feeding: true, morph: false, parents: false, tags: false, customFields: false });
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [documentFiles, setDocumentFiles] = useState<AnimalDocumentDraft[]>([]);
   const [configureHealthProfile, setConfigureHealthProfile] = useState(false);
@@ -273,7 +301,6 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
         if (!active) return;
         const categories = context.categories.filter((value) => ["reptiles", "fish", "birds", "dogs_cats"].includes(value));
         setEnabledCategories(categories);
-        setBulkDefaultCategory((current) => current && categories.includes(current) ? current : categories[0] ?? "");
         setCategory((current) => current && categories.includes(current) ? current : "");
         setForm((current) => {
           const nextCategory = current.category && categories.includes(current.category) ? current.category : categories[0] ?? "";
@@ -303,7 +330,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
     if (query.get("weigh") === "1") setWeightQuickModal(true);
   }, [path]);
 
-  const url = "/animals" + queryString({ page, pageSize: 25, q, category, species, morph, location, sex, status: status || "all", sort });
+  const url = "/animals" + queryString({ page, pageSize: 25, q, category, species, morph, location, sex, tagId: tagFilter, status: status || "all", sort });
   const resource = useResource<{ animals: AnimalDto[]; pagination: { page: number; pageSize: number; total: number; totalPages: number } }>(url);
   const animals = resource.data?.animals ?? [];
   const pager = resource.data?.pagination;
@@ -315,6 +342,31 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
     if (!canBulkShed) setBulkCareKind("weight");
   }, [canBulkShed]);
   const savedFiltersResource = useResource<{ filters: Array<{ id: string; name: string; filters: Record<string, unknown> }> }>("/animals/filters");
+  async function reloadProductivity() {
+    const [templatesResult, fieldsResult, tagsResult] = await Promise.all([
+      api.get<{ templates: ProductivityTemplate[] }>("/animal-productivity/templates"),
+      api.get<{ fields: ProductivityField[] }>("/animal-productivity/custom-fields"),
+      api.get<{ tags: ProductivityTag[] }>("/animal-productivity/tags"),
+    ]);
+    setProductivityTemplates(templatesResult.templates);
+    setProductivityFields(fieldsResult.fields);
+    setProductivityTags(tagsResult.tags);
+  }
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      api.get<{ templates: ProductivityTemplate[] }>("/animal-productivity/templates"),
+      api.get<{ fields: ProductivityField[] }>("/animal-productivity/custom-fields"),
+      api.get<{ tags: ProductivityTag[] }>("/animal-productivity/tags"),
+    ]).then(([templatesResult, fieldsResult, tagsResult]) => {
+      if (!active) return;
+      setProductivityTemplates(templatesResult.templates);
+      setProductivityFields(fieldsResult.fields);
+      setProductivityTags(tagsResult.tags);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+
 
   async function saveCurrentFilter() {
     const name = window.prompt(locale === "it" ? "Nome del filtro da salvare" : "Name this saved filter");
@@ -358,6 +410,13 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
 
   function openCreate() {
     setEditing(null);
+    setSelectedTemplateId("");
+    setCustomFieldValues({});
+    setSelectedTagIds([]);
+    setInitialReminderTitle("");
+    setInitialReminderCategory("weighing");
+    setInitialReminderInterval("");
+    setInitialReminderNextDueAt("");
     const initialCategory = enabledCategories[0] ?? "";
     setForm({
       ...emptyAnimal,
@@ -392,8 +451,45 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
     setError("");
     setModal(true);
   }
+  function applySpeciesTemplate(templateId: string) {
+    setSelectedTemplateId(templateId);
+    if (!templateId) return;
+    const template = productivityTemplates.find((item) => item.id === templateId);
+    if (!template) return;
+    const defaults = template.defaults ?? {};
+    const defaultProfile = typeof defaults.domainProfile === "object" && defaults.domainProfile !== null && !Array.isArray(defaults.domainProfile)
+      ? defaults.domainProfile as Record<string, unknown> : {};
+    const defaultCustomFields = typeof defaults.customFields === "object" && defaults.customFields !== null && !Array.isArray(defaults.customFields)
+      ? defaults.customFields as Record<string, unknown> : {};
+    const fieldValues: Record<string, unknown> = {};
+    for (const field of productivityFields) {
+      if (field.category === template.category && (!field.speciesTemplateId || field.speciesTemplateId === template.id)
+        && Object.prototype.hasOwnProperty.call(defaultCustomFields, field.key)) fieldValues[field.id] = defaultCustomFields[field.key];
+    }
+    setCustomFieldValues(fieldValues);
+    setForm((current) => ({
+      ...current, category: template.category, species: template.species, speciesId: template.speciesId ?? "",
+      morph: typeof defaults.morph === "string" ? defaults.morph : current.morph,
+      feedingIntervalDays: defaults.feedingIntervalDays !== undefined ? String(defaults.feedingIntervalDays) : current.feedingIntervalDays,
+      locationId: typeof defaults.locationId === "string" ? defaults.locationId : current.locationId,
+      locationLabel: "", notes: typeof defaults.notes === "string" ? defaults.notes : current.notes,
+      domainProfile: { ...current.domainProfile, ...defaultProfile },
+    }));
+    setSelectedTagIds(Array.isArray(defaults.tagIds) ? defaults.tagIds.filter((value): value is string => typeof value === "string") : []);
+  }
+
   function openEdit(animal: AnimalDto) {
     setEditing(animal);
+    const productivityAnimal = animal as AnimalDto & {
+      speciesTemplateId?: string | null;
+      tags?: Array<{ tagId?: string; tag?: { id: string } }>;
+      customFieldValues?: Array<{ fieldId: string; value: unknown }>;
+    };
+    setSelectedTemplateId(productivityAnimal.speciesTemplateId ?? "");
+    setSelectedTagIds((productivityAnimal.tags ?? []).map((assignment) => assignment.tagId ?? assignment.tag?.id ?? "").filter(Boolean));
+    setCustomFieldValues(Object.fromEntries((productivityAnimal.customFieldValues ?? []).map((item) => [item.fieldId, item.value])));
+    setInitialReminderTitle("");
+    setInitialReminderInterval("");
     setPhotoFile(null);
     setDocumentFiles([]);
     const animalWithDomain = animal as AnimalDto & { category?: string; domainProfile?: Record<string, unknown> | null };
@@ -448,6 +544,71 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
     });
     setError(""); setModal(true);
   }
+
+  function openDuplicate(animal: AnimalDto) {
+    setDuplicateSource(animal);
+    setDuplicateOptions({ species: true, category: true, location: true, housing: true, feeding: true, morph: false, parents: false, tags: false, customFields: false });
+  }
+  function createDuplicateDraft() {
+    if (!duplicateSource) return;
+    const source = duplicateSource as AnimalDto & {
+      domainProfile?: Record<string, unknown> | null; speciesTemplateId?: string | null;
+      tags?: Array<{ tagId?: string; tag?: { id: string } }>;
+      customFieldValues?: Array<{ fieldId: string; value: unknown }>;
+    };
+    const nextCategory = duplicateOptions.category ? source.category : (enabledCategories[0] ?? "reptiles");
+    setEditing(null);
+    setSelectedTemplateId(duplicateOptions.feeding || duplicateOptions.customFields ? source.speciesTemplateId ?? "" : "");
+    setSelectedTagIds(duplicateOptions.tags ? (source.tags ?? []).map((item) => item.tagId ?? item.tag?.id ?? "").filter(Boolean) : []);
+    setCustomFieldValues(duplicateOptions.customFields ? Object.fromEntries((source.customFieldValues ?? []).map((item) => [item.fieldId, item.value])) : {});
+    setForm({
+      ...emptyAnimal, category: nextCategory,
+      species: duplicateOptions.species ? getString(source, "species") : (nextCategory === "dogs_cats" ? getCompanionSpecies("dog") : ""),
+      speciesId: duplicateOptions.species ? getString(source, "speciesId") : "",
+      locationId: duplicateOptions.location ? getString(source, "locationId") : "",
+      locationLabel: duplicateOptions.location ? getString(source, "locationLabel") : "",
+      domainProfile: (() => {
+        const housingKeys: Record<string, string[]> = {
+          reptiles: ["enclosure", "brumation"],
+          fish: ["aquariumId", "waterType", "shoaling"],
+          birds: ["aviaryId", "tameness", "flightStatus"],
+          dogs_cats: ["animalType", "indoorOutdoor", "activityLevel", "size", "socialization", "trainingAndEducation", "behavioralNeeds", "otherAnimalCohabitation", "litterHabits"],
+        };
+        const feedingKeys: Record<string, string[]> = {
+          reptiles: ["feedingType", "usualPreyType", "preySize", "preyWeightG", "feedingNotes", "seasonalNotes"],
+          fish: ["diet"],
+          birds: ["diet"],
+          dogs_cats: ["habitualFood", "feedingHabits"],
+        };
+        const keys = [
+          ...(duplicateOptions.housing ? (housingKeys[nextCategory] ?? []) : []),
+          ...(duplicateOptions.feeding ? (feedingKeys[nextCategory] ?? []) : []),
+        ];
+        const copied = Object.fromEntries(keys
+          .filter((key) => Object.prototype.hasOwnProperty.call(source.domainProfile ?? {}, key))
+          .map((key) => [key, source.domainProfile?.[key]]));
+        return Object.keys(copied).length ? copied : (nextCategory === "dogs_cats" ? { animalType: "dog" } : {});
+      })(),
+      feedingIntervalDays: duplicateOptions.feeding ? getString(source, "feedingIntervalDays") : "",
+      morph: duplicateOptions.morph ? getString(source, "morph") : "",
+      motherAnimalId: duplicateOptions.parents ? getString(source, "motherAnimalId") : "",
+      fatherAnimalId: duplicateOptions.parents ? getString(source, "fatherAnimalId") : "",
+      motherDescription: duplicateOptions.parents ? getString(source, "motherDescription") : "",
+      fatherDescription: duplicateOptions.parents ? getString(source, "fatherDescription") : "",
+      sex: "unknown", name: "", identifier: "", notes: "",
+      identifiers: { microchip: "", ring: "", cites: "", individual: "" },
+    });
+    setPhotoFile(null); setDocumentFiles([]);
+    setInitialReminderTitle(""); setInitialReminderCategory("weighing"); setInitialReminderInterval(""); setInitialReminderNextDueAt("");
+    setInitialWeight(""); setInitialWeightNotes(""); setInitialWeightSaved(false);
+    setInitialLength(""); setInitialHeight(""); setInitialCustomMeasurementValue("");
+    setInitialTherapyTitle(""); setInitialTherapyMedication(""); setInitialTherapyDosage("");
+    setInitialTherapyFrequency(""); setInitialTherapyNotes(""); setInitialTherapySaved(false);
+    setGeneticTraits([]);
+    setWizardStep(0); setWizardStepError(""); setError("");
+    setDuplicateSource(null); setModal(true);
+  }
+
 
   function validateWizardStep(step: 0 | 1 | 2): boolean {
     const fail = (message: string) => {
@@ -546,6 +707,10 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
   }
 
   async function save() {
+    if (!editing && initialReminderTitle.trim() && (!initialReminderInterval.trim() || !Number.isInteger(Number(initialReminderInterval)) || Number(initialReminderInterval) < 1 || Number(initialReminderInterval) > 3650)) {
+      setError(locale === "it" ? "Inserisci un intervallo valido tra 1 e 3650 giorni per il promemoria." : "Enter a valid reminder interval between 1 and 3650 days.");
+      return;
+    }
     if (!validateAllWizardSteps()) return;
     const allowedProfileKeys = new Set(animalDomainProfileKeys[form.category] ?? []);
     const medicalKeys = healthProfileKeysByCategory[form.category] ?? [];
@@ -573,6 +738,16 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
       acquisitionValueCents: wasCreating && form.originType === "purchased" && form.acquisitionValue.trim()
         ? Math.round(Number(form.acquisitionValue.replace(",", ".")) * 100)
         : undefined,
+      ...(!editing ? {
+        templateId: selectedTemplateId || null,
+        customFieldValues: Object.entries(customFieldValues).map(([fieldId, value]) => ({ fieldId, value })),
+        tagIds: selectedTagIds,
+        initialReminders: initialReminderTitle.trim() && initialReminderInterval.trim() ? [{
+          title: initialReminderTitle.trim(), category: initialReminderCategory,
+          intervalDays: Number(initialReminderInterval),
+          ...(initialReminderNextDueAt ? { nextDueAt: new Date(initialReminderNextDueAt + "T12:00:00").toISOString() } : {}),
+        }] : [],
+      } : {}),
       identifier: form.identifier || null,
       morph: form.category === "reptiles" ? (form.morph || null) : undefined,
       motherAnimalId: form.motherAnimalId || null, fatherAnimalId: form.fatherAnimalId || null,
@@ -631,7 +806,12 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
     let targetAnimal = editing;
     try {
       if (editing) {
-        await api.patch("/animals/" + getString(editing, "id"), body);
+        const animalId = getString(editing, "id");
+        await api.patch("/animals/" + animalId, body);
+        await api.put("/animal-productivity/animals/" + animalId + "/tags", { tagIds: selectedTagIds });
+        await api.put("/animal-productivity/animals/" + animalId + "/custom-fields", {
+          values: Object.entries(customFieldValues).filter(([, value]) => value !== "" && value !== null && value !== undefined).map(([fieldId, value]) => ({ fieldId, value })),
+        });
       } else {
         const created = await api.post<{ animal: AnimalDto }>("/animals", body);
         targetAnimal = created.animal;
@@ -803,30 +983,31 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
         disabled={animal.status !== "active"}
         onChange={(event) => updateAnimalSelection(animal, event.target.checked)}
       />,
-      <button className="animal-name-cell" onClick={() => navigate(`/animals/${id}`)}><span className="animal-avatar">{getString(animal, "photoUrl") ? <img className="animal-avatar-image" src={getString(animal, "photoUrl")} alt="" loading="lazy" /> : <Icon name="snake" size={16} />}</span><span><strong>{getString(animal, "name")}</strong><small>{getString(animal, "identifier") || getString(animal, "species")}</small></span></button>,
+      <button className="animal-name-cell" onClick={() => navigate(`/animals/${id}`)}><span className="animal-avatar">{getString(animal, "photoUrl") ? <img className="animal-avatar-image" src={getString(animal, "photoUrl")} alt="" loading="lazy" /> : <Icon name="snake" size={16} />}</span><span><strong>{getString(animal, "name")}</strong><small>{getString(animal, "identifier") || getString(animal, "species")}</small>{(animal as AnimalDto & { tags?: Array<{ tag?: ProductivityTag }> }).tags?.length ? <span className="animal-card-tags">{(animal as AnimalDto & { tags: Array<{ tag?: ProductivityTag }> }).tags.map((assignment) => assignment.tag).filter((tag): tag is ProductivityTag => Boolean(tag)).map((tag) => <span key={tag.id} style={{ borderColor: tag.color, color: tag.color }}>{tag.name}</span>)}</span> : null}</span></button>,
       <span>{getString(animal, "species")}</span>,
       ...(showMorphColumn ? [<span>{animal.category === "reptiles" ? (getString(animal, "morph") || "—") : "—"}</span>] : []),
       <span>{getString(animal, "sex") ? t(getString(animal, "sex")) : "—"}</span>,
       <span>{getString(animal, "locationLabel") || "—"}</span>,
       <Badge tone={getString(animal, "status") === "active" ? "success" : "neutral"}>{t(`animalStatus_${getString(animal, "status")}`)}</Badge>,
-      <div className="row-actions"><IconButton label={t("edit")} onClick={() => openEdit(animal)}><Icon name="edit" size={16} /></IconButton>{getString(animal, "status") === "archived" ? <IconButton label={t("restore")} onClick={() => void updateStatus(animal, "restore")}><Icon name="restore" size={16} /></IconButton> : <IconButton label={t("archive")} onClick={() => void updateStatus(animal, "archive")}><Icon name="archive" size={16} /></IconButton>}<IconButton label={t("delete")} onClick={() => void updateStatus(animal, "delete")}><Icon name="trash" size={16} /></IconButton></div>
+      <div className="row-actions"><IconButton label={locale === "it" ? "Duplica scheda animale" : "Duplicate animal profile"} onClick={() => openDuplicate(animal)}><Icon name="copy" size={16} /></IconButton><IconButton label={t("edit")} onClick={() => openEdit(animal)}><Icon name="edit" size={16} /></IconButton>{getString(animal, "status") === "archived" ? <IconButton label={t("restore")} onClick={() => void updateStatus(animal, "restore")}><Icon name="restore" size={16} /></IconButton> : <IconButton label={t("archive")} onClick={() => void updateStatus(animal, "archive")}><Icon name="archive" size={16} /></IconButton>}<IconButton label={t("delete")} onClick={() => void updateStatus(animal, "delete")}><Icon name="trash" size={16} /></IconButton></div>
     ];
   });
 
   return <div className="page-stack">
-    <PageHeader eyebrow={t("navAnimals")} title={t("animalsTitle")} description={t("animalsSubtitle")} action={<div className="inline-actions"><Select aria-label={locale === "it" ? "Filtri salvati" : "Saved filters"} value={selectedSavedFilterId} onChange={(e) => { setSelectedSavedFilterId(e.target.value); applySavedFilter(e.target.value); }}><option value="">{locale === "it" ? "Filtri salvati" : "Saved filters"}</option>{(savedFiltersResource.data?.filters ?? []).map((filter) => <option key={filter.id} value={filter.id}>{filter.name}</option>)}</Select><Button variant="secondary" disabled={!selectedSavedFilterId} onClick={() => void deleteSavedFilter()}>{locale === "it" ? "Elimina filtro" : "Delete filter"}</Button><Button variant="secondary" onClick={() => void saveCurrentFilter()}>{locale === "it" ? "Salva filtri" : "Save filters"}</Button>{selectedAnimalIds.length > 0 && <Button variant="secondary" onClick={() => { setBulkCareError(""); setBulkCareModal(true); }}>{locale === "it" ? `Registra su ${selectedAnimalIds.length} animali` : `Record for ${selectedAnimalIds.length} animals`}</Button>}<Button variant="secondary" disabled={enabledCategories.length === 0} onClick={() => { setBulkError(""); setBulkModal(true); }}><Icon name="plus" size={16} />{t("bulkCreateAnimals")}</Button><Button onClick={openCreate} disabled={enabledCategories.length === 0}><Icon name="plus" size={16} />{t("animalNew")}</Button></div>} />
+    <PageHeader eyebrow={t("navAnimals")} title={t("animalsTitle")} description={t("animalsSubtitle")} action={<div className="inline-actions"><Select aria-label={locale === "it" ? "Filtri salvati" : "Saved filters"} value={selectedSavedFilterId} onChange={(e) => { setSelectedSavedFilterId(e.target.value); applySavedFilter(e.target.value); }}><option value="">{locale === "it" ? "Filtri salvati" : "Saved filters"}</option>{(savedFiltersResource.data?.filters ?? []).map((filter) => <option key={filter.id} value={filter.id}>{filter.name}</option>)}</Select><Button variant="secondary" disabled={!selectedSavedFilterId} onClick={() => void deleteSavedFilter()}>{locale === "it" ? "Elimina filtro" : "Delete filter"}</Button><Button variant="secondary" onClick={() => void saveCurrentFilter()}>{locale === "it" ? "Salva filtri" : "Save filters"}</Button>{selectedAnimalIds.length > 0 && <Button variant="secondary" onClick={() => { setBulkCareError(""); setBulkCareModal(true); }}>{locale === "it" ? `Registra su ${selectedAnimalIds.length} animali` : `Record for ${selectedAnimalIds.length} animals`}</Button><Button variant="secondary" onClick={() => { setBulkTagError(""); setBulkTagSelection([]); setBulkTagModal(true); }} disabled={productivityTags.length === 0}>{locale === "it" ? "Assegna etichette (" + selectedAnimalIds.length + ")" : "Assign tags (" + selectedAnimalIds.length + ")"}</Button>}<Button variant="secondary" disabled={enabledCategories.length === 0} onClick={() => { setBulkError(""); setBulkRows([newBulkAnimalRow(enabledCategories[0] ?? "reptiles")]); setBulkSharedLocationId(""); setBulkModal(true); }}><Icon name="plus" size={16} />{t("bulkCreateAnimals")}</Button><Button onClick={openCreate} disabled={enabledCategories.length === 0}><Icon name="plus" size={16} />{t("animalNew")}</Button></div>} />
     <AnimalManagementPanel locale={locale} />
+    <AnimalProductivityPanel locale={locale} onChange={() => { void reloadProductivity(); }} />
     <Panel>
       <ListToolbar searchValue={search} onSearchChange={(value) => { setSearch(value); setPage(1); }} searchPlaceholder={t("search")}
         filters={<><Select aria-label={t("status")} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}><option value="active">{t("active")}</option><option value="all">{t("allStatuses")}</option><option value="sold">{t("animalStatus_sold")}</option><option value="transferred">{t("animalStatus_transferred")}</option><option value="deceased">{t("animalStatus_deceased")}</option><option value="archived">{t("archived")}</option></Select>
         <Select aria-label={locale === "it" ? "Categoria" : "Category"} value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }}><option value="">{locale === "it" ? "Tutte le categorie" : "All categories"}</option>{enabledCategories.map((value) => <option key={value} value={value}>{value === "dogs_cats" ? (locale === "it" ? "Cani e gatti" : "Dogs and cats") : value === "reptiles" ? (locale === "it" ? "Rettili" : "Reptiles") : value === "fish" ? (locale === "it" ? "Pesci" : "Fish") : (locale === "it" ? "Uccelli" : "Birds")}</option>)}</Select>
-        <Select aria-label={t("sex")} value={sex} onChange={(e) => { setSex(e.target.value); setPage(1); }}><option value="">{t("allSexes")}</option><option value="male">{t("male")}</option><option value="female">{t("female")}</option><option value="unknown">{t("unknown")}</option></Select>
+        <Select aria-label={locale === "it" ? "Etichetta" : "Tag"} value={tagFilter} onChange={(e) => { setTagFilter(e.target.value); setPage(1); }}><option value="">{locale === "it" ? "Tutte le etichette" : "All tags"}</option>{productivityTags.map((tag) => <option key={tag.id} value={tag.id}>{tag.name}</option>)}</Select><Select aria-label={t("sex")} value={sex} onChange={(e) => { setSex(e.target.value); setPage(1); }}><option value="">{t("allSexes")}</option><option value="male">{t("male")}</option><option value="female">{t("female")}</option><option value="unknown">{t("unknown")}</option></Select>
         <Input aria-label={t("species")} placeholder={t("species")} value={species} onChange={(e) => { setSpecies(e.target.value); setPage(1); }} />
         {(!category || category === "reptiles") && <Input aria-label={t("morph")} placeholder={t("morph")} value={morph} onChange={(e) => { setMorph(e.target.value); setPage(1); }} />}
         <Input aria-label={t("location")} placeholder={t("location")} value={location} onChange={(e) => { setLocation(e.target.value); setPage(1); }} />
         <Select aria-label={t("sort")} value={sort} onChange={(e) => { setSort(e.target.value); setPage(1); }}><option value="updatedAt">{t("recentlyUpdated")}</option><option value="createdAt">{t("recentlyCreated")}</option><option value="name">{t("name")}</option></Select></>}
-        activeFilterCount={[q, category, status !== "active" ? status : "", sex, species, morph, location].filter(Boolean).length}
-        onClearFilters={() => { setSearch(""); setQ(""); setCategory(""); setStatus("active"); setSex(""); setSpecies(""); setMorph(""); setLocation(""); setSort("updatedAt"); setPage(1); }}
+        activeFilterCount={[q, category, status !== "active" ? status : "", sex, species, morph, location, tagFilter].filter(Boolean).length}
+        onClearFilters={() => { setSearch(""); setQ(""); setCategory(""); setStatus("active"); setSex(""); setSpecies(""); setMorph(""); setLocation(""); setTagFilter(""); setSort("updatedAt"); setPage(1); }}
         resultCount={pager?.total ?? 0} onRefresh={resource.reload} loading={resource.loading} />
       {animals.length > 0 && <label className="checkbox-field animal-select-page">
         <input type="checkbox" checked={allVisibleAnimalsSelected} disabled={selectableAnimals.length === 0} onChange={(event) => updatePageSelection(event.target.checked)} />
@@ -882,112 +1063,127 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
         <div className="modal-actions"><Button type="button" variant="secondary" onClick={() => setBulkCareModal(false)} disabled={bulkCareBusy}>{t("cancel")}</Button><Button type="submit" disabled={bulkCareBusy || selectedAnimalIds.length === 0 || (bulkCareKind === "weight" && !bulkCareWeight)}>{bulkCareBusy ? t("loading") : (locale === "it" ? "Registra" : "Save records")}</Button></div>
       </form>
     </Modal>}
-    {bulkModal && <Modal title={t("bulkCreateAnimals")} onClose={() => setBulkModal(false)} wide>
+    {bulkTagModal && <Modal title={locale === "it" ? "Assegna etichette agli animali selezionati" : "Assign tags to selected animals"} onClose={() => setBulkTagModal(false)}>
       <form className="form-stack" onSubmit={async (event) => {
-        event.preventDefault(); setBulkBusy(true); setBulkError("");
-        const categoryByToken: Record<string, string> = {
-          reptiles: "reptiles", rettili: "reptiles", fish: "fish", pesci: "fish",
-          birds: "birds", uccelli: "birds", dogscats: "dogs_cats", caniegatti: "dogs_cats",
-          "dogscats:dog": "dogs_cats:dog", cane: "dogs_cats:dog", cani: "dogs_cats:dog",
-          "dogscats:cat": "dogs_cats:cat", gatto: "dogs_cats:cat", gatti: "dogs_cats:cat",
-        };
-        const normalizeToken = (value: string) => value.trim().toLocaleLowerCase("it-IT").replace(/[\s_-]+/g, "");
-        const parsed = bulkText.split("\n").map((line) => line.trim()).filter(Boolean)
-          .map((line) => line.split("|").map((value) => value.trim()));
-        const parsedAnimals: Array<Record<string, unknown>> = [];
-        const invalidRow = parsed.findIndex((parts) => {
-          if (parts.length < 2 || parts.length > 7 || !parts[0]) return true;
-          const categoryToken = categoryByToken[normalizeToken(parts[2] ?? "")];
-          const hasCategory = Boolean(categoryToken);
-          const selectedCategory = hasCategory ? categoryToken! : bulkDefaultCategory;
-          const rowCategory = selectedCategory.startsWith("dogs_cats:") ? "dogs_cats" : selectedCategory;
-          if (!enabledCategories.includes(rowCategory)) return true;
-
-          const sex = hasCategory ? (parts[3] ?? "") : (parts[2] ?? "");
-          const morph = hasCategory ? (parts[4] ?? "") : (parts[3] ?? "");
-          const identifier = hasCategory ? (parts[5] ?? "") : (parts[4] ?? "");
-          const profileJson = hasCategory ? (parts[6] ?? "") : (parts[5] ?? "");
-          if (sex && !["male", "female", "unknown", "maschio", "femmina", "sconosciuto"].includes(normalizeToken(sex))) return true;
-
-          let parsedProfile: unknown = {};
-          if (profileJson) {
-            try { parsedProfile = JSON.parse(profileJson) as unknown; }
-            catch { return true; }
-            if (typeof parsedProfile !== "object" || parsedProfile === null || Array.isArray(parsedProfile)) return true;
-          }
-          const domainProfile = { ...(parsedProfile as Record<string, unknown>) };
-          let animalType: "dog" | "cat" | undefined;
-          if (selectedCategory === "dogs_cats:dog") animalType = "dog";
-          else if (selectedCategory === "dogs_cats:cat") animalType = "cat";
-          else if (rowCategory === "dogs_cats") {
-            if (domainProfile.animalType === "dog" || domainProfile.animalType === "cat") animalType = domainProfile.animalType;
-            else if (domainProfile.animalType === undefined || domainProfile.animalType === "") {
-              const speciesText = parts[1] ?? "";
-              animalType = /felis|gatt|\bcat\b/i.test(speciesText) ? "cat"
-                : /canis|cane|\bdog\b/i.test(speciesText) ? "dog" : "dog";
-            }
-          }
-          if (animalType) domainProfile.animalType = animalType;
-          const species = parts[1] || (rowCategory === "dogs_cats"
-            ? (animalType === "cat" ? "Felis catus" : "Canis lupus familiaris")
-            : "");
-          if (!species) return true;
-          parsedAnimals.push({
-            name: parts[0], species, category: rowCategory, domainProfile,
-            sex: normalizeToken(sex) === "maschio" ? "male" : normalizeToken(sex) === "femmina" ? "female" : (sex || "unknown"),
-            morph: morph || null, identifier: identifier || null,
-          });
-          return false;
+        event.preventDefault();
+        if (!bulkTagSelection.length) { setBulkTagError(locale === "it" ? "Seleziona almeno un'etichetta." : "Select at least one tag."); return; }
+        setBulkTagBusy(true); setBulkTagError("");
+        try {
+          await api.put("/animal-productivity/tags/assign", { animalIds: selectedAnimalIds, tagIds: bulkTagSelection });
+          setBulkTagModal(false); setSelectedAnimalIds([]); setSelectedAnimalCategories({});
+          resource.reload();
+          show(locale === "it" ? "Etichette assegnate agli animali selezionati." : "Tags assigned to selected animals.");
+        } catch (reason) { setBulkTagError(reason instanceof ApiError ? reason.message : t("operationFailed")); }
+        finally { setBulkTagBusy(false); }
+      }}>
+        <p>{locale === "it" ? "Le etichette selezionate verranno aggiunte agli animali; quelle già presenti saranno mantenute." : "Selected tags will be added to the animals; existing tags will be kept."}</p>
+        {bulkTagError && <Alert tone="danger">{bulkTagError}</Alert>}
+        {productivityTags.map((tag) => <label key={tag.id} className="inline-actions"><input type="checkbox" checked={bulkTagSelection.includes(tag.id)} onChange={(event) => setBulkTagSelection((current) => event.target.checked ? [...current, tag.id] : current.filter((id) => id !== tag.id))} /><span style={{ borderBottom: "2px solid " + tag.color }}>{tag.name}</span></label>)}
+        <div className="modal-actions"><Button type="button" variant="secondary" disabled={bulkTagBusy} onClick={() => setBulkTagModal(false)}>{t("cancel")}</Button><Button type="submit" disabled={bulkTagBusy || !bulkTagSelection.length}>{bulkTagBusy ? t("loading") : (locale === "it" ? "Assegna etichette" : "Assign tags")}</Button></div>
+      </form>
+    </Modal>}
+    {bulkModal && <Modal title={locale === "it" ? "Inserimento multiplo rapido" : "Quick bulk creation"} onClose={() => setBulkModal(false)} wide>
+      <form className="form-stack" onSubmit={async (event) => {
+        event.preventDefault();
+        const invalidIndex = bulkRows.findIndex((row) => !row.name.trim() || !row.species.trim() || !enabledCategories.includes(row.category));
+        if (invalidIndex >= 0) { setBulkError((locale === "it" ? "Riga " : "Row ") + (invalidIndex + 1) + (locale === "it" ? ": nome, specie e categoria abilitata sono obbligatori." : ": name, species and an enabled category are required.")); return; }
+        setBulkBusy(true); setBulkError("");
+        const payload = bulkRows.map((row) => {
+          const template = productivityTemplates.find((item) => item.id === row.templateId);
+          const defaults = template?.defaults ?? {};
+          const defaultCustomFields = typeof defaults.customFields === "object" && defaults.customFields !== null && !Array.isArray(defaults.customFields)
+            ? defaults.customFields as Record<string, unknown> : {};
+          const customFieldValues = productivityFields
+            .filter((field) => field.category === row.category && (!field.speciesTemplateId || field.speciesTemplateId === row.templateId))
+            .filter((field) => Object.prototype.hasOwnProperty.call(defaultCustomFields, field.key))
+            .map((field) => ({ fieldId: field.id, value: defaultCustomFields[field.key] }));
+          const tagIds = Array.isArray(defaults.tagIds) ? defaults.tagIds.filter((value): value is string => typeof value === "string") : [];
+          return {
+            name: row.name.trim(), species: row.species.trim(), speciesId: row.speciesId || template?.speciesId || null,
+            templateId: row.templateId || null, customFieldValues, tagIds,
+            category: row.category, sex: row.sex,
+            morph: row.category === "reptiles" ? row.morph.trim() || null : null,
+            locationId: row.locationId || null,
+            feedingIntervalDays: row.category === "reptiles" && row.feedingIntervalDays.trim() ? Number(row.feedingIntervalDays) : null,
+            domainProfile: row.domainProfile,
+          };
         });
-        if (invalidRow >= 0) {
-          setBulkError(locale === "it"
-            ? `Riga ${invalidRow + 1} non valida: controlla nome, specie, categoria abilitata, sesso e JSON facoltativo del profilo.`
-            : `Row ${invalidRow + 1} is invalid: check name, species, enabled category, sex and optional profile JSON.`);
-          setBulkBusy(false);
-          return;
-        }
-        const payload = parsedAnimals;
         try {
           await api.post("/animals/bulk", { animals: payload });
-          setBulkModal(false); setBulkText(""); resource.reload(); show(t("bulkAnimalsCreated", { count: payload.length }));
+          setBulkModal(false); setBulkRows([]); resource.reload();
+          show(t("bulkAnimalsCreated", { count: payload.length }));
         } catch (reason) { setBulkError(reason instanceof ApiError ? reason.message : t("operationFailed")); }
         finally { setBulkBusy(false); }
       }}>
         {bulkError && <Alert tone="danger">{bulkError}</Alert>}
-        <Field label={locale === "it" ? "Categoria predefinita per il formato storico" : "Default category for legacy rows"}>
-          <Select value={bulkDefaultCategory} onChange={(e) => setBulkDefaultCategory(e.target.value)}>
-            {enabledCategories.map((value) => <option key={value} value={value}>{value === "dogs_cats" ? (locale === "it" ? "Cani e gatti" : "Dogs and cats") : value === "reptiles" ? (locale === "it" ? "Rettili" : "Reptiles") : value === "fish" ? (locale === "it" ? "Pesci" : "Fish") : (locale === "it" ? "Uccelli" : "Birds")}</option>)}
-          </Select>
-        </Field>
-        <Field
-          label={t("bulkAnimalRows")}
-          hint={locale === "it"
-            ? "Senza categoria: nome | specie | sesso | morph | identificativo | {JSON profilo facoltativo}. Con categoria: nome | specie | categoria | sesso | morph | identificativo | {JSON profilo facoltativo}. Identificativo e JSON possono essere omessi."
-            : "Without category: name | species | sex | morph | identifier | {optional profile JSON}. With category: name | species | category | sex | morph | identifier | {optional profile JSON}. Identifier and JSON can be omitted."}
-        >
-          <Textarea required rows={8} value={bulkText} onChange={(e) => setBulkText(e.target.value)} placeholder='Nala | Python regius | reptiles | female | Pastel | A-001 | {"enclosure":"Terrario 1"}' />
-        </Field>
-        <div className="modal-actions"><Button type="button" variant="secondary" onClick={() => setBulkModal(false)}>{t("cancel")}</Button><Button type="submit" disabled={bulkBusy || enabledCategories.length === 0}>{bulkBusy ? t("loading") : t("create")}</Button></div>
+        <div className="inline-actions">
+          <Field label={locale === "it" ? "Posizione condivisa" : "Shared location"}>
+            <Select value={bulkSharedLocationId} onChange={(event) => setBulkSharedLocationId(event.target.value)}>
+              <option value="">{locale === "it" ? "Non applicare" : "Do not apply"}</option>
+              {locations.filter((location) => location.isActive).map((location) => <option key={location.id} value={location.id}>{getAnimalLocationPath(location.id, locations).map((item) => item.name).join(" / ")}</option>)}
+            </Select>
+          </Field>
+          <Button type="button" variant="secondary" disabled={!bulkSharedLocationId || !bulkRows.length} onClick={() => setBulkRows((current) => current.map((row) => ({ ...row, locationId: bulkSharedLocationId })))}>{locale === "it" ? "Applica a tutte le righe" : "Apply to all rows"}</Button>
+          <Button type="button" onClick={() => setBulkRows((current) => [...current, newBulkAnimalRow(enabledCategories[0] ?? "reptiles")])}>{locale === "it" ? "Aggiungi riga" : "Add row"}</Button>
+        </div>
+        <div className="table-scroll">
+          <table className="data-table">
+            <thead><tr><th>Nome *</th><th>Specie *</th><th>Categoria *</th><th>Sesso</th><th>Morph</th><th>Posizione</th><th>Modello</th><th /></tr></thead>
+            <tbody>{bulkRows.map((row, index) => {
+              const rowTemplates = productivityTemplates.filter((template) => template.category === row.category);
+              const rowValid = Boolean(row.name.trim() && row.species.trim() && enabledCategories.includes(row.category));
+              return <tr key={row.rowId} data-invalid={!rowValid ? "true" : undefined}>
+                <td><Input aria-label={"Nome riga " + (index + 1)} aria-invalid={!row.name.trim()} value={row.name} onChange={(event) => setBulkRows((current) => current.map((item) => item.rowId === row.rowId ? { ...item, name: event.target.value } : item))} /></td>
+                <td><Input aria-label={"Specie riga " + (index + 1)} aria-invalid={!row.species.trim()} value={row.species} onChange={(event) => setBulkRows((current) => current.map((item) => item.rowId === row.rowId ? { ...item, species: event.target.value } : item))} /></td>
+                <td><Select aria-label={"Categoria riga " + (index + 1)} value={row.category} onChange={(event) => setBulkRows((current) => current.map((item) => item.rowId === row.rowId ? { ...item, category: event.target.value, species: event.target.value === "dogs_cats" ? getCompanionSpecies("dog") : "", templateId: "", feedingIntervalDays: "", domainProfile: event.target.value === "dogs_cats" ? { animalType: "dog" } : {} } : item))}>
+                  {enabledCategories.map((value) => <option key={value} value={value}>{value === "dogs_cats" ? "Cani e gatti" : value === "reptiles" ? "Rettili" : value === "fish" ? "Pesci" : "Uccelli"}</option>)}
+                </Select></td>
+                <td><Select aria-label={"Sesso riga " + (index + 1)} value={row.sex} onChange={(event) => setBulkRows((current) => current.map((item) => item.rowId === row.rowId ? { ...item, sex: event.target.value } : item))}><option value="unknown">{t("unknown")}</option><option value="female">{t("female")}</option><option value="male">{t("male")}</option></Select></td>
+                <td><Input aria-label={"Morph riga " + (index + 1)} value={row.morph} disabled={row.category !== "reptiles"} onChange={(event) => setBulkRows((current) => current.map((item) => item.rowId === row.rowId ? { ...item, morph: event.target.value } : item))} /></td>
+                <td><Select aria-label={"Posizione riga " + (index + 1)} value={row.locationId} onChange={(event) => setBulkRows((current) => current.map((item) => item.rowId === row.rowId ? { ...item, locationId: event.target.value } : item))}><option value="">—</option>{locations.filter((location) => location.isActive).map((location) => <option key={location.id} value={location.id}>{getAnimalLocationPath(location.id, locations).map((item) => item.name).join(" / ")}</option>)}</Select></td>
+                <td><Select aria-label={"Modello riga " + (index + 1)} value={row.templateId} onChange={(event) => {
+                  const template = rowTemplates.find((item) => item.id === event.target.value);
+                  const defaults = template?.defaults ?? {};
+                  const profile = typeof defaults.domainProfile === "object" && defaults.domainProfile !== null && !Array.isArray(defaults.domainProfile) ? defaults.domainProfile as Record<string, unknown> : {};
+                  setBulkRows((current) => current.map((item) => item.rowId === row.rowId ? {
+                    ...item, templateId: event.target.value, species: template?.species ?? item.species,
+                    speciesId: template?.speciesId ?? "", feedingIntervalDays: defaults.feedingIntervalDays !== undefined ? String(defaults.feedingIntervalDays) : item.feedingIntervalDays,
+                    morph: typeof defaults.morph === "string" ? defaults.morph : item.morph,
+                    locationId: typeof defaults.locationId === "string" ? defaults.locationId : item.locationId,
+                    domainProfile: { ...item.domainProfile, ...profile },
+                  } : item));
+                }}><option value="">—</option>{rowTemplates.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}</Select></td>
+                <td><div className="row-actions">
+                  <IconButton label="Duplica riga" onClick={() => setBulkRows((current) => [...current.slice(0, index + 1), { ...row, rowId: newBulkAnimalRow(row.category).rowId, name: "" }, ...current.slice(index + 1)])}><Icon name="copy" size={15} /></IconButton>
+                  <IconButton label="Rimuovi riga" disabled={bulkRows.length === 1} onClick={() => setBulkRows((current) => current.filter((item) => item.rowId !== row.rowId))}><Icon name="trash" size={15} /></IconButton>
+                </div></td>
+              </tr>;
+            })}</tbody>
+          </table>
+        </div>
+        <div className="inline-actions">
+          <span className="muted-note">{bulkRows.filter((row) => row.name.trim() && row.species.trim() && enabledCategories.includes(row.category)).length} / {bulkRows.length} {locale === "it" ? "righe valide · anteprima di creazione" : "valid rows · creation preview"}</span>
+          <Button type="submit" disabled={bulkBusy || bulkRows.length === 0 || bulkRows.some((row) => !row.name.trim() || !row.species.trim() || !enabledCategories.includes(row.category))}>{bulkBusy ? (locale === "it" ? "Creazione..." : "Creating...") : (locale === "it" ? "Conferma creazione" : "Confirm creation")}</Button>
+          <Button type="button" variant="secondary" onClick={() => setBulkModal(false)}>{t("cancel")}</Button>
+        </div>
       </form>
     </Modal>}
-    {weightQuickModal && <Modal title={t("addWeight")} onClose={() => setWeightQuickModal(false)}>
-      <form className="form-stack" onSubmit={async (event) => {
-        event.preventDefault(); setQuickBusy(true); setQuickError("");
-        try {
-          await api.post("/animals/" + quickAnimalId + "/weights", {
-            measuredAt: new Date(quickDate + "T12:00:00").toISOString(),
-            weightG: weightToGrams(quickWeight), notes: quickNotes || null
-          });
-          setWeightQuickModal(false); setQuickWeight(""); setQuickNotes(""); show(t("saveSuccess"));
-        } catch (reason) { setQuickError(reason instanceof ApiError ? reason.message : t("operationFailed")); }
-        finally { setQuickBusy(false); }
-      }}>
-        {quickError && <Alert tone="danger">{quickError}</Alert>}
-        <RemoteSelect label={t("animalDetail")} value={quickAnimalId} onChange={setQuickAnimalId} endpoint="/animals" responseKey="animals" secondaryKey="species" filters={{ status: "active", sort: "name" }} detailEndpoint={(id) => `/animals/${encodeURIComponent(id)}`} detailKey="animal" locale={locale} />
-        <div className="form-grid"><Field label={t("measuredAt")}><Input type="date" required value={quickDate} onChange={(e) => setQuickDate(e.target.value)} /></Field><Field label={`${t("weight")} (${weightUnitLabel()})`}><Input type="number" required min="0.01" max="100000000" step="0.01" value={quickWeight} onChange={(e) => setQuickWeight(e.target.value)} /></Field></div>
-        <Field label={t("notes")}><Textarea rows={2} value={quickNotes} onChange={(e) => setQuickNotes(e.target.value)} /></Field>
-        <div className="modal-actions"><Button type="button" variant="secondary" onClick={() => setWeightQuickModal(false)}>{t("cancel")}</Button><Button type="submit" disabled={quickBusy || !quickAnimalId}>{quickBusy ? t("loading") : t("save")}</Button></div>
-      </form>
+    {duplicateSource && <Modal title={locale === "it" ? "Duplica scheda animale" : "Duplicate animal profile"} onClose={() => setDuplicateSource(null)}>
+      <div className="form-stack">
+        <p>{locale === "it" ? "Nuova scheda da " + getString(duplicateSource, "name") + ". Nome, identificativi, foto, peso, sesso, documenti e dati personali non verranno copiati." : "New profile based on " + getString(duplicateSource, "name") + ". Name, identifiers, photo, weight, sex, documents and personal data will not be copied."}</p>
+        {([
+          ["category", locale === "it" ? "Categoria" : "Category"],
+          ["species", locale === "it" ? "Specie" : "Species"],
+          ["location", locale === "it" ? "Posizione" : "Location"],
+          ["housing", locale === "it" ? "Parametri comuni di stabulazione" : "Shared housing parameters"],
+          ["feeding", locale === "it" ? "Impostazioni alimentari e modello" : "Feeding settings and template"],
+          ["morph", "Morph"],
+          ["parents", locale === "it" ? "Genitori" : "Parents"],
+          ["tags", locale === "it" ? "Etichette" : "Tags"],
+          ["customFields", locale === "it" ? "Campi personalizzati" : "Custom fields"],
+        ] as Array<[keyof typeof duplicateOptions, string]>).map(([key,label]) => <label key={key} className="inline-actions"><input type="checkbox" checked={duplicateOptions[key]} onChange={(event) => setDuplicateOptions((current) => ({ ...current, [key]: event.target.checked }))} />{label}</label>)}
+        <div className="modal-actions"><Button onClick={createDuplicateDraft}>{locale === "it" ? "Continua con la copia" : "Continue with copy"}</Button><Button variant="secondary" onClick={() => setDuplicateSource(null)}>{t("cancel")}</Button></div>
+      </div>
     </Modal>}
     {modal && <Modal title={editing ? t("animalEdit") : t("animalNew")} onClose={() => setModal(false)} wide>
       <form className="form-stack animal-editor animal-wizard" onSubmit={handleWizardSubmit}>
@@ -1016,6 +1212,20 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
         {wizardStepError && <Alert tone="danger">{wizardStepError}</Alert>}
 
         {wizardStep === 0 && <>
+          {!editing && <section className="animal-editor-section animal-wizard-section">
+            <div className="animal-editor-section-heading"><span className="animal-editor-section-icon"><Icon name="layers" size={17} /></span><div>
+              <h3>{locale === "it" ? "Modello di specie (facoltativo)" : "Species template (optional)"}</h3>
+              <p>{locale === "it" ? "Precompila suggerimenti modificabili: non sono dati verificati dell'animale." : "Prefill editable suggestions; they are not verified animal facts."}</p>
+            </div></div>
+            <Field label={locale === "it" ? "Applica un modello" : "Apply a template"}>
+              <Select value={selectedTemplateId} onChange={(event) => applySpeciesTemplate(event.target.value)}>
+                <option value="">{locale === "it" ? "Nessun modello" : "No template"}</option>
+                {productivityTemplates.filter((template) => enabledCategories.includes(template.category)).map((template) => <option key={template.id} value={template.id}>{template.name} · {template.species}</option>)}
+              </Select>
+            </Field>
+            {selectedTemplateId && <p className="muted-note">{locale === "it" ? "Controlla ogni valore precompilato prima di salvare." : "Review every prefilled value before saving."}</p>}
+          </section>}
+
           <section className="animal-editor-section animal-wizard-section">
             <div className="animal-editor-section-heading">
               <span className="animal-editor-section-icon"><Icon name="fingerprint" size={17} /></span>
@@ -1118,6 +1328,20 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
         </>}
 
         {wizardStep === 1 && <>
+          {!editing && <section className="animal-editor-section animal-wizard-section">
+            <div className="animal-editor-section-heading"><span className="animal-editor-section-icon"><Icon name="calendar-clock" size={17} /></span><div>
+              <h3>{locale === "it" ? "Promemoria iniziali" : "Initial reminders"}</h3>
+              <p>{locale === "it" ? "Crea regole ricorrenti collegate all'animale; quelle equivalenti già attive non verranno duplicate." : "Create recurring rules linked to this animal; equivalent active rules are not duplicated."}</p>
+            </div></div>
+            {form.category === "reptiles" && form.feedingIntervalDays.trim() && <p className="muted-note">{locale === "it" ? "L'intervallo alimentare genera automaticamente un promemoria Alimentazione." : "The feeding interval automatically creates a Feeding reminder."}</p>}
+            <div className="form-grid">
+              <Field label={locale === "it" ? "Titolo promemoria aggiuntivo" : "Additional reminder title"}><Input value={initialReminderTitle} onChange={(event) => setInitialReminderTitle(event.target.value)} placeholder={locale === "it" ? "Es. Controllo veterinario" : "e.g. Veterinary check"} /></Field>
+              <Field label={locale === "it" ? "Tipo" : "Type"}><Select value={initialReminderCategory} onChange={(event) => setInitialReminderCategory(event.target.value)}>{[["weighing", "Pesatura"], ["cleaning", "Manutenzione"], ["document", "Documenti"], ["reproduction", "Riproduzione"], ["custom", "Personalizzato"], ["feeding", "Alimentazione"]].map(([value,label]) => <option key={value} value={value}>{locale === "it" ? label : value}</option>)}</Select></Field>
+              <Field label={locale === "it" ? "Intervallo in giorni" : "Interval in days"}><Input type="number" min={1} max={3650} value={initialReminderInterval} onChange={(event) => setInitialReminderInterval(event.target.value)} placeholder="30" /></Field>
+              <Field label={locale === "it" ? "Prima scadenza (facoltativa)" : "First due date (optional)"}><Input type="date" value={initialReminderNextDueAt} onChange={(event) => setInitialReminderNextDueAt(event.target.value)} /></Field>
+            </div>
+          </section>}
+
           <section className="animal-editor-section animal-wizard-section">
             <div className="animal-editor-section-heading">
               <span className="animal-editor-section-icon"><Icon name="home" size={17} /></span>
@@ -1491,6 +1715,31 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
               <div><small>{locale === "it" ? "Posizione" : "Location"}</small><strong>{form.locationId ? selectedLocationPath.map((node) => node.name).join(" / ") : (form.locationLabel || "—")}</strong></div>
               <div><small>{locale === "it" ? "Peso iniziale" : "Initial weight"}</small><strong>{initialWeight ? initialWeight + " " + (isCompanion ? "kg" : weightUnitLabel()) : "—"}</strong></div>
               <div><small>{locale === "it" ? "Stato" : "Status"}</small><strong>{t("animalStatus_" + (form.status === "archived" ? "active" : form.status))}</strong></div>
+            </div>
+          </section>
+          <section className="animal-editor-section animal-wizard-section">
+            <div className="animal-editor-section-heading"><span className="animal-editor-section-icon"><Icon name="tags" size={17} /></span><div>
+              <h3>{locale === "it" ? "Campi personalizzati ed etichette" : "Custom fields and tags"}</h3>
+              <p>{locale === "it" ? "Informazioni aggiuntive, separate dai dati strutturati usati da automazioni e statistiche." : "Additional information, separate from structured data used by automations and analytics."}</p>
+            </div></div>
+            <div className="form-grid">
+              {productivityFields.filter((field) => field.category === form.category && (!field.speciesTemplateId || field.speciesTemplateId === selectedTemplateId)).map((field) => {
+                const value = customFieldValues[field.id];
+                const updateValue = (next: unknown) => setCustomFieldValues((current) => ({ ...current, [field.id]: next }));
+                const options = field.options ?? [];
+                return <Field key={field.id} label={field.label + (field.unit ? " (" + field.unit + ")" : "")} required={field.isRequired}>
+                  {field.fieldType === "text" ? <Input value={typeof value === "string" ? value : ""} onChange={(event) => updateValue(event.target.value)} />
+                    : field.fieldType === "number" ? <Input type="number" value={value === undefined || value === null ? "" : String(value)} onChange={(event) => updateValue(event.target.value === "" ? "" : Number(event.target.value))} />
+                    : field.fieldType === "date" ? <Input type="date" value={typeof value === "string" ? value : ""} onChange={(event) => updateValue(event.target.value)} />
+                    : field.fieldType === "select" ? <Select value={typeof value === "string" ? value : ""} onChange={(event) => updateValue(event.target.value)}><option value="">—</option>{options.map((option) => <option key={option} value={option}>{option}</option>)}</Select>
+                    : field.fieldType === "multi_select" ? <Select multiple value={Array.isArray(value) ? value.map(String) : []} onChange={(event) => updateValue(Array.from(event.target.selectedOptions, (option) => option.value))}>{options.map((option) => <option key={option} value={option}>{option}</option>)}</Select>
+                    : <Input type="checkbox" checked={value === true} onChange={(event) => updateValue(event.target.checked)} />}
+                </Field>;
+              })}
+            </div>
+            <div className="form-stack"><strong>{locale === "it" ? "Etichette dell'animale" : "Animal tags"}</strong>
+              {productivityTags.length ? <div className="inline-actions">{productivityTags.map((tag) => <label key={tag.id} className="inline-actions"><input type="checkbox" checked={selectedTagIds.includes(tag.id)} onChange={(event) => setSelectedTagIds((current) => event.target.checked ? [...current, tag.id] : current.filter((id) => id !== tag.id))} /><span style={{ borderBottom: "2px solid " + tag.color, paddingBottom: 2 }}>{tag.name}</span></label>)}</div>
+                : <p className="muted-note">{locale === "it" ? "Crea prima le etichette nel pannello Modelli, campi e tag." : "Create tags first in the Templates, custom fields and tags panel."}</p>}
             </div>
           </section>
         </>}

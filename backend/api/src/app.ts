@@ -19,6 +19,7 @@ import { loadOptionalSession } from "./modules/auth/session.js";
 import { createAccountRouter } from "./modules/account/account.routes.js";
 import type { EmailSender } from "./modules/auth/email-sender.js";
 import { createAnimalRouter } from "./modules/animals/animals.routes.js";
+import { createAnimalProductivityRouter } from "./modules/animals/animal-productivity.routes.js";
 import { createSpeciesCatalogRouter } from "./modules/animals/species-catalog.routes.js";
 import { createAnimalManagementRouter } from "./modules/animals/animal-management.routes.js";
 import { createCareRouter } from "./modules/animals/care.routes.js";
@@ -119,6 +120,7 @@ export function createApp(dependencies: AppDependencies = {}): Express {
   app.use("/api/v1/onboarding", createOnboardingRouter());
   app.use("/api/v1", createAnimalManagementRouter());
   app.use("/api/v1/animals", createAnimalRouter());
+  app.use("/api/v1/animal-productivity", createAnimalProductivityRouter());
   app.use("/api/v1/species", createSpeciesCatalogRouter());
   app.use("/api/v1", createAnimalPhotoRouter());
   app.use("/api/v1", createEggPhotoRouter());

@@ -227,7 +227,22 @@ export const animalFields = {
   notes: z.string().trim().max(10_000).nullable().optional(),
 };
 
-export const createAnimalSchema = z.object(animalFields).strict().superRefine((value, ctx) => {
+const customFieldValueInputSchema = z.object({ fieldId: z.string().uuid(), value: z.unknown() }).strict();
+const initialReminderInputSchema = z.object({
+  title: z.string().trim().min(1).max(160),
+  description: z.string().trim().max(5_000).nullable().optional(),
+  category: z.enum(["feeding", "weighing", "shed_check", "cleaning", "reproduction", "document", "inventory", "custom"]),
+  intervalDays: z.coerce.number().int().min(1).max(3650),
+  nextDueAt: z.string().datetime({ offset: true }).optional(),
+}).strict();
+
+export const createAnimalSchema = z.object({
+  ...animalFields,
+  templateId: z.string().uuid().nullable().optional(),
+  customFieldValues: z.array(customFieldValueInputSchema).max(100).default([]),
+  tagIds: z.array(z.string().uuid()).max(50).default([]),
+  initialReminders: z.array(initialReminderInputSchema).max(20).default([]),
+}).strict().superRefine((value, ctx) => {
   const profile = validateAnimalDomainProfile(value.category, value.domainProfile);
   if (!profile.success) {
     for (const issue of profile.error.issues) ctx.addIssue({ ...issue, path: ["domainProfile", ...issue.path] });

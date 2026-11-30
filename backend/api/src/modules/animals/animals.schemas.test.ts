@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createAnimalSchema, mergeAnimalDomainProfile, patchAnimalSchema, validateAnimalDomainProfile } from "./animals.schemas.js";
+import { createAnimalSchema, mergeAnimalDomainProfile, patchAnimalSchema, validateAnimalDomainProfile, bulkAnimalsSchema } from "./animals.schemas.js";
 
 describe("multi-domain animal profiles", () => {
   it("accepts species catalogue selection and a custom free-text species", () => {
@@ -205,5 +205,59 @@ describe("multi-domain animal profiles", () => {
   it("rejects companion fields that do not match the selected type", () => {
     expect(validateAnimalDomainProfile("dogs_cats", { animalType: "cat", activityLevel: "high" }).success).toBe(false);
     expect(validateAnimalDomainProfile("dogs_cats", { animalType: "dog", indoorOutdoor: "indoor" }).success).toBe(false);
+  });
+});
+
+
+describe("animal productivity creation data", () => {
+  const templateId = "00000000-0000-4000-8000-000000000101";
+  const fieldId = "00000000-0000-4000-8000-000000000102";
+  const tagId = "00000000-0000-4000-8000-000000000103";
+
+  it("accepts a species template, typed custom field values, tags and initial reminder rules", () => {
+    const result = createAnimalSchema.safeParse({
+      name: "Alpha",
+      species: "Python regius",
+      category: "reptiles",
+      templateId,
+      customFieldValues: [{ fieldId, value: "Linea A" }],
+      tagIds: [tagId],
+      initialReminders: [{
+        title: "Controllo veterinario",
+        category: "weighing",
+        intervalDays: 30,
+        nextDueAt: "2026-12-15T10:00:00.000Z",
+      }],
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.templateId).toBe(templateId);
+      expect(result.data.tagIds).toEqual([tagId]);
+      expect(result.data.customFieldValues).toHaveLength(1);
+      expect(result.data.initialReminders[0]?.intervalDays).toBe(30);
+    }
+  });
+
+  it("rejects malformed references and invalid reminder intervals", () => {
+    expect(createAnimalSchema.safeParse({
+      name: "Alpha", species: "Python regius", category: "reptiles", templateId: "not-a-uuid",
+    }).success).toBe(false);
+    expect(createAnimalSchema.safeParse({
+      name: "Alpha", species: "Python regius", category: "reptiles", tagIds: ["not-a-uuid"],
+    }).success).toBe(false);
+    expect(createAnimalSchema.safeParse({
+      name: "Alpha", species: "Python regius", category: "reptiles",
+      initialReminders: [{ title: "Controllo", category: "weighing", intervalDays: 0 }],
+    }).success).toBe(false);
+  });
+
+  it("supports different categories and independent templates in one batch", () => {
+    const result = bulkAnimalsSchema.safeParse({
+      animals: [
+        { name: "Alpha", species: "Python regius", category: "reptiles", templateId },
+        { name: "Beta", species: "Betta splendens", category: "fish", tagIds: [tagId] },
+      ],
+    });
+    expect(result.success).toBe(true);
   });
 });

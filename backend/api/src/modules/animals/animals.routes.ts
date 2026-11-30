@@ -8,6 +8,7 @@ import { logger } from "../../logger.js";
 import { deletePrivateObject } from "../domain/private-storage.js";
 import { assertAnimalCapacity } from "../domain/billing-entitlements.js";
 import { requireSession, type AuthContext } from "../auth/session.js";
+import { persistAnimalProductivityData } from "./animal-productivity.service.js";
 import { bulkAnimalsSchema, createAnimalSchema, mergeAnimalDomainProfile, pageQuerySchema, patchAnimalSchema } from "./animals.schemas.js";
 
 function requestId(res: Response): string {
@@ -57,9 +58,14 @@ function toAnimalData(input: z.output<typeof createAnimalSchema>) {
     birdProfile: _birdProfile,
     initialGeneticTraits: _initialGeneticTraits,
     acquisitionValueCents: _acquisitionValueCents,
+    templateId: _templateId,
+    customFieldValues: _customFieldValues,
+    tagIds: _tagIds,
+    initialReminders: _initialReminders,
     ...animal
   } = input;
   void _identifiers; void _initialWeight; void _initialMeasurements; void _birdProfile; void _initialGeneticTraits; void _acquisitionValueCents;
+  void _templateId; void _customFieldValues; void _tagIds; void _initialReminders;
   return {
     ...animal,
     domainProfile: input.domainProfile as Prisma.InputJsonValue,
@@ -366,6 +372,8 @@ export function createAnimalRouter() {
     const species = typeof req.query.species === "string" ? req.query.species.trim().slice(0, 160) : "";
     const speciesExact = typeof req.query.speciesExact === "string" ? req.query.speciesExact.trim().slice(0, 160) : "";
     const category = typeof req.query.category === "string" ? req.query.category : "";
+    const tagId = typeof req.query.tagId === "string" ? req.query.tagId : "";
+    if (tagId && !z.string().uuid().safeParse(tagId).success) throw new AppError(400, "VALIDATION_ERROR", "Invalid tag filter");
     const morph = typeof req.query.morph === "string" ? req.query.morph.trim().slice(0, 200) : "";
     const location = typeof req.query.location === "string" ? req.query.location.trim().slice(0, 160) : "";
     const sort = typeof req.query.sort === "string" ? req.query.sort : "updatedAt";
@@ -387,6 +395,7 @@ export function createAnimalRouter() {
     const enabledCategories = configuration?.animalCategories ?? [];
     const where: Record<string, unknown> = { userId: auth.userId, category: category || { in: enabledCategories } };
     if (status && status !== "all") where.status = status;
+    if (tagId) where.tags = { some: { tagId } };
     else if (!status) where.status = "active";
     if (sex) where.sex = sex;
     if (speciesExact) where.species = { equals: speciesExact, mode: "insensitive" };
@@ -394,9 +403,18 @@ export function createAnimalRouter() {
     if (morph) where.morph = { contains: morph, mode: "insensitive" };
     if (location) where.locationLabel = { contains: location, mode: "insensitive" };
     if (q) {
+      const customMatches = await prisma.$queryRaw<Array<{ animal_id: string }>>(Prisma.sql`
+        SELECT DISTINCT v.animal_id
+        FROM animal_custom_field_values v
+        INNER JOIN custom_field_definitions f ON f.id = v.field_id
+        WHERE v.user_id = ${auth.userId}::uuid
+          AND f.is_searchable = TRUE
+          AND COALESCE(v.value #>> '{}', v.value::text) ILIKE ${"%" + q + "%"}
+      `);
       where.OR = [
         { name: { contains: q, mode: "insensitive" } },
         { identifier: { contains: q, mode: "insensitive" } },
+        ...(customMatches.length ? [{ id: { in: customMatches.map((item) => item.animal_id) } }] : []),
       ];
     }
 
@@ -412,6 +430,9 @@ export function createAnimalRouter() {
           father: { select: { id: true, name: true, morph: true, sex: true } },
           identifiers: { select: { id: true, identifierType: true, value: true, note: true } },
           populationOrigin: { include: { population: { include: { aquarium: { select: { id: true, name: true } } } } } },
+        speciesTemplate: { select: { id: true, name: true, species: true } },
+        tags: { include: { tag: { select: { id: true, name: true, color: true } } } },
+        customFieldValues: { include: { field: { select: { id: true, key: true, label: true, fieldType: true, unit: true } } } },
         },
       }),
     ]);
@@ -467,6 +488,13 @@ export function createAnimalRouter() {
         if (input.category === "reptiles" && input.initialGeneticTraits.length) {
           await persistInitialGeneticTraits(tx, auth.userId, created.id, created.species, input.initialGeneticTraits);
         }
+        await persistAnimalProductivityData(tx, auth.userId, created.id, created.category, {
+          templateId: input.templateId,
+          customFieldValues: input.customFieldValues,
+          tagIds: input.tagIds,
+          initialReminders: input.initialReminders,
+          feedingIntervalDays: input.feedingIntervalDays,
+        });
         if (input.initialWeight) {
           await tx.weightMeasurement.create({ data: { animalId: created.id, weightG: input.initialWeight.weightG, measuredAt: new Date(input.initialWeight.measuredAt), notes: input.initialWeight.notes ?? null } });
         }
@@ -534,7 +562,9 @@ export function createAnimalRouter() {
       return animal.category === "dogs_cats" || Boolean(
         animal.speciesId || animal.locationId || animal.identifiers.length || animal.initialWeight
         || animal.initialMeasurements.length || animal.birdProfile || animal.initialGeneticTraits.length
-        || animal.acquisitionValueCents != null || domainProfile.aviaryId || domainProfile.aquariumId,
+        || animal.acquisitionValueCents != null || domainProfile.aviaryId || domainProfile.aquariumId
+        || animal.templateId || animal.customFieldValues.length || animal.tagIds.length || animal.initialReminders.length
+        || (animal.category === "reptiles" && animal.feedingIntervalDays != null),
       );
     });
     try {
@@ -574,6 +604,13 @@ export function createAnimalRouter() {
             if (animalInput.category === "reptiles" && animalInput.initialGeneticTraits.length) {
               await persistInitialGeneticTraits(tx, auth.userId, createdAnimal.id, createdAnimal.species, animalInput.initialGeneticTraits);
             }
+            await persistAnimalProductivityData(tx, auth.userId, createdAnimal.id, createdAnimal.category, {
+              templateId: animalInput.templateId,
+              customFieldValues: animalInput.customFieldValues,
+              tagIds: animalInput.tagIds,
+              initialReminders: animalInput.initialReminders,
+              feedingIntervalDays: animalInput.feedingIntervalDays,
+            });
             if (animalInput.initialWeight) {
               await tx.weightMeasurement.create({
                 data: {
@@ -645,6 +682,8 @@ export function createAnimalRouter() {
         father: { select: { id: true, name: true, morph: true, sex: true } },
         identifiers: { select: { id: true, identifierType: true, value: true, note: true } },
         populationOrigin: { include: { population: { include: { aquarium: { select: { id: true, name: true } } } } } },
+        tags: { include: { tag: { select: { id: true, name: true, color: true } } } },
+        customFieldValues: { include: { field: { select: { id: true, key: true, label: true, fieldType: true, unit: true } } } },
       },
     });
     if (!animal) throw new AppError(404, "ANIMAL_NOT_FOUND", "Animal not found");

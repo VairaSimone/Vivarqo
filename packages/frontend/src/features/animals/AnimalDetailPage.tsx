@@ -455,6 +455,18 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
   if (animalResource.error || !animal) return <ErrorState message={animalResource.error?.message ?? t("noRecords")} retry={animalResource.reload} />;
   const animalName = getString(animal, "name");
   const isArchived = getString(animal, "status") === "archived";
+  const productivityData = animal as typeof animal & {
+    speciesTemplate?: { id: string; name: string; species: string } | null;
+    tags?: Array<{ id: string; tag?: { id: string; name: string; color: string } }>;
+    customFieldValues?: Array<{ id: string; value: unknown; field?: { id: string; label: string; fieldType: string; unit?: string | null } }>;
+  };
+  const displayCustomFieldValue = (value: unknown): string => {
+    if (value === null || value === undefined || value === "") return "—";
+    if (typeof value === "boolean") return value ? (locale === "it" ? "Sì" : "Yes") : "No";
+    if (Array.isArray(value)) return value.map(String).join(", ");
+    if (typeof value === "object") return JSON.stringify(value);
+    return String(value);
+  };
   const latestWeight = summaryWeights.data?.weights?.[0];
   const latestFeedingSession = summaryFeedings.data?.sessions?.[0];
   const latestFeedingEntry = latestFeedingSession?.entries.find((entry) => getString(entry, "animalId") === id);
@@ -672,6 +684,16 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
         <Detail label={t("location")} value={getString(animal, "locationLabel")} />
         {(animal.identifiers ?? []).filter((item) => item.identifierType !== "internal_code").map((item) => <Detail key={item.id} label={({ microchip: "Microchip", ring: locale === "it" ? "Anello" : "Ring", cites: "CITES", individual: locale === "it" ? "Identificazione individuale" : "Individual identification" } as Record<string, string>)[item.identifierType] ?? item.identifierType} value={item.value} />)}
       </div></Panel>
+      {(productivityData.speciesTemplate || productivityData.tags?.length || productivityData.customFieldValues?.length) ? <Panel>
+        <PanelHeader title={locale === "it" ? "Modello, etichette e campi personalizzati" : "Template, tags and custom fields"} />
+        {productivityData.speciesTemplate && <p className="detail-copy">{locale === "it" ? "Modello applicato (i valori sono stati confermati e possono essere modificati): " : "Applied template (values have been confirmed and remain editable): "}<strong>{productivityData.speciesTemplate.name}</strong></p>}
+        {productivityData.tags?.length ? <div className="inline-actions" aria-label={locale === "it" ? "Etichette" : "Tags"}>
+          {productivityData.tags.map((assignment) => assignment.tag ? <span key={assignment.tag.id} style={{ border: "1px solid " + assignment.tag.color, color: assignment.tag.color, borderRadius: 999, padding: "3px 9px", fontSize: 12 }}>{assignment.tag.name}</span> : null)}
+        </div> : null}
+        {productivityData.customFieldValues?.length ? <div className="detail-fields">
+          {productivityData.customFieldValues.filter((item) => item.field).map((item) => <Detail key={item.id} label={(item.field?.label ?? "") + (item.field?.unit ? " (" + item.field.unit + ")" : "")} value={displayCustomFieldValue(item.value)} />)}
+        </div> : null}
+      </Panel> : null}
       {profileFields.length > 0 && <Panel>
         <PanelHeader title={locale === "it" ? "Dati specifici della categoria" : "Category-specific details"} />
         <div className="detail-fields">{profileFields.map((field) => <Detail key={field.label} label={field.label} value={field.value} />)}</div>
