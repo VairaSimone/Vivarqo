@@ -1752,6 +1752,41 @@ paths:
                   counts: { type: object, additionalProperties: { type: integer, minimum: 0 } }
                   truncated: { type: object, additionalProperties: { type: boolean } }
                 required: [date, timezone, tasks, counts, truncated]
+  /api/v1/home/today/activity:
+    get:
+      operationId: getHomeTodayActivity
+      tags: [Operations]
+      summary: Conteggia le attività giornaliere degli ultimi sette giorni
+      responses:
+        '200':
+          description: Conteggi giornalieri e totali nel fuso orario dell'account.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [days, totals]
+                properties:
+                  days:
+                    type: array
+                    minItems: 7
+                    maxItems: 7
+                    items:
+                      type: object
+                      required: [date, feedings, completedTasks, careRecords, total]
+                      properties:
+                        date: { type: string, format: date }
+                        feedings: { type: integer, minimum: 0 }
+                        completedTasks: { type: integer, minimum: 0 }
+                        careRecords: { type: integer, minimum: 0 }
+                        total: { type: integer, minimum: 0 }
+                  totals:
+                    type: object
+                    required: [feedings, completedTasks, careRecords, total]
+                    properties:
+                      feedings: { type: integer, minimum: 0 }
+                      completedTasks: { type: integer, minimum: 0 }
+                      careRecords: { type: integer, minimum: 0 }
+                      total: { type: integer, minimum: 0 }
   /api/v1/home/today/reminders:
     get:
       operationId: getHomeTodayReminders
