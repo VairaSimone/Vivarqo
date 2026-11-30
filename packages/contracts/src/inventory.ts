@@ -31,6 +31,8 @@ export interface DocumentDto {
   sizeBytes: string;
   category: string | null;
   note: string | null;
+  expiresAt: string | null;
+  reminderDays: number;
   createdAt: string;
   updatedAt: string;
   status?: "active" | "pending_deletion" | "deleted";

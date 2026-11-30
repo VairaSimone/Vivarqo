@@ -56,9 +56,10 @@ function toAnimalData(input: z.output<typeof createAnimalSchema>) {
     initialMeasurements: _initialMeasurements,
     birdProfile: _birdProfile,
     initialGeneticTraits: _initialGeneticTraits,
+    acquisitionValueCents: _acquisitionValueCents,
     ...animal
   } = input;
-  void _identifiers; void _initialWeight; void _initialMeasurements; void _birdProfile; void _initialGeneticTraits;
+  void _identifiers; void _initialWeight; void _initialMeasurements; void _birdProfile; void _initialGeneticTraits; void _acquisitionValueCents;
   return {
     ...animal,
     domainProfile: input.domainProfile as Prisma.InputJsonValue,
@@ -446,6 +447,20 @@ export function createAnimalRouter() {
           data: { ...toAnimalData(input), ...resolved, userId: auth.userId },
           include: { mother: { select: { id: true, name: true, morph: true, sex: true } }, father: { select: { id: true, name: true, morph: true, sex: true } }, identifiers: { select: { id: true, identifierType: true, value: true, note: true } } },
         });
+        if (input.acquisitionValueCents != null) {
+          await tx.financeEntry.create({
+            data: {
+              userId: auth.userId,
+              animalId: created.id,
+              entryType: "expense",
+              occurredOn: new Date(`${input.acquiredDate ?? new Date().toISOString().slice(0, 10)}T00:00:00.000Z`),
+              amountCents: BigInt(input.acquisitionValueCents),
+              currency: "EUR",
+              category: "Acquisto animale",
+              description: `Acquisto animale: ${created.name}`,
+            },
+          });
+        }
         await replaceAnimalIdentifiers(tx, auth.userId, created.id, input.identifier, input.identifiers);
         if (created.category === "birds") await persistBirdProfile(tx, auth.userId, created.id, input.birdProfile, input.identifiers);
         await syncAnimalDomainLinks(tx, auth.userId, created.id, created.category, input.domainProfile);
@@ -519,7 +534,7 @@ export function createAnimalRouter() {
       return animal.category === "dogs_cats" || Boolean(
         animal.speciesId || animal.locationId || animal.identifiers.length || animal.initialWeight
         || animal.initialMeasurements.length || animal.birdProfile || animal.initialGeneticTraits.length
-        || domainProfile.aviaryId || domainProfile.aquariumId,
+        || animal.acquisitionValueCents != null || domainProfile.aviaryId || domainProfile.aquariumId,
       );
     });
     try {
@@ -539,6 +554,20 @@ export function createAnimalRouter() {
             const createdAnimal = await tx.animal.create({
               data: { ...toAnimalData(animalInput), ...resolved, userId: auth.userId },
             });
+            if (animalInput.acquisitionValueCents != null) {
+              await tx.financeEntry.create({
+                data: {
+                  userId: auth.userId,
+                  animalId: createdAnimal.id,
+                  entryType: "expense",
+                  occurredOn: new Date(`${animalInput.acquiredDate ?? new Date().toISOString().slice(0, 10)}T00:00:00.000Z`),
+                  amountCents: BigInt(animalInput.acquisitionValueCents),
+                  currency: "EUR",
+                  category: "Acquisto animale",
+                  description: `Acquisto animale: ${createdAnimal.name}`,
+                },
+              });
+            }
             await replaceAnimalIdentifiers(tx, auth.userId, createdAnimal.id, animalInput.identifier, animalInput.identifiers);
             if (createdAnimal.category === "birds") await persistBirdProfile(tx, auth.userId, createdAnimal.id, animalInput.birdProfile, animalInput.identifiers);
             await syncAnimalDomainLinks(tx, auth.userId, createdAnimal.id, createdAnimal.category, animalInput.domainProfile);

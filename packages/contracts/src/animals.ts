@@ -2,9 +2,9 @@ export type AnimalSexDto = "male" | "female" | "unknown";
 export type AnimalStatusDto = "active" | "sold" | "transferred" | "deceased" | "archived";
 export type AnimalCategoryDto = "reptiles" | "fish" | "birds" | "dogs_cats";
 export type AnimalDomainProfileDto =
-  | { subspecies?: string | null; enclosure?: string | null; brumation?: "not_applicable" | "planned" | "in_progress" | "completed"; feedingType?: "carnivore" | "herbivore" | "omnivore" | "insectivore" | "piscivore" | "frugivore" | "other"; usualPreyType?: string | null; preySize?: string | null; preyWeightG?: number | null; feedingNotes?: string | null; seasonalNotes?: string | null }
+  | { subspecies?: string | null; enclosure?: string | null; brumation?: "not_applicable" | "planned" | "in_progress" | "completed"; feedingType?: "carnivore" | "herbivore" | "omnivore" | "insectivore" | "piscivore" | "frugivore" | "other"; usualPreyType?: string | null; preySize?: string | null; preyWeightG?: number | null; feedingNotes?: string | null; seasonalNotes?: string | null; reptileVeterinarian?: string | null; reptileClinic?: string | null; reptileVetPhone?: string | null; reptileVetEmail?: string | null; knownHealthIssues?: string | null; healthNotes?: string | null }
   | { commonName?: string | null; aquariumId?: string | null; waterType?: "freshwater" | "saltwater" | "brackish"; temperament?: string | null; maxSizeCm?: number | null; shoaling?: boolean; diet?: string | null; compatibilityNotes?: string | null }
-  | { aviaryId?: string | null; diet?: string | null; tameness?: "wild" | "socialized" | "tame"; flightStatus?: "full_flight" | "clipped" | "unknown"; behavioralNotes?: string | null }
+  | { aviaryId?: string | null; diet?: string | null; tameness?: "wild" | "socialized" | "tame"; flightStatus?: "full_flight" | "clipped" | "unknown"; behavioralNotes?: string | null; avianVeterinarian?: string | null; avianClinic?: string | null; avianVetPhone?: string | null; avianVetEmail?: string | null; knownHealthIssues?: string | null; vaccinationNotes?: string | null; healthNotes?: string | null }
   | { animalType?: "dog" | "cat"; breed?: string | null; veterinarianName?: string | null; veterinaryClinic?: string | null; veterinaryPhone?: string | null; veterinaryEmail?: string | null; veterinaryAddress?: string | null; allergies?: string | null; chronicConditions?: string | null; sterilized?: boolean; vaccinationStatus?: "unknown" | "not_up_to_date" | "up_to_date"; coatColor?: string | null; indoorOutdoor?: "indoor" | "outdoor" | "both"; activityLevel?: "low" | "moderate" | "high"; size?: "toy" | "small" | "medium" | "large" | "giant"; socialization?: string | null; trainingAndEducation?: string | null; behavioralNeeds?: string | null; habitualFood?: string | null; otherAnimalCohabitation?: string | null; litterHabits?: string | null; feedingHabits?: string | null; weightKg?: number | null };
 
 export type AnimalIdentifierTypeDto = "internal_code" | "microchip" | "ring" | "cites" | "individual";
@@ -62,6 +62,7 @@ export interface AnimalDto {
   acquiredDate: string | null;
   collectionEntryDate?: string | null;
   originType?: string | null;
+  originScope?: "internal" | "external" | null;
   originPlace?: string | null;
   previousOwner?: string | null;
   originDescription: string | null;

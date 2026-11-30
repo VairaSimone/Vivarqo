@@ -468,6 +468,17 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
     preyWeightG: { it: "Peso indicativo preda", en: "Approximate prey weight" },
     feedingIntervalDays: { it: "Intervallo alimentare", en: "Feeding interval" },
     seasonalNotes: { it: "Gestione stagionale", en: "Seasonal management" },
+    reptileVeterinarian: { it: "Veterinario per animali esotici", en: "Exotic animal veterinarian" },
+    reptileClinic: { it: "Clinica veterinaria", en: "Veterinary clinic" },
+    reptileVetPhone: { it: "Telefono veterinario", en: "Veterinary phone" },
+    reptileVetEmail: { it: "Email veterinario", en: "Veterinary email" },
+    avianVeterinarian: { it: "Veterinario aviario", en: "Avian veterinarian" },
+    avianClinic: { it: "Clinica veterinaria", en: "Veterinary clinic" },
+    avianVetPhone: { it: "Telefono veterinario", en: "Veterinary phone" },
+    avianVetEmail: { it: "Email veterinario", en: "Veterinary email" },
+    knownHealthIssues: { it: "Problemi sanitari conosciuti", en: "Known health issues" },
+    vaccinationNotes: { it: "Note sulle vaccinazioni", en: "Vaccination notes" },
+    healthNotes: { it: "Note sanitarie", en: "Health notes" },
     compatibilityNotes: { it: "Note di compatibilità", en: "Compatibility notes" },
     behavioralNotes: { it: "Note comportamentali", en: "Behavioural notes" },
     size: { it: "Taglia", en: "Size" },
@@ -536,9 +547,9 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
     profileFields.push({ label: profileLabels[key]?.[locale] ?? key, value: formatted });
   }
   const categoryProfileKeys: Record<string, string[]> = {
-    reptiles: ["subspecies", "enclosure", "brumation", "feedingType", "usualPreyType", "preySize", "preyWeightG", "feedingNotes", "seasonalNotes"],
+    reptiles: ["subspecies", "enclosure", "brumation", "feedingType", "usualPreyType", "preySize", "preyWeightG", "feedingNotes", "seasonalNotes", "reptileVeterinarian", "reptileClinic", "reptileVetPhone", "reptileVetEmail", "knownHealthIssues", "healthNotes"],
     fish: ["commonName", "waterType", "temperament", "maxSizeCm", "shoaling", "diet", "compatibilityNotes"],
-    birds: ["diet", "tameness", "flightStatus", "behavioralNotes"],
+    birds: ["diet", "tameness", "flightStatus", "behavioralNotes", "avianVeterinarian", "avianClinic", "avianVetPhone", "avianVetEmail", "knownHealthIssues", "vaccinationNotes", "healthNotes"],
     dogs_cats: ["animalType", "breed", "coatColor", "weightKg", "vaccinationStatus", "sterilized", "indoorOutdoor", "activityLevel", "size", "socialization", "trainingAndEducation", "behavioralNeeds", "habitualFood", "otherAnimalCohabitation", "litterHabits", "feedingHabits", "veterinarianName", "veterinaryClinic", "veterinaryPhone", "veterinaryEmail", "veterinaryAddress", "allergies", "chronicConditions"],
   };
   for (const key of categoryProfileKeys[animal.category] ?? []) {
@@ -654,6 +665,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
         <Detail label={t("acquiredDate")} value={formatDate(getString(animal, "acquiredDate"), locale)} />
         <Detail label={locale === "it" ? "Ingresso in collezione" : "Collection entry"} value={formatDate(getString(animal, "collectionEntryDate"), locale)} />
         <Detail label={locale === "it" ? "Tipo di origine" : "Origin type"} value={getString(animal, "originType")} />
+        <Detail label={locale === "it" ? "Origine interna o esterna" : "Internal or external origin"} value={getString(animal, "originScope") === "internal" ? (locale === "it" ? "Interna" : "Internal") : getString(animal, "originScope") === "external" ? (locale === "it" ? "Esterna" : "External") : ""} />
         <Detail label={locale === "it" ? "Luogo di provenienza" : "Origin place"} value={getString(animal, "originPlace")} />
         <Detail label={locale === "it" ? "Allevatore precedente" : "Previous breeder"} value={getString(animal, "previousBreeder")} />
         <Detail label={locale === "it" ? "Proprietario precedente" : "Previous owner"} value={getString(animal, "previousOwner")} />
@@ -733,8 +745,9 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
     {tab === "reptile-care" && animal.category === "reptiles" && <ReptileCarePanel animalId={id} locale={locale} archived={isArchived} />}
 
     {tab === "documents" && <Panel><PanelHeader title={t("documentsTab")} action={!isArchived ? <Button onClick={() => navigate(`/documents?animalId=${id}`)}><Icon name="upload" size={15} />{t("uploadDocument")}</Button> : undefined} />
-      {documents.data?.documents?.length ? <DataTable headers={[t("name"), t("documentCategory"), t("date"), t("actions")]} rows={documents.data.documents.map((doc) => [
+      {documents.data?.documents?.length ? <DataTable headers={[t("name"), t("documentCategory"), t("date"), locale === "it" ? "Scadenza" : "Expiry", t("actions")]} rows={documents.data.documents.map((doc) => [
         <strong>{getString(doc, "originalFilename")}</strong>, getString(doc, "category"), formatDate(getString(doc, "createdAt"), locale),
+        getString(doc, "expiresAt") ? formatDate(getString(doc, "expiresAt"), locale) : "—",
         <div className="row-actions"><IconButton label={t("download")} onClick={() => void api.download(`/documents/${getString(doc, "id")}/download`, getString(doc, "originalFilename", "document"))}><Icon name="download" /></IconButton></div>
       ])} empty={t("noDocuments")} /> : <EmptyState title={t("noDocuments")} description={t("emptyHint")} />}</Panel>}
 

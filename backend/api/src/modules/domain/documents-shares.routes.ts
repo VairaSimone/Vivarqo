@@ -29,6 +29,11 @@ function id(value: string | string[] | undefined, label: string): string {
 function requestId(res: import("express").Response): string {
   return typeof res.locals.requestId === "string" ? res.locals.requestId : "unknown";
 }
+function isValidCalendarDate(value: string): boolean {
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD").refine(isValidCalendarDate, "Invalid calendar date");
 function safeFilename(raw: string): string {
   let name = raw;
   try { name = decodeURIComponent(raw); } catch { /* keep raw header */ }
@@ -41,12 +46,22 @@ const createDocumentSchema = z.object({
   cycleId: z.string().uuid().nullable().optional(),
   category: z.string().trim().min(1).max(40),
   note: z.string().trim().max(10_000).nullable().optional(),
+  expiresAt: dateOnly.nullable().optional(),
+  reminderDays: z.coerce.number().int().min(0).max(3650).default(30),
 }).strict().refine((v) => Boolean(v.animalId || v.cycleId), "A document must be linked to an animal or a reproduction cycle");
 
 const patchDocumentSchema = z.object({
   category: z.string().trim().min(1).max(40).optional(),
   note: z.string().trim().max(10_000).nullable().optional(),
+  expiresAt: dateOnly.nullable().optional(),
+  reminderDays: z.number().int().min(0).max(3650).optional(),
 }).strict().refine((value) => Object.keys(value).length > 0, "At least one field is required");
+
+function documentReminderDate(expiresAt: Date, reminderDays: number): Date {
+  const dueAt = new Date(expiresAt);
+  dueAt.setUTCDate(dueAt.getUTCDate() - reminderDays);
+  return dueAt;
+}
 
 export function createDocumentShareRouter() {
   const router = Router();
@@ -103,7 +118,7 @@ export function createDocumentShareRouter() {
         take: query.pageSize,
         select: {
           id: true, animalId: true, cycleId: true, originalFilename: true, mimeType: true, sizeBytes: true,
-          category: true, note: true, createdAt: true,
+          category: true, note: true, expiresAt: true, reminderDays: true, createdAt: true,
            animal: { select: { id: true, name: true } },
            cycle: { select: { id: true, name: true } },
         },
@@ -126,6 +141,8 @@ export function createDocumentShareRouter() {
       cycleId: req.get("X-Cycle-Id") ?? null,
       category: req.get("X-Document-Category") ?? "other",
       note: req.get("X-Document-Note") ?? null,
+      expiresAt: req.get("X-Document-Expires-At") ?? null,
+      reminderDays: req.get("X-Document-Reminder-Days") ?? "30",
     });
     if (metadata.animalId) {
       const animal = await prisma.animal.findFirst({ where: { id: metadata.animalId, userId: auth.userId }, select: { id: true } });
@@ -150,13 +167,29 @@ export function createDocumentShareRouter() {
           data: {
             userId: auth.userId, animalId: metadata.animalId ?? null, cycleId: metadata.cycleId ?? null,
             originalFilename: filename, storageKey, mimeType: detected.mimeType, sizeBytes: BigInt(req.body.length),
-            category: metadata.category, note: metadata.note ?? null,
+            category: metadata.category,
+            note: metadata.note ?? null,
+            expiresAt: metadata.expiresAt ? new Date(`${metadata.expiresAt}T00:00:00.000Z`) : null,
+            reminderDays: metadata.reminderDays,
           },
           select: {
             id: true, animalId: true, cycleId: true, originalFilename: true, mimeType: true,
-            sizeBytes: true, category: true, note: true, createdAt: true,
+            sizeBytes: true, category: true, note: true, expiresAt: true, reminderDays: true, createdAt: true,
           },
         });
+        if (created.expiresAt) {
+          await tx.task.create({
+            data: {
+              userId: auth.userId,
+              animalId: created.animalId,
+              documentId: created.id,
+              title: `Scadenza documento: ${created.originalFilename}`.slice(0, 160),
+              description: `Il documento ${created.originalFilename} scade il ${created.expiresAt.toISOString().slice(0, 10)}.`,
+              category: "custom",
+              dueAt: documentReminderDate(created.expiresAt, created.reminderDays),
+            },
+          });
+        }
         await tx.auditEvent.create({ data: { userId: auth.userId, action: "document.created", entityType: "document", entityId: created.id, requestId: requestId(res) } });
         return created;
       });
@@ -203,18 +236,39 @@ export function createDocumentShareRouter() {
     const input = parseBody(patchDocumentSchema, req.body);
     const existing = await prisma.document.findFirst({
       where: { id: documentId, userId: auth.userId, deletedAt: null },
-      select: { id: true },
+      select: { id: true, expiresAt: true, reminderDays: true },
     });
     if (!existing) throw new AppError(404, "DOCUMENT_NOT_FOUND", "Document not found");
+    const expirationChanged = input.expiresAt !== undefined || input.reminderDays !== undefined;
     const document = await prisma.$transaction(async (tx) => {
       const updated = await tx.document.update({
         where: { id: documentId },
-        data: input,
+        data: {
+          ...input,
+          ...(input.expiresAt !== undefined ? { expiresAt: input.expiresAt ? new Date(`${input.expiresAt}T00:00:00.000Z`) : null } : {}),
+        },
         select: {
           id: true, animalId: true, cycleId: true, originalFilename: true, mimeType: true,
-          sizeBytes: true, category: true, note: true, createdAt: true,
+          sizeBytes: true, category: true, note: true, expiresAt: true, reminderDays: true, createdAt: true,
         },
       });
+      if (expirationChanged && updated.expiresAt) {
+        const reminderData = {
+          userId: auth.userId,
+          animalId: updated.animalId,
+          title: `Scadenza documento: ${updated.originalFilename}`.slice(0, 160),
+          description: `Il documento ${updated.originalFilename} scade il ${updated.expiresAt.toISOString().slice(0, 10)}.`,
+          category: "custom",
+          dueAt: documentReminderDate(updated.expiresAt, updated.reminderDays),
+        };
+        await tx.task.upsert({
+          where: { documentId },
+          create: { ...reminderData, documentId },
+          update: { ...reminderData, status: "open", completedAt: null },
+        });
+      } else if (expirationChanged) {
+        await tx.task.deleteMany({ where: { documentId } });
+      }
       await tx.auditEvent.create({
         data: { userId: auth.userId, action: "document.updated", entityType: "document", entityId: documentId, requestId: requestId(res) },
       });
@@ -235,6 +289,7 @@ export function createDocumentShareRouter() {
 
       const deletedAt = new Date();
       await tx.document.update({ where: { id: documentId }, data: { deletedAt } });
+      await tx.task.updateMany({ where: { documentId, status: "open" }, data: { status: "dismissed" } });
       const job = await tx.documentDeletionJob.create({
         data: { userId: auth.userId, documentId, storageKey: document.storageKey, status: "queued", nextAttemptAt: deletedAt },
         select: { id: true, documentId: true, status: true, attempts: true, createdAt: true },

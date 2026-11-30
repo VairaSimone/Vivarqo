@@ -20,6 +20,12 @@ const animalDomainProfiles = {
     preyWeightG: z.coerce.number().positive().max(1_000_000).nullable().optional(),
     feedingNotes: z.string().trim().max(2_000).nullable().optional(),
     seasonalNotes: z.string().trim().max(2_000).nullable().optional(),
+    reptileVeterinarian: nullableText(160),
+    reptileClinic: nullableText(160),
+    reptileVetPhone: nullableText(40),
+    reptileVetEmail: z.string().trim().email().max(254).nullable().optional(),
+    knownHealthIssues: z.string().trim().max(5_000).nullable().optional(),
+    healthNotes: z.string().trim().max(5_000).nullable().optional(),
   }).strict(),
   fish: z.object({
     commonName: nullableText(160),
@@ -37,6 +43,13 @@ const animalDomainProfiles = {
     tameness: z.enum(["wild", "socialized", "tame"]).optional(),
     flightStatus: z.enum(["full_flight", "clipped", "unknown"]).optional(),
     behavioralNotes: z.string().trim().max(2_000).nullable().optional(),
+    avianVeterinarian: nullableText(160),
+    avianClinic: nullableText(160),
+    avianVetPhone: nullableText(40),
+    avianVetEmail: z.string().trim().email().max(254).nullable().optional(),
+    knownHealthIssues: z.string().trim().max(5_000).nullable().optional(),
+    vaccinationNotes: z.string().trim().max(2_000).nullable().optional(),
+    healthNotes: z.string().trim().max(5_000).nullable().optional(),
   }).strict(),
   dogs_cats: z.object({
     animalType: z.enum(["dog", "cat"]).optional(),
@@ -84,9 +97,9 @@ export function validateAnimalDomainProfile(category: z.infer<typeof animalCateg
 }
 
 const animalDomainProfileKeys: Record<z.infer<typeof animalCategorySchema>, readonly string[]> = {
-  reptiles: ["subspecies", "enclosure", "brumation", "feedingType", "usualPreyType", "preySize", "preyWeightG", "feedingNotes", "seasonalNotes"],
+  reptiles: ["subspecies", "enclosure", "brumation", "feedingType", "usualPreyType", "preySize", "preyWeightG", "feedingNotes", "seasonalNotes", "reptileVeterinarian", "reptileClinic", "reptileVetPhone", "reptileVetEmail", "knownHealthIssues", "healthNotes"],
   fish: ["commonName", "aquariumId", "waterType", "temperament", "maxSizeCm", "shoaling", "diet", "compatibilityNotes"],
-  birds: ["aviaryId", "diet", "tameness", "flightStatus", "behavioralNotes"],
+  birds: ["aviaryId", "diet", "tameness", "flightStatus", "behavioralNotes", "avianVeterinarian", "avianClinic", "avianVetPhone", "avianVetEmail", "knownHealthIssues", "vaccinationNotes", "healthNotes"],
   dogs_cats: ["animalType", "breed", "microchip", "veterinarianName", "veterinaryClinic", "veterinaryPhone", "veterinaryEmail", "veterinaryAddress", "allergies", "chronicConditions", "sterilized", "vaccinationStatus", "coatColor", "indoorOutdoor", "activityLevel", "size", "socialization", "trainingAndEducation", "behavioralNeeds", "habitualFood", "otherAnimalCohabitation", "litterHabits", "feedingHabits", "weightKg"],
 };
 
@@ -195,7 +208,9 @@ export const animalFields = {
   birthDateEstimated: z.boolean().default(false),
   acquiredDate: dateOnly.nullable().optional(),
   collectionEntryDate: dateOnly.nullable().optional(),
+  originScope: z.enum(["internal", "external"]).nullable().optional(),
   originType: z.enum(["bred_in_house", "purchased", "adopted", "rescue", "wild_caught", "transferred", "unknown", "other"]).nullable().optional(),
+  acquisitionValueCents: z.number().int().positive().max(100_000_000_000).nullable().optional(),
   originPlace: nullableText(240),
   previousOwner: nullableText(160),
   originDescription: z.string().trim().max(5_000).nullable().optional(),
@@ -243,6 +258,9 @@ export const createAnimalSchema = z.object(animalFields).strict().superRefine((v
   if (value.category === "dogs_cats" && value.speciesId) {
     ctx.addIssue({ code: "custom", path: ["speciesId"], message: "Companion animal species is selected automatically" });
   }
+  if (value.acquisitionValueCents != null && value.originType !== "purchased") {
+    ctx.addIssue({ code: "custom", path: ["acquisitionValueCents"], message: "An acquisition value is only valid for a purchased animal" });
+  }
   if (value.category !== "birds" && value.birdProfile) {
     ctx.addIssue({ code: "custom", path: ["birdProfile"], message: "Bird identification details are only valid for birds" });
   }
@@ -272,6 +290,7 @@ export const patchAnimalSchema = z.object({
   birthDateEstimated: z.boolean().optional(),
   acquiredDate: animalFields.acquiredDate,
   collectionEntryDate: animalFields.collectionEntryDate,
+  originScope: animalFields.originScope,
   originType: animalFields.originType,
   originPlace: animalFields.originPlace,
   previousOwner: animalFields.previousOwner,

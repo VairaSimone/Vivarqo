@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createAnimalSchema, mergeAnimalDomainProfile, validateAnimalDomainProfile } from "./animals.schemas.js";
+import { createAnimalSchema, mergeAnimalDomainProfile, patchAnimalSchema, validateAnimalDomainProfile } from "./animals.schemas.js";
 
 describe("multi-domain animal profiles", () => {
   it("accepts species catalogue selection and a custom free-text species", () => {
@@ -102,6 +102,11 @@ describe("multi-domain animal profiles", () => {
     expect(validateAnimalDomainProfile("dogs_cats", { unknownField: "unsafe" }).success).toBe(false);
   });
 
+  it("allows updating the internal/external origin classification", () => {
+    expect(patchAnimalSchema.safeParse({ originScope: "external" }).success).toBe(true);
+    expect(patchAnimalSchema.safeParse({ originScope: "unknown" }).success).toBe(false);
+  });
+
   it("accepts dog and cat profiles without requiring a microchip", () => {
     expect(createAnimalSchema.safeParse({
       name: "Luna",
@@ -170,6 +175,30 @@ describe("multi-domain animal profiles", () => {
     expect(createAnimalSchema.safeParse({
       name: "Boa", species: "Boa constrictor", category: "reptiles",
       initialGeneticTraits: [{ traitName: "Morph", traitValue: "Pastel", confirmedGenotype: "P|p", certainty: "visual" }],
+    }).success).toBe(false);
+  });
+
+  it("validates optional medical profiles without sharing the same fields across species", () => {
+    expect(validateAnimalDomainProfile("reptiles", {
+      reptileVeterinarian: "Veterinario esotici",
+      reptileClinic: "Clinica fauna esotica",
+      knownHealthIssues: "Pregresso problema respiratorio",
+    }).success).toBe(true);
+    expect(validateAnimalDomainProfile("birds", {
+      avianVeterinarian: "Veterinario aviario",
+      vaccinationNotes: "Vaccinazioni non documentate",
+    }).success).toBe(true);
+    expect(validateAnimalDomainProfile("reptiles", { avianVeterinarian: "Wrong profile field" }).success).toBe(false);
+  });
+
+  it("accepts an acquisition value only for externally purchased animals", () => {
+    expect(createAnimalSchema.safeParse({
+      name: "Purchased animal", species: "Python regius", category: "reptiles",
+      originType: "purchased", originScope: "external", acquisitionValueCents: 12500,
+    }).success).toBe(true);
+    expect(createAnimalSchema.safeParse({
+      name: "Bred animal", species: "Python regius", category: "reptiles",
+      originType: "bred_in_house", originScope: "internal", acquisitionValueCents: 12500,
     }).success).toBe(false);
   });
 

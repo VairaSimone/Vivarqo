@@ -24,10 +24,14 @@ export function DocumentsPage({ locale, path, navigate }: { locale: Locale; path
   const [file, setFile] = useState<File | null>(null);
   const [category, setCategory] = useState("other");
   const [note, setNote] = useState("");
+  const [expiresAt, setExpiresAt] = useState("");
+  const [reminderDays, setReminderDays] = useState("30");
   const [uploadModal, setUploadModal] = useState(Boolean(params.get("animalId") || params.get("cycleId")));
   const [editing, setEditing] = useState<DocumentDto | null>(null);
   const [editCategory, setEditCategory] = useState("");
   const [editNote, setEditNote] = useState("");
+  const [editExpiresAt, setEditExpiresAt] = useState("");
+  const [editReminderDays, setEditReminderDays] = useState("30");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const { toast, show } = useToast();
@@ -45,16 +49,34 @@ export function DocumentsPage({ locale, path, navigate }: { locale: Locale; path
       if (animalId) headers["X-Animal-Id"] = animalId;
       if (cycleId) headers["X-Cycle-Id"] = cycleId;
       if (note) headers["X-Document-Note"] = note;
+      if (expiresAt) {
+        headers["X-Document-Expires-At"] = expiresAt;
+        headers["X-Document-Reminder-Days"] = String(Math.max(0, Math.min(3650, Number.isFinite(Number(reminderDays)) ? Number(reminderDays) : 30)));
+      }
       await api.upload("/documents", file, headers);
-      setUploadModal(false); setFile(null); resource.reload(); show(t("uploaded"));
+      setUploadModal(false); setFile(null); setExpiresAt(""); setReminderDays("30"); resource.reload(); show(t("uploaded"));
     } catch (reason) { setError(reason instanceof ApiError ? reason.message : t("operationFailed")); }
     finally { setBusy(false); }
   }
-  function openEdit(document: DocumentDto) { setEditing(document); setEditCategory(getString(document, "category")); setEditNote(getString(document, "note")); setError(""); }
+  function openEdit(document: DocumentDto) {
+    setEditing(document);
+    setEditCategory(getString(document, "category"));
+    setEditNote(getString(document, "note"));
+    setEditExpiresAt(getString(document, "expiresAt").slice(0, 10));
+    setEditReminderDays(getString(document, "reminderDays", "30"));
+    setError("");
+  }
   async function saveMetadata(event: FormEvent) {
     event.preventDefault(); if (!editing) return; setBusy(true); setError("");
-    try { await api.patch(`/documents/${getString(editing, "id")}`, { category: editCategory, note: editNote || null }); setEditing(null); resource.reload(); show(t("saveSuccess")); }
-    catch (reason) { setError(reason instanceof ApiError ? reason.message : t("operationFailed")); }
+    try {
+      await api.patch(`/documents/${getString(editing, "id")}`, {
+        category: editCategory,
+        note: editNote || null,
+        expiresAt: editExpiresAt || null,
+        reminderDays: Math.max(0, Math.min(3650, Number.isFinite(Number(editReminderDays)) ? Number(editReminderDays) : 30)),
+      });
+      setEditing(null); resource.reload(); show(t("saveSuccess"));
+    } catch (reason) { setError(reason instanceof ApiError ? reason.message : t("operationFailed")); }
     finally { setBusy(false); }
   }
   async function remove(document: DocumentDto) {
@@ -84,9 +106,10 @@ export function DocumentsPage({ locale, path, navigate }: { locale: Locale; path
         onClearFilters={() => { setSearch(""); setAnimalId(""); setCycleId(""); setPage(1); }}
         resultCount={resource.data?.pagination.total} onRefresh={resource.reload} loading={resource.loading} />
       <div className="list-meta"><span className="muted-note">{t("privateStorage")}</span></div>
-      {resource.loading && !resource.data ? <LoadingState /> : resource.error ? <ErrorState message={resource.error.message} retry={resource.reload} /> : (resource.data?.documents.length ?? 0) === 0 && !search && !animalId && !cycleId ? <EmptyState title={locale === "it" ? "Non hai ancora caricato documenti" : "No documents uploaded yet"} description={locale === "it" ? "Carica schede, certificati, referti o altri file e collegali a un animale o a un ciclo riproduttivo." : "Upload records, certificates, reports or other files and link them to an animal or breeding cycle."} action={<Button onClick={() => setUploadModal(true)}><Icon name="upload" size={15} />{t("uploadDocument")}</Button>} /> : <DataTable headers={[t("file"), t("documentCategory"), t("date"), t("animalDetail"), t("actions")]} rows={(resource.data?.documents ?? []).map((document) => [
+      {resource.loading && !resource.data ? <LoadingState /> : resource.error ? <ErrorState message={resource.error.message} retry={resource.reload} /> : (resource.data?.documents.length ?? 0) === 0 && !search && !animalId && !cycleId ? <EmptyState title={locale === "it" ? "Non hai ancora caricato documenti" : "No documents uploaded yet"} description={locale === "it" ? "Carica schede, certificati, referti o altri file e collegali a un animale o a un ciclo riproduttivo." : "Upload records, certificates, reports or other files and link them to an animal or breeding cycle."} action={<Button onClick={() => setUploadModal(true)}><Icon name="upload" size={15} />{t("uploadDocument")}</Button>} /> : <DataTable headers={[t("file"), t("documentCategory"), t("date"), locale === "it" ? "Scadenza" : "Expiry", t("animalDetail"), t("actions")]} rows={(resource.data?.documents ?? []).map((document) => [
         <div className="document-name"><span className="item-symbol"><Icon name="file" /></span><span><strong>{getString(document, "originalFilename")}</strong><small>{formatNumber(getString(document, "sizeBytes"), locale, 0)} bytes</small></span></div>,
         getString(document, "category"), formatDate(getString(document, "createdAt"), locale),
+        getString(document, "expiresAt") ? formatDate(getString(document, "expiresAt"), locale) : "—",
         getString(document.animal, "name") || getString(document.cycle, "name") || (getString(document, "animalId") ? t("navAnimals") : t("cycles")),
         <div className="row-actions"><IconButton label={t("download")} onClick={() => void api.download(`/documents/${getString(document, "id")}/download`, getString(document, "originalFilename", "document"))}><Icon name="download" /></IconButton><IconButton label={t("edit")} onClick={() => openEdit(document)}><Icon name="edit" /></IconButton><IconButton label={t("delete")} onClick={() => void remove(document)}><Icon name="trash" /></IconButton></div>
       ])} empty={t("noDocuments")} />}
@@ -113,7 +136,18 @@ export function DocumentsPage({ locale, path, navigate }: { locale: Locale; path
     {uploadModal && <Modal title={t("uploadDocument")} onClose={() => setUploadModal(false)}>
       <form className="form-stack" onSubmit={upload}>{error && <Alert tone="danger">{error}</Alert>}
         <Field label={t("file")}><Input required type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></Field>
-        <Field label={t("documentCategory")}><Input required maxLength={40} value={category} onChange={(e) => setCategory(e.target.value)} /></Field>
+        <Field label={t("documentCategory")}><Select value={category} onChange={(e) => setCategory(e.target.value)}>
+          <option value="other">{locale === "it" ? "Altro" : "Other"}</option>
+          <option value="cites_certificate">Certificato CITES</option>
+          <option value="birth_certificate">{locale === "it" ? "Certificato di nascita" : "Birth certificate"}</option>
+          <option value="purchase_document">{locale === "it" ? "Documento di acquisto" : "Purchase document"}</option>
+          <option value="veterinary_report">{locale === "it" ? "Referto veterinario" : "Veterinary report"}</option>
+          <option value="health_certificate">{locale === "it" ? "Certificato sanitario" : "Health certificate"}</option>
+          <option value="pedigree">Pedigree</option>
+          <option value="additional_photograph">{locale === "it" ? "Fotografia aggiuntiva" : "Additional photograph"}</option>
+        </Select></Field>
+        <Field label={locale === "it" ? "Scadenza (facoltativa)" : "Expiry date (optional)"}><Input type="date" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} /></Field>
+        {expiresAt && <Field label={locale === "it" ? "Promemoria prima della scadenza (giorni)" : "Reminder before expiry (days)"}><Input type="number" min="0" max="3650" value={reminderDays} onChange={(e) => setReminderDays(e.target.value)} /></Field>}
         <RemoteSelect label={t("animalDetail")} value={animalId} onChange={(value) => { setAnimalId(value); if (value) setCycleId(""); }} endpoint="/animals" responseKey="animals" filters={{ status: "all", sort: "name" }} detailEndpoint={(id) => `/animals/${encodeURIComponent(id)}`} detailKey="animal" locale={locale} />
         <RemoteSelect label={t("cycles")} value={cycleId} onChange={(value) => { setCycleId(value); if (value) setAnimalId(""); }} endpoint="/reproduction-cycles" responseKey="cycles" filters={{ status: "all" }} detailEndpoint={(id) => `/reproduction-cycles/${encodeURIComponent(id)}`} detailKey="cycle" locale={locale} />
         <Field label={t("notes")}><Textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
@@ -121,7 +155,10 @@ export function DocumentsPage({ locale, path, navigate }: { locale: Locale; path
         <div className="modal-actions"><Button variant="secondary" type="button" onClick={() => setUploadModal(false)}>{t("cancel")}</Button><Button type="submit" disabled={busy || !file}>{busy ? t("loading") : t("uploadDocument")}</Button></div>
       </form>
     </Modal>}
-    {editing && <Modal title={t("edit")} onClose={() => setEditing(null)}><form className="form-stack" onSubmit={saveMetadata}>{error && <Alert tone="danger">{error}</Alert>}<Field label={t("documentCategory")}><Input value={editCategory} onChange={(e) => setEditCategory(e.target.value)} /></Field><Field label={t("notes")}><Textarea rows={3} value={editNote} onChange={(e) => setEditNote(e.target.value)} /></Field><div className="modal-actions"><Button variant="secondary" type="button" onClick={() => setEditing(null)}>{t("cancel")}</Button><Button type="submit" disabled={busy}>{t("save")}</Button></div></form></Modal>}
+    {editing && <Modal title={t("edit")} onClose={() => setEditing(null)}><form className="form-stack" onSubmit={saveMetadata}>{error && <Alert tone="danger">{error}</Alert>}<Field label={t("documentCategory")}><Input value={editCategory} onChange={(e) => setEditCategory(e.target.value)} /></Field><Field label={t("notes")}><Textarea rows={3} value={editNote} onChange={(e) => setEditNote(e.target.value)} /></Field>
+        <Field label={locale === "it" ? "Scadenza (facoltativa)" : "Expiry date (optional)"}><Input type="date" value={editExpiresAt} onChange={(e) => setEditExpiresAt(e.target.value)} /></Field>
+        {editExpiresAt && <Field label={locale === "it" ? "Promemoria prima della scadenza (giorni)" : "Reminder before expiry (days)"}><Input type="number" min="0" max="3650" value={editReminderDays} onChange={(e) => setEditReminderDays(e.target.value)} /></Field>}
+        <div className="modal-actions"><Button variant="secondary" type="button" onClick={() => setEditing(null)}>{t("cancel")}</Button><Button type="submit" disabled={busy}>{t("save")}</Button></div></form></Modal>}
     {toast}
   </div>;
 }

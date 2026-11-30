@@ -156,6 +156,7 @@ model Animal {
   birthDateEstimated     Boolean               @default(false) @map("birth_date_estimated")
   acquiredDate           DateTime?             @map("acquired_date") @db.Date
   collectionEntryDate    DateTime?             @map("collection_entry_date") @db.Date
+  originScope            String?               @map("origin_scope") @db.VarChar(12)
   originType             String?               @map("origin_type") @db.VarChar(24)
   originPlace            String?               @map("origin_place") @db.VarChar(240)
   previousOwner          String?               @map("previous_owner") @db.VarChar(160)
@@ -403,6 +404,7 @@ model Task {
   reminderRuleId String?       @map("reminder_rule_id") @db.Uuid
   healthRecordId String?       @unique @map("health_record_id") @db.Uuid
   companionCareRecordId String? @unique @map("companion_care_record_id") @db.Uuid
+  documentId     String?       @unique @map("document_id") @db.Uuid
   createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -410,6 +412,7 @@ model Task {
   reminderRule   ReminderRule? @relation(fields: [reminderRuleId], references: [id], onDelete: SetNull)
   healthRecord   HealthRecord? @relation(fields: [healthRecordId], references: [id], onDelete: Cascade)
   companionCareRecord CompanionCareRecord? @relation(fields: [companionCareRecordId], references: [id], onDelete: Cascade)
+  document       Document?     @relation(fields: [documentId], references: [id], onDelete: Cascade)
   @@index([userId, status, dueAt], map: "tasks_user_status_due_idx")
   @@index([animalId], map: "tasks_animal_idx")
   @@index([reminderRuleId], map: "tasks_reminder_rule_idx")
@@ -804,6 +807,8 @@ model Document {
   sizeBytes        BigInt             @map("size_bytes")
   category         String             @db.VarChar(40)
   note             String?
+  expiresAt        DateTime?          @map("expires_at") @db.Date
+  reminderDays     Int                @default(30) @map("reminder_days")
   createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   deletedAt        DateTime?          @map("deleted_at") @db.Timestamptz(6)
   user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -811,7 +816,9 @@ model Document {
   cycle            ReproductionCycle? @relation(fields: [cycleId], references: [id], onDelete: Restrict)
   financeEntries   FinanceEntry[]
   deletionJob      DocumentDeletionJob?
+  reminderTask     Task?
   @@index([userId, createdAt(sort: Desc)], map: "documents_user_created_idx")
+  @@index([userId, expiresAt], map: "documents_user_expiry_idx")
   @@index([animalId], map: "documents_animal_idx")
   @@index([cycleId], map: "documents_cycle_idx")
   @@map("documents")

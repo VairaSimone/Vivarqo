@@ -15,6 +15,12 @@ type BirdProfileForm = { ringType: string; ringYear: string; citesAnnex: string;
 type GeneticTraitDraft = { traitName: string; traitValue: string; locusId: string; inheritanceMode: string; genotype: string; theoreticalGenotype: string; observedPhenotype: string; confirmedGenotype: string; certainty: string; sourceAnimalId: string; confidenceNote: string };
 type GeneticLocusOption = { id: string; name: string; symbol: string; geneName: string; species: string; inheritanceMode: string };
 type SelectOption = { id: string; name: string };
+type AnimalDocumentDraft = { id: string; file: File; category: string; expiresAt: string; reminderDays: string };
+const healthProfileKeysByCategory: Record<string, string[]> = {
+  reptiles: ["reptileVeterinarian", "reptileClinic", "reptileVetPhone", "reptileVetEmail", "knownHealthIssues", "healthNotes"],
+  birds: ["avianVeterinarian", "avianClinic", "avianVetPhone", "avianVetEmail", "knownHealthIssues", "vaccinationNotes", "healthNotes"],
+  dogs_cats: ["veterinarianName", "veterinaryClinic", "veterinaryPhone", "veterinaryEmail", "veterinaryAddress", "allergies", "chronicConditions", "sterilized", "vaccinationStatus"],
+};
 const emptyBirdProfile: BirdProfileForm = { ringType: "none", ringYear: "", citesAnnex: "", citesAuthority: "", citesIssuedAt: "", citesExpiresAt: "", notes: "" };
 const emptyGeneticTrait = (): GeneticTraitDraft => ({ traitName: "", traitValue: "", locusId: "", inheritanceMode: "", genotype: "", theoreticalGenotype: "", observedPhenotype: "", confirmedGenotype: "", certainty: "unverified", sourceAnimalId: "", confidenceNote: "" });
 type AnimalForm = {
@@ -22,7 +28,7 @@ type AnimalForm = {
   identifiers: AnimalIdentifierValues; birdProfile: BirdProfileForm; feedingIntervalDays: string;
   sex: string; morph: string; motherAnimalId: string; fatherAnimalId: string; motherDescription: string; fatherDescription: string; geneticsNotes: string;
   birthDate: string; birthDateEstimated: boolean; acquiredDate: string; collectionEntryDate: string;
-  originType: string; originPlace: string; previousOwner: string; originDescription: string;
+  originType: string; originScope: string; acquisitionValue: string; originPlace: string; previousOwner: string; originDescription: string;
   previousBreeder: string; locationId: string; locationLabel: string; status: string; notes: string;
 };
 type SpeciesSuggestion = { id: string; scientificName: string; commonName: string; category: string; synonyms: Array<{ name: string }> };
@@ -31,7 +37,7 @@ const emptyAnimal: AnimalForm = {
   name: "", identifier: "", species: "", speciesId: "", category: "reptiles", domainProfile: {},
   identifiers: { microchip: "", ring: "", cites: "", individual: "" }, birdProfile: { ...emptyBirdProfile }, feedingIntervalDays: "",
   sex: "unknown", morph: "", motherAnimalId: "", fatherAnimalId: "", motherDescription: "", fatherDescription: "", geneticsNotes: "", birthDate: "",
-  birthDateEstimated: false, acquiredDate: "", collectionEntryDate: "", originType: "", originPlace: "", previousOwner: "", originDescription: "",
+  birthDateEstimated: false, acquiredDate: "", collectionEntryDate: "", originType: "", originScope: "", acquisitionValue: "", originPlace: "", previousOwner: "", originDescription: "",
   previousBreeder: "", locationId: "", locationLabel: "", status: "active", notes: ""
 };
 
@@ -80,7 +86,7 @@ function getCompanionSpecies(type: CompanionType): string {
   return type === "cat" ? "Felis catus" : "Canis lupus familiaris";
 }
 
-const animalDomainProfileKeys: Record<string, readonly string[]> = {"reptiles":["subspecies","enclosure","brumation","feedingType","usualPreyType","preySize","preyWeightG","feedingNotes","seasonalNotes"],"fish":["commonName","aquariumId","waterType","temperament","maxSizeCm","shoaling","diet","compatibilityNotes"],"birds":["aviaryId","diet","tameness","flightStatus","behavioralNotes"],"dogs_cats":["animalType","breed","veterinarianName","veterinaryClinic","veterinaryPhone","veterinaryEmail","veterinaryAddress","allergies","chronicConditions","sterilized","vaccinationStatus","coatColor","indoorOutdoor","activityLevel","size","socialization","trainingAndEducation","behavioralNeeds","habitualFood","otherAnimalCohabitation","litterHabits","feedingHabits","weightKg"]};
+const animalDomainProfileKeys: Record<string, readonly string[]> = {"reptiles":["subspecies","enclosure","brumation","feedingType","usualPreyType","preySize","preyWeightG","feedingNotes","seasonalNotes","reptileVeterinarian","reptileClinic","reptileVetPhone","reptileVetEmail","knownHealthIssues","healthNotes"],"fish":["commonName","aquariumId","waterType","temperament","maxSizeCm","shoaling","diet","compatibilityNotes"],"birds":["aviaryId","diet","tameness","flightStatus","behavioralNotes","avianVeterinarian","avianClinic","avianVetPhone","avianVetEmail","knownHealthIssues","vaccinationNotes","healthNotes"],"dogs_cats":["animalType","breed","veterinarianName","veterinaryClinic","veterinaryPhone","veterinaryEmail","veterinaryAddress","allergies","chronicConditions","sterilized","vaccinationStatus","coatColor","indoorOutdoor","activityLevel","size","socialization","trainingAndEducation","behavioralNeeds","habitualFood","otherAnimalCohabitation","litterHabits","feedingHabits","weightKg"]};
 
 const animalCategoryCards: Array<{
   key: string;
@@ -139,7 +145,14 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
   const [editing, setEditing] = useState<AnimalDto | null>(null);
   const [form, setForm] = useState<AnimalForm>(emptyAnimal);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
-  const [documentFiles, setDocumentFiles] = useState<File[]>([]);
+  const [documentFiles, setDocumentFiles] = useState<AnimalDocumentDraft[]>([]);
+  const [configureHealthProfile, setConfigureHealthProfile] = useState(false);
+  const [initialTherapyTitle, setInitialTherapyTitle] = useState("");
+  const [initialTherapyMedication, setInitialTherapyMedication] = useState("");
+  const [initialTherapyDosage, setInitialTherapyDosage] = useState("");
+  const [initialTherapyFrequency, setInitialTherapyFrequency] = useState("");
+  const [initialTherapyNotes, setInitialTherapyNotes] = useState("");
+  const [initialTherapySaved, setInitialTherapySaved] = useState(false);
   const [wizardStep, setWizardStep] = useState<0 | 1 | 2>(0);
   const [wizardStepError, setWizardStepError] = useState("");
   const [initialWeight, setInitialWeight] = useState("");
@@ -359,6 +372,13 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
     });
     setPhotoFile(null);
     setDocumentFiles([]);
+    setConfigureHealthProfile(false);
+    setInitialTherapyTitle("");
+    setInitialTherapyMedication("");
+    setInitialTherapyDosage("");
+    setInitialTherapyFrequency("");
+    setInitialTherapyNotes("");
+    setInitialTherapySaved(false);
     setWizardStep(0);
     setWizardStepError("");
     setInitialWeight("");
@@ -385,6 +405,13 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
     if (animalCategory === "dogs_cats") {
       domainProfile.animalType = getCompanionType(getString(animal, "species"), domainProfile);
     }
+    setConfigureHealthProfile((healthProfileKeysByCategory[animalCategory] ?? []).some((key) => domainProfile[key] !== undefined && domainProfile[key] !== null && domainProfile[key] !== ""));
+    setInitialTherapyTitle("");
+    setInitialTherapyMedication("");
+    setInitialTherapyDosage("");
+    setInitialTherapyFrequency("");
+    setInitialTherapyNotes("");
+    setInitialTherapySaved(true);
     const legacyMicrochip = domainProfile.microchip;
     delete domainProfile.microchip;
     const savedIdentifiers = (animal as AnimalDto & { identifiers?: Array<{ identifierType: string; value: string }> }).identifiers ?? [];
@@ -414,7 +441,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
       birthDate: dateForInput(getString(animal, "birthDate") || null), birthDateEstimated: Boolean(animal.birthDateEstimated),
       acquiredDate: dateForInput(getString(animal, "acquiredDate") || null),
       collectionEntryDate: dateForInput(getString(animal, "collectionEntryDate") || null),
-      originType: getString(animal, "originType"), originPlace: getString(animal, "originPlace"), previousOwner: getString(animal, "previousOwner"),
+      originType: getString(animal, "originType"), originScope: getString(animal, "originScope"), acquisitionValue: "", originPlace: getString(animal, "originPlace"), previousOwner: getString(animal, "previousOwner"),
       originDescription: getString(animal, "originDescription"),
       previousBreeder: getString(animal, "previousBreeder"), locationId: getString(animal, "locationId"), locationLabel: getString(animal, "locationLabel"),
       status: getString(animal, "status", "active"), notes: getString(animal, "notes")
@@ -480,7 +507,16 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
       if (form.motherAnimalId && form.motherAnimalId === form.fatherAnimalId) {
         return fail(locale === "it" ? "Lo stesso animale non può essere selezionato come entrambi i genitori." : "The same animal cannot be selected as both parents.");
       }
-      const veterinaryEmail = String(form.domainProfile.veterinaryEmail ?? "").trim();
+      if (form.originType === "purchased" && form.acquisitionValue.trim()) {
+        const acquisitionValue = Number(form.acquisitionValue.replace(",", "."));
+        if (!Number.isFinite(acquisitionValue) || acquisitionValue <= 0 || acquisitionValue > 1_000_000_000) {
+          return fail(locale === "it" ? "Il valore di acquisto deve essere maggiore di zero e non superare 1.000.000.000 €." : "Purchase value must be greater than zero and at most €1,000,000,000.");
+        }
+      }
+    }
+    if (step === 1 && configureHealthProfile) {
+      const emailKey = form.category === "dogs_cats" ? "veterinaryEmail" : form.category === "birds" ? "avianVetEmail" : "reptileVetEmail";
+      const veterinaryEmail = String(form.domainProfile[emailKey] ?? "").trim();
       if (veterinaryEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(veterinaryEmail)) {
         return fail(locale === "it" ? "L'indirizzo email del veterinario non è valido." : "The veterinarian email address is invalid.");
       }
@@ -512,18 +548,31 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
   async function save() {
     if (!validateAllWizardSteps()) return;
     const allowedProfileKeys = new Set(animalDomainProfileKeys[form.category] ?? []);
+    const medicalKeys = healthProfileKeysByCategory[form.category] ?? [];
+    const profileForSave = { ...form.domainProfile };
+    if (!configureHealthProfile) {
+      for (const key of medicalKeys) {
+        if (editing || Object.prototype.hasOwnProperty.call(profileForSave, key)) profileForSave[key] = null;
+      }
+    }
     const cleanDomainProfile = Object.fromEntries(
-      Object.entries(form.domainProfile).filter(([key, value]) => allowedProfileKeys.has(key) && value !== "" && value !== null && value !== undefined),
+      Object.entries(profileForSave).filter(([key, value]) => allowedProfileKeys.has(key) && value !== "" && value !== null && value !== undefined),
     );
     const profilePatch = Object.fromEntries(
-      Object.entries(form.domainProfile).filter(([key]) => allowedProfileKeys.has(key))
+      Object.entries(profileForSave).filter(([key]) => allowedProfileKeys.has(key))
         .map(([key, value]) => [key, value === "" ? null : value]),
     );
+    const { acquisitionValue: _acquisitionValue, ...formValues } = form;
+    void _acquisitionValue;
+    const wasCreating = !editing;
     setBusy(true);
     setError("");
     const body = {
-      ...form,
+      ...formValues,
       domainProfile: editing ? (Object.keys(profilePatch).length ? profilePatch : undefined) : cleanDomainProfile,
+      acquisitionValueCents: wasCreating && form.originType === "purchased" && form.acquisitionValue.trim()
+        ? Math.round(Number(form.acquisitionValue.replace(",", ".")) * 100)
+        : undefined,
       identifier: form.identifier || null,
       morph: form.category === "reptiles" ? (form.morph || null) : undefined,
       motherAnimalId: form.motherAnimalId || null, fatherAnimalId: form.fatherAnimalId || null,
@@ -557,6 +606,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
       locationId: form.locationId || null,
       locationLabel: form.locationId ? null : (form.locationLabel || null),
       collectionEntryDate: form.collectionEntryDate || null,
+      originScope: form.originScope || null,
       originType: form.originType || null,
       originPlace: form.originPlace || null,
       previousOwner: form.previousOwner || null,
@@ -617,19 +667,45 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
           else setInitialCustomMeasurementValue("");
         }
       }
+      if (targetAnimal && !initialTherapySaved) {
+        const title = initialTherapyTitle.trim() || initialTherapyMedication.trim();
+        if (title && configureHealthProfile && ["dogs_cats", "reptiles", "birds"].includes(form.category)) {
+          const occurredAt = new Date().toISOString();
+          const veterinarianKey = form.category === "dogs_cats" ? "veterinarianName" : form.category === "birds" ? "avianVeterinarian" : "reptileVeterinarian";
+          const clinicKey = form.category === "dogs_cats" ? "veterinaryClinic" : form.category === "birds" ? "avianClinic" : "reptileClinic";
+          await api.post(`/animals/${getString(targetAnimal, "id")}/health-records`, {
+            recordType: "treatment",
+            status: "ongoing",
+            occurredAt,
+            title,
+            veterinarian: String(form.domainProfile[veterinarianKey] ?? "").trim() || null,
+            clinic: String(form.domainProfile[clinicKey] ?? "").trim() || null,
+            medication: initialTherapyMedication.trim() || null,
+            dosage: initialTherapyDosage.trim() || null,
+            frequency: initialTherapyFrequency.trim() || null,
+            treatmentStartAt: occurredAt,
+            notes: initialTherapyNotes.trim() || null,
+          });
+        }
+        setInitialTherapySaved(true);
+      }
       if (photoFile && targetAnimal) {
         await api.upload("/animals/" + getString(targetAnimal, "id") + "/photo", photoFile);
         setPhotoFile(null);
       }
       if (targetAnimal && documentFiles.length) {
-        for (const file of documentFiles) {
-          await api.upload("/documents", file, {
+        for (const draft of documentFiles) {
+          const headers: Record<string, string> = {
             "X-Animal-Id": getString(targetAnimal, "id"),
-            "X-Document-Category": "provenance-identification",
-            "X-Document-Name": file.name,
-            "X-Document-Note": locale === "it" ? "Provenienza e identificazione" : "Provenance and identification",
-          });
-          setDocumentFiles((current) => current.filter((item) => item !== file));
+            "X-Document-Category": draft.category,
+            "X-Document-Name": draft.file.name,
+          };
+          if (draft.expiresAt) {
+            headers["X-Document-Expires-At"] = draft.expiresAt;
+            headers["X-Document-Reminder-Days"] = String(Math.max(0, Math.min(3650, Number.isFinite(Number(draft.reminderDays)) ? Number(draft.reminderDays) : 30)));
+          }
+          await api.upload("/documents", draft.file, headers);
+          setDocumentFiles((current) => current.filter((item) => item.id !== draft.id));
         }
       }
       setModal(false);
@@ -1183,9 +1259,26 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
                     <Field label={locale === "it" ? "Alimentazione abituale" : "Usual diet"}><Textarea rows={2} value={String(form.domainProfile.habitualFood ?? "")} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, habitualFood: event.target.value } }))} /></Field>
                   </>}
 
-                <Field label={locale === "it" ? "Vaccinazioni" : "Vaccination status"}><Select value={String(form.domainProfile.vaccinationStatus ?? "")} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, vaccinationStatus: event.target.value } }))}><option value="">{locale === "it" ? "Non registrato" : "Not recorded"}</option><option value="unknown">{locale === "it" ? "Non noto" : "Unknown"}</option><option value="not_up_to_date">{locale === "it" ? "Da aggiornare" : "Not up to date"}</option><option value="up_to_date">{locale === "it" ? "In regola" : "Up to date"}</option></Select></Field>
+
+              </>}
+            </div>
+          </section>
+
+          {["dogs_cats", "reptiles", "birds"].includes(form.category) && <section className="animal-editor-section animal-wizard-section">
+            <div className="animal-editor-section-heading">
+              <span className="animal-editor-section-icon"><Icon name="heart-pulse" size={17} /></span>
+              <div>
+                <h3>{locale === "it" ? "Profilo sanitario iniziale" : "Initial health profile"}</h3>
+                <p>{locale === "it" ? "Puoi completarlo ora oppure aggiungere informazioni in seguito. Terapie ed eventi restano nello storico sanitario." : "Complete it now or add information later. Treatments and events remain in the health history."}</p>
+              </div>
+              <span className="animal-editor-optional">{locale === "it" ? "Facoltativo" : "Optional"}</span>
+            </div>
+            <label className="checkbox-field"><input type="checkbox" checked={configureHealthProfile} onChange={(event) => setConfigureHealthProfile(event.target.checked)} /><span>{locale === "it" ? "Configurare subito i dati sanitari?" : "Configure health details now?"}</span></label>
+            {configureHealthProfile && <div className="form-grid">
+              {form.category === "dogs_cats" && <>
+                <Field label={locale === "it" ? "Stato vaccinale" : "Vaccination status"}><Select value={String(form.domainProfile.vaccinationStatus ?? "")} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, vaccinationStatus: event.target.value || undefined } }))}><option value="">{locale === "it" ? "Non registrato" : "Not recorded"}</option><option value="unknown">{locale === "it" ? "Non noto" : "Unknown"}</option><option value="not_up_to_date">{locale === "it" ? "Da aggiornare" : "Not up to date"}</option><option value="up_to_date">{locale === "it" ? "In regola" : "Up to date"}</option></Select></Field>
                 <label className="checkbox-field"><input type="checkbox" checked={Boolean(form.domainProfile.sterilized)} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, sterilized: event.target.checked } }))} /><span>{locale === "it" ? "Sterilizzato" : "Neutered / spayed"}</span></label>
-                <Field label={locale === "it" ? "Veterinario" : "Veterinarian"}><Input maxLength={160} value={String(form.domainProfile.veterinarianName ?? "")} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, veterinarianName: event.target.value } }))} /></Field>
+                <Field label={locale === "it" ? "Veterinario di riferimento" : "Primary veterinarian"}><Input maxLength={160} value={String(form.domainProfile.veterinarianName ?? "")} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, veterinarianName: event.target.value } }))} /></Field>
                 <Field label={locale === "it" ? "Clinica veterinaria" : "Veterinary clinic"}><Input maxLength={160} value={String(form.domainProfile.veterinaryClinic ?? "")} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, veterinaryClinic: event.target.value } }))} /></Field>
                 <Field label={locale === "it" ? "Telefono veterinario" : "Veterinary phone"}><Input maxLength={40} value={String(form.domainProfile.veterinaryPhone ?? "")} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, veterinaryPhone: event.target.value } }))} /></Field>
                 <Field label={locale === "it" ? "Email veterinario" : "Veterinary email"}><Input type="email" maxLength={254} value={String(form.domainProfile.veterinaryEmail ?? "")} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, veterinaryEmail: event.target.value } }))} /></Field>
@@ -1193,8 +1286,36 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
                 <Field label={locale === "it" ? "Allergie" : "Allergies"}><Textarea rows={2} maxLength={5000} value={String(form.domainProfile.allergies ?? "")} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, allergies: event.target.value } }))} /></Field>
                 <Field label={locale === "it" ? "Patologie croniche" : "Chronic conditions"}><Textarea rows={2} maxLength={5000} value={String(form.domainProfile.chronicConditions ?? "")} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, chronicConditions: event.target.value } }))} /></Field>
               </>}
-            </div>
-          </section>
+              {form.category === "reptiles" && <>
+                <Field label={locale === "it" ? "Veterinario per animali esotici" : "Exotic animal veterinarian"}><Input maxLength={160} value={String(form.domainProfile.reptileVeterinarian ?? "")} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, reptileVeterinarian: event.target.value } }))} /></Field>
+                <Field label={locale === "it" ? "Clinica" : "Clinic"}><Input maxLength={160} value={String(form.domainProfile.reptileClinic ?? "")} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, reptileClinic: event.target.value } }))} /></Field>
+                <Field label={locale === "it" ? "Telefono di contatto" : "Contact phone"}><Input maxLength={40} value={String(form.domainProfile.reptileVetPhone ?? "")} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, reptileVetPhone: event.target.value } }))} /></Field>
+                <Field label="Email"><Input type="email" maxLength={254} value={String(form.domainProfile.reptileVetEmail ?? "")} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, reptileVetEmail: event.target.value } }))} /></Field>
+                <Field label={locale === "it" ? "Problemi sanitari conosciuti" : "Known health issues"}><Textarea rows={2} maxLength={5000} value={String(form.domainProfile.knownHealthIssues ?? "")} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, knownHealthIssues: event.target.value } }))} /></Field>
+                <Field label={locale === "it" ? "Note sanitarie" : "Health notes"}><Textarea rows={2} maxLength={5000} value={String(form.domainProfile.healthNotes ?? "")} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, healthNotes: event.target.value } }))} /></Field>
+              </>}
+              {form.category === "birds" && <>
+                <Field label={locale === "it" ? "Veterinario aviario" : "Avian veterinarian"}><Input maxLength={160} value={String(form.domainProfile.avianVeterinarian ?? "")} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, avianVeterinarian: event.target.value } }))} /></Field>
+                <Field label={locale === "it" ? "Clinica" : "Clinic"}><Input maxLength={160} value={String(form.domainProfile.avianClinic ?? "")} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, avianClinic: event.target.value } }))} /></Field>
+                <Field label={locale === "it" ? "Telefono di contatto" : "Contact phone"}><Input maxLength={40} value={String(form.domainProfile.avianVetPhone ?? "")} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, avianVetPhone: event.target.value } }))} /></Field>
+                <Field label="Email"><Input type="email" maxLength={254} value={String(form.domainProfile.avianVetEmail ?? "")} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, avianVetEmail: event.target.value } }))} /></Field>
+                <Field label={locale === "it" ? "Problemi sanitari conosciuti" : "Known health issues"}><Textarea rows={2} maxLength={5000} value={String(form.domainProfile.knownHealthIssues ?? "")} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, knownHealthIssues: event.target.value } }))} /></Field>
+                <Field label={locale === "it" ? "Note sulle vaccinazioni" : "Vaccination notes"}><Textarea rows={2} maxLength={2000} value={String(form.domainProfile.vaccinationNotes ?? "")} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, vaccinationNotes: event.target.value } }))} /></Field>
+                <Field label={locale === "it" ? "Note sanitarie" : "Health notes"}><Textarea rows={2} maxLength={5000} value={String(form.domainProfile.healthNotes ?? "")} onChange={(event) => setForm((current) => ({ ...current, domainProfile: { ...current.domainProfile, healthNotes: event.target.value } }))} /></Field>
+              </>}
+            </div>}
+            {configureHealthProfile && !editing && <div className="animal-editor-section">
+              <div className="subsection-heading"><strong>{locale === "it" ? "Terapia già in corso" : "Existing treatment"}</strong><span className="muted-note">{locale === "it" ? "Facoltativa · verrà aggiunta alla cartella sanitaria" : "Optional · added to the health record"}</span></div>
+              <div className="form-grid">
+                <Field label={locale === "it" ? "Nome della terapia" : "Treatment name"}><Input maxLength={160} value={initialTherapyTitle} onChange={(event) => setInitialTherapyTitle(event.target.value)} /></Field>
+                <Field label={locale === "it" ? "Farmaco / prodotto" : "Medication / product"}><Input maxLength={160} value={initialTherapyMedication} onChange={(event) => setInitialTherapyMedication(event.target.value)} /></Field>
+                <Field label={locale === "it" ? "Dosaggio" : "Dosage"}><Input maxLength={120} value={initialTherapyDosage} onChange={(event) => setInitialTherapyDosage(event.target.value)} /></Field>
+                <Field label={locale === "it" ? "Frequenza" : "Frequency"}><Input maxLength={120} value={initialTherapyFrequency} onChange={(event) => setInitialTherapyFrequency(event.target.value)} /></Field>
+              </div>
+              <Field label={locale === "it" ? "Note sulla terapia" : "Treatment notes"}><Textarea rows={2} maxLength={5000} value={initialTherapyNotes} onChange={(event) => setInitialTherapyNotes(event.target.value)} /></Field>
+            </div>}
+            {configureHealthProfile && editing && <p className="muted-note">{locale === "it" ? "Per aggiungere o modificare una terapia, usa la cartella sanitaria: ogni evento resta nello storico." : "Add or update treatments in the health record so each event remains in the history."}</p>}
+          </section>}
         </>}
 
         {wizardStep === 2 && <>
@@ -1235,7 +1356,9 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
               <Field label={locale === "it" ? "Data di nascita" : "Birth date"}><Input type="date" value={form.birthDate} onChange={(event) => setForm((current) => ({ ...current, birthDate: event.target.value }))} /></Field>
               <Field label={t("acquiredDate")}><Input type="date" value={form.acquiredDate} onChange={(event) => setForm((current) => ({ ...current, acquiredDate: event.target.value }))} /></Field>
               <Field label={locale === "it" ? "Ingresso in collezione" : "Collection entry date"}><Input type="date" value={form.collectionEntryDate} onChange={(event) => setForm((current) => ({ ...current, collectionEntryDate: event.target.value }))} /></Field>
-              <Field label={locale === "it" ? "Tipo di origine" : "Origin type"}><Select value={form.originType} onChange={(event) => setForm((current) => ({ ...current, originType: event.target.value }))}><option value="">{locale === "it" ? "Non specificato" : "Not specified"}</option><option value="bred_in_house">{locale === "it" ? "Nato in allevamento" : "Bred in-house"}</option><option value="purchased">{locale === "it" ? "Acquistato" : "Purchased"}</option><option value="adopted">{locale === "it" ? "Adottato" : "Adopted"}</option><option value="rescue">{locale === "it" ? "Recupero / salvataggio" : "Rescue"}</option><option value="wild_caught">{locale === "it" ? "Prelevato in natura" : "Wild-caught"}</option><option value="transferred">{locale === "it" ? "Trasferito" : "Transferred"}</option><option value="unknown">{locale === "it" ? "Sconosciuto" : "Unknown"}</option><option value="other">{locale === "it" ? "Altro" : "Other"}</option></Select></Field>
+              <Field label={locale === "it" ? "Tipo di origine" : "Origin type"}><Select value={form.originType} onChange={(event) => setForm((current) => ({ ...current, originType: event.target.value, originScope: event.target.value === "bred_in_house" ? "internal" : ["purchased", "adopted", "rescue", "wild_caught", "transferred"].includes(event.target.value) ? "external" : current.originScope }))}><option value="">{locale === "it" ? "Non specificato" : "Not specified"}</option><option value="bred_in_house">{locale === "it" ? "Nato in allevamento" : "Bred in-house"}</option><option value="purchased">{locale === "it" ? "Acquistato" : "Purchased"}</option><option value="adopted">{locale === "it" ? "Adottato" : "Adopted"}</option><option value="rescue">{locale === "it" ? "Recupero / salvataggio" : "Rescue"}</option><option value="wild_caught">{locale === "it" ? "Prelevato in natura" : "Wild-caught"}</option><option value="transferred">{locale === "it" ? "Trasferito" : "Transferred"}</option><option value="unknown">{locale === "it" ? "Sconosciuto" : "Unknown"}</option><option value="other">{locale === "it" ? "Altro" : "Other"}</option></Select></Field>
+              <Field label={locale === "it" ? "Origine interna o esterna" : "Internal or external origin"}><Select value={form.originScope} onChange={(event) => setForm((current) => ({ ...current, originScope: event.target.value }))}><option value="">{locale === "it" ? "Non specificata" : "Not specified"}</option><option value="internal">{locale === "it" ? "Interna (nata in allevamento)" : "Internal (bred in-house)"}</option><option value="external">{locale === "it" ? "Esterna (acquisto, adozione o trasferimento)" : "External (purchase, adoption or transfer)"}</option></Select></Field>
+              {form.originType === "purchased" && <Field label={locale === "it" ? "Valore di acquisto (€)" : "Purchase value (€)"} hint={locale === "it" ? "Verrà registrato come uscita nel modulo finanziario, senza creare una contabilità parallela." : "Recorded as an expense in Finance; no separate accounting ledger is created."}><Input type="number" min="0.01" max="1000000000" step="0.01" value={form.acquisitionValue} onChange={(event) => setForm((current) => ({ ...current, acquisitionValue: event.target.value }))} /></Field>}
               <Field label={locale === "it" ? "Allevatore precedente" : "Previous breeder"}><Input value={form.previousBreeder} onChange={(event) => setForm((current) => ({ ...current, previousBreeder: event.target.value }))} /></Field>
               <Field label={locale === "it" ? "Proprietario precedente" : "Previous owner"}><Input value={form.previousOwner} onChange={(event) => setForm((current) => ({ ...current, previousOwner: event.target.value }))} /></Field>
               <Field label={locale === "it" ? "Luogo di provenienza" : "Origin place"}><Input maxLength={240} value={form.originPlace} onChange={(event) => setForm((current) => ({ ...current, originPlace: event.target.value }))} /></Field>
@@ -1301,12 +1424,12 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
             <div className="animal-editor-section-heading">
               <span className="animal-editor-section-icon"><Icon name="file" size={17} /></span>
               <div>
-                <h3>{locale === "it" ? "Documenti di provenienza e identificazione" : "Provenance and identification documents"}</h3>
-                <p>{locale === "it" ? "Allega certificati CITES, documenti di acquisto o cessione, pedigree e prove di identificazione." : "Attach CITES certificates, purchase or transfer documents, pedigrees and identification records."}</p>
+                <h3>{locale === "it" ? "Documenti dell'animale" : "Animal documents"}</h3>
+                <p>{locale === "it" ? "Seleziona gli allegati qui, durante la creazione: certificati CITES o di nascita, acquisto, referti, pedigree e fotografie. Ogni file viene conservato nel sistema documentale protetto." : "Select attachments here during creation: CITES or birth certificates, purchase records, reports, pedigrees and photos. Files use the existing protected document storage."}</p>
               </div>
               <span className="animal-editor-optional">{locale === "it" ? "Facoltativi" : "Optional"}</span>
             </div>
-            <Field label={locale === "it" ? "Seleziona documenti" : "Choose documents"} hint={locale === "it" ? "PDF, JPG, PNG o WEBP · massimo 10 MB per file." : "PDF, JPG, PNG or WEBP · up to 10 MB per file."}>
+            <Field label={locale === "it" ? "Seleziona documenti" : "Choose documents"} hint={locale === "it" ? "PDF, JPG, PNG o WEBP · massimo 10 MB per file. Ogni allegato può avere categoria e scadenza proprie." : "PDF, JPG, PNG or WEBP · up to 10 MB per file. Each attachment can have its own category and expiry."}>
               <Input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" onChange={(event) => {
                 const files = Array.from(event.target.files ?? []);
                 const invalid = files.find((file) => file.size > 10 * 1024 * 1024 || !["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(file.type));
@@ -1316,12 +1439,43 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
                   return;
                 }
                 setWizardStepError("");
-                setDocumentFiles((current) => [...current, ...files.filter((file) => !current.some((item) => item.name === file.name && item.size === file.size && item.lastModified === file.lastModified))]);
+                setDocumentFiles((current) => {
+                  const additions = files
+                    .filter((file) => !current.some((item) => item.file.name === file.name && item.file.size === file.size && item.file.lastModified === file.lastModified))
+                    .map((file) => ({ id: `${file.name}:${file.size}:${file.lastModified}`, file, category: "other", expiresAt: "", reminderDays: "30" }));
+                  return [...current, ...additions];
+                });
                 event.target.value = "";
               }} />
             </Field>
             {documentFiles.length > 0
-              ? <div className="record-list">{documentFiles.map((file, index) => <div className="record-row" key={file.name + ":" + file.lastModified + ":" + index}><span><strong>{file.name}</strong><small>{(file.size / 1024 / 1024).toFixed(2)} MB</small></span><Button type="button" size="sm" variant="ghost" onClick={() => setDocumentFiles((current) => current.filter((_, itemIndex) => itemIndex !== index))}>{locale === "it" ? "Rimuovi" : "Remove"}</Button></div>)}</div>
+              ? <div className="record-list">{documentFiles.map((draft) => <div className="record-row" key={draft.id}>
+                  <div className="animal-document-draft">
+                    <strong>{draft.file.name}</strong>
+                    <small>{(draft.file.size / 1024 / 1024).toFixed(2)} MB</small>
+                    <div className="form-grid">
+                      <Field label={locale === "it" ? "Tipo di documento" : "Document type"}>
+                        <Select value={draft.category} onChange={(event) => setDocumentFiles((current) => current.map((item) => item.id === draft.id ? { ...item, category: event.target.value } : item))}>
+                          <option value="other">{locale === "it" ? "Altro" : "Other"}</option>
+                          <option value="cites_certificate">Certificato CITES</option>
+                          <option value="birth_certificate">{locale === "it" ? "Certificato di nascita" : "Birth certificate"}</option>
+                          <option value="purchase_document">{locale === "it" ? "Documento di acquisto" : "Purchase document"}</option>
+                          <option value="veterinary_report">{locale === "it" ? "Referto veterinario" : "Veterinary report"}</option>
+                          <option value="health_certificate">{locale === "it" ? "Certificato sanitario" : "Health certificate"}</option>
+                          <option value="pedigree">Pedigree</option>
+                          <option value="additional_photograph">{locale === "it" ? "Fotografia aggiuntiva" : "Additional photograph"}</option>
+                        </Select>
+                      </Field>
+                      <Field label={locale === "it" ? "Scadenza (facoltativa)" : "Expiry date (optional)"}>
+                        <Input type="date" value={draft.expiresAt} onChange={(event) => setDocumentFiles((current) => current.map((item) => item.id === draft.id ? { ...item, expiresAt: event.target.value } : item))} />
+                      </Field>
+                      {draft.expiresAt && <Field label={locale === "it" ? "Promemoria prima della scadenza (giorni)" : "Reminder before expiry (days)"}>
+                        <Input type="number" min="0" max="3650" value={draft.reminderDays} onChange={(event) => setDocumentFiles((current) => current.map((item) => item.id === draft.id ? { ...item, reminderDays: event.target.value } : item))} />
+                      </Field>}
+                    </div>
+                  </div>
+                  <Button type="button" size="sm" variant="ghost" onClick={() => setDocumentFiles((current) => current.filter((item) => item.id !== draft.id))}>{locale === "it" ? "Rimuovi" : "Remove"}</Button>
+                </div>)}</div>
               : <p className="muted-note">{locale === "it" ? "Nessun documento selezionato. Potrai aggiungerli anche dalla scheda animale." : "No documents selected. You can also add them later from the animal profile."}</p>}
           </section>
 
