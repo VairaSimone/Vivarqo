@@ -88,10 +88,12 @@ export async function persistAnimalProductivityData(
     });
   }
   for (const reminder of reminders) {
-    const duplicate = await tx.reminderRule.findFirst({
+    const existingRules = await tx.reminderRule.findMany({
       where: { userId, animalId, category: reminder.category, intervalDays: reminder.intervalDays, isEnabled: true },
-      select: { id: true },
+      select: { title: true },
     });
+    const normalizedTitle = reminder.title.trim().toLocaleLowerCase("it-IT");
+    const duplicate = existingRules.some((rule) => rule.title.trim().toLocaleLowerCase("it-IT") === normalizedTitle);
     if (duplicate) continue;
     const dueAt = reminder.nextDueAt ? new Date(reminder.nextDueAt) : new Date(Date.now() + reminder.intervalDays * 86_400_000);
     const rule = await tx.reminderRule.create({

@@ -682,6 +682,7 @@ export function createAnimalRouter() {
         father: { select: { id: true, name: true, morph: true, sex: true } },
         identifiers: { select: { id: true, identifierType: true, value: true, note: true } },
         populationOrigin: { include: { population: { include: { aquarium: { select: { id: true, name: true } } } } } },
+        speciesTemplate: { select: { id: true, name: true, species: true } },
         tags: { include: { tag: { select: { id: true, name: true, color: true } } } },
         customFieldValues: { include: { field: { select: { id: true, key: true, label: true, fieldType: true, unit: true } } } },
       },

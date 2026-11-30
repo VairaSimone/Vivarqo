@@ -35,6 +35,8 @@ type AnimalForm = {
 type ProductivityTemplate = { id: string; name: string; category: string; species: string; speciesId?: string | null; defaults: Record<string, unknown> };
 type ProductivityField = { id: string; category: string; speciesTemplateId?: string | null; key: string; label: string; fieldType: "text" | "number" | "date" | "select" | "multi_select" | "boolean"; options?: string[] | null; unit?: string | null; isRequired: boolean; isSearchable: boolean };
 type ProductivityTag = { id: string; name: string; color: string };
+type InitialReminderDraft = { id: string; title: string; category: string; intervalDays: string; nextDueAt: string };
+const newInitialReminderDraft = (): InitialReminderDraft => ({ id: "reminder-" + Math.random().toString(36).slice(2) + Date.now().toString(36), title: "", category: "health", intervalDays: "30", nextDueAt: "" });
 type BulkAnimalRow = { rowId: string; name: string; species: string; speciesId: string; category: string; sex: string; morph: string; locationId: string; templateId: string; feedingIntervalDays: string; domainProfile: Record<string, unknown> };
 const newBulkAnimalRow = (category: string): BulkAnimalRow => ({
   rowId: "row-" + Math.random().toString(36).slice(2) + Date.now().toString(36),
@@ -162,10 +164,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
   const [selectedTemplateId, setSelectedTemplateId] = useState("");
   const [customFieldValues, setCustomFieldValues] = useState<Record<string, unknown>>({});
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
-  const [initialReminderTitle, setInitialReminderTitle] = useState("");
-  const [initialReminderCategory, setInitialReminderCategory] = useState("weighing");
-  const [initialReminderInterval, setInitialReminderInterval] = useState("");
-  const [initialReminderNextDueAt, setInitialReminderNextDueAt] = useState("");
+  const [initialReminders, setInitialReminders] = useState<InitialReminderDraft[]>([]);
   const [bulkTagModal, setBulkTagModal] = useState(false);
   const [bulkTagSelection, setBulkTagSelection] = useState<string[]>([]);
   const [bulkTagBusy, setBulkTagBusy] = useState(false);
@@ -337,6 +336,10 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
   const selectableAnimals = animals.filter((animal) => animal.status === "active");
   const allVisibleAnimalsSelected = selectableAnimals.length > 0 && selectableAnimals.every((animal) => selectedAnimalIds.includes(animal.id));
   const canBulkShed = selectedAnimalIds.length > 0 && selectedAnimalIds.every((id) => selectedAnimalCategories[id] === "reptiles");
+  const appliedTemplate = productivityTemplates.find((template) => template.id === selectedTemplateId);
+  const visibleCustomFieldKeys = Array.isArray(appliedTemplate?.defaults.visibleFields)
+    ? appliedTemplate.defaults.visibleFields.filter((value): value is string => typeof value === "string")
+    : null;
 
   useEffect(() => {
     if (!canBulkShed) setBulkCareKind("weight");
@@ -413,10 +416,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
     setSelectedTemplateId("");
     setCustomFieldValues({});
     setSelectedTagIds([]);
-    setInitialReminderTitle("");
-    setInitialReminderCategory("weighing");
-    setInitialReminderInterval("");
-    setInitialReminderNextDueAt("");
+    setInitialReminders([]);
     const initialCategory = enabledCategories[0] ?? "";
     setForm({
       ...emptyAnimal,
@@ -488,8 +488,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
     setSelectedTemplateId(productivityAnimal.speciesTemplateId ?? "");
     setSelectedTagIds((productivityAnimal.tags ?? []).map((assignment) => assignment.tagId ?? assignment.tag?.id ?? "").filter(Boolean));
     setCustomFieldValues(Object.fromEntries((productivityAnimal.customFieldValues ?? []).map((item) => [item.fieldId, item.value])));
-    setInitialReminderTitle("");
-    setInitialReminderInterval("");
+    setInitialReminders([]);
     setPhotoFile(null);
     setDocumentFiles([]);
     const animalWithDomain = animal as AnimalDto & { category?: string; domainProfile?: Record<string, unknown> | null };
@@ -599,7 +598,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
       identifiers: { microchip: "", ring: "", cites: "", individual: "" },
     });
     setPhotoFile(null); setDocumentFiles([]);
-    setInitialReminderTitle(""); setInitialReminderCategory("weighing"); setInitialReminderInterval(""); setInitialReminderNextDueAt("");
+    setInitialReminders([]);
     setInitialWeight(""); setInitialWeightNotes(""); setInitialWeightSaved(false);
     setInitialLength(""); setInitialHeight(""); setInitialCustomMeasurementValue("");
     setInitialTherapyTitle(""); setInitialTherapyMedication(""); setInitialTherapyDosage("");
@@ -707,8 +706,9 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
   }
 
   async function save() {
-    if (!editing && initialReminderTitle.trim() && (!initialReminderInterval.trim() || !Number.isInteger(Number(initialReminderInterval)) || Number(initialReminderInterval) < 1 || Number(initialReminderInterval) > 3650)) {
-      setError(locale === "it" ? "Inserisci un intervallo valido tra 1 e 3650 giorni per il promemoria." : "Enter a valid reminder interval between 1 and 3650 days.");
+    const invalidReminder = initialReminders.find((item) => item.title.trim() && (!item.intervalDays.trim() || !Number.isInteger(Number(item.intervalDays)) || Number(item.intervalDays) < 1 || Number(item.intervalDays) > 3650));
+    if (!editing && invalidReminder) {
+      setError(locale === "it" ? "Ogni promemoria con titolo deve avere un intervallo valido tra 1 e 3650 giorni." : "Every named reminder needs a valid interval between 1 and 3650 days.");
       return;
     }
     if (!validateAllWizardSteps()) return;
@@ -742,11 +742,12 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
         templateId: selectedTemplateId || null,
         customFieldValues: Object.entries(customFieldValues).map(([fieldId, value]) => ({ fieldId, value })),
         tagIds: selectedTagIds,
-        initialReminders: initialReminderTitle.trim() && initialReminderInterval.trim() ? [{
-          title: initialReminderTitle.trim(), category: initialReminderCategory,
-          intervalDays: Number(initialReminderInterval),
-          ...(initialReminderNextDueAt ? { nextDueAt: new Date(initialReminderNextDueAt + "T12:00:00").toISOString() } : {}),
-        }] : [],
+        initialReminders: initialReminders.filter((item) => item.title.trim()).map((item) => ({
+          title: item.title.trim(),
+          category: item.category,
+          intervalDays: Number(item.intervalDays),
+          ...(item.nextDueAt ? { nextDueAt: new Date(item.nextDueAt + "T12:00:00").toISOString() } : {}),
+        })),
       } : {}),
       identifier: form.identifier || null,
       morph: form.category === "reptiles" ? (form.morph || null) : undefined,
@@ -1334,11 +1335,16 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
               <p>{locale === "it" ? "Crea regole ricorrenti collegate all'animale; quelle equivalenti già attive non verranno duplicate." : "Create recurring rules linked to this animal; equivalent active rules are not duplicated."}</p>
             </div></div>
             {form.category === "reptiles" && form.feedingIntervalDays.trim() && <p className="muted-note">{locale === "it" ? "L'intervallo alimentare genera automaticamente un promemoria Alimentazione." : "The feeding interval automatically creates a Feeding reminder."}</p>}
-            <div className="form-grid">
-              <Field label={locale === "it" ? "Titolo promemoria aggiuntivo" : "Additional reminder title"}><Input value={initialReminderTitle} onChange={(event) => setInitialReminderTitle(event.target.value)} placeholder={locale === "it" ? "Es. Controllo veterinario" : "e.g. Veterinary check"} /></Field>
-              <Field label={locale === "it" ? "Tipo" : "Type"}><Select value={initialReminderCategory} onChange={(event) => setInitialReminderCategory(event.target.value)}>{[["weighing", "Pesatura"], ["cleaning", "Manutenzione"], ["document", "Documenti"], ["health", "Sanitario / veterinario"], ["reproduction", "Riproduzione"], ["incubation", "Incubazione"], ["custom", "Personalizzato"], ["feeding", "Alimentazione"]].map(([value,label]) => <option key={value} value={value}>{locale === "it" ? label : value}</option>)}</Select></Field>
-              <Field label={locale === "it" ? "Intervallo in giorni" : "Interval in days"}><Input type="number" min={1} max={3650} value={initialReminderInterval} onChange={(event) => setInitialReminderInterval(event.target.value)} placeholder="30" /></Field>
-              <Field label={locale === "it" ? "Prima scadenza (facoltativa)" : "First due date (optional)"}><Input type="date" value={initialReminderNextDueAt} onChange={(event) => setInitialReminderNextDueAt(event.target.value)} /></Field>
+            <div className="form-stack">
+              {initialReminders.map((item, index) => <div className="form-grid" key={item.id}>
+                <Field label={(locale === "it" ? "Titolo promemoria " : "Reminder title ") + (index + 1)}><Input value={item.title} onChange={(event) => setInitialReminders((current) => current.map((entry) => entry.id === item.id ? { ...entry, title: event.target.value } : entry))} placeholder={locale === "it" ? "Es. Vaccinazione annuale" : "e.g. Annual vaccination"} /></Field>
+                <Field label={locale === "it" ? "Tipo" : "Type"}><Select value={item.category} onChange={(event) => setInitialReminders((current) => current.map((entry) => entry.id === item.id ? { ...entry, category: event.target.value } : entry))}>{[["weighing", "Pesatura"], ["cleaning", "Manutenzione"], ["document", "Documenti"], ["health", "Sanitario / veterinario"], ["reproduction", "Riproduzione"], ["incubation", "Incubazione"], ["custom", "Personalizzato"], ["feeding", "Alimentazione"]].map(([value,label]) => <option key={value} value={value}>{locale === "it" ? label : value}</option>)}</Select></Field>
+                <Field label={locale === "it" ? "Intervallo in giorni" : "Interval in days"}><Input type="number" min={1} max={3650} value={item.intervalDays} onChange={(event) => setInitialReminders((current) => current.map((entry) => entry.id === item.id ? { ...entry, intervalDays: event.target.value } : entry))} /></Field>
+                <Field label={locale === "it" ? "Prima scadenza (facoltativa)" : "First due date (optional)"}><Input type="date" value={item.nextDueAt} onChange={(event) => setInitialReminders((current) => current.map((entry) => entry.id === item.id ? { ...entry, nextDueAt: event.target.value } : entry))} /></Field>
+                <div className="inline-actions"><Button type="button" variant="ghost" onClick={() => setInitialReminders((current) => current.filter((entry) => entry.id !== item.id))}>{locale === "it" ? "Rimuovi promemoria" : "Remove reminder"}</Button></div>
+              </div>)}
+              <div><Button type="button" variant="secondary" disabled={initialReminders.length >= 20} onClick={() => setInitialReminders((current) => [...current, newInitialReminderDraft()])}>{locale === "it" ? "Aggiungi promemoria" : "Add reminder"}</Button></div>
+              {initialReminders.length === 0 && <p className="muted-note">{locale === "it" ? "Nessun promemoria aggiuntivo. Puoi aggiungere più regole, per esempio vaccini e antiparassitari." : "No additional reminders. Add multiple rules, such as vaccination and parasite prevention."}</p>}
             </div>
           </section>}
 
@@ -1723,7 +1729,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
               <p>{locale === "it" ? "Informazioni aggiuntive, separate dai dati strutturati usati da automazioni e statistiche." : "Additional information, separate from structured data used by automations and analytics."}</p>
             </div></div>
             <div className="form-grid">
-              {productivityFields.filter((field) => field.category === form.category && (!field.speciesTemplateId || field.speciesTemplateId === selectedTemplateId)).map((field) => {
+              {productivityFields.filter((field) => field.category === form.category && (!field.speciesTemplateId || field.speciesTemplateId === selectedTemplateId) && (!visibleCustomFieldKeys || visibleCustomFieldKeys.length === 0 || visibleCustomFieldKeys.includes(field.key))).map((field) => {
                 const value = customFieldValues[field.id];
                 const updateValue = (next: unknown) => setCustomFieldValues((current) => ({ ...current, [field.id]: next }));
                 const options = field.options ?? [];

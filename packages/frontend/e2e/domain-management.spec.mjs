@@ -265,12 +265,20 @@ test("bulk animal creation respects each row category", async ({ page }) => {
   await page.getByRole("button", { name: "Crea animali multipli" }).click();
 
   const stamp = Date.now();
-  const rows = [
-    "E2E Bulk reptile " + stamp + " | Python regius | reptiles | female | Pastel |",
-    "E2E Bulk fish " + stamp + " | Betta splendens | fish | unknown | |"
-  ].join("\n");
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Animali da creare").fill(rows);
+  await expect(dialog).toBeVisible();
+
+  await dialog.getByLabel("Nome riga 1").fill("E2E Bulk reptile " + stamp);
+  await dialog.getByLabel("Specie riga 1").fill("Python regius");
+  await dialog.getByLabel("Categoria riga 1").selectOption("reptiles");
+  await dialog.getByLabel("Sesso riga 1").selectOption("female");
+  await dialog.getByLabel("Morph riga 1").fill("Pastel");
+
+  await dialog.getByRole("button", { name: "Aggiungi riga", exact: true }).click();
+  await dialog.getByLabel("Nome riga 2").fill("E2E Bulk fish " + stamp);
+  await dialog.getByLabel("Specie riga 2").fill("Betta splendens");
+  await dialog.getByLabel("Categoria riga 2").selectOption("fish");
+  await dialog.getByLabel("Sesso riga 2").selectOption("unknown");
 
   const requestPromise = page.waitForRequest((request) =>
     request.method() === "POST" && new URL(request.url()).pathname === "/api/v1/animals/bulk"
@@ -278,11 +286,14 @@ test("bulk animal creation respects each row category", async ({ page }) => {
   const responsePromise = page.waitForResponse((response) =>
     response.request().method() === "POST" && new URL(response.url()).pathname === "/api/v1/animals/bulk"
   );
-  await dialog.getByRole("button", { name: "Crea", exact: true }).click();
+  await dialog.getByRole("button", { name: "Conferma creazione", exact: true }).click();
   const request = await requestPromise;
   const response = await responsePromise;
   expect(response.status(), await response.text()).toBe(201);
-  expect(request.postDataJSON().animals.map((animal) => animal.category)).toEqual(["reptiles", "fish"]);
+  const created = request.postDataJSON().animals;
+  expect(created.map((animal) => animal.category)).toEqual(["reptiles", "fish"]);
+  expect(created.map((animal) => animal.name)).toEqual(["E2E Bulk reptile " + stamp, "E2E Bulk fish " + stamp]);
+  expect(created[0].morph).toBe("Pastel");
 });
 
 test("companion animals do not expose reptile prey fields or shed actions", async ({ page }) => {

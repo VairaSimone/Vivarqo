@@ -4,7 +4,7 @@ import type { Locale } from "../../lib/domain";
 import { Alert, Button, Field, Input, Panel, PanelHeader, Select, Textarea, useToast } from "../../components/ui";
 
 type Template = { id: string; name: string; category: string; species: string; defaults: Record<string, unknown> };
-type CustomField = { id: string; category: string; key: string; label: string; fieldType: string; unit?: string | null };
+type CustomField = { id: string; category: string; speciesTemplateId?: string | null; key: string; label: string; fieldType: string; options?: string[] | null; unit?: string | null };
 type AnimalTag = { id: string; name: string; color: string; _count?: { assignments: number } };
 
 const categories = ["reptiles", "fish", "birds", "dogs_cats"];
@@ -108,6 +108,82 @@ export function AnimalProductivityPanel({ locale, onChange }: { locale: Locale; 
     } catch (reason) { setError(reason instanceof ApiError ? reason.message : (it ? "Creazione etichetta non riuscita." : "Unable to create tag.")); }
     finally { setBusy(false); }
   }
+  async function editTemplate(item: Template) {
+    const name = window.prompt(it ? "Nome del modello" : "Template name", item.name);
+    if (name === null) return;
+    let defaults: Record<string, unknown> = item.defaults ?? {};
+    const raw = window.prompt(
+      it ? "Suggerimenti del modello in formato JSON" : "Template suggestions as JSON",
+      JSON.stringify(defaults, null, 2),
+    );
+    if (raw === null) return;
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new Error("not-object");
+      defaults = parsed as Record<string, unknown>;
+    } catch {
+      setError(it ? "I suggerimenti devono essere un oggetto JSON valido." : "Suggestions must be a valid JSON object.");
+      return;
+    }
+    setBusy(true); setError("");
+    try {
+      await api.patch("/animal-productivity/templates/" + item.id, { name: name.trim(), defaults });
+      await reload(); onChange?.();
+      show(it ? "Modello aggiornato." : "Template updated.");
+    } catch (reason) { setError(reason instanceof ApiError ? reason.message : (it ? "Modifica modello non riuscita." : "Unable to update template.")); }
+    finally { setBusy(false); }
+  }
+
+  async function editField(item: CustomField) {
+    const label = window.prompt(it ? "Etichetta del campo" : "Field label", item.label);
+    if (label === null) return;
+    const unit = window.prompt(it ? "Unità (lascia vuoto per nessuna)" : "Unit (leave empty for none)", item.unit ?? "");
+    if (unit === null) return;
+    const payload: Record<string, unknown> = { label: label.trim(), unit: unit.trim() || null };
+    if (item.fieldType === "select" || item.fieldType === "multi_select") {
+      const options = window.prompt(
+        it ? "Opzioni, una per riga" : "Options, one per line",
+        (item.options ?? []).join("\n"),
+      );
+      if (options === null) return;
+      const values = options.split("\n").map((value) => value.trim()).filter(Boolean);
+      if (values.length === 0 || new Set(values).size !== values.length) {
+        setError(it ? "Le opzioni devono essere non vuote e senza duplicati." : "Options must be non-empty and unique.");
+        return;
+      }
+      payload.options = values;
+    }
+    if (!payload.label) {
+      setError(it ? "L'etichetta non può essere vuota." : "The label cannot be empty.");
+      return;
+    }
+    setBusy(true); setError("");
+    try {
+      await api.patch("/animal-productivity/custom-fields/" + item.id, payload);
+      await reload(); onChange?.();
+      show(it ? "Campo personalizzato aggiornato." : "Custom field updated.");
+    } catch (reason) { setError(reason instanceof ApiError ? reason.message : (it ? "Modifica campo non riuscita." : "Unable to update custom field.")); }
+    finally { setBusy(false); }
+  }
+
+  async function editTag(item: AnimalTag) {
+    const name = window.prompt(it ? "Nome etichetta" : "Tag name", item.name);
+    if (name === null) return;
+    const color = window.prompt(it ? "Colore HEX" : "HEX color", item.color);
+    if (color === null) return;
+    if (!name.trim() || !/^#[0-9a-fA-F]{6}$/.test(color)) {
+      setError(it ? "Inserisci un nome e un colore HEX valido, ad esempio #64748b." : "Enter a name and a valid HEX color, e.g. #64748b.");
+      return;
+    }
+    setBusy(true); setError("");
+    try {
+      await api.patch("/animal-productivity/tags/" + item.id, { name: name.trim(), color });
+      await reload(); onChange?.();
+      show(it ? "Etichetta aggiornata." : "Tag updated.");
+    } catch (reason) { setError(reason instanceof ApiError ? reason.message : (it ? "Modifica etichetta non riuscita." : "Unable to update tag.")); }
+    finally { setBusy(false); }
+  }
+
   async function remove(kind: "templates" | "custom-fields" | "tags", id: string) {
     const message = it ? "Eliminare questa configurazione? I valori dei campi eliminati verranno rimossi." : "Delete this setting? Values for deleted fields will be removed.";
     if (!window.confirm(message)) return;
@@ -127,7 +203,7 @@ export function AnimalProductivityPanel({ locale, onChange }: { locale: Locale; 
         <Field label={it ? "Nome modello" : "Template name"}><Input required value={templateName} maxLength={120} onChange={(event) => setTemplateName(event.target.value)} placeholder="Python regius personale" /></Field>
         <Field label={it ? "Categoria" : "Category"}><Select value={templateCategory} onChange={(event) => setTemplateCategory(event.target.value)}>{categories.map((value) => <option key={value} value={value}>{categoryLabel(value, it)}</option>)}</Select></Field>
         <Field label={it ? "Specie" : "Species"}><Input required value={templateSpecies} maxLength={160} onChange={(event) => setTemplateSpecies(event.target.value)} placeholder="Python regius" /></Field>
-        <Field label={it ? "Suggerimenti JSON" : "JSON suggestions"} hint={it ? "Esempio: feedingIntervalDays, morph, notes, locationId, domainProfile, customFields. Non sono dati certificati." : "Example: feedingIntervalDays, morph, notes, locationId, domainProfile, customFields. These are not verified animal facts."}><Textarea rows={4} value={templateDefaults} onChange={(event) => setTemplateDefaults(event.target.value)} /></Field>
+        <Field label={it ? "Suggerimenti JSON" : "JSON suggestions"} hint={it ? "Esempio: feedingIntervalDays, morph, notes, locationId, domainProfile, customFields, visibleFields: ["breedingLine"]. Non sono dati certificati." : "Example: feedingIntervalDays, morph, notes, locationId, domainProfile, customFields, visibleFields: ["breedingLine"]. These are not verified animal facts."}><Textarea rows={4} value={templateDefaults} onChange={(event) => setTemplateDefaults(event.target.value)} /></Field>
         <Button type="submit" disabled={busy || !templateName.trim() || !templateSpecies.trim()}>{it ? "Salva modello" : "Save template"}</Button>
       </form>
       <form className="form-stack" onSubmit={(event) => void createField(event)}>
@@ -151,13 +227,13 @@ export function AnimalProductivityPanel({ locale, onChange }: { locale: Locale; 
     <div className="divider" />
     <div className="form-grid">
       <div className="form-stack"><strong>{it ? "Modelli salvati" : "Saved templates"}</strong>
-        {templates.length ? templates.map((item) => <div className="record-row" key={item.id}><span><strong>{item.name}</strong><small>{categoryLabel(item.category, it)} · {item.species}</small></span><Button size="sm" variant="danger" onClick={() => void remove("templates", item.id)}>{it ? "Elimina" : "Delete"}</Button></div>) : <p className="muted-note">{it ? "Nessun modello ancora." : "No templates yet."}</p>}
+        {templates.length ? templates.map((item) => <div className="record-row" key={item.id}><span><strong>{item.name}</strong><small>{categoryLabel(item.category, it)} · {item.species}</small></span><span className="inline-actions"><Button size="sm" variant="secondary" disabled={busy} onClick={() => void editTemplate(item)}>{it ? "Modifica" : "Edit"}</Button><Button size="sm" variant="danger" disabled={busy} onClick={() => void remove("templates", item.id)}>{it ? "Elimina" : "Delete"}</Button></span></div>) : <p className="muted-note">{it ? "Nessun modello ancora." : "No templates yet."}</p>}
       </div>
       <div className="form-stack"><strong>{it ? "Campi definiti" : "Defined fields"}</strong>
-        {fields.length ? fields.map((item) => <div className="record-row" key={item.id}><span><strong>{item.label}</strong><small>{categoryLabel(item.category, it)} · {item.fieldType}{item.unit ? " · " + item.unit : ""}</small></span><Button size="sm" variant="danger" onClick={() => void remove("custom-fields", item.id)}>{it ? "Elimina" : "Delete"}</Button></div>) : <p className="muted-note">{it ? "Nessun campo personalizzato." : "No custom fields yet."}</p>}
+        {fields.length ? fields.map((item) => <div className="record-row" key={item.id}><span><strong>{item.label}</strong><small>{categoryLabel(item.category, it)}{item.speciesTemplateId ? " · " + (templates.find((template) => template.id === item.speciesTemplateId)?.name ?? (it ? "Modello" : "Template")) : ""} · {item.fieldType}{item.unit ? " · " + item.unit : ""}</small></span><span className="inline-actions"><Button size="sm" variant="secondary" disabled={busy} onClick={() => void editField(item)}>{it ? "Modifica" : "Edit"}</Button><Button size="sm" variant="danger" disabled={busy} onClick={() => void remove("custom-fields", item.id)}>{it ? "Elimina" : "Delete"}</Button></span></div>) : <p className="muted-note">{it ? "Nessun campo personalizzato." : "No custom fields yet."}</p>}
       </div>
       <div className="form-stack"><strong>{it ? "Etichette riutilizzabili" : "Reusable tags"}</strong>
-        {tags.length ? tags.map((item) => <div className="record-row" key={item.id}><span style={{ display: "flex", gap: 8, alignItems: "center" }}><span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 999, background: item.color }} /><span><strong>{item.name}</strong><small>{item._count?.assignments ?? 0} {it ? "animali" : "animals"}</small></span></span><Button size="sm" variant="danger" onClick={() => void remove("tags", item.id)}>{it ? "Elimina" : "Delete"}</Button></div>) : <p className="muted-note">{it ? "Nessuna etichetta ancora." : "No tags yet."}</p>}
+        {tags.length ? tags.map((item) => <div className="record-row" key={item.id}><span style={{ display: "flex", gap: 8, alignItems: "center" }}><span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 999, background: item.color }} /><span><strong>{item.name}</strong><small>{item._count?.assignments ?? 0} {it ? "animali" : "animals"}</small></span></span><span className="inline-actions"><Button size="sm" variant="secondary" disabled={busy} onClick={() => void editTag(item)}>{it ? "Modifica" : "Edit"}</Button><Button size="sm" variant="danger" disabled={busy} onClick={() => void remove("tags", item.id)}>{it ? "Elimina" : "Delete"}</Button></span></div>) : <p className="muted-note">{it ? "Nessuna etichetta ancora." : "No tags yet."}</p>}
       </div>
     </div>
     {toast}
