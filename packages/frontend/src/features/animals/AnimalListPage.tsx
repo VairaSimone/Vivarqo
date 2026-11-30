@@ -1409,8 +1409,8 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
               {form.category === "fish" && <Field label={locale === "it" ? "Identificazione individuale" : "Individual identification"}><Input maxLength={120} value={form.identifiers.individual} onChange={(event) => setForm((current) => ({ ...current, identifiers: { ...current.identifiers, individual: event.target.value } }))} /></Field>}
               {form.category === "reptiles" && <Field label={locale === "it" ? "Morph / variante" : "Morph / variant"} hint={locale === "it" ? "Solo per le specie per cui è significativo; puoi aggiungerlo in seguito." : "Only for species where it is meaningful; you can add it later."}><Input maxLength={200} placeholder={locale === "it" ? "Es. Pastel, Albino…" : "e.g. Pastel, Albino…"} value={form.morph} onChange={(event) => setForm((current) => ({ ...current, morph: event.target.value }))} /></Field>}
               </div>
-            </section>
-          </details>
+            </details>
+          </section>
 
           <details className="form-optional-details" open={Boolean(photoFile || editing?.photoUrl)}>
             <summary>{locale === "it" ? "Aggiungi fotografia (facoltativa)" : "Add a photograph (optional)"}</summary>
