@@ -74,7 +74,7 @@ export function CalendarPage({ locale, timezone, navigate }: { locale: Locale; t
         <span className="calendar-date-block"><strong>{formatDate(getString(item, "start"), locale, { day: "2-digit", timeZone: timezone }).replace(/\D/g, "")}</strong><small>{formatDate(getString(item, "start"), locale, { month: "short", timeZone: timezone })}</small></span>
         <span className="calendar-item-copy"><strong>{getString(item, "title")}</strong><small>{getString(item, "type")} · {formatDateTime(getString(item, "start"), locale, timezone)}</small></span>
         <Badge>{getString(item, "status")}</Badge><Icon name="chevron" />
-      </button>)}</div> : <EmptyState title={t("noCalendarEvents")} />}
+      </button>)}</div> : <EmptyState title={t("noCalendarEvents")} description={locale === "it" ? "Nel periodo visualizzato non ci sono scadenze o eventi registrati." : "There are no deadlines or events in the selected period."} nextStep={locale === "it" ? "Aggiungi un’attività con una data oppure registra un evento da una scheda animale." : "Add a dated task or record an event from an animal profile."} action={<Button size="sm" onClick={() => navigate("/tasks?create=1")}><Icon name="plus" size={14} />{t("addTask")}</Button>} />}
     </Panel> : <Panel className="calendar-panel">
       {view === "month" && <div className="calendar-weekday-row">{weekDays.map((day) => <span key={day}>{day}</span>)}</div>}
       <div className={view === "month" ? "calendar-grid month-grid" : "calendar-grid week-grid"}>
