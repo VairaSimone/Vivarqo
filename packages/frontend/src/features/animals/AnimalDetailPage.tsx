@@ -784,7 +784,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
         <strong>{getString(doc, "originalFilename")}</strong>, getString(doc, "category"), formatDate(getString(doc, "createdAt"), locale),
         getString(doc, "expiresAt") ? formatDate(getString(doc, "expiresAt"), locale) : "—",
         <div className="row-actions"><IconButton label={t("download")} onClick={() => void api.download(`/documents/${getString(doc, "id")}/download`, getString(doc, "originalFilename", "document"))}><Icon name="download" /></IconButton></div>
-      ])} empty={t("noDocuments")} /> : <EmptyState title={t("noDocuments")} description={t("emptyHint")} />}</Panel>}
+      ])} empty={t("noDocuments")} /> : <EmptyState title={t("noDocuments")} description={locale === "it" ? "Non hai ancora collegato documenti a questo animale." : "No documents are linked to this animal yet."} nextStep={locale === "it" ? "Carica un documento o collega un file esistente dalla sezione Documenti." : "Upload a document or link an existing file from the Documents section."} action={!isArchived ? <Button size="sm" onClick={() => navigate(`/documents?animalId=${encodeURIComponent(id)}`)}><Icon name="upload" size={14} />{t("uploadDocument")}</Button> : undefined} />}</Panel>}
 
     {tab === "traits" && animal.category === "reptiles" && <Panel>
       <PanelHeader title={t("traits")} action={!isArchived ? <Button onClick={() => openGeneticTrait()}><Icon name="plus" size={15} />{t("addGeneticTrait")}</Button> : undefined} />
