@@ -14,7 +14,8 @@ const parse = <T extends z.ZodType>(schema: T, body: unknown): z.output<T> => {
   });
   return result.data;
 };
-const parseId = (value: string) => {
+const parseId = (value: string | string[] | undefined) => {
+  if (typeof value !== "string") throw new AppError(400, "INVALID_ID", "Invalid identifier");
   const result = z.string().uuid().safeParse(value);
   if (!result.success) throw new AppError(400, "INVALID_ID", "Invalid identifier");
   return result.data;
@@ -101,7 +102,15 @@ export function createAnimalProductivityRouter() {
       const species = await prisma.speciesCatalog.findFirst({ where: { id: nextSpeciesId, category: nextCategory }, select: { id: true } });
       if (!species) throw new AppError(400, "SPECIES_NOT_FOUND", "Species does not belong to this category");
     }
-    const result = await prisma.speciesTemplate.updateMany({ where: { id, userId: auth.userId }, data: { ...input, ...(input.defaults ? { defaults: input.defaults as never } : {}) } });
+    const { defaults, ...templateFields } = input;
+    const templateData = {
+      ...templateFields,
+      ...(defaults !== undefined ? { defaults: defaults as never } : {}),
+    };
+    const result = await prisma.speciesTemplate.updateMany({
+      where: { id, userId: auth.userId },
+      data: templateData,
+    });
     if (!result.count) throw new AppError(404, "SPECIES_TEMPLATE_NOT_FOUND", "Species template not found");
     const template = await prisma.speciesTemplate.findFirst({ where: { id, userId: auth.userId } });
     res.status(200).json({ template });
