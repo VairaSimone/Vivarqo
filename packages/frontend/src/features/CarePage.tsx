@@ -8,7 +8,7 @@ import type { Locale } from "../lib/domain";
 import { translate } from "../lib/i18n";
 import { suggestedInventoryQuantity } from "../lib/prey-inventory";
 import { useResource } from "../hooks/useResource";
-import { Alert, Badge, Button, DataTable, EmptyState, ErrorState, Field, Icon, IconButton, Input, LoadingState, Modal, PageHeader, Pagination, Panel, PanelHeader, Select, Textarea, useToast } from "../components/ui";
+import { Alert, Badge, Button, DataTable, EmptyState, ErrorState, Field, Icon, IconButton, Input, LoadingState, Modal, PageHeader, WorkflowGuide, Pagination, Panel, PanelHeader, Select, Textarea, useToast } from "../components/ui";
 
 type AnimalOption = AnimalDto;
 
@@ -189,6 +189,12 @@ export function CarePage({ locale, path, timezone }: { locale: Locale; path: str
 
   return <div className="page-stack">
     <PageHeader eyebrow={t("navAnimals")} title={t("feedingsTitle")} description={t("feedingsSubtitle")} action={<div className="inline-actions"><Button variant="secondary" onClick={() => openNew(false)}><Icon name="plus" size={15} />{t("registerFeeding")}</Button><Button onClick={() => openNew(true)}><Icon name="feed" size={15} />{t("bulkFeeding")}</Button></div>} />
+    <WorkflowGuide
+      label={"COME FUNZIONA"}
+      title={locale === "it" ? "Registra un pasto in tre passaggi" : "Record a feeding in three steps"}
+      description={locale === "it" ? "Puoi registrare un singolo animale oppure una sessione multipla: i dati finiscono nello storico delle schede." : "Record one animal or create a bulk session. Each entry is connected to the animal’s history."}
+      steps={locale === "it" ? [{ title: "Seleziona gli animali", description: "Scegli un animale o usa la registrazione multipla per una selezione." }, { title: "Inserisci i dettagli", description: "Imposta data, alimento, esito e note quando servono." }, { title: "Controlla lo storico", description: "Rivedi la sessione e le informazioni aggiornate nelle schede." }] : [{ title: "Choose the animals", description: "Select one animal or use bulk registration for a group." }, { title: "Enter the details", description: "Set the date, food, outcome and any useful notes." }, { title: "Review the history", description: "Check the session and the updated information in each profile." }]}
+    />
     <Panel className="filters-panel"><div className="filter-row">
       <label className="search-control"><Icon name="search" /><input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder={t("search")} /></label>
       <Select aria-label={t("outcome")} value={outcome} onChange={(e) => { setOutcome(e.target.value); setPage(1); }}><option value="">{t("outcome")} · {t("all")}</option><option value="ate">{t("ate")}</option><option value="refused">{t("refused")}</option><option value="not_offered">{t("not_offered")}</option><option value="unknown">{t("feedingUnknown")}</option></Select>

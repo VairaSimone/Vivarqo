@@ -8,7 +8,7 @@ import type { Locale } from "../../lib/domain";
 import { translate } from "../../lib/i18n";
 import { useResource } from "../../hooks/useResource";
 import { RemoteSelect } from "../../components/RemoteSelect";
-import { Alert, Badge, Button, DataTable, EmptyState, ErrorState, Field, Icon, IconButton, Input, LoadingState, Modal, PageHeader, Pagination, Panel, PanelHeader, Select, Textarea, useToast } from "../../components/ui";
+import { Alert, Badge, Button, DataTable, EmptyState, ErrorState, Field, Icon, IconButton, Input, LoadingState, Modal, PageHeader, WorkflowGuide, Pagination, Panel, PanelHeader, Select, Textarea, useToast } from "../../components/ui";
 export function CycleList({ locale, path, navigate }: { locale: Locale; path: string; navigate: (path: string) => void }) {
   const t = (key: string) => translate(locale, key);
   const params = new URLSearchParams(path.includes("?") ? path.slice(path.indexOf("?")) : "");
@@ -119,6 +119,12 @@ export function CycleList({ locale, path, navigate }: { locale: Locale; path: st
 
   return <div className="page-stack">
     <PageHeader eyebrow={t("navBreeding")} title={t("breedingTitle")} description={t("breedingSubtitle")} action={<Button onClick={() => tab === "cycles" ? openCycle() : (setOffspringForm({ cycleId: "", clutchId: "", bornOn: todayDate(), count: "1", notes: "" }), setOffspringModal(true))}><Icon name="plus" />{tab === "cycles" ? t("newCycle") : t("addOffspring")}</Button>} />
+    <WorkflowGuide
+      label={"COME FUNZIONA"}
+      title={locale === "it" ? "Segui il ciclo fino ai nuovi nati" : "Follow a breeding cycle through to offspring"}
+      description={locale === "it" ? "Il ciclo raccoglie gli eventi riproduttivi e mantiene collegati riproduttori, deposizioni e prole." : "Keep breeding events connected to the parents, clutches and offspring."}
+      steps={locale === "it" ? [{ title: "Apri un ciclo", description: "Crea il ciclo e collega gli animali coinvolti." }, { title: "Registra gli eventi", description: "Aggiungi accoppiamenti, deposizioni e informazioni sulle uova." }, { title: "Gestisci la prole", description: "Segui incubazione e schiusa, poi crea le schede dei nuovi animali." }] : [{ title: "Start a cycle", description: "Create the cycle and link the animals involved." }, { title: "Record events", description: "Add pairings, clutches and egg information." }, { title: "Manage offspring", description: "Track incubation and hatching, then create new animal profiles." }]}
+    />
     <div className="tabs-line"><button className={tab === "cycles" ? "selected" : ""} onClick={() => navigate("/reproduction")}>{t("cycles")}</button><button className={tab === "offspring" ? "selected" : ""} onClick={() => navigate("/reproduction?tab=offspring")}>{t("offspring")}</button></div>
     {tab === "cycles" ? <>
       <Panel>

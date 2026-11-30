@@ -7,7 +7,7 @@ import type { Locale } from "../../lib/domain";
 import { translate } from "../../lib/i18n";
 import { useResource } from "../../hooks/useResource";
 import { RemoteSelect } from "../../components/RemoteSelect";
-import { Alert, Badge, Button, DataTable, EmptyState, ErrorState, Field, Icon, IconButton, Input, ListToolbar, LoadingState, Modal, PageHeader, Pagination, Panel, PanelHeader, Select, Textarea, useToast } from "../../components/ui";
+import { Alert, Badge, Button, DataTable, EmptyState, ErrorState, Field, Icon, IconButton, Input, ListToolbar, LoadingState, Modal, PageHeader, WorkflowGuide, Pagination, Panel, PanelHeader, Select, Textarea, useToast } from "../../components/ui";
 type InventorySummaryDto = {
   periodDays: number;
   lowStock: Array<{ id: string; name: string; quantityOnHand: number | string; minimumQuantity: number | string; unit: string }>;
@@ -207,6 +207,12 @@ export function InventoryPage({ locale, path }: { locale: Locale; path: string }
 
   return <div className="page-stack">
     <PageHeader eyebrow={t("navResources")} title={t("inventoryTitle")} description={t("inventorySubtitle")} action={<Button onClick={() => openItem()}><Icon name="plus" />{t("addItem")}</Button>} />
+    <WorkflowGuide
+      label={"COME FUNZIONA"}
+      title={locale === "it" ? "Dalla scorta al riordino" : "From stock tracking to reorder"}
+      description={locale === "it" ? "Ogni articolo ha una quantità disponibile, una soglia minima e movimenti tracciati." : "Each item has an available quantity, a minimum threshold and a movement history."}
+      steps={locale === "it" ? [{ title: "Crea un articolo", description: "Definisci nome, categoria, unità di misura e soglia minima." }, { title: "Registra i movimenti", description: "Aggiungi carichi, scarichi e lotti per tenere aggiornate le quantità." }, { title: "Controlla le scorte", description: "Individua gli articoli sotto soglia e i lotti in scadenza." }] : [{ title: "Create an item", description: "Set its name, category, unit of measure and minimum threshold." }, { title: "Record movements", description: "Add stock in, stock out and lots to keep quantities current." }, { title: "Review stock levels", description: "Spot items below threshold and lots approaching expiry." }]}
+    />
     <Panel>
       <PanelHeader title={locale === "it" ? "Stato delle scorte" : "Stock overview"} />
       {summary.loading && !summary.data ? <LoadingState /> : summary.error ? <ErrorState message={summary.error.message} retry={summary.reload} /> : summary.data && <>

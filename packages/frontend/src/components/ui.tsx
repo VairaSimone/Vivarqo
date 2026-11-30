@@ -114,7 +114,43 @@ export function PanelHeader({ title, description, action }: { title: string; des
   return <div className="panel-header"><div><h2>{title}</h2>{description && <p>{description}</p>}</div>{action && <div className="inline-actions">{action}</div>}</div>;
 }
 export function PageHeader({ eyebrow, title, description, action }: { eyebrow?: string; title: string; description?: string; action?: ReactNode }) {
-  return <header className="page-header"><div>{eyebrow && <span className="eyebrow">{eyebrow}</span>}<h1>{title}</h1>{description && <p>{description}</p>}</div>{action && <div className="page-actions">{action}</div>}</header>;
+  return <header className="page-header">
+    <div className="page-header-copy">
+      {eyebrow && <span className="eyebrow"><span className="page-header-eyebrow-dot" aria-hidden="true" />{eyebrow}</span>}
+      <h1>{title}</h1>
+      {description && <p>{description}</p>}
+    </div>
+    {action && <div className="page-actions">{action}</div>}
+  </header>;
+}
+
+export type WorkflowGuideStep = { title: string; description: string };
+
+export function WorkflowGuide({ label, title, description, steps }: {
+  label: string;
+  title: string;
+  description: string;
+  steps: WorkflowGuideStep[];
+}) {
+  return <section className="workflow-guide" aria-label={label}>
+    <div className="workflow-guide-heading">
+      <span className="workflow-guide-kicker">{label}</span>
+      <div>
+        <h2>{title}</h2>
+        <p>{description}</p>
+      </div>
+    </div>
+    <ol className="workflow-guide-steps">
+      {steps.map((step, index) => <li className="workflow-guide-step" key={step.title}>
+        <span className="workflow-step-number" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+        <div className="workflow-step-copy">
+          <strong>{step.title}</strong>
+          <p>{step.description}</p>
+        </div>
+        {index < steps.length - 1 && <span className="workflow-step-connector" aria-hidden="true"><Icon name="arrow" size={16} /></span>}
+      </li>)}
+    </ol>
+  </section>;
 }
 export function ListToolbar({ searchValue, onSearchChange, searchPlaceholder, filters, activeFilterCount = 0, onClearFilters, resultCount, onRefresh, loading = false }: {
   searchValue?: string;
