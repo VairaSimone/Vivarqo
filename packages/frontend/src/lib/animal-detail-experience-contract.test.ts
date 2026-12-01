@@ -54,6 +54,15 @@ describe("animal detail experience contract", () => {
     expect(page).toContain('animal.category==="reptiles"');
   });
 
+  it("does not render generic blanks for optional identity, genealogy or category details", () => {
+    expect(page).toContain('{animal.birthDate && <>');
+    expect(page).toContain('{animal.acquiredDate && <Detail');
+    expect(page).toContain('{animal.originPlace && <Detail');
+    expect(page).toContain(': <EmptyState title={locale === "it" ? "Genealogia non registrata"');
+    expect(page).toContain('{getString(animal, "geneticsNotes").trim() && <Panel>');
+    expect(page).toContain('{profileFields.length > 0 && <Panel>');
+  });
+
   it("keeps care, feeding, reproduction, and timeline operations in their task-oriented sections", () => {
     const feedingStart = page.indexOf('{tab === "feeding"');
     const healthStart = page.indexOf('{tab === "health"');

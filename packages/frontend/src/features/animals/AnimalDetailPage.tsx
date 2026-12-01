@@ -729,19 +729,23 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
       </Panel>}
 
             <Panel><PanelHeader title={t("overview")} /><div className="detail-fields">
-        <Detail label={t("identifier")} value={getString(animal, "identifier")} /><Detail label={t("species")} value={getString(animal, "species")} />
-        <Detail label={t("sex")} value={getString(animal, "sex") ? t(getString(animal, "sex")) : ""} />{animal.category === "reptiles" && <Detail label={t("morph")} value={getString(animal, "morph")} />}
-        <Detail label={locale === "it" ? "Data di nascita" : "Birth date"} value={formatDate(getString(animal, "birthDate"), locale) + (animal.birthDateEstimated && animal.birthDate ? (locale === "it" ? " · stimata" : " · estimated") : "")} />
-        <Detail label={locale === "it" ? "Età attuale" : "Current age"} value={calculateAnimalAge(animal.birthDate, locale) + (animal.birthDateEstimated && animal.birthDate ? (locale === "it" ? " (stimata)" : " (estimated)") : "")} />
-        <Detail label={t("acquiredDate")} value={formatDate(getString(animal, "acquiredDate"), locale)} />
-        <Detail label={locale === "it" ? "Ingresso in collezione" : "Collection entry"} value={formatDate(getString(animal, "collectionEntryDate"), locale)} />
-        <Detail label={locale === "it" ? "Tipo di origine" : "Origin type"} value={getString(animal, "originType")} />
-        <Detail label={locale === "it" ? "Origine interna o esterna" : "Internal or external origin"} value={getString(animal, "originScope") === "internal" ? (locale === "it" ? "Interna" : "Internal") : getString(animal, "originScope") === "external" ? (locale === "it" ? "Esterna" : "External") : ""} />
-        <Detail label={locale === "it" ? "Luogo di provenienza" : "Origin place"} value={getString(animal, "originPlace")} />
-        <Detail label={locale === "it" ? "Allevatore precedente" : "Previous breeder"} value={getString(animal, "previousBreeder")} />
-        <Detail label={locale === "it" ? "Proprietario precedente" : "Previous owner"} value={getString(animal, "previousOwner")} />
-        <Detail label={t("location")} value={getString(animal, "locationLabel")} />
-        {(animal.identifiers ?? []).filter((item) => item.identifierType !== "internal_code").map((item) => <Detail key={item.id} label={({ microchip: "Microchip", ring: locale === "it" ? "Anello" : "Ring", cites: "CITES", individual: locale === "it" ? "Identificazione individuale" : "Individual identification" } as Record<string, string>)[item.identifierType] ?? item.identifierType} value={item.value} />)}
+        {getString(animal, "identifier") && <Detail label={t("identifier")} value={getString(animal, "identifier")} />}
+        <Detail label={t("species")} value={getString(animal, "species")} />
+        <Detail label={t("sex")} value={animal.sex ? t(animal.sex) : (locale === "it" ? "Non specificato" : "Unspecified")} />
+        {animal.category === "reptiles" && getString(animal, "morph") && <Detail label={t("morph")} value={getString(animal, "morph")} />}
+        {animal.birthDate && <>
+          <Detail label={locale === "it" ? "Data di nascita" : "Birth date"} value={formatDate(animal.birthDate, locale) + (animal.birthDateEstimated ? (locale === "it" ? " · stimata" : " · estimated") : "")} />
+          <Detail label={locale === "it" ? "Età attuale" : "Current age"} value={calculateAnimalAge(animal.birthDate, locale) + (animal.birthDateEstimated ? (locale === "it" ? " (stimata)" : " (estimated)") : "")} />
+        </>}
+        {animal.acquiredDate && <Detail label={t("acquiredDate")} value={formatDate(animal.acquiredDate, locale)} />}
+        {animal.collectionEntryDate && <Detail label={locale === "it" ? "Ingresso in collezione" : "Collection entry"} value={formatDate(animal.collectionEntryDate, locale)} />}
+        {animal.originType && <Detail label={locale === "it" ? "Tipo di origine" : "Origin type"} value={animal.originType} />}
+        {animal.originScope && <Detail label={locale === "it" ? "Origine interna o esterna" : "Internal or external origin"} value={animal.originScope === "internal" ? (locale === "it" ? "Interna" : "Internal") : (locale === "it" ? "Esterna" : "External")} />}
+        {animal.originPlace && <Detail label={locale === "it" ? "Luogo di provenienza" : "Origin place"} value={animal.originPlace} />}
+        {animal.previousBreeder && <Detail label={locale === "it" ? "Allevatore precedente" : "Previous breeder"} value={animal.previousBreeder} />}
+        {animal.previousOwner && <Detail label={locale === "it" ? "Proprietario precedente" : "Previous owner"} value={animal.previousOwner} />}
+        {animal.locationLabel && <Detail label={t("location")} value={animal.locationLabel} />}
+        {(animal.identifiers ?? []).filter((item) => item.identifierType !== "internal_code" && item.value.trim()).map((item) => <Detail key={item.id} label={({ microchip: "Microchip", ring: locale === "it" ? "Anello" : "Ring", cites: "CITES", individual: locale === "it" ? "Identificazione individuale" : "Individual identification" } as Record<string, string>)[item.identifierType] ?? item.identifierType} value={item.value} />)}
       </div></Panel>
       {(productivityData.speciesTemplate || productivityData.tags?.length || productivityData.customFieldValues?.length) ? <Panel>
         <PanelHeader title={locale === "it" ? "Modello, etichette e campi personalizzati" : "Template, tags and custom fields"} />
@@ -864,16 +868,19 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
           </> : <EmptyState title={locale === "it" ? "Prime cure non registrate" : "No hatchling care recorded"} />}
         <p className="muted-note">{locale === "it" ? "Le alimentazioni, i pesi e le mute provengono dai normali registri di cura dell'animale." : "Feedings, weights and sheds are sourced from the animal's standard care records."}</p>
       </Panel>}
-      <Panel>
-        <PanelHeader title={locale === "it" ? "Genealogia" : "Genealogy"} description={locale === "it" ? "Apri i genitori per consultare anche le generazioni precedenti." : "Open either parent to inspect earlier generations."} />
-        <div className="detail-fields">
-          <div className="detail-field"><span>{locale === "it" ? "Madre" : "Mother"}</span>{animal.mother ? <button className="text-link" onClick={() => navigate(`/animals/${encodeURIComponent(animal.mother!.id)}`)}>{animal.mother.name}{animal.category === "reptiles" && animal.mother.morph ? ` · ${animal.mother.morph}` : ""}</button> : <strong>{getString(animal, "motherDescription") || "—"}</strong>}</div>
-          <div className="detail-field"><span>{locale === "it" ? "Padre" : "Father"}</span>{animal.father ? <button className="text-link" onClick={() => navigate(`/animals/${encodeURIComponent(animal.father!.id)}`)}>{animal.father.name}{animal.category === "reptiles" && animal.father.morph ? ` · ${animal.father.morph}` : ""}</button> : <strong>{getString(animal, "fatherDescription") || "—"}</strong>}</div>
-          <div className="detail-field"><span>{locale === "it" ? "Covata di provenienza" : "Source clutch"}</span>{animal.originClutchId ? <button className="text-link" onClick={() => navigate(`/clutches/${encodeURIComponent(animal.originClutchId!)}`)}>{locale === "it" ? "Apri covata" : "Open clutch"}</button> : <strong>—</strong>}</div>
-        </div>
-        <p className="muted-note">{locale === "it" ? "La genealogia completa si esplora seguendo i collegamenti dei genitori, generazione dopo generazione." : "Explore the full pedigree by following parent links, generation by generation."}</p>
-      </Panel>
-      <Panel><PanelHeader title={t("genetics")} /><p className="detail-copy">{getString(animal, "geneticsNotes") || t("noRecords")}</p><PanelHeader title={t("origin")} /><p className="detail-copy">{getString(animal, "originDescription") || t("noRecords")}</p></Panel>
+      {(animal.mother || animal.father || animal.motherAnimalId || animal.fatherAnimalId || getString(animal, "motherDescription") || getString(animal, "fatherDescription") || animal.originClutchId)
+        ? <Panel>
+          <PanelHeader title={locale === "it" ? "Genealogia" : "Genealogy"} description={locale === "it" ? "Apri i genitori per consultare anche le generazioni precedenti." : "Open either parent to inspect earlier generations."} />
+          <div className="detail-fields">
+            {(animal.mother || getString(animal, "motherDescription")) && <div className="detail-field"><span>{locale === "it" ? "Madre" : "Mother"}</span>{animal.mother ? <button className="text-link" onClick={() => navigate(`/animals/${encodeURIComponent(animal.mother!.id)}`)}>{animal.mother.name}{animal.category === "reptiles" && animal.mother.morph ? ` · ${animal.mother.morph}` : ""}</button> : <strong>{getString(animal, "motherDescription")}</strong>}</div>}
+            {(animal.father || getString(animal, "fatherDescription")) && <div className="detail-field"><span>{locale === "it" ? "Padre" : "Father"}</span>{animal.father ? <button className="text-link" onClick={() => navigate(`/animals/${encodeURIComponent(animal.father!.id)}`)}>{animal.father.name}{animal.category === "reptiles" && animal.father.morph ? ` · ${animal.father.morph}` : ""}</button> : <strong>{getString(animal, "fatherDescription")}</strong>}</div>}
+            {animal.originClutchId && <div className="detail-field"><span>{locale === "it" ? "Covata di provenienza" : "Source clutch"}</span><button className="text-link" onClick={() => navigate(`/clutches/${encodeURIComponent(animal.originClutchId!)}`)}>{locale === "it" ? "Apri covata" : "Open clutch"}</button></div>}
+          </div>
+          <p className="muted-note">{locale === "it" ? "La genealogia completa si esplora seguendo i collegamenti dei genitori, generazione dopo generazione." : "Explore the full pedigree by following parent links, generation by generation."}</p>
+        </Panel>
+        : <EmptyState title={locale === "it" ? "Genealogia non registrata" : "No genealogy recorded"} description={locale === "it" ? "Collega i genitori o la covata per consultare la provenienza dell'animale." : "Link parents or a clutch to explore the animal's lineage."} />}
+      {getString(animal, "geneticsNotes").trim() && <Panel><PanelHeader title={t("genetics")} /><p className="detail-copy">{getString(animal, "geneticsNotes")}</p></Panel>}
+      {getString(animal, "originDescription").trim() && <Panel><PanelHeader title={t("origin")} /><p className="detail-copy">{getString(animal, "originDescription")}</p></Panel>}
       </div>
     </div>}
     {tab === "reproduction" && animal.category === "reptiles" && <Panel>
