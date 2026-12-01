@@ -52,7 +52,7 @@ export function ReproductiveEventEditor({ locale, isEditing, form, onChange, err
     setStep((current) => Math.min(2, current + 1));
   }
 
-  return <Modal title={isEditing ? t("edit") : t("addEvent")} onClose={onClose} wide>
+  return <Modal className="reproduction-cycle-editor" title={isEditing ? t("edit") : t("addEvent")} onClose={onClose} wide>
     <form className="form-stack guided-form" onSubmit={(event) => {
         if (step < 2) { event.preventDefault(); continueStep(); return; }
         onSubmit(event);

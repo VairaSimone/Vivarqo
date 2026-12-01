@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { Locale } from "../../lib/domain";
-import type { ClutchDto, OffspringBatchDto } from "@vivarqo/contracts/reproduction";
+import type { ClutchDto, OffspringBatchDto, ReproductiveEventDto } from "@vivarqo/contracts/reproduction";
 import { formatDate } from "../../lib/domain";
 import { translate } from "../../lib/i18n";
 import { Alert, Badge, Button, EmptyState, Field, FormSection, FormStepper, Icon, Input, Modal, Panel, PanelHeader, Select, Textarea } from "../../components/ui";
@@ -15,6 +15,7 @@ interface Props {
   locale: Locale;
   batches: OffspringBatchDto[];
   clutches: ClutchDto[];
+  events: ReproductiveEventDto[];
   editorOpen: boolean;
   isEditing: boolean;
   form: OffspringForm;
@@ -30,7 +31,7 @@ interface Props {
   navigate: (path: string) => void;
 }
 
-export function OffspringManagement({ locale, batches, clutches, editorOpen, isEditing, form, error, busy, onAdd, onConvert, onEdit, onDelete, onChange, onClose, onSubmit, navigate }: Props) {
+export function OffspringManagement({ locale, batches, clutches, events, editorOpen, isEditing, form, error, busy, onAdd, onConvert, onEdit, onDelete, onChange, onClose, onSubmit, navigate }: Props) {
   const t = (key: string) => translate(locale, key);
   const [step, setStep] = useState(0);
   useEffect(() => { if (editorOpen) setStep(0); }, [editorOpen]);
@@ -50,6 +51,8 @@ export function OffspringManagement({ locale, batches, clutches, editorOpen, isE
         const profilesCountKnown = batch._count?.originAnimals != null;
         const registered = Number(batch._count?.originAnimals ?? 0);
         const hasProfiles = registered > 0;
+        const linkedClutch = clutches.find((clutch) => clutch.id === batch.clutchId);
+        const sourceEvent = events.find((event) => event.id === linkedClutch?.sourceEventId);
         const canConvert = profilesCountKnown && !hasProfiles && declared > 0 && declared <= 500;
         return <article className="offspring-batch-card" key={batch.id}>
           <header className="offspring-batch-heading">
@@ -66,6 +69,7 @@ export function OffspringManagement({ locale, batches, clutches, editorOpen, isE
             <div><span>{locale === "it" ? "Covata" : "Clutch"}</span>{batch.clutchId
               ? <button type="button" onClick={() => navigate(`/clutches/${batch.clutchId}`)}>{batch.clutch?.laidOn ? formatDate(batch.clutch.laidOn, locale) : (locale === "it" ? "Apri covata" : "Open clutch")}</button>
               : <strong>{locale === "it" ? "Non collegata" : "Not linked"}</strong>}</div>
+            {sourceEvent && <div><span>{locale === "it" ? "Evento di origine" : "Source event"}</span><strong>{t("event_" + sourceEvent.eventType)} · {formatDate(sourceEvent.occurredAt, locale)}</strong></div>}
           </div>
           {batch.notes && <p className="offspring-batch-notes">{batch.notes}</p>}
           {declared > 500 && !hasProfiles && <p className="offspring-batch-limit">{locale === "it" ? "Il gruppo supera il limite di 500 schede previsto dalla conversione singola." : "This group exceeds the 500-profile limit for a single conversion."}</p>}
@@ -74,7 +78,7 @@ export function OffspringManagement({ locale, batches, clutches, editorOpen, isE
               <Icon name="plus" />{locale === "it" ? "Crea schede animali" : "Create animal profiles"}
             </Button>
             <details className="offspring-overflow">
-              <summary aria-label={locale === "it" ? "Altre azioni" : "More actions"}><Icon name="more-horizontal" /></summary>
+              <summary aria-label={locale === "it" ? "Altre azioni" : "More actions"}><Icon name="more" /></summary>
               <div className="offspring-overflow-menu">
                 {batch.clutchId && <button type="button" onClick={() => navigate(`/clutches/${batch.clutchId}`)}>{locale === "it" ? "Apri covata" : "Open clutch"}</button>}
                 <button type="button" onClick={() => onEdit(batch)}>{t("edit")}</button>

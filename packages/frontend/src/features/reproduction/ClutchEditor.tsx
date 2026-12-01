@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from "react";
 import type { Locale } from "../../lib/domain";
 import { translate } from "../../lib/i18n";
-import type { IncubatorDto } from "@vivarqo/contracts/reproduction";
+import type { IncubatorDto, ReproductiveEventDto } from "@vivarqo/contracts/reproduction";
 import { Alert, Button, Field, FormSection, FormStepper, Icon, Input, Modal, Select, Textarea } from "../../components/ui";
 
 export interface ClutchForm {
   laidOn: string;
+  sourceEventId: string;
   eggCount: string;
   status: string;
   incubatorLabel: string;
@@ -29,10 +30,11 @@ interface Props {
   onClose: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   incubators: IncubatorDto[];
+  events: ReproductiveEventDto[];
   onAddIncubator: () => void;
 }
 
-export function ClutchEditor({ locale, isEditing, form, onChange, error, busy, onClose, onSubmit, incubators, onAddIncubator }: Props) {
+export function ClutchEditor({ locale, isEditing, form, onChange, error, busy, onClose, onSubmit, incubators, events, onAddIncubator }: Props) {
   const t = (key: string) => translate(locale, key);
   const [step, setStep] = useState(0);
   const [showTargets, setShowTargets] = useState(Boolean(
@@ -58,7 +60,7 @@ export function ClutchEditor({ locale, isEditing, form, onChange, error, busy, o
     setStep((current) => Math.min(2, current + 1));
   }
 
-  return <Modal title={isEditing ? t("edit") : t("addClutch")} onClose={onClose} wide>
+  return <Modal className="reproduction-cycle-editor" title={isEditing ? t("edit") : t("addClutch")} onClose={onClose} wide>
     <form className="form-stack guided-form" onSubmit={(event) => {
         if (step < 2) { event.preventDefault(); continueStep(); return; }
         onSubmit(event);
@@ -69,6 +71,12 @@ export function ClutchEditor({ locale, isEditing, form, onChange, error, busy, o
         <div className="form-grid">
           <Field label={t("laidOn")} hint={locale === "it" ? "Data in cui è stata deposta la covata." : "Date the clutch was laid."}>
             <Input required type="date" value={form.laidOn} onChange={(e) => onChange({ ...form, laidOn: e.target.value })} />
+          </Field>
+          <Field label={locale === "it" ? "Evento di deposizione collegato" : "Linked laying event"} hint={locale === "it" ? "Collega la covata all'evento che l'ha generata; il collegamento è facoltativo." : "Link this clutch to the event that produced it; this is optional."}>
+            <Select value={form.sourceEventId} onChange={(event) => onChange({ ...form, sourceEventId: event.target.value })}>
+              <option value="">{locale === "it" ? "Nessun evento collegato" : "No event linked"}</option>
+              {events.map((item) => <option key={item.id} value={item.id}>{t(`event_${item.eventType}`)} · {new Date(item.occurredAt).toLocaleString(locale === "it" ? "it-IT" : "en-GB")}</option>)}
+            </Select>
           </Field>
           <Field label={t("eggCount")} hint={locale === "it" ? "Numero di uova dichiarate per questa covata." : "Number of eggs declared for this clutch."}>
             <Input required type="number" min="0" max="10000" step="1" value={form.eggCount} aria-invalid={!Number.isInteger(Number(form.eggCount)) || Number(form.eggCount) < 0 || Number(form.eggCount) > 10000} onChange={(e) => onChange({ ...form, eggCount: e.target.value })} />
@@ -110,6 +118,7 @@ export function ClutchEditor({ locale, isEditing, form, onChange, error, busy, o
       {step === 2 && <FormSection title={locale === "it" ? "Verifica i dati della covata" : "Review clutch details"} description={locale === "it" ? "Controlla deposizione e configurazione prima di salvare." : "Review the clutch and incubation setup before saving."}>
         <div className="form-review-list">
           <div><span>{t("laidOn")}</span><strong>{form.laidOn || "—"}</strong></div>
+          <div><span>{locale === "it" ? "Evento collegato" : "Linked event"}</span><strong>{events.find((item) => item.id === form.sourceEventId) ? t(`event_${events.find((item) => item.id === form.sourceEventId)!.eventType}`) : (locale === "it" ? "Non collegato" : "Not linked")}</strong></div>
           <div><span>{t("eggCount")}</span><strong>{form.eggCount || "—"}</strong></div>
           <div><span>{t("status")}</span><strong>{form.status || "—"}</strong></div>
           <div><span>{locale === "it" ? "Incubatrice" : "Incubator"}</span><strong>{incubators.find((item) => item.id === form.incubatorId)?.name || form.incubatorLabel || (locale === "it" ? "Non impostata" : "Not set")}</strong></div>

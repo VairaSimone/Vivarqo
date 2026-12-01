@@ -7570,3 +7570,78 @@ label,
 .offspring-review-list small { font-size: 12px; }
 .reproduction-cycle-period,
 .reproduction-cycle-period strong { font-size: 12px; }
+
+
+/* Reproduction cycle detail: hierarchy, provenance and touch-friendly controls. */
+.cycle-detail-page { gap: 13px; }
+.cycle-header-actions { display: flex; align-items: center; gap: 9px; }
+.cycle-summary { display: grid; gap: 12px; padding: 14px 16px; }
+.cycle-parent-pair { display: grid; grid-template-columns: minmax(0,1fr) 24px minmax(0,1fr); align-items: center; gap: 9px; }
+.cycle-parent { display: grid; gap: 6px; min-width: 0; }
+.cycle-parent > span:first-child { color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.cycle-parent-profile { display: flex; align-items: center; gap: 9px; width: 100%; min-width: 0; padding: 8px 9px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-soft); color: var(--text); text-align: left; cursor: pointer; }
+.cycle-parent-profile:hover { border-color: var(--forest-2); }
+.cycle-parent-profile.is-unlinked { cursor: default; }
+.cycle-parent-avatar { display: grid; place-items: center; width: 36px; height: 36px; flex: 0 0 36px; border-radius: 50%; background: var(--forest-2); color: #fff; font-size: 15px; font-weight: 800; }
+.cycle-parent-copy { display: grid; gap: 2px; min-width: 0; }
+.cycle-parent-copy strong { overflow: hidden; color: var(--text); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.cycle-parent-copy small { overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.cycle-parent-open { margin-left: auto; color: var(--forest-2); font-size: 11px; font-weight: 700; white-space: nowrap; }
+.cycle-vs { color: var(--muted); font-size: 16px; font-weight: 800; text-align: center; }
+.cycle-summary .cycle-stats { display: flex; flex-wrap: wrap; gap: 8px 16px; padding-top: 10px; border-top: 1px solid var(--border); }
+.cycle-summary .cycle-stats span { display: inline-flex; align-items: baseline; gap: 5px; color: var(--muted); font-size: 12px; }
+.cycle-summary .cycle-stats strong { color: var(--text); font-size: 16px; font-variant-numeric: tabular-nums; }
+.cycle-detail-tabs { display: flex; flex-wrap: nowrap; gap: 7px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+.cycle-detail-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: 0 0 auto; min-height: 44px; padding: 8px 13px; white-space: nowrap; }
+.cycle-detail-tabs button span { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 999px; background: var(--surface-soft); color: inherit; font-size: 11px; font-variant-numeric: tabular-nums; }
+.cycle-detail-tabs button[aria-selected="true"] span { background: var(--forest-2); color: #fff; }
+.cycle-detail-tabs button:focus-visible { outline: 3px solid var(--forest-2); outline-offset: 2px; }
+#cycle-panel-events, #cycle-panel-clutches, #cycle-panel-offspring { min-width: 0; outline: none; }
+#cycle-panel-events:focus-visible, #cycle-panel-clutches:focus-visible, #cycle-panel-offspring:focus-visible { outline: 2px solid var(--forest-2); outline-offset: 3px; border-radius: 12px; }
+.cycle-compatibility-status { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; }
+.cycle-inline-link, .cycle-event-clutch-link { padding: 0; border: 0; background: transparent; color: var(--forest-2); font: inherit; font-weight: 700; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.cycle-event-clutch-link { display: inline-block; margin-top: 4px; font-size: 12px; }
+.cycle-actions-menu { position: relative; flex: 0 0 auto; }
+.cycle-actions-menu > summary { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--text); cursor: pointer; list-style: none; }
+.cycle-actions-menu > summary::-webkit-details-marker { display: none; }
+.cycle-actions-menu > summary:focus-visible { outline: 3px solid var(--forest-2); outline-offset: 2px; }
+.cycle-actions-menu > div { position: absolute; z-index: 20; right: 0; top: calc(100% + 5px); display: grid; gap: 2px; min-width: 150px; padding: 5px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); box-shadow: var(--shadow); }
+.cycle-actions-menu > div button { min-height: 42px; padding: 8px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--text); font-size: 13px; text-align: left; cursor: pointer; }
+.cycle-actions-menu > div button:hover { background: var(--surface-soft); }
+.cycle-actions-menu > div button.danger { color: var(--danger,var(--terracotta)); }
+.cycle-detail-page .timeline-item { align-items: flex-start; }
+.cycle-detail-page .timeline-copy { min-width: 0; }
+.cycle-detail-page .timeline-copy > p { overflow-wrap: anywhere; }
+.cycle-detail-page .clutch-card { display: grid; grid-template-columns: minmax(0,1fr) 42px; align-items: start; gap: 7px; min-width: 0; }
+.cycle-detail-page .clutch-card-open { grid-column: 1; min-width: 0; }
+.cycle-detail-page .clutch-card > .cycle-actions-menu { grid-column: 2; grid-row: 1; }
+.cycle-detail-page .clutch-card-open small { line-height: 1.45; }
+.cycle-threshold-editor, .cycle-incubator-editor, .cycle-confirm-modal { width: min(620px, calc(100vw - 32px)); max-width: 620px; }
+.cycle-confirm-modal .modal-actions { justify-content: flex-end; }
+.cycle-confirm-modal .alert { align-items: flex-start; line-height: 1.55; }
+@media(max-width:680px) {
+  .cycle-detail-page { gap: 10px; padding-bottom: 18px; }
+  .cycle-detail-page .page-header { align-items: flex-start; gap: 9px; }
+  .cycle-header-actions { width: 100%; flex-wrap: wrap; }
+  .cycle-header-actions .btn { flex: 1 1 auto; justify-content: center; min-height: 44px; }
+  .cycle-summary { gap: 9px; padding: 11px; }
+  .cycle-parent-pair { grid-template-columns: minmax(0,1fr); gap: 7px; }
+  .cycle-parent-pair .cycle-vs { display: none; }
+  .cycle-parent { gap: 4px; }
+  .cycle-parent-profile { min-height: 56px; padding: 7px 8px; }
+  .cycle-parent-avatar { width: 34px; height: 34px; flex-basis: 34px; }
+  .cycle-parent-open { font-size: 10px; }
+  .cycle-summary .cycle-stats { gap: 7px 11px; }
+  .cycle-summary .cycle-stats span { font-size: 12px; }
+  .cycle-detail-tabs { margin-inline: -1px; }
+  .cycle-detail-tabs button { min-height: 44px; padding-inline: 12px; }
+  .cycle-detail-page .timeline-item { display: grid; grid-template-columns: 12px minmax(0,1fr) 42px; gap: 8px; }
+  .cycle-detail-page .timeline-copy { grid-column: 2; }
+  .cycle-detail-page .cycle-actions-menu { grid-column: 3; grid-row: 1; }
+  .cycle-detail-page .cycle-actions-menu > div { top: auto; bottom: calc(100% + 5px); }
+  .cycle-detail-page .cycle-threshold-editor, .cycle-detail-page .cycle-incubator-editor, .cycle-detail-page .cycle-confirm-modal, .cycle-detail-page .reproduction-cycle-editor { width: 100%; max-width: none; height: 100dvh; max-height: 100dvh; min-height: 100dvh; border: 0; border-radius: 0; }
+  .modal-backdrop:has(.cycle-threshold-editor), .modal-backdrop:has(.cycle-incubator-editor), .modal-backdrop:has(.cycle-confirm-modal), .modal-backdrop:has(.reproduction-cycle-editor) { align-items: stretch; justify-content: stretch; padding: 0; }
+  .cycle-threshold-editor .modal-content, .cycle-incubator-editor .modal-content, .cycle-confirm-modal .modal-content, .reproduction-cycle-editor .modal-content { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; padding: 13px 15px max(10px,env(safe-area-inset-bottom)); overflow-y: auto; }
+  .cycle-threshold-editor .modal-actions, .cycle-incubator-editor .modal-actions, .cycle-confirm-modal .modal-actions, .reproduction-cycle-editor .modal-actions, .reproduction-cycle-editor .wizard-actions { position: sticky; bottom: -1px; z-index: 3; margin-top: auto; padding: 11px 0 max(8px,env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--surface); }
+}
+@media(max-width:380px) { .cycle-parent-open { display: none; } .cycle-summary .cycle-stats { gap: 6px 9px; } .cycle-summary .cycle-stats strong { font-size: 15px; } }

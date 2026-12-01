@@ -1,10 +1,12 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type KeyboardEvent } from "react";
 import type { ClutchDto, IncubatorDto, OffspringBatchDto, ReproductiveEventDto, ReproductionCycleDto } from "@vivarqo/contracts/reproduction";
 import { eventTypes } from "./types";
 import { OffspringConversionModal, type OffspringAnimalDraft } from "./OffspringConversionModal";
 import { ReproductiveEventEditor } from "./ReproductiveEventEditor";
 import { ClutchEditor } from "./ClutchEditor";
 import { OffspringManagement } from "./OffspringManagement";
+import { IncubatorEditor, type IncubatorFormValues } from "./IncubatorEditor";
+import { SpeciesThresholdEditor, type SpeciesThresholdValues } from "./SpeciesThresholdEditor";
 type CycleDetailEditTarget = ReproductiveEventDto | ClutchDto | OffspringBatchDto;
 import { api, ApiError } from "../../lib/api";
 import { celsiusToTemperature, formatDate, formatDateTime, formatTemperature, getArray, getString, localDateTimeValue, queryString, temperatureToCelsius, temperatureUnitLabel, todayDate } from "../../lib/domain";
@@ -21,13 +23,21 @@ export function CycleDetail({ id, locale, navigate }: { id: string; locale: Loca
   const [clutchesPage, setClutchesPage] = useState(1);
   const [offspringPage, setOffspringPage] = useState(1);
   const [modal, setModal] = useState<"event" | "clutch" | "offspring" | null>(null);
+  const [thresholdEditorOpen, setThresholdEditorOpen] = useState(false);
+  const [thresholdBusy, setThresholdBusy] = useState(false);
+  const [thresholdError, setThresholdError] = useState("");
+  const [incubatorEditor, setIncubatorEditor] = useState<IncubatorDto | null | undefined>(undefined);
+  const [incubatorReturnToClutch, setIncubatorReturnToClutch] = useState(false);
+  const [incubatorBusy, setIncubatorBusy] = useState(false);
+  const [incubatorError, setIncubatorError] = useState("");
+  const [confirmTarget, setConfirmTarget] = useState<{ title: string; description: string; blocked: boolean; onConfirm: () => Promise<void> } | null>(null);
   const [conversionBatch, setConversionBatch] = useState<OffspringBatchDto | null>(null);
   const [conversionBusy, setConversionBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<CycleDetailEditTarget | null>(null);
   const [eventForm, setEventForm] = useState({ eventType: "pairing", occurredAt: localDateTimeValue(), animalId: "", details: "", temperatureC: "", humidityPct: "" });
-  const [clutchForm, setClutchForm] = useState({ laidOn: todayDate(), eggCount: "1", status: "active", incubatorLabel: "", incubatorId: "", incubationStartedAt: "", targetTemperatureMinC: "", targetTemperatureMaxC: "", targetHumidityMinPct: "", targetHumidityMaxPct: "", checkIntervalHours: "", notes: "" });
+  const [clutchForm, setClutchForm] = useState({ laidOn: todayDate(), sourceEventId: "", eggCount: "1", status: "active", incubatorLabel: "", incubatorId: "", incubationStartedAt: "", targetTemperatureMinC: "", targetTemperatureMaxC: "", targetHumidityMinPct: "", targetHumidityMaxPct: "", checkIntervalHours: "", notes: "" });
   const [batchForm, setBatchForm] = useState({ clutchId: "", bornOn: todayDate(), count: "1", notes: "" });
   const { toast, show } = useToast();
   const cycle = resource.data?.cycle;
@@ -49,6 +59,7 @@ export function CycleDetail({ id, locale, navigate }: { id: string; locale: Loca
   const events = eventsPageResource.data?.events ?? cycle?.events ?? [];
   const clutches = clutchesPageResource.data?.clutches ?? cycle?.clutches ?? [];
   const offspring = offspringPageResource.data?.offspringBatches ?? cycle?.offspringBatches ?? [];
+  const relationEvents = cycle?.events?.length ? cycle.events : events;
 
   function openEvent(event?: ReproductiveEventDto) {
     setEditing(event ?? null);
@@ -60,37 +71,32 @@ export function CycleDetail({ id, locale, navigate }: { id: string; locale: Loca
     });
     setError(""); setModal("event");
   }
-  async function configureSpeciesThresholds() {
+  function openSpeciesThresholdEditor() {
+    setThresholdError("");
+    setThresholdEditorOpen(true);
+  }
+
+  async function saveSpeciesThresholds(values: SpeciesThresholdValues) {
     const pair = pairInsights.data?.pair;
     if (!pair) return;
-    const profile = pair.breedingProfile;
-    const ask = (label: string, current: number | string | null) => window.prompt(label, current == null ? "" : String(current));
-    const femaleAge = ask(locale === "it" ? "Età minima femmina (mesi, vuoto = non impostata)" : "Minimum female age (months, blank = unset)", profile?.femaleMinAgeMonths ?? null);
-    if (femaleAge === null) return;
-    const maleAge = ask(locale === "it" ? "Età minima maschio (mesi)" : "Minimum male age (months)", profile?.maleMinAgeMonths ?? null);
-    if (maleAge === null) return;
-    const femaleWeight = ask(locale === "it" ? "Peso minimo femmina (g)" : "Minimum female weight (g)", profile?.femaleMinWeightG ?? null);
-    if (femaleWeight === null) return;
-    const maleWeight = ask(locale === "it" ? "Peso minimo maschio (g)" : "Minimum male weight (g)", profile?.maleMinWeightG ?? null);
-    if (maleWeight === null) return;
-    const parseOptional = (value: string, integer: boolean) => {
-      if (!value.trim()) return null;
-      const parsed = Number(value);
-      if (!Number.isFinite(parsed) || (integer ? parsed < 0 : parsed <= 0) || (integer && !Number.isInteger(parsed))) throw new Error(locale === "it" ? "Valore soglia non valido." : "Invalid threshold value.");
-      return parsed;
-    };
+    const parseOptional = (value: string) => value.trim() === "" ? null : Number(value);
+    setThresholdBusy(true);
+    setThresholdError("");
     try {
       await api.patch("/species-breeding-profiles", {
         species: pair.mother.species,
-        femaleMinAgeMonths: parseOptional(femaleAge, true),
-        maleMinAgeMonths: parseOptional(maleAge, true),
-        femaleMinWeightG: parseOptional(femaleWeight, false),
-        maleMinWeightG: parseOptional(maleWeight, false),
-        notes: profile?.notes ?? null,
+        femaleMinAgeMonths: parseOptional(values.femaleMinAgeMonths),
+        maleMinAgeMonths: parseOptional(values.maleMinAgeMonths),
+        femaleMinWeightG: parseOptional(values.femaleMinWeightG),
+        maleMinWeightG: parseOptional(values.maleMinWeightG),
+        notes: pair.breedingProfile?.notes ?? null,
       });
+      setThresholdEditorOpen(false);
       pairInsights.reload();
       show(t("saveSuccess"));
-    } catch (reason) { show(reason instanceof Error ? reason.message : t("operationFailed")); }
+    } catch (reason) {
+      setThresholdError(reason instanceof ApiError ? reason.message : t("operationFailed"));
+    } finally { setThresholdBusy(false); }
   }
 
   async function saveEvent(event: FormEvent) {
@@ -103,15 +109,25 @@ export function CycleDetail({ id, locale, navigate }: { id: string; locale: Loca
     } catch (reason) { setError(reason instanceof ApiError ? reason.message : t("operationFailed")); }
     finally { setBusy(false); }
   }
-  async function deleteEvent(event: ReproductiveEventDto) {
-    if (!window.confirm(t("confirmDelete"))) return;
-    try { await api.delete(`/reproductive-events/${getString(event, "id")}`); resource.reload(); eventsPageResource.reload(); }
-    catch (reason) { show(reason instanceof ApiError ? reason.message : t("operationFailed")); }
+  function deleteEvent(event: ReproductiveEventDto) {
+    const linkedClutches = clutches.filter((clutch) => clutch.sourceEventId === event.id);
+    setConfirmTarget({
+      title: locale === "it" ? "Eliminare l'evento?" : "Delete event?",
+      description: linkedClutches.length
+        ? (locale === "it" ? "L'evento è collegato a " + linkedClutches.length + " covata/e. Le covate e le uova resteranno, ma perderanno il collegamento a questo evento." : "This event is linked to " + linkedClutches.length + " clutch(es). Clutches and eggs will remain, but the event link will be cleared.")
+        : (locale === "it" ? "Verrà eliminato soltanto questo evento dallo storico del ciclo." : "Only this event will be removed from the cycle history."),
+      blocked: false,
+      onConfirm: async () => {
+        try { await api.delete("/reproductive-events/" + getString(event, "id")); resource.reload(); eventsPageResource.reload(); clutchesPageResource.reload(); }
+        catch (reason) { show(reason instanceof ApiError ? reason.message : t("operationFailed")); }
+      },
+    });
   }
   function openClutch(clutch?: ClutchDto) {
     setEditing(clutch ?? null);
     setClutchForm({
       laidOn: getString(clutch, "laidOn") || todayDate(),
+      sourceEventId: getString(clutch, "sourceEventId"),
       eggCount: getString(clutch, "eggCount", "1"),
       status: getString(clutch, "status", "active"),
       incubatorLabel: getString(clutch, "incubatorLabel"),
@@ -126,58 +142,67 @@ export function CycleDetail({ id, locale, navigate }: { id: string; locale: Loca
     });
     setError(""); setModal("clutch");
   }
-  async function addIncubator() {
-    const name = window.prompt(locale === "it" ? "Nome della nuova incubatrice" : "New incubator name");
-    if (!name?.trim()) return;
-    try {
-      const result = await api.post<{ incubator: IncubatorDto }>("/incubators", { name: name.trim() });
-      await incubatorsResource.reload();
-      setClutchForm((current) => ({ ...current, incubatorId: result.incubator.id, incubatorLabel: current.incubatorLabel || result.incubator.name }));
-      show(t("saveSuccess"));
-    } catch (reason) { show(reason instanceof ApiError ? reason.message : t("operationFailed")); }
+  function openIncubatorEditor(incubator?: IncubatorDto, returnToClutch = false) {
+    if (returnToClutch) setModal(null);
+    setIncubatorEditor(incubator ?? null);
+    setIncubatorReturnToClutch(returnToClutch);
+    setIncubatorError("");
   }
-  async function editIncubator(incubator: IncubatorDto) {
-    const name = window.prompt(locale === "it" ? "Nome incubatrice" : "Incubator name", incubator.name);
-    if (name === null || !name.trim()) return;
-    const identifier = window.prompt(locale === "it" ? "Codice / identificativo (facoltativo)" : "Identifier (optional)", incubator.identifier ?? "");
-    if (identifier === null) return;
-    const capacityValue = window.prompt(locale === "it" ? "Capacità in uova (vuoto = non specificata)" : "Egg capacity (blank = unspecified)", incubator.capacity == null ? "" : String(incubator.capacity));
-    if (capacityValue === null) return;
-    const intervalValue = window.prompt(locale === "it" ? "Intervallo manutenzione in giorni (vuoto = disattivato)" : "Maintenance interval in days (blank = disabled)", incubator.maintenanceIntervalDays == null ? "" : String(incubator.maintenanceIntervalDays));
-    if (intervalValue === null) return;
-    const maintenanceIntervalDays = intervalValue.trim() ? Number(intervalValue) : null;
-    if (maintenanceIntervalDays !== null && (!Number.isInteger(maintenanceIntervalDays) || maintenanceIntervalDays < 1 || maintenanceIntervalDays > 3650)) { show(locale === "it" ? "L’intervallo deve essere tra 1 e 3650 giorni." : "Interval must be between 1 and 3650 days."); return; }
-    const notes = window.prompt(locale === "it" ? "Note (facoltative)" : "Notes (optional)", incubator.notes ?? "");
-    if (notes === null) return;
-    const capacity = capacityValue.trim() === "" ? null : Number(capacityValue);
-    if (capacity !== null && (!Number.isInteger(capacity) || capacity <= 0 || capacity > 100_000)) {
-      show(locale === "it" ? "La capacità deve essere un intero positivo." : "Capacity must be a positive integer.");
-      return;
-    }
+
+  async function saveIncubator(values: IncubatorFormValues) {
+    setIncubatorBusy(true);
+    setIncubatorError("");
     try {
-      await api.patch(`/incubators/${encodeURIComponent(incubator.id)}`, {
-        name: name.trim(), identifier: identifier.trim() || null, capacity, maintenanceIntervalDays, notes: notes.trim() || null,
-      });
+      let saved: IncubatorDto | null = null;
+      const body = {
+        name: values.name.trim(),
+        identifier: values.identifier.trim() || null,
+        capacity: values.capacity.trim() ? Number(values.capacity) : null,
+        maintenanceIntervalDays: values.maintenanceIntervalDays.trim() ? Number(values.maintenanceIntervalDays) : null,
+        notes: values.notes.trim() || null,
+      };
+      if (incubatorEditor) {
+        await api.patch("/incubators/" + encodeURIComponent(incubatorEditor.id), body);
+      } else {
+        const result = await api.post<{ incubator: IncubatorDto }>("/incubators", body);
+        saved = result.incubator;
+      }
       await incubatorsResource.reload();
+      const shouldReturnToClutch = incubatorReturnToClutch;
+      if (shouldReturnToClutch && saved) {
+        setClutchForm((current) => ({ ...current, incubatorId: saved!.id, incubatorLabel: current.incubatorLabel || saved!.name }));
+      }
+      setIncubatorEditor(undefined);
+      setIncubatorReturnToClutch(false);
+      if (shouldReturnToClutch) setModal("clutch");
       show(t("saveSuccess"));
-    } catch (reason) { show(reason instanceof ApiError ? reason.message : t("operationFailed")); }
+    } catch (reason) {
+      setIncubatorError(reason instanceof ApiError ? reason.message : t("operationFailed"));
+    } finally { setIncubatorBusy(false); }
   }
-  async function deleteIncubator(incubator: IncubatorDto) {
-    if (!window.confirm(locale === "it"
-      ? `Archiviare l'incubatrice "${incubator.name}"? Le covate storiche manterranno il collegamento.`
-      : `Archive incubator "${incubator.name}"? Existing clutches will keep their historical link.`)) return;
-    try {
-      await api.delete(`/incubators/${encodeURIComponent(incubator.id)}`);
-      await incubatorsResource.reload();
-      show(t("delete"));
-    } catch (reason) { show(reason instanceof ApiError ? reason.message : t("operationFailed")); }
+
+  function deleteIncubator(incubator: IncubatorDto) {
+    setConfirmTarget({
+      title: locale === "it" ? "Archiviare l'incubatrice?" : "Archive incubator?",
+      description: locale === "it"
+        ? 'L’incubatrice "' + incubator.name + '" verrà archiviata e non sarà più selezionabile per nuove covate. I collegamenti storici delle covate esistenti verranno conservati.'
+        : '"' + incubator.name + '" will be archived and unavailable for new clutches. Existing clutch history will keep its incubator reference.',
+      blocked: false,
+      onConfirm: async () => {
+        try {
+          await api.delete("/incubators/" + encodeURIComponent(incubator.id));
+          await incubatorsResource.reload();
+          show(t("delete"));
+        } catch (reason) { show(reason instanceof ApiError ? reason.message : t("operationFailed")); }
+      },
+    });
   }
 
   async function saveClutch(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError("");
     try {
       const body = {
-        laidOn: clutchForm.laidOn, eggCount: Number(clutchForm.eggCount), status: clutchForm.status,
+        laidOn: clutchForm.laidOn, sourceEventId: clutchForm.sourceEventId || null, eggCount: Number(clutchForm.eggCount), status: clutchForm.status,
         incubatorLabel: clutchForm.incubatorLabel || null,
         incubatorId: clutchForm.incubatorId || null,
         incubationStartedAt: clutchForm.incubationStartedAt ? new Date(clutchForm.incubationStartedAt).toISOString() : null,
@@ -194,10 +219,20 @@ export function CycleDetail({ id, locale, navigate }: { id: string; locale: Loca
     } catch (reason) { setError(reason instanceof ApiError ? reason.message : t("operationFailed")); }
     finally { setBusy(false); }
   }
-  async function deleteClutch(clutch: ClutchDto) {
-    if (!window.confirm(t("confirmDelete"))) return;
-    try { await api.delete("/clutches/" + getString(clutch, "id")); resource.reload(); clutchesPageResource.reload(); show(t("delete")); }
-    catch (reason) { show(reason instanceof ApiError ? reason.message : t("operationFailed")); }
+  function deleteClutch(clutch: ClutchDto) {
+    const linkedBatches = offspring.filter((batch) => batch.clutchId === clutch.id);
+    const blocked = linkedBatches.length > 0;
+    setConfirmTarget({
+      title: locale === "it" ? "Eliminare la covata?" : "Delete clutch?",
+      description: blocked
+        ? (locale === "it" ? "La covata è collegata a " + linkedBatches.length + " gruppo/i di nati. Riassegna o elimina prima questi gruppi: il server impedisce la cancellazione per preservare la genealogia." : "This clutch is linked to " + linkedBatches.length + " offspring group(s). Reassign or remove those groups first; the server blocks deletion to preserve genealogy.")
+        : (locale === "it" ? "La covata verrà eliminata insieme alle uova e ai log di incubazione. Le schede animali non vengono eliminate automaticamente; eventuali collegamenti residui fanno comunque bloccare l'operazione dal server." : "The clutch will be deleted together with its eggs and incubation logs. Animal profiles are not automatically deleted; any remaining links will still cause the server to reject the operation."),
+      blocked,
+      onConfirm: async () => {
+        try { await api.delete("/clutches/" + getString(clutch, "id")); resource.reload(); clutchesPageResource.reload(); offspringPageResource.reload(); show(t("delete")); }
+        catch (reason) { show(reason instanceof ApiError ? reason.message : t("operationFailed")); }
+      },
+    });
   }
   function openBatch(batch?: OffspringBatchDto) {
     setEditing(batch ?? null);
@@ -250,21 +285,127 @@ export function CycleDetail({ id, locale, navigate }: { id: string; locale: Loca
     } catch (reason) { setError(reason instanceof ApiError ? reason.message : t("operationFailed")); }
     finally { setBusy(false); }
   }
-  async function deleteBatch(batch: OffspringBatchDto) {
-    if (!window.confirm(t("confirmDelete"))) return;
-    try { await api.delete("/offspring-batches/" + getString(batch, "id")); resource.reload(); offspringPageResource.reload(); show(t("delete")); }
-    catch (reason) { show(reason instanceof ApiError ? reason.message : t("operationFailed")); }
+  function deleteBatch(batch: OffspringBatchDto) {
+    const registeredAnimals = Number(batch._count?.originAnimals ?? 0);
+    setConfirmTarget({
+      title: locale === "it" ? "Eliminare il gruppo di nati?" : "Delete offspring group?",
+      description: registeredAnimals > 0
+        ? (locale === "it" ? "Il gruppo ha già " + registeredAnimals + " schede animali collegate. Gestisci prima questi collegamenti: la genealogia non verrà cancellata automaticamente." : "This group already has " + registeredAnimals + " linked animal profile(s). Manage these links first; genealogy is not deleted automatically.")
+        : (locale === "it" ? "Verrà eliminato soltanto il gruppo e il suo conteggio. Le schede animali non vengono create né eliminate da questa operazione." : "Only the group record and count will be removed. This action does not create or delete animal profiles."),
+      blocked: registeredAnimals > 0,
+      onConfirm: async () => {
+        try { await api.delete("/offspring-batches/" + getString(batch, "id")); resource.reload(); offspringPageResource.reload(); show(t("delete")); }
+        catch (reason) { show(reason instanceof ApiError ? reason.message : t("operationFailed")); }
+      },
+    });
   }
 
-  if (resource.loading && !cycle) return <LoadingState />;
-  if (resource.error || !cycle) return <ErrorState message={resource.error?.message ?? t("noRecords")} retry={resource.reload} />;
-  const parentA = cycle.parentA; const parentB = cycle.parentB;
-  return <div className="page-stack">
+  const tabOrder = ["events", "clutches", "offspring"] as const;
+  function handleCycleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    const currentIndex = tabOrder.indexOf(tab as typeof tabOrder[number]);
+    let nextIndex = currentIndex;
+    if (event.key === "ArrowRight") nextIndex = (currentIndex + 1) % tabOrder.length;
+    else if (event.key === "ArrowLeft") nextIndex = (currentIndex - 1 + tabOrder.length) % tabOrder.length;
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = tabOrder.length - 1;
+    else return;
+    event.preventDefault();
+    const nextTab = tabOrder[nextIndex];
+    setTab(nextTab);
+    document.getElementById("cycle-tab-" + nextTab)?.focus();
+  }
+
+  const parentA = cycle.parentA;
+  const parentB = cycle.parentB;
+  const parentAId = getString(parentA, "id");
+  const parentBId = getString(parentB, "id");
+  const cycleStatusLabel = t("cycleStatus_" + getString(cycle, "status"));
+  const cyclePeriod = formatDate(getString(cycle, "startedOn"), locale) + (getString(cycle, "endedOn") ? " – " + formatDate(getString(cycle, "endedOn"), locale) : "");
+  const eventCount = cycle._count?.events ?? events.length;
+  const clutchCount = cycle._count?.clutches ?? clutches.length;
+  const offspringCount = cycle._count?.offspringBatches ?? offspring.length;
+  return <div className="page-stack cycle-detail-page">
     <div className="back-row"><button className="text-link" onClick={() => navigate("/reproduction")}>← {t("breedingTitle")}</button></div>
-    <PageHeader eyebrow={t("cycles")} title={getString(cycle, "name") || t("cycles")} description={`${formatDate(getString(cycle, "startedOn"), locale)} · ${t(`cycleStatus_${getString(cycle, "status")}`)}`} action={<Button onClick={() => { setModal("event"); openEvent(); }}><Icon name="plus" />{t("addEvent")}</Button>} />
-    <Panel className="cycle-summary"><div className="cycle-parent"><span>{locale === "it" ? "Madre" : "Mother"}</span><strong>{getString(parentA, "name") || "—"}</strong><small>{getString(parentA, "species")}</small></div><div className="cycle-vs">×</div><div className="cycle-parent"><span>{locale === "it" ? "Padre" : "Father"}</span><strong>{getString(parentB, "name") || "—"}</strong><small>{getString(parentB, "species")}</small></div><div className="cycle-stats"><span>{cycle._count?.events ?? events.length} {t("events")}</span><span>{cycle._count?.clutches ?? clutches.length} {t("clutches")}</span><span>{cycle._count?.offspringBatches ?? offspring.length} {t("offspring")}</span></div></Panel>
+    <PageHeader eyebrow={t("cycles")} title={getString(cycle, "name") || t("cycles")} description={cyclePeriod} action={<div className="cycle-header-actions"><Badge>{cycleStatusLabel}</Badge><Button onClick={() => openEvent()}><Icon name="plus" />{t("addEvent")}</Button></div>} />
+    <Panel className="cycle-summary">
+      <div className="cycle-parent-pair">
+        <div className="cycle-parent"><span>{locale === "it" ? "Madre" : "Mother"}</span>
+          {parentAId ? <button type="button" className="cycle-parent-profile" onClick={() => navigate("/animals/" + encodeURIComponent(parentAId))}>
+            <span className="cycle-parent-avatar" aria-hidden="true">{(getString(parentA, "name") || "?").slice(0, 1).toUpperCase()}</span>
+            <span className="cycle-parent-copy"><strong>{getString(parentA, "name") || "—"}</strong><small>{getString(parentA, "species") || (locale === "it" ? "Specie non indicata" : "Species not specified")}</small></span>
+            <span className="cycle-parent-open">{locale === "it" ? "Apri scheda" : "Open profile"}</span>
+          </button> : <div className="cycle-parent-profile is-unlinked"><span className="cycle-parent-avatar">?</span><span className="cycle-parent-copy"><strong>{getString(parentA, "name") || "—"}</strong><small>{locale === "it" ? "Nessuna scheda collegata" : "No linked profile"}</small></span></div>}
+        </div>
+        <span className="cycle-vs" aria-hidden="true">×</span>
+        <div className="cycle-parent"><span>{locale === "it" ? "Padre" : "Father"}</span>
+          {parentBId ? <button type="button" className="cycle-parent-profile" onClick={() => navigate("/animals/" + encodeURIComponent(parentBId))}>
+            <span className="cycle-parent-avatar" aria-hidden="true">{(getString(parentB, "name") || "?").slice(0, 1).toUpperCase()}</span>
+            <span className="cycle-parent-copy"><strong>{getString(parentB, "name") || "—"}</strong><small>{getString(parentB, "species") || (locale === "it" ? "Specie non indicata" : "Species not specified")}</small></span>
+            <span className="cycle-parent-open">{locale === "it" ? "Apri scheda" : "Open profile"}</span>
+          </button> : <div className="cycle-parent-profile is-unlinked"><span className="cycle-parent-avatar">?</span><span className="cycle-parent-copy"><strong>{getString(parentB, "name") || "—"}</strong><small>{locale === "it" ? "Nessuna scheda collegata" : "No linked profile"}</small></span></div>}
+        </div>
+      </div>
+      <div className="cycle-stats" role="list" aria-label={locale === "it" ? "Conteggi del ciclo" : "Cycle counts"}>
+        <span role="listitem"><strong>{eventCount}</strong> {t("events")}</span>
+        <span role="listitem"><strong>{clutchCount}</strong> {t("clutches")}</span>
+        <span role="listitem"><strong>{offspringCount}</strong> {t("offspring")}</span>
+      </div>
+    </Panel>
+    <div className="tabs-line cycle-detail-tabs" role="tablist" aria-label={locale === "it" ? "Sezioni del ciclo" : "Cycle sections"} aria-orientation="horizontal">
+      <button id="cycle-tab-events" type="button" role="tab" aria-selected={tab === "events"} aria-controls="cycle-panel-events" tabIndex={tab === "events" ? 0 : -1} className={tab === "events" ? "selected" : ""} onClick={() => setTab("events")} onKeyDown={handleCycleTabKeyDown}>{t("events")} <span>{eventCount}</span></button>
+      <button id="cycle-tab-clutches" type="button" role="tab" aria-selected={tab === "clutches"} aria-controls="cycle-panel-clutches" tabIndex={tab === "clutches" ? 0 : -1} className={tab === "clutches" ? "selected" : ""} onClick={() => setTab("clutches")} onKeyDown={handleCycleTabKeyDown}>{t("clutches")} <span>{clutchCount}</span></button>
+      <button id="cycle-tab-offspring" type="button" role="tab" aria-selected={tab === "offspring"} aria-controls="cycle-panel-offspring" tabIndex={tab === "offspring" ? 0 : -1} className={tab === "offspring" ? "selected" : ""} onClick={() => setTab("offspring")} onKeyDown={handleCycleTabKeyDown}>{t("offspring")} <span>{offspringCount}</span></button>
+    </div>
+    {tab === "events" && <div id="cycle-panel-events" role="tabpanel" aria-labelledby="cycle-tab-events" tabIndex={0}><Panel>
+      <PanelHeader title={t("events")} action={<Button size="sm" onClick={() => openEvent()}><Icon name="plus" />{t("addEvent")}</Button>} />
+      {eventsPageResource.loading && !eventsPageResource.data ? <LoadingState /> : events.length ? <div className="timeline">
+        {events.map((event) => <div className="timeline-item" key={event.id}>
+          <span className="timeline-dot" /><div className="timeline-copy">
+            <span>{formatDateTime(event.occurredAt, locale)}</span><strong>{t("event_" + event.eventType)}</strong>
+            {event.details && <p>{event.details}</p>}
+            {event.animal ? <small><button type="button" className="cycle-inline-link" onClick={() => navigate("/animals/" + encodeURIComponent(event.animal!.id))}>{event.animal.name}</button></small> : <small>{locale === "it" ? "Nessun animale collegato" : "No animal linked"}</small>}
+            {clutches.filter((clutch) => clutch.sourceEventId === event.id).map((clutch) => <button type="button" key={clutch.id} className="cycle-event-clutch-link" onClick={() => navigate("/clutches/" + encodeURIComponent(clutch.id))}>{locale === "it" ? "Covata collegata" : "Linked clutch"} · {formatDate(clutch.laidOn, locale)}</button>)}
+          </div>
+          <details className="cycle-actions-menu"><summary aria-label={locale === "it" ? "Azioni evento" : "Event actions"}><Icon name="more" /></summary>
+            <div><button type="button" onClick={() => openEvent(event)}>{t("edit")}</button><button type="button" className="danger" onClick={() => deleteEvent(event)}>{t("delete")}</button></div>
+          </details>
+        </div>)}
+      </div> : <EmptyState title={t("noRecords")} description={locale === "it" ? "Registra il primo evento per costruire la cronologia del ciclo." : "Record the first event to build this cycle's timeline."} action={<Button size="sm" onClick={() => openEvent()}><Icon name="plus" />{t("addEvent")}</Button>} />}
+      {eventsPageResource.data?.pagination && <Pagination page={eventsPageResource.data.pagination.page} totalPages={eventsPageResource.data.pagination.totalPages} onChange={setEventsPage} label={t("page")} />}
+    </Panel></div>}
+    {tab === "clutches" && <div id="cycle-panel-clutches" role="tabpanel" aria-labelledby="cycle-tab-clutches" tabIndex={0}><Panel>
+      <PanelHeader title={t("clutches")} action={<Button size="sm" onClick={() => openClutch()}><Icon name="plus" />{t("addClutch")}</Button>} />
+      {clutchesPageResource.loading && !clutchesPageResource.data ? <LoadingState /> : clutches.length ? <div className="clutch-grid">
+        {clutches.map((clutch) => {
+          const sourceEvent = relationEvents.find((event) => event.id === clutch.sourceEventId);
+          const linkedBatches = offspring.filter((batch) => batch.clutchId === clutch.id);
+          return <article className="clutch-card" key={clutch.id}>
+            <button type="button" className="clutch-card-open" onClick={() => navigate("/clutches/" + clutch.id)}>
+              <span className="clutch-symbol"><Icon name="egg" size={20} /></span><strong>{t("clutches")} · {formatDate(clutch.laidOn, locale)}</strong>
+              <small>{clutch.eggCount} {t("eggs")} · {locale === "it" ? "registrate" : "registered"} {clutch._count?.eggs ?? 0} · {clutch.incubatorLabel || (locale === "it" ? "Incubatrice non indicata" : "No incubator label")}</small>
+              {sourceEvent && <small>{locale === "it" ? "Evento di origine: " : "Source event: "}{t("event_" + sourceEvent.eventType)} · {formatDateTime(sourceEvent.occurredAt, locale)}</small>}
+              <small>{linkedBatches.length} {locale === "it" ? "gruppi di nati collegati" : "linked offspring groups"}</small><Badge>{clutch.status}</Badge>
+            </button>
+            <details className="cycle-actions-menu"><summary aria-label={locale === "it" ? "Azioni covata" : "Clutch actions"}><Icon name="more" /></summary>
+              <div><button type="button" onClick={() => openClutch(clutch)}>{t("edit")}</button><button type="button" className="danger" onClick={() => deleteClutch(clutch)}>{t("delete")}</button></div>
+            </details>
+          </article>;
+        })}
+      </div> : <EmptyState title={t("noRecords")} description={locale === "it" ? "Registra una deposizione per iniziare a seguire uova e incubazione." : "Record a clutch to start tracking eggs and incubation."} action={<Button size="sm" onClick={() => openClutch()}><Icon name="plus" />{t("addClutch")}</Button>} />}
+      {clutchesPageResource.data?.pagination && <Pagination page={clutchesPageResource.data.pagination.page} totalPages={clutchesPageResource.data.pagination.totalPages} onChange={setClutchesPage} label={t("page")} />}
+    </Panel></div>}
+    {tab === "offspring" && <div id="cycle-panel-offspring" role="tabpanel" aria-labelledby="cycle-tab-offspring" tabIndex={0}>
+      <OffspringManagement locale={locale} batches={offspring} clutches={clutches} events={relationEvents} editorOpen={modal === "offspring"} isEditing={Boolean(editing)} form={batchForm} error={error} busy={busy} onAdd={() => openBatch()} onConvert={setConversionBatch} onEdit={openBatch} onDelete={deleteBatch} onChange={setBatchForm} onClose={() => { setEditing(null); setModal(null); }} onSubmit={saveBatch} navigate={navigate} />
+      {offspringPageResource.data?.pagination && <Pagination page={offspringPageResource.data.pagination.page} totalPages={offspringPageResource.data.pagination.totalPages} onChange={setOffspringPage} label={t("page")} />}
+    </div>}
     {pairInsights.data?.pair && <Panel>
-      <PanelHeader title={locale === "it" ? "Compatibilità e storico della coppia" : "Pair compatibility and history"} action={<Button size="sm" variant="secondary" disabled={!pairInsights.data.pair.compatibleSpecies} onClick={() => void configureSpeciesThresholds()}>{locale === "it" ? "Soglie specie" : "Species thresholds"}</Button>} />
+      <PanelHeader title={locale === "it" ? "Compatibilità e storico della coppia" : "Pair compatibility and history"} action={<Button size="sm" variant="secondary" disabled={!pairInsights.data.pair.compatibleSpecies} onClick={openSpeciesThresholdEditor}>{locale === "it" ? "Soglie specie" : "Species thresholds"}</Button>} />
+      <div className="cycle-compatibility-status">
+        <Badge tone={pairInsights.data.pair.compatibleSpecies ? "success" : "danger"}>{pairInsights.data.pair.compatibleSpecies ? (locale === "it" ? "Specie compatibili" : "Compatible species") : (locale === "it" ? "Specie non compatibili" : "Species mismatch")}</Badge>
+        <Badge tone={pairInsights.data.pair.breedingProfile && [pairInsights.data.pair.breedingProfile.femaleMinAgeMonths, pairInsights.data.pair.breedingProfile.maleMinAgeMonths, pairInsights.data.pair.breedingProfile.femaleMinWeightG, pairInsights.data.pair.breedingProfile.maleMinWeightG].some((value) => value != null) ? "success" : "warning"}>{pairInsights.data.pair.breedingProfile && [pairInsights.data.pair.breedingProfile.femaleMinAgeMonths, pairInsights.data.pair.breedingProfile.maleMinAgeMonths, pairInsights.data.pair.breedingProfile.femaleMinWeightG, pairInsights.data.pair.breedingProfile.maleMinWeightG].some((value) => value != null) ? (locale === "it" ? "Soglie configurate" : "Thresholds configured") : (locale === "it" ? "Soglie non configurate" : "Thresholds not configured")}</Badge>
+        {pairInsights.data.pair.warnings.some((warning) => warning.endsWith("_BELOW_MIN_AGE") || warning.endsWith("_BELOW_MIN_WEIGHT")) && <Badge tone="danger">{locale === "it" ? "Soglia non rispettata" : "Threshold not met"}</Badge>}
+        {pairInsights.data.pair.geneticDataIsIncomplete && <Badge tone="warning">{locale === "it" ? "Dati genetici incompleti" : "Incomplete genetic data"}</Badge>}
+      </div>
       {pairInsights.data.pair.warnings.length > 0 && <Alert tone="warning">{pairInsights.data.pair.warnings.map((warning) => ({
         MOTHER_SEX_NOT_CONFIRMED_FEMALE: locale === "it" ? "Sesso della madre non confermato come femmina." : "Mother is not confirmed female.",
         FATHER_SEX_NOT_CONFIRMED_MALE: locale === "it" ? "Sesso del padre non confermato come maschio." : "Father is not confirmed male.",
@@ -299,35 +440,41 @@ export function CycleDetail({ id, locale, navigate }: { id: string; locale: Loca
       } as Record<string, string>)[outcome.type] ?? outcome.type}{outcome.details ? ` — ${outcome.details}` : ""}</li>)}</ul></div>}
       {pairInsights.data.pair.commonAncestors.length > 0 && <div><strong>{locale === "it" ? "Antenati comuni" : "Common ancestors"}</strong><p>{pairInsights.data.pair.commonAncestors.map((ancestor) => ancestor.name).join(", ")}</p></div>}
       {pairInsights.data.pair.inbreedingCoefficientEstimate != null && pairInsights.data.pair.inbreedingCoefficientEstimate > 0 && <Alert tone="warning">{locale === "it" ? "Stima preliminare di consanguineità" : "Preliminary inbreeding estimate"}: {(pairInsights.data.pair.inbreedingCoefficientEstimate * 100).toFixed(2)}%. <small>{pairInsights.data.pair.inbreedingCoefficientAssumption}</small></Alert>}
-      {pairInsights.data.pair.geneticPredictions.length > 0 && <div><strong>{locale === "it" ? "Combinazioni genetiche teoriche" : "Theoretical genetic outcomes"}</strong>{pairInsights.data.pair.geneticPredictions.map((prediction) => <div className="record-row" key={prediction.traitName}><strong>{prediction.traitName}</strong><span>{prediction.probabilities.map((item) => `${item.genotype}: ${item.probabilityPct}%${item.phenotype ? ` · ${item.phenotype}` : ""}`).join(" · ")}</span>{prediction.phenotypePredictionStatus !== "not_configured" && <small>{locale === "it" ? `Fenotipi previsti: ${prediction.phenotypePredictions.map((item) => `${item.phenotype} ${item.probabilityPct}%`).join(" · ") || "regole incomplete"}` : `Predicted phenotypes: ${prediction.phenotypePredictions.map((item) => `${item.phenotype} ${item.probabilityPct}%`).join(" · ") || "incomplete rules"}`}</small>}</div>)}</div>}
-      {pairInsights.data.pair.combinedGeneticOutcomes?.length > 0 && <div><strong>{locale === "it" ? "Combinazioni multi-locus teoriche" : "Theoretical multi-locus combinations"}</strong><div className="record-list">{pairInsights.data.pair.combinedGeneticOutcomes.map((outcome, index) => <div className="record-row" key={index}><strong>{outcome.probabilityPct.toFixed(3)}%</strong><span>{outcome.loci.map((locus) => `${locus.traitName}: ${locus.genotype}${locus.phenotype ? ` (${locus.phenotype})` : ""}`).join(" · ")}</span></div>)}</div>{pairInsights.data.pair.geneticOutcomeCombinationsTruncated && <Alert tone="warning">{locale === "it" ? "Risultati limitati alle prime 256 combinazioni per contenere il calcolo." : "Results limited to the first 256 combinations to bound computation."}</Alert>}</div>}
+      {pairInsights.data.pair.geneticPredictions.length > 0 && <div><strong>{locale === "it" ? "Combinazioni genetiche teoriche" : "Theoretical genetic outcomes"}</strong>{pairInsights.data.pair.geneticDataIsIncomplete
+        ? <Alert tone="warning">{locale === "it" ? "I dati genetici dei genitori sono incompleti: le percentuali di probabilità vengono nascoste perché non sarebbero attendibili." : "Parental genetic data is incomplete: probability percentages are hidden because they would not be reliable."}</Alert>
+        : pairInsights.data.pair.geneticPredictions.map((prediction) => <div className="record-row" key={prediction.traitName}><strong>{prediction.traitName}</strong><span>{prediction.probabilities.map((item) => item.genotype + ": " + item.probabilityPct + "%" + (item.phenotype ? " · " + item.phenotype : "")).join(" · ")}</span>{prediction.phenotypePredictionStatus !== "not_configured" && <small>{locale === "it" ? "Fenotipi previsti: " + (prediction.phenotypePredictions.map((item) => item.phenotype + " " + item.probabilityPct + "%").join(" · ") || (prediction.phenotypePredictionStatus === "rules_conflict" ? "regole in conflitto" : "regole incomplete")) : "Predicted phenotypes: " + (prediction.phenotypePredictions.map((item) => item.phenotype + " " + item.probabilityPct + "%").join(" · ") || (prediction.phenotypePredictionStatus === "rules_conflict" ? "conflicting rules" : "incomplete rules"))}</small>}</div>)}</div>}
+      {pairInsights.data.pair.combinedGeneticOutcomes?.length > 0 && !pairInsights.data.pair.geneticDataIsIncomplete && <div><strong>{locale === "it" ? "Combinazioni multi-locus teoriche" : "Theoretical multi-locus combinations"}</strong><div className="record-list">{pairInsights.data.pair.combinedGeneticOutcomes.map((outcome, index) => <div className="record-row" key={index}><strong>{outcome.probabilityPct.toFixed(3)}%</strong><span>{outcome.loci.map((locus) => `${locus.traitName}: ${locus.genotype}${locus.phenotype ? ` (${locus.phenotype})` : ""}`).join(" · ")}</span></div>)}</div>{pairInsights.data.pair.geneticOutcomeCombinationsTruncated && <Alert tone="warning">{locale === "it" ? "Risultati limitati alle prime 256 combinazioni per contenere il calcolo." : "Results limited to the first 256 combinations to bound computation."}</Alert>}</div>}
       <p className="muted-note">{locale === "it" ? "Le combinazioni multi-locus assumono loci indipendenti: non modellano linkage, ricombinazione o epistasi. I fenotipi sono mostrati solo quando hai configurato regole genotipo→fenotipo esplicite; regole assenti o discordanti non producono previsioni." : "Multi-locus combinations assume independent loci; linkage, recombination and epistasis are not modeled. Phenotypes are shown only when explicit genotype-to-phenotype rules are configured; missing or conflicting rules do not produce predictions."}</p>
       {pairInsights.data.pair.geneticDataIsIncomplete && <p className="muted-note">{locale === "it" ? "Dati genetici incompleti: non è possibile calcolare percentuali affidabili delle combinazioni." : "Genetic data is incomplete: reliable offspring probabilities cannot be calculated."}</p>}
       <p className="muted-note">{locale === "it" ? "Nessuna soglia automatica di età/peso o coefficiente di consanguineità viene inventata: servono parametri validati per specie e pedigree completo." : "No age/weight threshold or inbreeding coefficient is fabricated; validated species parameters and a complete pedigree are required."}</p>
     </Panel>}
     {pairInsights.error && <Alert tone="warning">{locale === "it" ? "Impossibile caricare l'analisi della coppia." : "Could not load pair insights."}</Alert>}
     <Panel>
-      <PanelHeader title={locale === "it" ? "Incubatrici" : "Incubators"} action={<Button size="sm" variant="secondary" onClick={() => void addIncubator()}><Icon name="plus" />{locale === "it" ? "Aggiungi" : "Add"}</Button>} />
+      <PanelHeader title={locale === "it" ? "Incubatrici" : "Incubators"} action={<Button size="sm" variant="secondary" onClick={() => openIncubatorEditor()}><Icon name="plus" />{locale === "it" ? "Aggiungi" : "Add"}</Button>} />
       {incubatorsResource.loading && !incubatorsResource.data ? <LoadingState /> : (incubatorsResource.data?.incubators ?? []).length
         ? <div className="record-list">{(incubatorsResource.data?.incubators ?? []).map((incubator) => <div className="record-row" key={incubator.id}>
             <div><strong>{incubator.name}</strong><small>{[incubator.identifier, incubator.capacity != null ? `${incubator.capacity} ${locale === "it" ? "uova" : "eggs"}` : null].filter(Boolean).join(" · ") || (locale === "it" ? "Nessun dettaglio aggiuntivo" : "No additional details")}</small>{incubator.maintenanceIntervalDays != null && <small>{locale === "it" ? `Manutenzione ogni ${incubator.maintenanceIntervalDays} giorni` : `Maintenance every ${incubator.maintenanceIntervalDays} days`}{incubator.nextMaintenanceAt ? ` · ${locale === "it" ? "prossima" : "next"}: ${formatDate(incubator.nextMaintenanceAt, locale)}` : ""}</small>}{incubator.notes && <p>{incubator.notes}</p>}</div>
-            <div className="row-actions"><IconButton label={t("edit")} onClick={() => void editIncubator(incubator)}><Icon name="edit" size={15} /></IconButton><IconButton label={t("delete")} onClick={() => void deleteIncubator(incubator)}><Icon name="trash" size={15} /></IconButton></div>
+            <div className="row-actions"><IconButton label={t("edit")} onClick={() => openIncubatorEditor(incubator)}><Icon name="edit" size={15} /></IconButton><IconButton label={t("delete")} onClick={() => deleteIncubator(incubator)}><Icon name="trash" size={15} /></IconButton></div>
           </div>)}</div>
         : <EmptyState title={locale === "it" ? "Nessuna incubatrice registrata" : "No incubators registered"} />}
     </Panel>
-    <div className="tabs-line"><button className={tab === "events" ? "selected" : ""} onClick={() => setTab("events")}>{t("events")}</button><button className={tab === "clutches" ? "selected" : ""} onClick={() => setTab("clutches")}>{t("clutches")}</button><button className={tab === "offspring" ? "selected" : ""} onClick={() => setTab("offspring")}>{t("offspring")}</button></div>
-    {tab === "events" && <Panel><PanelHeader title={t("events")} action={<Button size="sm" onClick={() => openEvent()}><Icon name="plus" />{t("addEvent")}</Button>} />
-      {eventsPageResource.loading && !eventsPageResource.data ? <LoadingState /> : events.length ? <div className="timeline">{events.map((event) => <div className="timeline-item" key={getString(event, "id")}><span className="timeline-dot" /><div className="timeline-copy"><span>{formatDateTime(getString(event, "occurredAt"), locale)}</span><strong>{t(`event_${getString(event, "eventType")}`)}</strong><p>{getString(event, "details")}</p><small>{getString(event, "animal") ? getString(event.animal, "name") : ""}</small></div><div className="row-actions"><IconButton label={t("edit")} onClick={() => openEvent(event)}><Icon name="edit" /></IconButton><IconButton label={t("delete")} onClick={() => void deleteEvent(event)}><Icon name="trash" /></IconButton></div></div>)}</div> : <EmptyState title={t("noRecords")} />}
-      {eventsPageResource.data?.pagination && <Pagination page={eventsPageResource.data.pagination.page} totalPages={eventsPageResource.data.pagination.totalPages} onChange={setEventsPage} label={t("page")} />}
-    </Panel>}
-    {tab === "clutches" && <Panel><PanelHeader title={t("clutches")} action={<Button size="sm" onClick={() => openClutch()}><Icon name="plus" />{t("addClutch")}</Button>} />
-      {clutchesPageResource.loading && !clutchesPageResource.data ? <LoadingState /> : clutches.length ? <div className="clutch-grid">{clutches.map((clutch) => <article className="clutch-card" key={getString(clutch, "id")}><button className="clutch-card-open" onClick={() => navigate("/clutches/" + getString(clutch, "id"))}><span className="clutch-symbol"><Icon name="egg" size={20} /></span><strong>{t("clutches")} · {formatDate(getString(clutch, "laidOn"), locale)}</strong><small>{getString(clutch, "eggCount")} {t("eggs")} · {locale === "it" ? "registrate" : "registered"} {clutch._count?.eggs ?? 0} · {getString(clutch, "incubatorLabel") || "—"}</small><Badge>{getString(clutch, "status")}</Badge></button><div className="row-actions"><IconButton label={t("edit")} onClick={() => openClutch(clutch)}><Icon name="edit" /></IconButton><IconButton label={t("delete")} onClick={() => void deleteClutch(clutch)}><Icon name="trash" /></IconButton></div></article>)}</div> : <EmptyState title={t("noRecords")} />}
-      {clutchesPageResource.data?.pagination && <Pagination page={clutchesPageResource.data.pagination.page} totalPages={clutchesPageResource.data.pagination.totalPages} onChange={setClutchesPage} label={t("page")} />}
-    </Panel>}
     {conversionBatch && <OffspringConversionModal key={getString(conversionBatch, "id")} batch={conversionBatch} locale={locale} busy={conversionBusy} onClose={() => setConversionBatch(null)} onSubmit={convertBatchAnimals} />}
     {modal === "event" && <ReproductiveEventEditor locale={locale} isEditing={Boolean(editing)} form={eventForm} onChange={setEventForm} error={error} busy={busy} onClose={() => setModal(null)} onSubmit={saveEvent} />}
-    {modal === "clutch" && <ClutchEditor locale={locale} isEditing={Boolean(editing)} form={clutchForm} onChange={setClutchForm} error={error} busy={busy} onClose={() => { setEditing(null); setModal(null); }} onSubmit={saveClutch} incubators={incubatorsResource.data?.incubators ?? []} onAddIncubator={() => void addIncubator()} />}
-    {tab === "offspring" && <><OffspringManagement locale={locale} batches={offspring} clutches={clutches} editorOpen={modal === "offspring"} isEditing={Boolean(editing)} form={batchForm} error={error} busy={busy} onAdd={() => openBatch()} onConvert={setConversionBatch} onEdit={openBatch} onDelete={deleteBatch} onChange={setBatchForm} onClose={() => { setEditing(null); setModal(null); }} onSubmit={saveBatch} navigate={navigate} />{offspringPageResource.data?.pagination && <Pagination page={offspringPageResource.data.pagination.page} totalPages={offspringPageResource.data.pagination.totalPages} onChange={setOffspringPage} label={t("page")} />}</>}
+    {modal === "clutch" && <ClutchEditor locale={locale} isEditing={Boolean(editing)} form={clutchForm} onChange={setClutchForm} error={error} busy={busy} onClose={() => { setEditing(null); setModal(null); }} onSubmit={saveClutch} incubators={incubatorsResource.data?.incubators ?? []} events={relationEvents} onAddIncubator={() => openIncubatorEditor(undefined, true)} />}
+    {thresholdEditorOpen && pairInsights.data?.pair && <SpeciesThresholdEditor key={pairInsights.data.pair.mother.species} locale={locale}
+      initialValues={{
+        femaleMinAgeMonths: pairInsights.data.pair.breedingProfile?.femaleMinAgeMonths == null ? "" : String(pairInsights.data.pair.breedingProfile.femaleMinAgeMonths),
+        maleMinAgeMonths: pairInsights.data.pair.breedingProfile?.maleMinAgeMonths == null ? "" : String(pairInsights.data.pair.breedingProfile.maleMinAgeMonths),
+        femaleMinWeightG: pairInsights.data.pair.breedingProfile?.femaleMinWeightG == null ? "" : String(pairInsights.data.pair.breedingProfile.femaleMinWeightG),
+        maleMinWeightG: pairInsights.data.pair.breedingProfile?.maleMinWeightG == null ? "" : String(pairInsights.data.pair.breedingProfile.maleMinWeightG),
+      }} busy={thresholdBusy} error={thresholdError} onClose={() => setThresholdEditorOpen(false)} onSubmit={(values) => void saveSpeciesThresholds(values)} />}
+    {incubatorEditor !== undefined && <IncubatorEditor key={incubatorEditor?.id ?? "new-incubator"} locale={locale} incubator={incubatorEditor} busy={incubatorBusy} error={incubatorError} onClose={() => { const shouldReturnToClutch = incubatorReturnToClutch; setIncubatorEditor(undefined); setIncubatorReturnToClutch(false); if (shouldReturnToClutch) setModal("clutch"); }} onSubmit={(values) => void saveIncubator(values)} />}
+    {confirmTarget && <Modal className="cycle-confirm-modal" title={confirmTarget.title} onClose={() => setConfirmTarget(null)}>
+      <Alert tone={confirmTarget.blocked ? "warning" : "info"}>{confirmTarget.description}</Alert>
+      <div className="modal-actions"><Button type="button" variant="secondary" onClick={() => setConfirmTarget(null)}>{t("cancel")}</Button>
+        <Button type="button" variant="danger" disabled={confirmTarget.blocked} onClick={() => { const target = confirmTarget; setConfirmTarget(null); void target.onConfirm(); }}>{confirmTarget.blocked ? (locale === "it" ? "Gestisci prima i collegamenti" : "Resolve links first") : t("delete")}</Button>
+      </div>
+    </Modal>}
     {toast}
-  </div>;
+  </div>;  </div>;
 }
