@@ -868,7 +868,7 @@ test("care, tasks, finance and inventory mutations persist through the live API"
     response.request().method() === "POST" &&
     response.url().includes("/api/v1/inventory/items/" + stockItem.id + "/archive")
   );
-  await stockItemRow.getByRole("button", { name: "Archivia" }).click();
+  await stockItemCard.getByRole("button", { name: "Archivia" }).click();
   const archiveResult = await itemArchivedResponse;
   expect(archiveResult.status()).toBe(200);
   const archivedResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/inventory/items?page=1&pageSize=25&active=false");

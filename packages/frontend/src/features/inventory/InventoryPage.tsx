@@ -58,13 +58,13 @@ function parseDecimalInput(value: string, maximumDecimals = 3): number | null {
 }
 
 function isDateOnly(value: string): boolean {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(value + "T00:00:00.000Z");
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
 function isLocalDateTime(value: string): boolean {
-  if (!/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$/.test(value)) return false;
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return false;
   return !Number.isNaN(new Date(value).getTime());
 }
 
@@ -872,7 +872,7 @@ export function InventoryPage({ locale, path }: { locale: Locale; path: string }
               <span>{it ? "Saldo previsto" : "Expected balance"}</span>
               <strong
                 data-testid="inventory-resulting-balance"
-                data-result-balance={resultingBalance !== null && resultingBalanceValid ? resultingBalance.toFixed(3).replace(/\\.0+$/, "").replace(/(\\.\\d*?)0+$/, "$1") : ""}
+                data-result-balance={resultingBalance !== null && resultingBalanceValid ? String(Number(resultingBalance.toFixed(3))) : ""}
                 className={resultingBalanceValid ? "" : "is-invalid"}
               >
                 {resultingBalanceValid
