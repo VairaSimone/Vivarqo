@@ -443,17 +443,20 @@ test("dogs and cats can track mating, pregnancy and litter outcomes", async ({ p
   });
 
   await page.goto("/companion-reproduction");
+  await page.getByRole("button", { name: "Nuovo accoppiamento" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+
   const femaleSelect = page.getByLabel("Femmina / madre");
   const maleSelect = page.getByLabel("Maschio / padre");
-  await expect(femaleSelect.locator(`option[value="${female.id}"]`)).toHaveCount(1);
-  await expect(maleSelect.locator(`option[value="${male.id}"]`)).toHaveCount(1);
+  await expect(femaleSelect.locator('option[value="' + female.id + '"]')).toHaveCount(1);
+  await expect(maleSelect.locator('option[value="' + male.id + '"]')).toHaveCount(1);
   await femaleSelect.selectOption(female.id);
-  await expect(maleSelect.locator(`option[value="${differentSpeciesMale.id}"]`)).toHaveCount(0);
+  await expect(maleSelect.locator('option[value="' + differentSpeciesMale.id + '"]')).toHaveCount(0);
   await maleSelect.selectOption(male.id);
   await page.getByLabel("Data accoppiamento").fill("2026-11-20");
   await page.getByLabel("Stato").selectOption("pregnant");
-  await page.getByLabel("Gravidanza confermata il").fill("2026-11-24");
-  await page.getByLabel("Data presunta parto").fill("2027-01-20");
+  await page.getByLabel("Data conferma gravidanza").fill("2026-11-24");
+  await page.getByLabel("Data presunta del parto").fill("2027-01-20");
 
   const createdResponse = page.waitForResponse((response) =>
     response.request().method() === "POST" && new URL(response.url()).pathname === "/api/v1/companion-reproductions"
@@ -465,15 +468,23 @@ test("dogs and cats can track mating, pregnancy and litter outcomes", async ({ p
   expect(createdBody.record.femaleAnimalId).toBe(female.id);
   expect(createdBody.record.maleAnimalId).toBe(male.id);
 
-  const pregnantRow = page.locator(".ecosys-reading").filter({ hasText: "Gravidanza confermata" });
-  await expect(pregnantRow).toBeVisible();
-  await pregnantRow.getByRole("button", { name: "Modifica" }).click();
+  const pregnantCard = page.locator(".companion-reproduction-record-card").filter({ hasText: "Gravidanza confermata" });
+  await expect(pregnantCard).toBeVisible();
+  await expect(page.locator(".companion-reproduction-due-card")).toContainText("20/01/2027");
+
+  await pregnantCard.locator(".companion-reproduction-menu > summary").click();
+  await pregnantCard.getByRole("button", { name: "Modifica" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByLabel("Stato").selectOption("delivered");
-  await page.getByLabel("Data parto").fill("2027-01-18");
+  await expect(page.getByLabel("Data conferma gravidanza")).toHaveValue("2026-11-24");
+  await page.getByLabel("Data del parto").fill("2027-01-18");
   await page.getByLabel("Cuccioli totali").fill("4");
   await page.getByLabel("Nati vivi").fill("4");
-  await page.getByLabel("Nati morti").fill("0");
+  await page.getByLabel("Nati morti").fill("1");
+  await page.getByRole("button", { name: "Salva registro" }).click();
+  await expect(page.getByRole("alert")).toContainText("non possono superare");
 
+  await page.getByLabel("Nati morti").fill("0");
   const updatedResponse = page.waitForResponse((response) =>
     response.request().method() === "PATCH" &&
     new URL(response.url()).pathname === "/api/v1/companion-reproductions/" + createdBody.record.id
@@ -486,9 +497,11 @@ test("dogs and cats can track mating, pregnancy and litter outcomes", async ({ p
   expect(updatedBody.record.totalBorn).toBe(4);
   expect(updatedBody.record.liveBorn).toBe(4);
 
-  const deliveredRow = page.locator(".ecosys-reading").filter({ hasText: "Parto completato" });
-  await expect(deliveredRow).toBeVisible();
+  const deliveredCard = page.locator(".companion-reproduction-record-card").filter({ hasText: "Parto completato" });
+  await expect(deliveredCard).toBeVisible();
+  await expect(deliveredCard.locator(".companion-reproduction-counts")).toContainText("4");
+  await deliveredCard.locator(".companion-reproduction-menu > summary").click();
   page.once("dialog", (dialog) => dialog.accept());
-  await deliveredRow.getByRole("button", { name: "Elimina" }).click();
-  await expect(deliveredRow).toHaveCount(0);
+  await deliveredCard.getByRole("button", { name: "Elimina" }).click();
+  await expect(deliveredCard).toHaveCount(0);
 });
