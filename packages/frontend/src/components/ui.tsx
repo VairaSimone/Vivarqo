@@ -297,7 +297,7 @@ export function Pagination({ page, totalPages, onChange, label = "Page" }: { pag
   const english = typeof document !== "undefined" && document.documentElement.lang === "en";
   return <div className="pagination"><span>{label} {page} / {totalPages}</span><div><Button size="sm" variant="secondary" disabled={page <= 1} onClick={() => onChange(page - 1)}><Icon name="chevron" size={13} />{english ? "Previous" : "Precedente"}</Button><Button size="sm" variant="secondary" disabled={page >= totalPages} onClick={() => onChange(page + 1)}>{english ? "Next" : "Successivo"}<Icon name="chevron" size={13} /></Button></div></div>;
 }
-export function Modal({ title, onClose, children, wide = false, hasUnsavedChanges = false, discardMessage }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; hasUnsavedChanges?: boolean; discardMessage?: string }) {
+export function Modal({ title, onClose, children, wide = false, hasUnsavedChanges = false, discardMessage, className = "", backdropClassName = "" }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; hasUnsavedChanges?: boolean; discardMessage?: string; className?: string; backdropClassName?: string }) {
   const closeLabel = typeof document !== "undefined" && document.documentElement.lang === "en" ? "Close" : "Chiudi";
   const dialogRef = useRef<HTMLElement | null>(null);
   const titleId = useId();
@@ -363,7 +363,7 @@ export function Modal({ title, onClose, children, wide = false, hasUnsavedChange
     };
   }, []);
 
-  return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) requestClose(); }}><section ref={dialogRef} tabIndex={-1} className={"modal " + (wide ? "modal-wide" : "")} role="dialog" aria-modal="true" aria-labelledby={titleId}><header className="modal-header"><h2 id={titleId}>{title}</h2><IconButton label={closeLabel} onClick={requestClose}><Icon name="close" size={16} /></IconButton></header><div className="modal-content">{children}</div></section></div>;
+  return <div className={["modal-backdrop", backdropClassName].filter(Boolean).join(" ")} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) requestClose(); }}><section ref={dialogRef} tabIndex={-1} className={["modal", wide ? "modal-wide" : "", className].filter(Boolean).join(" ")} role="dialog" aria-modal="true" aria-labelledby={titleId}><header className="modal-header"><h2 id={titleId}>{title}</h2><IconButton label={closeLabel} onClick={requestClose}><Icon name="close" size={16} /></IconButton></header><div className="modal-content">{children}</div></section></div>;
 }
 export type ToastAction = { label: string; onClick: () => void };
 
