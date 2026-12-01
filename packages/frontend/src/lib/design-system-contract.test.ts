@@ -1,0 +1,82 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
+
+describe("Vivarqo component design contract", () => {
+  const theme = read("src/theme.css");
+  const styles = read("src/styles.css");
+  const ui = read("src/components/ui.tsx");
+
+  it("defines the complete eight-step spacing scale and responsive layout tokens", () => {
+    for (const token of [
+      "--space-1: 4px", "--space-2: 8px", "--space-3: 12px", "--space-4: 16px",
+      "--space-5: 20px", "--space-6: 24px", "--space-7: 32px", "--space-8: 40px"
+    ]) expect(theme).toContain(token);
+
+    expect(theme).toContain("--page-padding-desktop: 40px");
+    expect(theme).toContain("--page-padding-tablet: 24px");
+    expect(theme).toContain("--page-padding-mobile: 16px");
+    expect(theme).toContain("--section-gap-desktop: 28px");
+    expect(theme).toContain("--section-gap-mobile: 20px");
+    expect(theme).toContain("--panel-padding-desktop: 22px");
+    expect(theme).toContain("--panel-padding-mobile: 16px");
+  });
+
+  it("uses compact card radii, 44px controls and low-depth surfaces", () => {
+    expect(theme).toContain("--radius-control: 8px");
+    expect(theme).toContain("--radius-card-compact: 12px");
+    expect(theme).toContain("--radius-panel: 16px");
+    expect(theme).toContain("--radius-modal: 16px");
+    expect(theme).toContain("--control-height: 44px");
+    expect(theme).toContain("--shadow-card: none");
+    expect(theme).toContain("--shadow: none");
+    expect(styles).toContain("box-shadow: none !important");
+    expect(styles).toContain(".panel .panel");
+  });
+
+  it("keeps a single primary action in page-header groups and uses explicit action roles", () => {
+    expect(styles).toContain(".btn-primary");
+    expect(styles).toContain(":where(.page-actions, .page-actions .inline-actions) > .btn-primary ~ .btn-primary");
+    expect(styles).toContain(".btn-secondary");
+    expect(styles).toContain(".btn-danger");
+  });
+
+  it("standardizes icon actions and keeps accessible names and tooltips", () => {
+    expect(ui).toContain("export function IconButton");
+    expect(ui).toContain('aria-label={label} title={label}');
+    expect(styles).toContain(".icon-button > svg");
+    expect(theme).toContain("--icon-action: 20px");
+  });
+
+  it("keeps badges, tables and responsive table layouts readable", () => {
+    expect(styles).toContain(".badge {");
+    expect(styles).toContain("font-size: 12px");
+    expect(styles).toContain(".data-table thead th");
+    expect(styles).toContain(".table-wrap[data-mobile-layout=\"scroll\"]");
+    expect(styles).toContain(".table-wrap[data-mobile-layout=\"scroll\"] .data-table");
+    expect(ui).toContain('mobileLayout = "cards"');
+  });
+
+  it("caps modals at the specified widths and keeps their action footer sticky", () => {
+    expect(styles).toContain("width: min(100%, 480px)");
+    expect(styles).toContain("width: min(100%, 720px)");
+    expect(styles).toContain("max-height: min(90dvh, 900px)");
+    expect(styles).toContain(".modal-content .modal-actions");
+    expect(styles).toContain("env(safe-area-inset-bottom)");
+  });
+
+  it("supports recoverable toasts with an optional retry action", () => {
+    expect(ui).toContain("export type ToastAction");
+    expect(ui).toContain("nextAction?: ToastAction");
+    expect(ui).toContain("{action && <Button");
+    expect(ui).toContain("aria-live={tone === \"error\" ? \"assertive\" : \"polite\"}");
+  });
+
+  it("provides flat form sections for independent sub-flows", () => {
+    expect(ui).toContain("export function FormSection");
+    expect(styles).toContain(".form-section");
+    expect(styles).toContain("border-bottom: 1px solid var(--border)");
+  });
+});

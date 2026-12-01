@@ -365,24 +365,51 @@ export function Modal({ title, onClose, children, wide = false, hasUnsavedChange
 
   return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) requestClose(); }}><section ref={dialogRef} tabIndex={-1} className={"modal " + (wide ? "modal-wide" : "")} role="dialog" aria-modal="true" aria-labelledby={titleId}><header className="modal-header"><h2 id={titleId}>{title}</h2><IconButton label={closeLabel} onClick={requestClose}><Icon name="close" size={16} /></IconButton></header><div className="modal-content">{children}</div></section></div>;
 }
+export type ToastAction = { label: string; onClick: () => void };
+
 export function useToast() {
   const [message, setMessage] = useState("");
   const [tone, setTone] = useState<"success" | "error" | "warning" | "info">("success");
+  const [action, setAction] = useState<ToastAction | null>(null);
   const [version, setVersion] = useState(0);
+
   useEffect(() => {
     if (!message) return;
-    const timer = window.setTimeout(() => setMessage(""), 3200);
+    const timer = window.setTimeout(() => {
+      setMessage("");
+      setAction(null);
+    }, action ? 6000 : 3200);
     return () => window.clearTimeout(timer);
-  }, [message, version]);
-  const show = (nextMessage: string, nextTone: "success" | "error" | "warning" | "info" = "success") => {
+  }, [message, version, action]);
+
+  const show = (
+    nextMessage: string,
+    nextTone: "success" | "error" | "warning" | "info" = "success",
+    nextAction?: ToastAction
+  ) => {
     setMessage(nextMessage);
     setTone(nextTone);
+    setAction(nextAction ?? null);
     setVersion((value) => value + 1);
   };
+
+  const dismiss = () => {
+    setMessage("");
+    setAction(null);
+  };
+  const runAction = () => {
+    const callback = action?.onClick;
+    dismiss();
+    callback?.();
+  };
+
   const closeLabel = typeof document !== "undefined" && document.documentElement.lang === "en" ? "Close" : "Chiudi";
   const toast = message ? <div className={"toast toast-" + tone} role={tone === "error" ? "alert" : "status"} aria-live={tone === "error" ? "assertive" : "polite"}>
-    <Icon name={tone === "success" ? "checkCircle" : "alert"} size={16} /><span>{message}</span>
-    <IconButton label={closeLabel} onClick={() => setMessage("")}><Icon name="close" size={13} /></IconButton>
+    <Icon name={tone === "success" ? "checkCircle" : "alert"} size={18} />
+    <span>{message}</span>
+    {action && <Button type="button" size="sm" variant="secondary" onClick={runAction}>{action.label}</Button>}
+    <IconButton label={closeLabel} onClick={dismiss}><Icon name="close" size={18} /></IconButton>
   </div> : null;
+
   return { toast, show };
 }

@@ -4949,3 +4949,425 @@ label,
 .public-fields span {
   font-size: 13px !important;
 }
+
+
+/* Vivarqo component contract — spacing, surfaces, depth and interaction. */
+
+/* One predictable page frame, with responsive padding measured at the shell edge. */
+.page-content {
+  padding: 32px var(--page-padding-desktop) 40px;
+}
+.page-stack,
+.dashboard-page {
+  gap: var(--section-gap-desktop);
+}
+.panel {
+  min-width: 0;
+  padding: var(--panel-padding-desktop);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: none !important;
+  transition: border-color .16s ease;
+}
+
+/* A nested panel is a section, not another card. Use FormSection/dividers for sub-flows. */
+.panel .panel {
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.panel .panel > .panel-header {
+  margin-bottom: var(--space-3);
+}
+
+/* FormSection is deliberately flat: hierarchy comes from title, spacing and divider. */
+.form-section {
+  gap: var(--space-4);
+  padding-block: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+}
+.form-section:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.form-section > header {
+  gap: var(--space-2);
+}
+.form-section-content {
+  gap: var(--space-4);
+}
+
+/* Card depth is intentionally almost absent. Dialogs and transient overlays keep depth. */
+.panel,
+.metric-card,
+.animal-hero,
+.animal-summary-card,
+.animal-card,
+.inventory-item-card,
+.document-card,
+.cycle-card,
+.quick-action,
+.list-toolbar,
+.animal-completeness-panel,
+.dashboard-overview-card,
+.help-guide-card,
+.public-animal-card,
+.onboarding-contextual-card,
+.category-choice:not(.selected) {
+  box-shadow: none !important;
+}
+.quick-action:hover {
+  box-shadow: none !important;
+}
+.dashboard-intro {
+  box-shadow: none !important;
+}
+.btn-primary,
+.btn-primary:hover:not(:disabled),
+.btn-secondary:hover:not(:disabled) {
+  box-shadow: none !important;
+}
+.modal,
+.toast,
+.onboarding-dialog,
+.cookie-dialog,
+.pwa-install-dialog {
+  box-shadow: var(--shadow-modal);
+}
+.toast {
+  box-shadow: var(--shadow-raised);
+}
+
+/* Actions: a single primary emphasis within a page-header action group. */
+.btn {
+  min-height: 44px;
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-control);
+  font-size: 14px;
+  font-weight: 650;
+}
+.btn-sm {
+  min-height: 40px;
+  padding-inline: var(--space-3);
+  font-size: 13px;
+}
+.btn-lg {
+  min-height: 48px;
+  padding-inline: var(--space-5);
+  font-size: 15px;
+}
+.btn-primary {
+  border-color: var(--forest-fill);
+  background: var(--forest-fill);
+  color: var(--on-forest-fill);
+  box-shadow: none !important;
+}
+.btn-primary:hover:not(:disabled) {
+  border-color: var(--forest-fill-hover);
+  background: var(--forest-fill-hover);
+  color: var(--on-forest-fill);
+  box-shadow: none !important;
+}
+.btn-secondary {
+  border: 1px solid var(--control-border);
+  background: var(--surface);
+  color: var(--text);
+}
+.btn-secondary:hover:not(:disabled) {
+  border-color: var(--forest-700);
+  background: var(--surface-soft);
+  color: var(--text);
+  box-shadow: none !important;
+}
+.btn-ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--forest-700);
+}
+.btn-ghost:hover:not(:disabled) {
+  background: var(--surface-soft);
+  color: var(--forest-900);
+}
+.btn-danger {
+  border: 1px solid color-mix(in srgb, var(--danger) 38%, var(--border));
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.btn-danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger-bg) 82%, var(--danger) 18%);
+  color: var(--danger);
+}
+:where(.page-actions, .page-actions .inline-actions) > .btn-primary ~ .btn-primary {
+  border-color: var(--control-border);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: none;
+}
+:where(.page-actions, .page-actions .inline-actions) > .btn-primary ~ .btn-primary:hover:not(:disabled) {
+  border-color: var(--forest-700);
+  background: var(--surface-soft);
+}
+
+/* Icon controls share one visual family and keep the label/tooltip supplied by IconButton. */
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  min-width: 40px;
+  min-height: 40px;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-control);
+}
+.icon-button > svg {
+  width: var(--icon-action);
+  height: var(--icon-action);
+}
+.btn > svg,
+.mobile-bottom-nav button > svg {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+}
+.mobile-bottom-nav button > svg {
+  width: 20px;
+  height: 20px;
+  flex-basis: 20px;
+}
+
+/* Status badges carry visible text labels; color is supportive, not the only signal. */
+.badge {
+  min-height: 24px;
+  padding: 4px 9px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+.badge-success,
+.badge-warning,
+.badge-danger,
+.badge-info,
+.badge-primary,
+.badge-neutral {
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+}
+
+/* Tables retain a readable header and explicit responsive behavior. */
+.table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
+  border-radius: var(--radius-card-compact);
+}
+.data-table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.data-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 12px;
+  border-bottom: 1px solid var(--border-strong);
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 12px !important;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.data-table tbody td {
+  padding: 13px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 15px !important;
+  line-height: 1.5;
+  vertical-align: middle;
+}
+.data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.table-wrap[data-mobile-layout="scroll"] {
+  overflow-x: auto;
+  scrollbar-color: var(--control-border) var(--surface-soft);
+}
+.table-wrap[data-mobile-layout="scroll"] .data-table {
+  min-width: 760px;
+  table-layout: auto;
+}
+.table-scroll-hint {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Dialog dimensions are capped; the content scrolls and action footer stays reachable. */
+.modal {
+  width: min(100%, 480px);
+  max-width: 480px;
+  max-height: 90vh;
+  max-height: min(90dvh, 900px);
+  border-radius: var(--radius-modal);
+}
+.modal-wide {
+  width: min(100%, 720px);
+  max-width: 720px;
+}
+.modal:has(.animal-wizard) {
+  width: min(100%, 720px);
+  max-width: 720px;
+  max-height: min(90dvh, 900px);
+}
+.modal-header {
+  flex: 0 0 auto;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+}
+.modal-header h2 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.3;
+}
+.modal-content {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-5);
+  -webkit-overflow-scrolling: touch;
+}
+.modal-content .modal-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding: var(--space-3) 0 max(var(--space-2), env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.modal-content .modal-actions .btn {
+  min-height: 44px;
+}
+
+/* Toasts remain brief, specific and usable with optional recovery actions. */
+.toast {
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 48px;
+  padding: 12px 14px;
+  border-radius: var(--radius-card-compact);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.toast > span {
+  min-width: 0;
+}
+.toast .btn {
+  flex: 0 0 auto;
+  min-height: 40px;
+}
+.toast .icon-button {
+  flex: 0 0 40px;
+}
+
+/* Consistent spacing scale for controls and frequently repeated groups. */
+.form-stack {
+  gap: var(--space-5);
+}
+.form-grid {
+  gap: var(--space-4);
+}
+.field {
+  gap: var(--space-2);
+}
+.panel-header {
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+.inline-actions,
+.page-actions {
+  gap: var(--space-2);
+}
+.row-actions {
+  gap: var(--space-2);
+}
+
+/* Responsive layout: desktop 40px, tablet 24px, mobile 16px. */
+@media (max-width: 1024px) {
+  .page-content {
+    padding: var(--page-padding-tablet) var(--page-padding-tablet) 32px;
+  }
+  .page-stack,
+  .dashboard-page {
+    gap: 24px;
+  }
+}
+@media (max-width: 760px) {
+  .page-content {
+    padding: 24px var(--page-padding-mobile) calc(88px + env(safe-area-inset-bottom));
+  }
+  .page-stack,
+  .dashboard-page {
+    gap: var(--section-gap-mobile);
+  }
+  .panel {
+    padding: var(--panel-padding-mobile);
+    border-radius: var(--radius-card-compact);
+  }
+  .icon-button {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .icon-button > svg {
+    width: 20px;
+    height: 20px;
+  }
+  .btn,
+  .btn-sm,
+  .btn-lg {
+    min-height: 44px;
+  }
+  .modal-backdrop {
+    display: flex;
+    align-items: flex-end;
+    padding: 0;
+    padding-top: env(safe-area-inset-top);
+  }
+  .modal,
+  .modal-wide,
+  .modal:has(.animal-wizard) {
+    width: 100%;
+    max-width: none;
+    max-height: min(94dvh, 900px);
+    border-radius: var(--radius-modal) var(--radius-modal) 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .modal-header {
+    padding: 14px var(--space-4);
+  }
+  .modal-content {
+    padding: var(--space-4);
+  }
+  .modal-content .modal-actions {
+    padding-bottom: max(var(--space-3), env(safe-area-inset-bottom));
+  }
+  .table-wrap[data-mobile-layout="scroll"] .data-table {
+    min-width: 760px;
+  }
+  .mobile-bottom-nav button {
+    min-height: 48px;
+  }
+}
+@media (max-width: 420px) {
+  .page-content {
+    padding-inline: var(--page-padding-mobile);
+  }
+}
