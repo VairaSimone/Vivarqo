@@ -1036,7 +1036,7 @@ test("reproduction cycle, event, clutch, eggs, incubation and offspring persist"
   expect(babyNames).toEqual(expect.arrayContaining(["E2E Baby 1", "E2E Baby 2"]));
 });
 
-test("private document upload, metadata edit, download and delete", async ({ page }) => {
+test("private document upload, expiry filters, metadata edit, download and delete", async ({ page }) => {
   test.setTimeout(120_000);
   await signIn(page, owner);
 
@@ -1045,16 +1045,37 @@ test("private document upload, metadata edit, download and delete", async ({ pag
   const { animal } = await createReptileThroughWizard(page, { name: animalName });
   expect(animal?.id).toBeTruthy();
 
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/documents");
   await page.getByRole("button", { name: "Carica documento" }).first().click();
-  await page.getByLabel("File").setInputFiles({
+  const uploadDialog = page.getByRole("dialog");
+  await expect(uploadDialog).toBeVisible();
+
+  const mobileDialog = await uploadDialog.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return { height: rect.height, viewportHeight: document.documentElement.clientHeight };
+  });
+  expect(mobileDialog.height).toBeGreaterThanOrEqual(mobileDialog.viewportHeight - 2);
+
+  const uploadActions = uploadDialog.locator(".document-upload-actions");
+  await expect(uploadActions).toBeVisible();
+  expect(await uploadActions.evaluate((element) => getComputedStyle(element).position)).toBe("sticky");
+
+  await uploadDialog.getByRole("radio", { name: "Ciclo riproduttivo" }).check();
+  await expect(uploadDialog.getByRole("combobox", { name: "Ciclo riproduttivo" })).toBeVisible();
+  await uploadDialog.getByRole("radio", { name: "Animale" }).check();
+  await expect(uploadDialog.getByRole("combobox", { name: "Scheda animale" })).toBeVisible();
+
+  await uploadDialog.getByLabel("File").setInputFiles({
     name: "e2e-veterinary-record.pdf",
     mimeType: "application/pdf",
     buffer: Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF", "utf8")
   });
-  const uploadDialog = page.getByRole("dialog");
+  await expect(uploadDialog.getByText("e2e-veterinary-record.pdf", { exact: true })).toBeVisible();
+  await expect(uploadDialog.getByText("PDF", { exact: true })).toBeVisible();
   await uploadDialog.getByLabel("Categoria").selectOption("veterinary_report");
   await uploadDialog.getByRole("combobox", { name: "Scheda animale" }).selectOption(animal.id);
+
   const uploadResponsePromise = page.waitForResponse((response) =>
     response.url().includes("/api/v1/documents") && response.request().method() === "POST"
   );
@@ -1067,10 +1088,13 @@ test("private document upload, metadata edit, download and delete", async ({ pag
   expect(documentsResponse.status()).toBe(200);
   const document = (await documentsResponse.json()).documents.find((item) => item.originalFilename === "e2e-veterinary-record.pdf");
   expect(document?.id).toBeTruthy();
+  expect(document?.mimeType).toBe("application/pdf");
 
-  await page.getByRole("button", { name: "Modifica" }).click();
+  const documentCard = page.locator(".document-card").filter({ hasText: "e2e-veterinary-record.pdf" });
+  await documentCard.getByRole("button", { name: "Modifica" }).click();
   const documentEditDialog = page.getByRole("dialog");
   await documentEditDialog.getByLabel("Categoria").fill("Clinico");
+  await documentEditDialog.getByLabel("Scadenza (facoltativa)").fill("2020-01-01");
   const documentUpdatedResponsePromise = page.waitForResponse((response) =>
     response.url().endsWith("/api/v1/documents/" + document.id) &&
     response.request().method() === "PATCH" &&
@@ -1078,11 +1102,21 @@ test("private document upload, metadata edit, download and delete", async ({ pag
   );
   await documentEditDialog.getByRole("button", { name: "Salva modifiche" }).click();
   await documentUpdatedResponsePromise;
+
   const updatedDocuments = await page.context().request.get("http://127.0.0.1:4173/api/v1/documents?page=1&pageSize=25&animalId=" + animal.id);
   expect((await updatedDocuments.json()).documents.find((item) => item.id === document.id)?.category).toBe("Clinico");
 
+  await page.getByLabel("Filtra per scadenza").selectOption("expired");
+  await expect(documentCard.getByText("Scaduto il")).toBeVisible();
+  const expiredDocuments = await page.context().request.get(
+    "http://127.0.0.1:4173/api/v1/documents?page=1&pageSize=25&animalId=" + animal.id + "&expiry=expired"
+  );
+  expect(expiredDocuments.status()).toBe(200);
+  expect((await expiredDocuments.json()).documents.some((item) => item.id === document.id)).toBe(true);
+  await expect(page.getByRole("button", { name: "Scaduti" }).first()).toBeVisible();
+
   const downloadPromise = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Scarica" }).click();
+  await documentCard.getByRole("button", { name: "Scarica" }).click();
   const download = await downloadPromise;
   const downloadPath = path.join("test-results", "exports", download.suggestedFilename());
   await mkdir(path.dirname(downloadPath), { recursive: true });
@@ -1095,12 +1129,11 @@ test("private document upload, metadata edit, download and delete", async ({ pag
     response.request().method() === "DELETE" &&
     response.status() === 202
   );
-  await page.getByRole("button", { name: "Elimina" }).click();
+  await documentCard.getByRole("button", { name: "Elimina" }).click();
   await deleteDocumentResponsePromise;
   const remainingDocuments = await page.context().request.get("http://127.0.0.1:4173/api/v1/documents?page=1&pageSize=25&animalId=" + animal.id);
   expect((await remainingDocuments.json()).documents.some((item) => item.id === document.id)).toBe(false);
 });
-
 test("profile and language preferences persist across reloads", async ({ page }) => {
   await signIn(page, owner);
   await page.goto("/settings");

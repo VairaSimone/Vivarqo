@@ -2621,6 +2621,29 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
+        - name: animalId
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+        - name: cycleId
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+        - name: category
+          in: query
+          required: false
+          schema: { type: string, maxLength: 40 }
+        - name: q
+          in: query
+          required: false
+          schema: { type: string, maxLength: 160 }
+        - name: expiry
+          in: query
+          required: false
+          description: Filtro data scadenza rispetto al giorno UTC corrente e ai successivi 30 giorni.
+          schema:
+            type: string
+            enum: [expired, expiring, valid, no_expiry]
       responses:
         '200':
           description: Risposta JSON specifica dell'operazione.

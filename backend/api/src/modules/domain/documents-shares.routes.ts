@@ -91,8 +91,18 @@ export function createDocumentShareRouter() {
       cycleId: z.string().uuid().optional(),
       category: z.string().trim().max(40).optional(),
       q: z.string().trim().max(160).optional(),
+      expiry: z.enum(["expired", "expiring", "valid", "no_expiry"]).optional(),
     }), req.query);
     const where: Record<string, unknown> = { userId: auth.userId, deletedAt: null };
+    if (query.expiry) {
+      const startOfToday = new Date();
+      startOfToday.setUTCHours(0, 0, 0, 0);
+      const thirtyDaysFromToday = new Date(startOfToday.getTime() + 30 * 24 * 60 * 60 * 1000);
+      if (query.expiry === "expired") where.expiresAt = { lt: startOfToday };
+      else if (query.expiry === "expiring") where.expiresAt = { gte: startOfToday, lte: thirtyDaysFromToday };
+      else if (query.expiry === "valid") where.expiresAt = { gt: thirtyDaysFromToday };
+      else where.expiresAt = null;
+    }
     if (query.animalId) {
       const owned = await prisma.animal.findFirst({ where: { id: query.animalId, userId: auth.userId }, select: { id: true } });
       if (!owned) throw new AppError(404, "ANIMAL_NOT_FOUND", "Animal not found");

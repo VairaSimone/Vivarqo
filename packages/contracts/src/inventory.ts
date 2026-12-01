@@ -27,7 +27,9 @@ export interface InventoryMovementDto {
 export interface DocumentDto {
   id: string;
   animalId: string | null;
+  cycleId?: string | null;
   originalFilename: string;
+  mimeType?: string;
   sizeBytes: string;
   category: string | null;
   note: string | null;
