@@ -133,8 +133,12 @@ export interface GeneticTraitDto {
   sourceAnimalId: string | null;
   sourceAnimal?: GeneticTraitSourceAnimalDto | null;
   confidenceNote: string | null;
-  inheritanceMode?: "autosomal_recessive" | "incomplete_dominant" | "dominant" | null;
+  inheritanceMode?: "autosomal_recessive" | "incomplete_dominant" | "dominant" | "codominant" | null;
   genotype?: string | null;
+  locusId?: string | null;
+  theoreticalGenotype?: string | null;
+  observedPhenotype?: string | null;
+  confirmedGenotype?: string | null;
   phenotypeRules?: Record<string, string> | null;
   certainty?: "confirmed" | "visual" | "possible" | "carrier" | "unverified";
 }

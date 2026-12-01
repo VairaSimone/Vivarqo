@@ -884,13 +884,22 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
       </div>
     </div>}
     {tab === "reproduction" && animal.category === "reptiles" && <Panel>
-      <PanelHeader title={t("traits")} action={!isArchived ? <Button onClick={() => openGeneticTrait()}><Icon name="plus" size={15} />{t("addGeneticTrait")}</Button> : undefined} />
+      <PanelHeader title={t("traits")} action={<div className="inline-actions">
+        <Button size="sm" variant="secondary" onClick={() => navigate("/genetics?animalId=" + encodeURIComponent(id))}>{locale === "it" ? "Gestisci genetica" : "Manage genetics"}</Button>
+        {!isArchived && <Button onClick={() => openGeneticTrait()}><Icon name="plus" size={15} />{t("addGeneticTrait")}</Button>}
+      </div>} />
       {traits.loading && !traits.data ? <LoadingState /> : traits.error ? <ErrorState message={traits.error.message} retry={traits.reload} /> : traits.data?.traits?.length ? traits.data.traits.map((trait) => (
         <div className="simple-row genetic-trait-row" key={trait.id}>
           <span className="simple-row-icon"><Icon name="leaf" /></span>
           <div className="genetic-trait-copy">
             <strong>{trait.traitName}</strong>
             <span>{trait.traitValue}{trait.genotype ? ` · ${trait.genotype}` : ""}{trait.inheritanceMode ? ` · ${trait.inheritanceMode}` : ""}</span>
+            <div className="genetic-trait-evidence">
+              {trait.certainty && <Badge tone={trait.certainty === "confirmed" ? "success" : trait.certainty === "visual" ? "info" : trait.certainty === "possible" ? "warning" : trait.certainty === "carrier" ? "primary" : "neutral"}>{({ confirmed: locale === "it" ? "Confermato" : "Confirmed", visual: locale === "it" ? "Visuale" : "Visual", possible: locale === "it" ? "Possibile" : "Possible", carrier: "Carrier", unverified: locale === "it" ? "Non verificato" : "Unverified" } as Record<string, string>)[trait.certainty] ?? trait.certainty}</Badge>}
+              {trait.theoreticalGenotype && <small>{locale === "it" ? "Teorico" : "Theoretical"}: {trait.theoreticalGenotype}</small>}
+              {trait.observedPhenotype && <small>{locale === "it" ? "Fenotipo osservato" : "Observed phenotype"}: {trait.observedPhenotype}</small>}
+              {trait.confirmedGenotype && <small>{locale === "it" ? "Genotipo confermato" : "Confirmed genotype"}: {trait.confirmedGenotype}</small>}
+            </div>
             <small>{t("geneticSourceAnimal")}: {trait.sourceAnimal
               ? trait.sourceAnimal.name + (trait.sourceAnimal.identifier ? " · " + trait.sourceAnimal.identifier : "")
               : t("geneticSourceUnknown")}</small>
