@@ -89,7 +89,8 @@ describe("WCAG AA theme contrast", () => {
     }
     expect(styles).toContain(".brand-mark {");
     expect(styles).toContain("background: var(--forest-fill)");
-    expect(styles).toContain("background: var(--attention-fill)");
+    expect(styles).toContain("background: var(--warning-bg)");
+    expect(styles).toContain("color: var(--warning)");
     expect(styles).toContain("font-size: 12px");
   });
 
