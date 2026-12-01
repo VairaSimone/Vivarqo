@@ -801,7 +801,6 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
           {feedings.data?.pagination && <Pagination page={feedings.data.pagination.page} totalPages={feedings.data.pagination.totalPages} onChange={setFeedingPage} label={t("page")} />}
         </Panel>
         <Panel><PanelHeader title={t("weightHistory")} action={!isArchived ? <Button size="sm" onClick={() => openRecord("weight")}><Icon name="plus" size={14} />{t("addWeight")}</Button> : undefined} />
-          <WeightChart weights={weights.data?.weights ?? []} locale={locale} category={animal.category} />
           <WeightGrowthPanel animalId={id} category={animal.category} locale={locale} readOnly={isArchived} />
           <RecordList readOnly={isArchived} records={weights.data?.weights ?? []} kind="weight" category={animal.category} locale={locale} onEdit={(record) => openRecord("weight", record)} onDelete={(record) => void deleteRecord("weight", record)} />
         </Panel>
@@ -842,19 +841,27 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
       <div className="detail-grid">
       {animal.originOffspringBatchId && <Panel>
         <PanelHeader title={locale === "it" ? "Crescita e prime cure" : "Hatchling care"} action={!isArchived ? <Button size="sm" variant="secondary" onClick={openHatchlingCare}>{locale === "it" ? "Aggiorna tappe" : "Update milestones"}</Button> : undefined} />
-        <div className="detail-fields">
-          <Detail label={locale === "it" ? "Prime alimentazioni" : "Feedings"} value={hatchlingCare.data ? `${hatchlingCare.data.acceptedFeedings}/${hatchlingCare.data.feedingCount} ${locale === "it" ? "accettate" : "accepted"}` : "—"} />
-          <Detail label={locale === "it" ? "Misurazioni peso" : "Weight records"} value={String(hatchlingCare.data?.weights.length ?? 0)} />
-          {animal.category === "reptiles" && <Detail label={locale === "it" ? "Mute registrate" : "Sheds recorded"} value={String(hatchlingCare.data?.sheds.length ?? 0)} />}
-          <Detail label={locale === "it" ? "Disponibilità cessione" : "Rehoming status"} value={locale === "it" ? ({ not_available: "Non disponibile", available: "Disponibile", reserved: "Riservato", transferred: "Ceduto" }[hatchlingCare.data?.care?.availabilityStatus ?? "not_available"]) : ({ not_available: "Not available", available: "Available", reserved: "Reserved", transferred: "Transferred" }[hatchlingCare.data?.care?.availabilityStatus ?? "not_available"])} />
-          <Detail label={locale === "it" ? "Prima alimentazione" : "First feeding"} value={formatDate(hatchlingCare.data?.care?.firstFeedingAt ?? "", locale)} />
-          <Detail label={locale === "it" ? "Prima alimentazione accettata" : "First feeding accepted"} value={hatchlingCare.data?.care?.firstFeedingAccepted == null ? "—" : hatchlingCare.data.care.firstFeedingAccepted ? (locale === "it" ? "Sì" : "Yes") : (locale === "it" ? "No" : "No")} />
-          {animal.category === "reptiles" && <Detail label={locale === "it" ? "Prima muta" : "First shed"} value={formatDate(hatchlingCare.data?.care?.firstShedAt ?? "", locale)} />}
-          <Detail label={locale === "it" ? "Pronto per cessione dal" : "Ready for rehoming"} value={formatDate(hatchlingCare.data?.care?.readyForRehomingAt ?? "", locale)} />
-          <Detail label={locale === "it" ? "Stato di salute" : "Health status"} value={({ unknown: locale === "it" ? "Non valutato" : "Unknown", healthy: locale === "it" ? "Regolare" : "Healthy", monitoring: locale === "it" ? "Da monitorare" : "Monitoring", treatment: locale === "it" ? "In trattamento" : "Under treatment" } as Record<string,string>)[hatchlingCare.data?.care?.healthStatus ?? "unknown"]} />
-        </div>
-        {hatchlingCare.data?.care?.healthNotes && <p className="detail-copy">{locale === "it" ? "Note sanitarie: " : "Health notes: "}{hatchlingCare.data.care.healthNotes}</p>}
-        {hatchlingCare.data?.care?.notes && <p className="detail-copy">{hatchlingCare.data.care.notes}</p>}
+        {hatchlingCare.loading && !hatchlingCare.data ? <LoadingState />
+          : hatchlingCare.error ? <ErrorState message={hatchlingCare.error.message} retry={hatchlingCare.reload} />
+          : hatchlingCare.data ? <>
+            <div className="detail-fields">
+              <Detail label={locale === "it" ? "Prime alimentazioni" : "Feedings"} value={`${hatchlingCare.data.acceptedFeedings}/${hatchlingCare.data.feedingCount} ${locale === "it" ? "accettate" : "accepted"}`} />
+              <Detail label={locale === "it" ? "Misurazioni peso" : "Weight records"} value={String(hatchlingCare.data.weights.length)} />
+              {animal.category === "reptiles" && <Detail label={locale === "it" ? "Mute registrate" : "Sheds recorded"} value={String(hatchlingCare.data.sheds.length)} />}
+              <Detail label={locale === "it" ? "Disponibilità cessione" : "Rehoming status"} value={hatchlingCare.data.care
+                ? (locale === "it" ? ({ not_available: "Non disponibile", available: "Disponibile", reserved: "Riservato", transferred: "Ceduto" }[hatchlingCare.data.care.availabilityStatus]) : ({ not_available: "Not available", available: "Available", reserved: "Reserved", transferred: "Transferred" }[hatchlingCare.data.care.availabilityStatus]))
+                : (locale === "it" ? "Non registrata" : "Not recorded")} />
+              <Detail label={locale === "it" ? "Prima alimentazione" : "First feeding"} value={hatchlingCare.data.care?.firstFeedingAt ? formatDate(hatchlingCare.data.care.firstFeedingAt, locale) : (locale === "it" ? "Non registrata" : "Not recorded")} />
+              <Detail label={locale === "it" ? "Prima alimentazione accettata" : "First feeding accepted"} value={hatchlingCare.data.care?.firstFeedingAccepted == null ? (locale === "it" ? "Non registrato" : "Not recorded") : hatchlingCare.data.care.firstFeedingAccepted ? (locale === "it" ? "Sì" : "Yes") : (locale === "it" ? "No" : "No")} />
+              {animal.category === "reptiles" && <Detail label={locale === "it" ? "Prima muta" : "First shed"} value={hatchlingCare.data.care?.firstShedAt ? formatDate(hatchlingCare.data.care.firstShedAt, locale) : (locale === "it" ? "Non registrata" : "Not recorded")} />}
+              <Detail label={locale === "it" ? "Pronto per cessione dal" : "Ready for rehoming"} value={hatchlingCare.data.care?.readyForRehomingAt ? formatDate(hatchlingCare.data.care.readyForRehomingAt, locale) : (locale === "it" ? "Non registrata" : "Not recorded")} />
+              <Detail label={locale === "it" ? "Stato di salute" : "Health status"} value={hatchlingCare.data.care?.healthStatus
+                ? ({ unknown: locale === "it" ? "Non valutato" : "Unknown", healthy: locale === "it" ? "Regolare" : "Healthy", monitoring: locale === "it" ? "Da monitorare" : "Monitoring", treatment: locale === "it" ? "In trattamento" : "Under treatment" } as Record<string,string>)[hatchlingCare.data.care.healthStatus]
+                : (locale === "it" ? "Non registrato" : "Not recorded")} />
+            </div>
+            {hatchlingCare.data.care?.healthNotes && <p className="detail-copy">{locale === "it" ? "Note sanitarie: " : "Health notes: "}{hatchlingCare.data.care.healthNotes}</p>}
+            {hatchlingCare.data.care?.notes && <p className="detail-copy">{hatchlingCare.data.care.notes}</p>}
+          </> : <EmptyState title={locale === "it" ? "Prime cure non registrate" : "No hatchling care recorded"} />}
         <p className="muted-note">{locale === "it" ? "Le alimentazioni, i pesi e le mute provengono dai normali registri di cura dell'animale." : "Feedings, weights and sheds are sourced from the animal's standard care records."}</p>
       </Panel>}
       <Panel>
@@ -1139,14 +1146,6 @@ function formatAnimalWeight(weightG: number, locale: Locale, category?: string):
 function RecordList({ records, kind, locale, onEdit, onDelete, readOnly = false, category }: { records: CareRecordDto[]; readOnly?: boolean; kind: "weight" | "shed" | "note"; category?: string; locale: Locale; onEdit: (record: CareRecordDto) => void; onDelete: (record: CareRecordDto) => void }) {
   if (!records.length) return <EmptyState title={translate(locale, "noRecords")} />;
   return <div className="record-list">{records.map((record) => <div className="record-row" key={getString(record, "id")}><div><strong>{kind === "weight" ? formatAnimalWeight(Number(getString(record, "weightG")), locale, category) : kind === "shed" ? getString(record, "outcome") : getString(record, "title") || getString(record, "category")}</strong><small>{formatDate(kind === "weight" ? getString(record, "measuredAt") : getString(record, "occurredAt"), locale)}</small>{kind === "note" && <p>{getString(record, "body")}</p>}</div>{!readOnly && <div className="row-actions"><IconButton label={translate(locale, "edit")} onClick={() => onEdit(record)}><Icon name="edit" size={15} /></IconButton><IconButton label={translate(locale, "delete")} onClick={() => onDelete(record)}><Icon name="trash" size={15} /></IconButton></div>}</div>)}</div>;
-}
-
-function WeightChart({ weights, locale, category }: { weights: WeightDto[]; locale: Locale; category?: string }) {
-  const points = [...weights].reverse().map((weight) => Number(weight.weightG)).filter((n) => Number.isFinite(n));
-  if (points.length < 2) return <p className="muted-note">{translate(locale, "noWeights")}</p>;
-  const min = Math.min(...points); const max = Math.max(...points); const range = Math.max(max - min, 1);
-  const coords = points.map((value, index) => `${8 + index * (284 / (points.length - 1))},${84 - ((value - min) / range) * 64}`).join(" ");
-  return <div className="chart-wrap"><svg viewBox="0 0 300 100" role="img" aria-label={translate(locale, "weightHistory")}><path d="M8 84H292" stroke="currentColor" opacity=".15" /><polyline points={coords} fill="none" stroke="var(--forest)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />{points.map((value, index) => <circle key={index} cx={8 + index * (284 / (points.length - 1))} cy={84 - ((value - min) / range) * 64} r="3.5" fill="var(--terracotta)" />)}</svg><div className="chart-caption"><span>{formatAnimalWeight(min, locale, category)}</span><span>{formatAnimalWeight(max, locale, category)}</span></div></div>;
 }
 
 function PublicSharePanel({ animalId, locale, hasPhoto, resource, reload, show }: { animalId: string; locale: Locale; hasPhoto: boolean; resource: PublicShareDto | null; reload: () => void; show: (message: string) => void }) {
