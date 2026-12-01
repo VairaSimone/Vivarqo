@@ -60,13 +60,13 @@ function shiftDate(value: string, days: number): string {
 }
 
 function isDateOnly(value: string): boolean {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const parsed = new Date(value + "T00:00:00.000Z");
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
 function parseLocalizedCents(value: string): number | null {
-  let input = value.trim().replace(/[\\s\\u00a0]/g, "");
+  let input = value.trim().replace(/[\s\u00a0]/g, "");
   if (!input || !/^[0-9.,]+$/.test(input)) return null;
 
   const dot = input.lastIndexOf(".");
@@ -80,23 +80,23 @@ function parseLocalizedCents(value: string): number | null {
     const groupingSeparator = decimalSeparator === "." ? "," : ".";
     const rawInteger = input.slice(0, decimalIndex);
     fraction = input.slice(decimalIndex + 1);
-    if (!/^\\d{1,3}(?:[.,]\\d{3})*$/.test(rawInteger) || rawInteger.includes(decimalSeparator)
+    if (!/^\d{1,3}(?:[.,]\d{3})*$/.test(rawInteger) || rawInteger.includes(decimalSeparator)
       || rawInteger.split(groupingSeparator).slice(1).some((part) => part.length !== 3)
-      || !/^\\d{1,2}$/.test(fraction)) return null;
+      || !/^\d{1,2}$/.test(fraction)) return null;
     integer = rawInteger.replace(/[.,]/g, "");
   } else if (dot >= 0 || comma >= 0) {
     const separator = dot >= 0 ? "." : ",";
     const occurrences = input.split(separator);
     if (occurrences.length > 2) {
-      if (!/^\\d{1,3}(?:[.,]\\d{3})+$/.test(input)) return null;
+      if (!/^\d{1,3}(?:[.,]\d{3})+$/.test(input)) return null;
       integer = input.replace(/[.,]/g, "");
     } else {
       const [whole = "", decimal = ""] = occurrences;
-      if (!/^\\d+$/.test(whole)) return null;
-      if (/^\\d{1,2}$/.test(decimal)) {
+      if (!/^\d+$/.test(whole)) return null;
+      if (/^\d{1,2}$/.test(decimal)) {
         integer = whole;
         fraction = decimal;
-      } else if (/^\\d{3}$/.test(decimal) && whole.length <= 3) {
+      } else if (/^\d{3}$/.test(decimal) && whole.length <= 3) {
         integer = whole + decimal;
       } else {
         return null;
@@ -104,7 +104,7 @@ function parseLocalizedCents(value: string): number | null {
     }
   }
 
-  if (!/^\\d+$/.test(integer) || (fraction && !/^\\d{1,2}$/.test(fraction))) return null;
+  if (!/^\d+$/.test(integer) || (fraction && !/^\d{1,2}$/.test(fraction))) return null;
   const cents = Number(integer) * 100 + Number((fraction + "00").slice(0, 2));
   return Number.isSafeInteger(cents) && cents > 0 ? cents : null;
 }
