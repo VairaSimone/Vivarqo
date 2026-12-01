@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 describe("frontend readability baseline", () => {
   const css = readFileSync(resolve(process.cwd(), "src/styles.css"), "utf8");
+  const theme = readFileSync(resolve(process.cwd(), "src/theme.css"), "utf8");
   const baselineStart = css.lastIndexOf("/* Accessibility release baseline:");
 
   it("keeps operational copy at or above 12px and controls at readable sizes", () => {
@@ -14,9 +15,9 @@ describe("frontend readability baseline", () => {
     expect(baseline).toContain(".badge");
     expect(baseline).toContain("table, th, td");
     expect(baseline).toContain(".mobile-bottom-nav button");
-    expect(css).toContain("--font-action-size: 14px");
+    expect(theme).toContain("--font-action-size: 14px");
     expect(baseline).toContain("font-size: var(--font-action-size) !important");
-    expect(css).toContain("--font-control-size: 16px");
+    expect(theme).toContain("--font-control-size: 16px");
     expect(baseline).toContain("font-size: var(--font-control-size) !important");
   });
 
