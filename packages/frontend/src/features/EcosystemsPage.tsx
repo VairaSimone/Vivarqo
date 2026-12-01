@@ -514,7 +514,8 @@ export function EcosystemsPage({ locale, path, navigate }: { locale: Locale; pat
       </>}
 
       {!showArchived && !selectedAquarium && aquariums.length === 0 && <Panel><p className="ecosys-empty">{italian ? "Non hai ancora creato acquari. Crea la prima vasca per iniziare." : "No aquariums yet. Create your first tank to get started."}</p></Panel>}
-      <Modal title={editingSelected ? (italian ? "Modifica acquario" : "Edit aquarium") : (italian ? "Nuovo acquario" : "New aquarium")} onClose={() => { setShowAquariumModal(false); setEditingSelected(false); }}>
+    </div>}
+    {aquariumMode && showAquariumModal && <Modal title={editingSelected ? (italian ? "Modifica acquario" : "Edit aquarium") : (italian ? "Nuovo acquario" : "New aquarium")} onClose={() => { setShowAquariumModal(false); setEditingSelected(false); }}>
         <form className="form-stack aquarium-tank-form" onSubmit={(event) => void createAquarium(event)}>
           <Field label={italian ? "Nome" : "Name"} required><Input required maxLength={120} value={name} onChange={(event) => setName(event.target.value)} /></Field>
           <Field label={italian ? "Tipologia acqua" : "Water type"}>
@@ -523,8 +524,8 @@ export function EcosystemsPage({ locale, path, navigate }: { locale: Locale; pat
           <Field label={italian ? "Volume (litri)" : "Volume (litres")} required><Input type="number" min="0.01" step="0.01" required value={volumeLiters} onChange={(event) => setVolumeLiters(event.target.value)} /></Field>
           <div className="modal-actions"><Button type="button" variant="secondary" onClick={() => { setShowAquariumModal(false); setEditingSelected(false); }}>{italian ? "Annulla" : "Cancel"}</Button><Button type="submit" disabled={saving}>{saving ? (italian ? "Salvataggio…" : "Saving…") : (italian ? "Salva acquario" : "Save aquarium")}</Button></div>
         </form>
-      </Modal>
-      <Modal title={editingReadingId ? (italian ? "Modifica misurazione" : "Edit reading") : (italian ? "Nuova misurazione" : "New reading")} onClose={() => { setShowReadingModal(false); setEditingReadingId(null); }}>
+      </Modal>}
+    {aquariumMode && showReadingModal && <Modal title={editingReadingId ? (italian ? "Modifica misurazione" : "Edit reading") : (italian ? "Nuova misurazione" : "New reading")} onClose={() => { setShowReadingModal(false); setEditingReadingId(null); }}>
         <form className="form-grid aquarium-reading-form" onSubmit={(event) => void createReading(event)}>
           <Field label={italian ? "Data e ora" : "Date and time"} required><Input type="datetime-local" required value={measuredAt} onChange={(event) => setMeasuredAt(event.target.value)} /></Field>
           <Field label="Temperatura (°C)"><Input type="number" min="-5" max="60" step="0.1" value={temperatureC} onChange={(event) => setTemperatureC(event.target.value)} /></Field>
@@ -541,8 +542,7 @@ export function EcosystemsPage({ locale, path, navigate }: { locale: Locale; pat
             <Button type="submit" disabled={saving}>{saving ? (italian ? "Salvataggio…" : "Saving…") : editingReadingId ? (italian ? "Aggiorna misurazione" : "Update reading") : (italian ? "Registra misurazione" : "Record reading")}</Button>
           </div>
         </form>
-      </Modal>
-    </div>}
+      </Modal>}
     {!aquariumMode && <>
     <div className="ecosys-layout">
       <section className="panel ecosys-form-panel">
