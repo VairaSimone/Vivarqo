@@ -852,8 +852,8 @@ test("care, tasks, finance and inventory mutations persist through the live API"
   expect((await adjustmentResponse).status()).toBe(201);
 
   await movementDialog.locator(".inventory-movement-history > summary").click();
-  await expect(movementDialog.locator(".inventory-movement-row.is-in")).toContainText("+1 kg");
-  await expect(movementDialog.locator(".inventory-movement-row.is-out")).toContainText("−0,25 kg");
+  await expect(movementDialog.locator(".inventory-movement-row.is-in").filter({ hasText: "+1 kg" })).toBeVisible();
+  await expect(movementDialog.locator(".inventory-movement-row.is-out").filter({ hasText: "−0,25 kg" })).toBeVisible();
   await movementDialog.getByRole("button", { name: "Chiudi" }).click();
 
   const movementsResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/inventory/items/" + stockItem.id + "/movements?page=1&pageSize=100");
