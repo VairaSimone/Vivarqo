@@ -317,6 +317,7 @@ export function CycleDetail({ id, locale, navigate }: { id: string; locale: Loca
 
   if (resource.loading && !cycle) return <LoadingState />;
   if (resource.error && !cycle) return <ErrorState message={resource.error.message} retry={resource.reload} />;
+  if (!cycle) return <ErrorState message={t("noRecords")} retry={resource.reload} />;
 
   const parentA = cycle.parentA;
   const parentB = cycle.parentB;
