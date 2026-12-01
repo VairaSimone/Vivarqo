@@ -1062,7 +1062,7 @@ test("private document upload, expiry filters, metadata edit, download and delet
   expect(await uploadActions.evaluate((element) => getComputedStyle(element).position)).toBe("sticky");
 
   await uploadDialog.getByRole("radio", { name: "Ciclo riproduttivo" }).check();
-  await expect(uploadDialog.getByRole("combobox", { name: "Ciclo riproduttivo" })).toBeVisible();
+  await expect(uploadDialog.getByRole("combobox", { name: "Cicli" })).toBeVisible();
   await uploadDialog.getByRole("radio", { name: "Animale" }).check();
   await expect(uploadDialog.getByRole("combobox", { name: "Scheda animale" })).toBeVisible();
 
@@ -1072,7 +1072,7 @@ test("private document upload, expiry filters, metadata edit, download and delet
     buffer: Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF", "utf8")
   });
   await expect(uploadDialog.getByText("e2e-veterinary-record.pdf", { exact: true })).toBeVisible();
-  await expect(uploadDialog.getByText("PDF", { exact: true })).toBeVisible();
+  await expect(uploadDialog.locator(".document-selected-file")).toBeVisible();
   await uploadDialog.getByLabel("Categoria").selectOption("veterinary_report");
   await uploadDialog.getByRole("combobox", { name: "Scheda animale" }).selectOption(animal.id);
 

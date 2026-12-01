@@ -25,6 +25,10 @@ type DocumentsResponseDto = {
 type LinkType = "animal" | "cycle";
 type ExpiryFilter = "" | "expired" | "expiring" | "valid" | "no_expiry";
 
+function parseExpiryFilter(value: string | null): ExpiryFilter {
+  return value === "expired" || value === "expiring" || value === "valid" || value === "no_expiry" ? value : "";
+}
+
 const maximumDocumentBytes = 10 * 1024 * 1024;
 const documentCategories = [
   "other", "cites_certificate", "birth_certificate", "purchase_document",
@@ -98,7 +102,7 @@ export function DocumentsPage({ locale, path, navigate }: {
   const [cycleId, setCycleId] = useState(initialCycleId);
   const [search, setSearch] = useState(initialParams.get("q") ?? "");
   const [filterCategory, setFilterCategory] = useState(initialParams.get("category") ?? "");
-  const [expiryFilter, setExpiryFilter] = useState<ExpiryFilter>((initialParams.get("expiry") as ExpiryFilter) ?? "");
+  const [expiryFilter, setExpiryFilter] = useState<ExpiryFilter>(parseExpiryFilter(initialParams.get("expiry")));
   const [uploadModal, setUploadModal] = useState(Boolean(initialAnimalId || initialCycleId));
 
   const [file, setFile] = useState<File | null>(null);
@@ -128,7 +132,7 @@ export function DocumentsPage({ locale, path, navigate }: {
     setAnimalId(current.get("animalId") ?? "");
     setCycleId(current.get("cycleId") ?? "");
     setFilterCategory(current.get("category") ?? "");
-    setExpiryFilter((current.get("expiry") as ExpiryFilter) ?? "");
+    setExpiryFilter(parseExpiryFilter(current.get("expiry")));
     setPage(1);
   }, [path]);
 
