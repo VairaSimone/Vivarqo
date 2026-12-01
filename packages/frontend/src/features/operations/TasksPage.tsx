@@ -70,6 +70,12 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
     setForm({ title: getString(task, "title"), description: getString(task, "description"), category: getString(task, "category", "custom"), dueAt: dateTimeInputValue(getString(task, "dueAt"), timezone), animalId: getString(task, "animalId") });
     setError(""); setTaskDirty(false); setModal(true);
   }
+  useEffect(() => {
+    if (!pendingEditTask || taskId) return;
+    openEdit(pendingEditTask);
+    setPendingEditTask(null);
+  }, [pendingEditTask, taskId]);
+
   async function saveTask(event: FormEvent) {
     event.preventDefault(); if (busy) return; setBusy(true); setError("");
     try {
