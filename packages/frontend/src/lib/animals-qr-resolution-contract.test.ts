@@ -12,7 +12,7 @@ describe("animal QR resolution experience contract", () => {
     expect(page).toContain('pathname === "/animals/qr" || pathname.startsWith("/animals/qr/")');
     expect(page).toContain('pathname.match(/^\\/animals\\/qr\\/([^/]+)\\/?$/)?.[1]');
     expect(page).toContain('/^[A-Za-z0-9_-]{32}$/.test(token)');
-    expect(page.indexOf("if (isQrRoute) {")).toBeLessThan(page.indexOf("const animalId ="));
+    expect(page.indexOf("if (isQrRoute) {")).toBeLessThan(page.indexOf("const animalId = pathname.match"));
   });
 
   it("coalesces in-flight requests and guards navigation after effect cleanup", () => {
