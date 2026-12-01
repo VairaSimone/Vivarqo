@@ -1,151 +1,287 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, ApiError } from "../lib/api";
 import type { Locale } from "../lib/domain";
-import { Alert, Button, Icon, LoadingState } from "../components/ui";
+import { Alert, Button, Icon, LoadingState, PageHeader } from "../components/ui";
 
 type AnimalCategory = "reptiles" | "fish" | "birds" | "dogs_cats";
-type ConfigurationResponse = { categories: AnimalCategory[]; configuredAt: string | null };
+type CategoryConfiguration = { categories: AnimalCategory[]; configuredAt: string | null };
 
-const categories: Array<{
+const categoryOptions: Array<{
   id: AnimalCategory;
-  emoji: string;
-  title: { it: string; en: string };
-  description: { it: string; en: string };
-  modules: { it: string[]; en: string[] };
+  icon: "snake" | "fish" | "bird" | "paw";
+  title: Record<Locale, string>;
+  description: Record<Locale, string>;
+  menuItems: Record<Locale, string[]>;
 }> = [
   {
-    id: "reptiles", emoji: "🐍",
+    id: "reptiles", icon: "snake",
     title: { it: "Rettili", en: "Reptiles" },
-    description: { it: "Serpenti, gechi, pogone, tartarughe", en: "Snakes, geckos, bearded dragons, tortoises" },
-    modules: { it: ["Morph, genetica e sesso", "Prede, quantità e rifiuti", "Terrari, rack e temperature", "Accoppiamenti, uova e incubazione", "Mute, controlli e trattamenti"], en: ["Morphs, genetics and sex", "Prey, quantities and refusals", "Terrariums, racks and temperatures", "Pairings, eggs and incubation", "Shedding, checks and treatments"] }
+    description: { it: "Aggiunge al menu le aree Riproduzione e Genetica.", en: "Adds the Reproduction and Genetics areas to the menu." },
+    menuItems: { it: ["Riproduzione", "Genetica"], en: ["Reproduction", "Genetics"] }
   },
   {
-    id: "fish", emoji: "🐠",
+    id: "fish", icon: "fish",
     title: { it: "Pesci", en: "Fish" },
-    description: { it: "Acquari, specie, vasche, riproduzione", en: "Aquariums, species, tanks and breeding" },
-    modules: { it: ["Specie e varietà", "Mangime e quantità", "Acquari e parametri dell'acqua", "Deposizione e avannotti", "pH, ammoniaca, nitriti e nitrati"], en: ["Species and varieties", "Food and quantities", "Aquariums and water parameters", "Spawning and fry", "pH, ammonia, nitrites and nitrates"] }
+    description: { it: "Aggiunge al menu la sezione Acquari.", en: "Adds the Aquariums section to the menu." },
+    menuItems: { it: ["Acquari"], en: ["Aquariums"] }
   },
   {
-    id: "birds", emoji: "🦜",
+    id: "birds", icon: "bird",
     title: { it: "Uccelli", en: "Birds" },
-    description: { it: "Specie, coppie, deposizione, schiuse", en: "Species, pairs, laying and hatching" },
-    modules: { it: ["Specie, varietà e anello", "Mangime e dieta", "Voliera e gabbia", "Coppie, uova e schiuse", "Controlli e trattamenti"], en: ["Species, varieties and leg bands", "Food and diet", "Aviary and cage", "Pairs, eggs and hatching", "Checks and treatments"] }
+    description: { it: "Aggiunge al menu la sezione Voliere.", en: "Adds the Aviaries section to the menu." },
+    menuItems: { it: ["Voliere"], en: ["Aviaries"] }
   },
   {
-    id: "dogs_cats", emoji: "🐕",
+    id: "dogs_cats", icon: "paw",
     title: { it: "Cani e gatti", en: "Dogs and cats" },
-    description: { it: "Anagrafica, salute, cucciolate", en: "Profiles, health and litters" },
-    modules: { it: ["Razza, microchip e anagrafica", "Pasti e dieta", "Ambiente e routine", "Accoppiamenti, gravidanza e cucciolate", "Vaccini, visite e trattamenti"], en: ["Breed, microchip and profile", "Meals and diet", "Environment and routines", "Mating, pregnancy and litters", "Vaccinations, visits and treatments"] }
+    description: { it: "Aggiunge al menu le aree Cura e salute e Riproduzione.", en: "Adds the Companion care and Reproduction areas to the menu." },
+    menuItems: { it: ["Cura e salute", "Riproduzione"], en: ["Companion care", "Reproduction"] }
   }
 ];
 
-export function AccountCategoriesPage({ locale, mode = "settings", onComplete }: {
+const sharedMenuItems: Record<Locale, string[]> = {
+  it: ["Oggi", "Calendario", "Attività", "Animali", "Alimentazioni", "Inventario", "Documenti", "Registro economico", "Importazione", "Esportazione"],
+  en: ["Today", "Calendar", "Tasks", "Animals", "Feeding", "Inventory", "Documents", "Finance", "Import", "Export"]
+};
+
+function normalizeCategories(values: string[]): AnimalCategory[] {
+  return categoryOptions.map(({ id }) => id).filter((id) => values.includes(id));
+}
+
+function sameCategories(left: AnimalCategory[], right: AnimalCategory[]): boolean {
+  return left.length === right.length && left.every((category) => right.includes(category));
+}
+
+export function AccountCategoriesPage({ locale, mode = "settings", onComplete, onSaved }: {
   locale: Locale;
   mode?: "setup" | "settings";
-  onComplete: () => void;
+  onComplete?: () => void;
+  onSaved?: () => void;
 }) {
   const english = locale === "en";
+  const isSetup = mode === "setup";
   const [selected, setSelected] = useState<AnimalCategory[]>([]);
+  const [original, setOriginal] = useState<AnimalCategory[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [loaded, setLoaded] = useState(false);
-  const isSetup = mode === "setup";
+  const [saved, setSaved] = useState(false);
 
   useEffect(() => {
     let active = true;
-    api.get<ConfigurationResponse>("/onboarding/configuration").then((result) => {
+    setLoading(true);
+    setLoadFailed(false);
+    setError("");
+
+    api.get<CategoryConfiguration>("/onboarding/configuration").then((configuration) => {
       if (!active) return;
-      setSelected(result.categories);
+      const current = normalizeCategories(configuration.categories);
+      setSelected(current);
+      setOriginal(current);
       setLoaded(true);
     }).catch((reason: unknown) => {
       if (!active) return;
-      setError(reason instanceof ApiError ? reason.message : (english ? "Could not load your configuration." : "Impossibile caricare la configurazione."));
-    }).finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [english]);
+      setLoadFailed(true);
+      setError(reason instanceof ApiError
+        ? reason.message
+        : (english ? "Could not load the current configuration." : "Impossibile caricare la configurazione attuale."));
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
 
-  const selectedDetails = useMemo(() => categories.filter((category) => selected.includes(category.id)), [selected]);
+    return () => { active = false; };
+  }, [loadAttempt]);
+
+  const selectedDetails = useMemo(
+    () => categoryOptions.filter((category) => selected.includes(category.id)),
+    [selected]
+  );
+  const removedDetails = useMemo(
+    () => categoryOptions.filter((category) => original.includes(category.id) && !selected.includes(category.id)),
+    [original, selected]
+  );
+  const dirty = !sameCategories(selected, original);
+  const minimumMissing = selected.length === 0;
 
   function toggle(category: AnimalCategory) {
     setSelected((current) => current.includes(category)
       ? current.filter((value) => value !== category)
       : [...current, category]);
+    setSaved(false);
+    setError("");
   }
 
   async function save() {
-    if (selected.length === 0) {
-      setError(english ? "Choose at least one category to continue." : "Seleziona almeno una categoria per continuare.");
+    if (!loaded || loadFailed || saving) return;
+    if (minimumMissing) {
+      setError(english ? "Select at least one category to continue." : "Seleziona almeno una categoria per continuare.");
       return;
     }
+    if (!isSetup && !dirty) return;
+
     setSaving(true);
     setError("");
+    setSaved(false);
     try {
-      await api.post<ConfigurationResponse>("/onboarding/configuration", { categories: selected });
-      onComplete();
+      const result = await api.post<CategoryConfiguration>("/onboarding/configuration", { categories: selected });
+      const persisted = normalizeCategories(result.categories);
+      setSelected(persisted);
+      setOriginal(persisted);
+      setSaved(true);
+      if (isSetup) onComplete?.();
+      else onSaved?.();
     } catch (reason) {
-      setError(reason instanceof ApiError ? reason.message : (english ? "Could not save your configuration. Try again." : "Impossibile salvare la configurazione. Riprova."));
+      setError(reason instanceof ApiError
+        ? reason.message
+        : (english ? "Could not save your configuration. Your selection is still here; try again." : "Impossibile salvare la configurazione. La selezione è rimasta invariata: riprova."));
     } finally {
       setSaving(false);
     }
   }
 
-  if (loading) return <div className="app-boot"><LoadingState /></div>;
+  const pageTitle = isSetup
+    ? (english ? "Configure your workspace" : "Configura il tuo workspace")
+    : (english ? "Animal categories" : "Categorie animali");
+  const pageDescription = isSetup
+    ? (english
+      ? "Choose which animal areas belong in your workspace. This changes the workspace configuration and menu, not the animal records or history you have already saved."
+      : "Scegli quali aree animali includere nel workspace. La scelta configura il menu e l’account, ma non modifica le schede degli animali o i registri già salvati.")
+    : (english
+      ? "Choose which animal-specific areas appear in the workspace menu. Existing animal records and history are kept when a category is removed."
+      : "Scegli quali aree specifiche mostrare nel menu del workspace. Rimuovere una categoria non elimina le schede degli animali né i registri esistenti.");
 
-  return <main className="category-setup">
-    <div className="category-setup-header">
-      <span className="category-setup-brand"><span className="brand-mark"><Icon name="leaf" /></span> Vivarqo</span>
-      <span className="category-setup-step">{isSetup ? (english ? "YOUR WORKSPACE" : "IL TUO SPAZIO DI LAVORO") : (english ? "ACCOUNT SETTINGS" : "IMPOSTAZIONI ACCOUNT")}</span>
-    </div>
-    <section className="category-setup-content">
-      <div className="category-setup-intro">
-        <span className="eyebrow">{english ? "LET'S SET THINGS UP" : "CONFIGURAZIONE INIZIALE"}</span>
-        <h1>{english ? "Configure Vivarqo" : "Configura Vivarqo"}</h1>
-        <p>{english ? "Choose which types of animals you want to manage. You can select more than one and change this choice later." : "Scegli quale tipologia di animali vuoi gestire. Puoi selezionare più categorie e modificare questa scelta in seguito."}</p>
+  const content = <>
+    {error && <div className="category-config-feedback">
+      <Alert tone="danger">{error}</Alert>
+      {loadFailed && <Button variant="secondary" size="sm" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>
+        <Icon name="refresh" size={16} />{english ? "Retry loading" : "Riprova a caricare"}
+      </Button>}
+    </div>}
+
+    <section className="category-config-section" aria-labelledby="category-options-title">
+      <div className="category-config-section-heading">
+        <div>
+          <h2 id="category-options-title">{english ? "Choose your animal areas" : "Scegli le categorie da gestire"}</h2>
+          <p>{english ? "You can select more than one." : "Puoi selezionarne più di una."}</p>
+        </div>
+        <span className="category-selection-count" aria-live="polite">{selected.length} / {categoryOptions.length}</span>
       </div>
-      {error && <Alert tone="danger">{error}</Alert>}
-      <div className="category-choice-grid" aria-label={english ? "Animal categories" : "Categorie animali"}>
-        {categories.map((category) => {
+
+      <div className="category-option-grid">
+        {categoryOptions.map((category) => {
           const active = selected.includes(category.id);
-          return <button key={category.id} type="button" className={active ? "category-choice selected" : "category-choice"}
-            aria-pressed={active} onClick={() => toggle(category.id)}>
-            <span className="category-choice-check" aria-hidden="true">{active ? <Icon name="check" size={16} /> : null}</span>
-            <span className="category-choice-emoji" aria-hidden="true">{category.emoji}</span>
-            <span className="category-choice-copy">
-              <strong>{english ? category.title.en : category.title.it}</strong>
-              <small>{english ? category.description.en : category.description.it}</small>
+          return <label className={"category-option" + (active ? " selected" : "")} key={category.id}>
+            <input
+              type="checkbox"
+              checked={active}
+              onChange={() => toggle(category.id)}
+              disabled={!loaded || loadFailed || saving}
+            />
+            <span className="category-option-icon" aria-hidden="true"><Icon name={category.icon} size={25} /></span>
+            <span className="category-option-copy">
+              <strong>{category.title[locale]}</strong>
+              <small>{category.description[locale]}</small>
             </span>
-          </button>;
+          </label>;
         })}
       </div>
-      <div className="category-architecture">
-        <div className="category-architecture-heading">
-          <div><span className="eyebrow">{english ? "ONE PLATFORM, SPECIALIZED MODULES" : "UN'UNICA PIATTAFORMA, MODULI SPECIALIZZATI"}</span>
-            <h2>{english ? "What changes with your selection" : "Cosa cambia in base alla selezione"}</h2></div>
-          <span className="category-selection-count">{selected.length} / 4</span>
-        </div>
-        <div className="category-core">
-          <strong>{english ? "Shared core" : "Nucleo comune"}</strong>
-          <span>{english ? "Animals · Feeding · Documents · Expenses · Reminders · Users" : "Animali · Alimentazione · Documenti · Spese · Promemoria · Utenti"}</span>
-        </div>
-        {selectedDetails.length > 0 ? <div className="category-module-list">
-          {selectedDetails.map((category) => <div className="category-module" key={category.id}>
-            <strong><span>{category.emoji}</span>{english ? category.title.en : category.title.it}</strong>
-            <ul>{(english ? category.modules.en : category.modules.it).map((module) => <li key={module}>{module}</li>)}</ul>
-          </div>)}
-        </div> : <p className="category-empty-hint">{english ? "Select one or more categories to preview their specialized modules." : "Seleziona una o più categorie per vedere i relativi moduli specializzati."}</p>}
-        <p className="category-architecture-note">{english
-          ? "Your selection is saved at account level. Specialized workflows will be enabled progressively; existing records are never deleted or converted when you change categories."
-          : "La selezione viene salvata sull'account. I flussi specializzati saranno attivati progressivamente: cambiare categoria non cancella né converte i dati già presenti."}</p>
-      </div>
-      {!loaded && <Alert tone="warning">{english ? "The current configuration could not be confirmed." : "Non è stato possibile verificare la configurazione attuale."}</Alert>}
-      <div className="category-setup-actions">
-        <span>{english ? "You can update this choice at any time from Settings." : "Potrai modificare questa scelta in qualsiasi momento dalle Impostazioni."}</span>
-        <Button onClick={() => void save()} disabled={saving || selected.length === 0}>
-          {saving ? (english ? "Saving…" : "Salvataggio…") : (english ? "Confirm selection" : "Conferma selezione")}
-          {!saving && <Icon name="arrow" size={15} />}
-        </Button>
-      </div>
+      <p className={"category-minimum-note" + (minimumMissing ? " is-warning" : "")}>
+        {minimumMissing
+          ? (english ? "At least one category is required." : "Devi selezionare almeno una categoria.")
+          : (english ? "At least one category must remain selected." : "Deve rimanere selezionata almeno una categoria.")}
+      </p>
     </section>
-  </main>;
+
+    <details className="category-menu-summary">
+      <summary>
+        <span>
+          <strong>{english ? "Menu areas included" : "Voci che compariranno nel menu"}</strong>
+          <small>{english ? "Preview based on the current selection" : "Anteprima basata sulla selezione attuale"}</small>
+        </span>
+        <span className="category-summary-count">{selected.length} / {categoryOptions.length}</span>
+        <Icon name="chevron" size={18} />
+      </summary>
+      <div className="category-menu-summary-content">
+        {selectedDetails.length > 0 ? <ul className="category-menu-list">
+          {selectedDetails.map((category) => <li key={category.id}>
+            <strong>{category.title[locale]}</strong>
+            <span>{category.menuItems[locale].join(" · ")}</span>
+          </li>)}
+        </ul> : <p>{english ? "Select a category to preview its menu entries." : "Seleziona una categoria per vedere le relative voci di menu."}</p>}
+        <p className="category-menu-shared">
+          <strong>{english ? "Always available" : "Sempre disponibili"}</strong>
+          <span>{sharedMenuItems[locale].join(" · ")}</span>
+        </p>
+      </div>
+    </details>
+
+    {removedDetails.length > 0 && <p className="category-removal-note">
+      <Icon name="info" size={18} />
+      <span>{english
+        ? <>Removing {removedDetails.map((category) => category.title.en).join(", ")} hides their specific menu entries. Animal records and history remain stored in your account; selecting the category again restores those entries.</>
+        : <>Disattivando {removedDetails.map((category) => category.title.it).join(", ")} nascondi le relative voci dal menu. Le schede degli animali e i registri restano memorizzati nell’account; selezionando di nuovo la categoria, le voci ricompaiono.</>}</span>
+    </p>}
+
+    <p className="category-config-footnote">
+      {english
+        ? "This selection organizes account categories and menu visibility. It does not mean every specialized workflow in those areas is already available."
+        : "La selezione organizza le categorie dell’account e la visibilità del menu: non significa che ogni flusso specialistico di queste aree sia già disponibile."}
+    </p>
+
+    {saved && <div className="category-config-saved" role="status">
+      <Icon name="checkCircle" size={18} />
+      <strong>{english ? "Saved" : "Salvato"}</strong>
+      <span>{english ? "Your menu will reflect the updated categories." : "Il menu verrà aggiornato con le categorie selezionate."}</span>
+    </div>}
+
+    <div className="category-config-actions">
+      <span>{isSetup
+        ? (english ? "You can change these categories later in Settings." : "Potrai modificare queste categorie in seguito dalle Impostazioni.")
+        : (english ? "Changes affect the workspace menu, not stored records." : "Le modifiche riguardano il menu del workspace, non i dati già registrati.")}</span>
+      <Button
+        onClick={() => void save()}
+        disabled={!loaded || loadFailed || saving || minimumMissing || (!isSetup && !dirty)}
+      >
+        {saving
+          ? (english ? "Saving…" : "Salvataggio…")
+          : (isSetup ? (english ? "Continue" : "Continua") : (english ? "Save changes" : "Salva modifiche"))}
+        {!saving && <Icon name="arrow" size={16} />}
+      </Button>
+    </div>
+  </>;
+
+  if (loading) {
+    return isSetup
+      ? <main className="category-config category-config-setup"><div className="app-boot"><LoadingState /></div></main>
+      : <div className="category-config category-config-settings"><LoadingState /></div>;
+  }
+
+  if (isSetup) {
+    return <main className="category-config category-config-setup">
+      <header className="category-config-header">
+        <span className="category-config-brand"><span className="brand-mark"><Icon name="brand" size={22} /></span><strong>Vivarqo</strong></span>
+        <span className="category-config-step">{english ? "WORKSPACE SETUP" : "CONFIGURAZIONE WORKSPACE"}</span>
+      </header>
+      <div className="category-config-container">
+        <header className="category-config-intro">
+          <span className="eyebrow">{english ? "ONE WORKSPACE, YOUR ANIMAL AREAS" : "UN WORKSPACE, LE TUE CATEGORIE"}</span>
+          <h1>{pageTitle}</h1>
+          <p>{pageDescription}</p>
+        </header>
+        {content}
+      </div>
+    </main>;
+  }
+
+  return <div className="category-config category-config-settings">
+    <PageHeader
+      eyebrow={english ? "WORKSPACE SETTINGS" : "IMPOSTAZIONI WORKSPACE"}
+      title={pageTitle}
+      description={pageDescription}
+    />
+    {content}
+  </div>;
 }
