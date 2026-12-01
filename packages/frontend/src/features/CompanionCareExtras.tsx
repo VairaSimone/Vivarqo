@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { api, ApiError } from "../lib/api";
 import type { Locale } from "../lib/domain";
-import { Alert, Button, Field, Input, Panel, Select, Textarea } from "../components/ui";
+import { Alert, Badge, Button, Field, Input, Panel, Select, Textarea } from "../components/ui";
 
 type Log = { id: string; kind: "feeding" | "behavior" | "walk"; occurredAt: string; title: string; foodType: string | null; quantity: string | number | null; quantityUnit: string | null; durationMinutes: number | null; distanceKm: string | number | null; mood: string | null; notes: string | null };
 type Policy = { id: string; kind: "insurance" | "document"; title: string; provider: string | null; reference: string | null; expiresAt: string; reminderDays: number; notes: string | null };
