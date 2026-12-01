@@ -276,9 +276,10 @@ export function CycleList({ locale, path, navigate }: { locale: Locale; path: st
       {batches.loading && !batches.data ? <LoadingState /> : batches.error ? <ErrorState message={batches.error.message} retry={batches.reload} /> :
         batches.data?.offspringBatches.length ? <div className="offspring-batch-list">{batches.data.offspringBatches.map((batch) => {
           const declared = Number(batch.count ?? 0);
+          const profilesCountKnown = batch._count?.originAnimals != null;
           const registered = Number(batch._count?.originAnimals ?? 0);
           const hasProfiles = registered > 0;
-          const canConvert = !hasProfiles && declared > 0 && declared <= 500;
+          const canConvert = profilesCountKnown && !hasProfiles && declared > 0 && declared <= 500;
           return <article className="offspring-batch-card" key={getString(batch, "id")}>
             <header className="offspring-batch-heading">
               <div>

@@ -47,9 +47,10 @@ export function OffspringManagement({ locale, batches, clutches, editorOpen, isE
       <PanelHeader title={locale === "it" ? "Gruppi di nati" : "Offspring groups"} action={<Button size="sm" onClick={onAdd}><Icon name="plus" />{locale === "it" ? "Aggiungi gruppo" : "Add group"}</Button>} />
       {batches.length ? <div className="offspring-batch-list">{batches.map((batch) => {
         const declared = Number(batch.count ?? 0);
+        const profilesCountKnown = batch._count?.originAnimals != null;
         const registered = Number(batch._count?.originAnimals ?? 0);
         const hasProfiles = registered > 0;
-        const canConvert = !hasProfiles && declared > 0 && declared <= 500;
+        const canConvert = profilesCountKnown && !hasProfiles && declared > 0 && declared <= 500;
         return <article className="offspring-batch-card" key={batch.id}>
           <header className="offspring-batch-heading">
             <div>

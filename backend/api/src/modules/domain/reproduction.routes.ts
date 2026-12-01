@@ -690,7 +690,14 @@ export function createReproductionRouter() {
         // the paginated child endpoints below.
         events: { orderBy: [{ occurredAt: "desc" }, { id: "desc" }], take: 100, include: { animal: { select: { id: true, name: true } } } },
         clutches: { orderBy: [{ laidOn: "desc" }, { id: "desc" }], take: 100, include: { _count: { select: { eggs: true, incubationLogs: true } } } },
-        offspringBatches: { orderBy: [{ bornOn: "desc" }, { id: "desc" }], take: 100 },
+        offspringBatches: {
+          orderBy: [{ bornOn: "desc" }, { id: "desc" }],
+          take: 100,
+          include: {
+            clutch: { select: { id: true, laidOn: true, eggCount: true } },
+            _count: { select: { originAnimals: true } },
+          },
+        },
         _count: { select: { events: true, clutches: true, offspringBatches: true } },
       },
     });
