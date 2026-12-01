@@ -456,7 +456,7 @@ export function EcosystemsPage({ locale, path, navigate }: { locale: Locale; pat
                 <Field label={italian ? "Periodo" : "Period"}><Select value={chartWindow} onChange={(event) => setChartWindow(event.target.value as typeof chartWindow)}>
                   <option value="7d">{italian ? "Ultimi 7 giorni" : "Last 7 days"}</option><option value="30d">{italian ? "Ultimi 30 giorni" : "Last 30 days"}</option><option value="90d">{italian ? "Ultimi 90 giorni" : "Last 90 days"}</option><option value="all">{italian ? "Tutto lo storico" : "All history"}</option>
                 </Select></Field>
-                <Button size="sm" variant="secondary" onClick={() => void api.download(\`/aquariums/\${encodeURIComponent(selectedId)}/export.csv\`, \`acquario-\${selectedAquarium.name}-misurazioni.csv\`)}>{italian ? "Esporta CSV" : "Export CSV"}</Button>
+                <Button size="sm" variant="secondary" onClick={() => void api.download(`/aquariums/${encodeURIComponent(selectedId)}/export.csv`, `acquario-${selectedAquarium.name}-misurazioni.csv`)}>{italian ? "Esporta CSV" : "Export CSV"}</Button>
               </div>}
             />
             <TrendChart readings={readings} parameter={chartParameter} locale={locale} window={chartWindow} ranges={ranges} />
