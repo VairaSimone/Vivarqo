@@ -68,12 +68,15 @@ export function EcosystemsPage({ locale, path, navigate }: { locale: Locale; pat
   const selectedAquarium = useMemo(() => aquariums.find((item) => item.id === selectedId), [aquariums, selectedId]);
   const selectedAviary = useMemo(() => aviaries.find((item) => item.id === selectedId), [aviaries, selectedId]);
   const latestReading = readings[0] ?? selectedAquarium?.readings?.[0] ?? null;
-  const outOfRangeCount = latestReading ? (["temperatureC", "ph", "ghDkh", "khDkh", "nitrateMgL"] as Parameter[]).filter((parameter) => {
+  const rangedMeasurements = latestReading ? (["temperatureC", "ph", "ghDkh", "khDkh", "nitrateMgL"] as Parameter[]).filter((parameter) => {
     const value = latestReading[parameter];
     const range = ranges.find((item) => item.parameter === parameter);
-    if (value === null || value === undefined || !range) return false;
-    const numeric = Number(value);
-    return (range.minValue !== null && numeric < Number(range.minValue)) || (range.maxValue !== null && numeric > Number(range.maxValue));
+    return value !== null && value !== undefined && Boolean(range && (range.minValue !== null || range.maxValue !== null));
+  }) : [];
+  const outOfRangeCount = latestReading ? rangedMeasurements.filter((parameter) => {
+    const value = Number(latestReading[parameter]);
+    const range = ranges.find((item) => item.parameter === parameter)!;
+    return (range.minValue !== null && value < Number(range.minValue)) || (range.maxValue !== null && value > Number(range.maxValue));
   }).length : 0;
 
   useEffect(() => {
@@ -389,10 +392,10 @@ export function EcosystemsPage({ locale, path, navigate }: { locale: Locale; pat
           />
           <div className="aquarium-overview-meta">
             <div><span>{italian ? "Ultima lettura" : "Latest reading"}</span><strong>{latestReading ? new Date(latestReading.measuredAt).toLocaleString(italian ? "it-IT" : "en-GB") : "—"}</strong></div>
-            <div><span>{italian ? "Parametri fuori intervallo" : "Parameters out of range"}</span><strong>{latestReading ? outOfRangeCount : "—"}</strong></div>
+            <div><span>{italian ? "Parametri fuori intervallo" : "Parameters out of range"}</span><strong>{rangedMeasurements.length ? outOfRangeCount : "—"}</strong></div>
             <div><span>{italian ? "Misurazioni registrate" : "Recorded readings"}</span><strong>{selectedAquarium._count?.readings ?? readings.length}</strong></div>
           </div>
-          {latestReading && outOfRangeCount > 0 && <Alert tone="warning">{italian ? "Alcuni valori dell'ultima lettura non rientrano negli intervalli che hai configurato. Verifica i dati e il contesto della vasca." : "Some values in the latest reading are outside the ranges you configured. Review the data and tank context."}</Alert>}
+          {rangedMeasurements.length > 0 && outOfRangeCount > 0 && <Alert tone="warning">{italian ? "Alcuni valori dell'ultima lettura non rientrano negli intervalli che hai configurato. Verifica i dati e il contesto della vasca." : "Some values in the latest reading are outside the ranges you configured. Review the data and tank context."}</Alert>}
           {!latestReading && <p className="muted-note">{italian ? "Non ci sono ancora misurazioni: registra i primi parametri per iniziare a monitorare l'acqua." : "No readings yet. Record the first parameters to start monitoring the water."}</p>}
         </Panel>
 
