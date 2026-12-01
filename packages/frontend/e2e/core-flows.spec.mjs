@@ -696,7 +696,7 @@ test("care, tasks, finance and inventory mutations persist through the live API"
     response.request().method() === "POST" &&
     response.url().endsWith("/api/v1/finance/entries")
   );
-  await financeDialog.getByRole("button", { name: "Salva" }).click();
+  await financeDialog.getByRole("button", { name: "Salva modifiche" }).click();
   const financeCreateResult = await financeCreatedResponse;
   expect(financeCreateResult.status()).toBe(201);
   const financeResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/finance/entries?page=1&pageSize=25&currency=EUR&sort=desc");
