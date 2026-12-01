@@ -612,13 +612,15 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
         </section>
         <section className="task-detail-recurrence">
           <div><Icon name="repeat" size={17} /><strong>{locale === "it" ? "Ricorrenza" : "Recurrence"}</strong></div>
-          {currentReminder
-            ? <p>{currentReminder.isEnabled
+          {currentReminder ? (
+            <p>{currentReminder.isEnabled
               ? (locale === "it"
                 ? `Ogni ${currentReminder.intervalDays} giorni. ${currentTaskHasNextOccurrence ? "Completando o ignorando questa occorrenza verrà programmata la successiva." : "La regola è attiva, ma questa attività non genererà una nuova occorrenza."}`
                 : `Every ${currentReminder.intervalDays} days. ${currentTaskHasNextOccurrence ? "Completing or ignoring this occurrence schedules the next one." : "The rule is enabled, but this task will not create another occurrence."}`)
-              : (locale === "it" ? "Regola collegata ma disattivata: non verranno create altre attività." : "The linked rule is disabled: no further tasks will be created.")}
-            : (locale === "it" ? "Attività singola, senza ricorrenza." : "One-off task with no recurrence.")}
+              : (locale === "it" ? "Regola collegata ma disattivata: non verranno create altre attività." : "The linked rule is disabled: no further tasks will be created.")}</p>
+          ) : (
+            <p>{locale === "it" ? "Attività singola, senza ricorrenza." : "One-off task with no recurrence."}</p>
+          )}
         </section>
         {currentTaskManaged && <Alert tone="info">{locale === "it" ? "Questa attività è gestita da Cura e salute. Modifica ed eliminazione vanno eseguite dalla relativa scheda." : "This task is managed by Health & care. Edit and delete it from its care record."}</Alert>}
       </div>
