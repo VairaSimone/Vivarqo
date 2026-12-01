@@ -38,7 +38,7 @@ describe("animal list experience contract", () => {
 
   it("debounces searchable identifiers, exposes clear and counts removable filter chips", () => {
     expect(page).toContain("}, 300);");
-    expect(page).toContain('aria-label={locale === "it" ? "Cancella ricerca"');
+    expect(controls).toContain('aria-label={locale === "it" ? "Cancella ricerca"');
     expect(controls).toContain("filterChips.map");
     expect(page).toContain('clear: () => { setCategory(""); setPage(1); }');
     expect(page).toContain('clear: () => { setStatus("active"); setPage(1); }');
@@ -49,9 +49,10 @@ describe("animal list experience contract", () => {
     expect(page).toContain("filters: { q, category, species, morph, location, parent: parentFilter, completeness, sex, tagId: tagFilter, status, sort }");
     expect(page).toContain('setCategory(String(value.category ?? ""))');
     expect(page).toContain('setTagFilter(String(value.tagId ?? ""))');
-    expect(page).toContain('locale === "it" ? "Applica" : "Apply"');
-    expect(page).toContain("className=\"animal-saved-filter-management\"");
-    expect(page).toContain("deleteSavedFilter(filter.id)");
+    expect(controls).toContain('locale === "it" ? "Applica" : "Apply"');
+    expect(controls).toContain("className=\"animal-saved-filter-management\"");
+    expect(controls).toContain("onDeleteSavedFilter(filter.id)");
+    expect(page).toContain('onDeleteSavedFilter={(id) => void deleteSavedFilter(id)}');
   });
 
   it("only exposes bulk actions for a non-empty selection and previews the target animals", () => {
