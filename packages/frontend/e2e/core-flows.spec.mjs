@@ -862,19 +862,22 @@ test("reproduction cycle, event, clutch, eggs, incubation and offspring persist"
   await page.getByRole("button", { name: "Nuovo ciclo" }).first().click();
   const cycleDialog = page.getByRole("dialog");
   await cycleDialog.getByLabel("Nome ciclo").fill("E2E Breeding Cycle");
+  await cycleDialog.getByRole("button", { name: "Continua" }).click();
   await cycleDialog.getByLabel("Cerca madre (femmina)").fill(parentNames[0]);
   await cycleDialog.getByRole("combobox", { name: "Madre (femmina)" }).selectOption(parentA.id);
   await cycleDialog.getByLabel("Cerca padre (maschio)").fill(parentNames[1]);
   await cycleDialog.getByRole("combobox", { name: "Padre (maschio)" }).selectOption(parentB.id);
+  await cycleDialog.getByRole("button", { name: "Continua" }).click();
+  await expect(cycleDialog.getByText("Controlla prima di salvare")).toBeVisible();
   const cycleCreatePromise = page.waitForResponse((response) =>
     response.url().includes("/api/v1/reproduction-cycles") && response.request().method() === "POST"
   );
-  await cycleDialog.getByRole("button", { name: "Salva modifiche" }).click();
+  await cycleDialog.getByRole("button", { name: "Crea ciclo" }).click();
   const cycleCreateResponse = await cycleCreatePromise;
   expect(cycleCreateResponse.status()).toBe(201);
   const createdCycle = (await cycleCreateResponse.json()).cycle;
   expect(createdCycle?.id).toBeTruthy();
-  // The cycles list is paginated and sorted by start date; inspect the created ID directly.
+  // The cycles list uses global status-priority ordering; inspect the created ID directly.
   let cycleDetailResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/reproduction-cycles/" + createdCycle.id);
   expect(cycleDetailResponse.status()).toBe(200);
   const cycle = (await cycleDetailResponse.json()).cycle;
@@ -943,17 +946,20 @@ test("reproduction cycle, event, clutch, eggs, incubation and offspring persist"
 
   await page.goto("/reproduction-cycles/" + cycle.id);
   await page.getByRole("button", { name: "Nascite" }).click();
-  await page.getByRole("button", { name: "Registra nascita" }).first().click();
+  await page.getByRole("button", { name: "Aggiungi gruppo" }).first().click();
   const offspringDialog = page.getByRole("dialog");
   await offspringDialog.getByLabel("Data nascita").fill("2026-11-02");
+  await offspringDialog.getByLabel("Numero esemplari").fill("2");
+  await offspringDialog.getByRole("button", { name: "Continua" }).click();
   await offspringDialog.getByLabel("Covate").selectOption(clutch.id);
-  await offspringDialog.getByLabel("Numero piccoli").fill("2");
+  await offspringDialog.getByRole("button", { name: "Continua" }).click();
+  await expect(offspringDialog.getByText("Riepilogo dei nuovi nati")).toBeVisible();
   const offspringCreatedResponse = page.waitForResponse((response) =>
     response.request().method() === "POST" &&
     response.url().endsWith("/api/v1/offspring-batches") &&
     response.status() === 201
   );
-  await offspringDialog.getByRole("button", { name: "Salva modifiche" }).click();
+  await offspringDialog.getByRole("button", { name: "Registra gruppo" }).click();
   await offspringCreatedResponse;
   cycleDetailResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/reproduction-cycles/" + cycle.id);
   const cycleAfterBirth = (await cycleDetailResponse.json()).cycle;
