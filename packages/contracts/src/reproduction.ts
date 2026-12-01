@@ -109,6 +109,16 @@ export const eggSchema = z.object({
   if (value.status === "hatched" && !value.hatchedAt) {
     ctx.addIssue({ code: "custom", path: ["hatchedAt"], message: "A hatch date is required for a hatched egg" });
   }
+  if (value.status !== "hatched" && value.hatchedAt) {
+    ctx.addIssue({ code: "custom", path: ["hatchedAt"], message: "A hatch date is only valid for a hatched egg" });
+  }
+  const laidDate = value.laidAt?.slice(0, 10);
+  if (laidDate && value.expectedHatchAt && value.expectedHatchAt < laidDate) {
+    ctx.addIssue({ code: "custom", path: ["expectedHatchAt"], message: "Expected hatch date cannot precede laying" });
+  }
+  if (laidDate && value.hatchedAt && value.hatchedAt < laidDate) {
+    ctx.addIssue({ code: "custom", path: ["hatchedAt"], message: "Hatch date cannot precede laying" });
+  }
 });
 
 export const patchEggSchema = z.object({
@@ -121,7 +131,27 @@ export const patchEggSchema = z.object({
   hatchedAt: dateOnly.nullable().optional(),
   offspringAnimalId: nullableUuid,
   notes: z.string().trim().max(10_000).nullable().optional(),
-}).strict().refine((value) => Object.keys(value).length > 0, "At least one field is required");
+}).strict().superRefine((value, ctx) => {
+  if (value.status === "hatched" && value.hatchedAt === null) {
+    ctx.addIssue({ code: "custom", path: ["hatchedAt"], message: "A hatch date is required when setting hatched status" });
+  }
+  if (value.status !== undefined && value.status !== "hatched" && value.hatchedAt) {
+    ctx.addIssue({ code: "custom", path: ["hatchedAt"], message: "A hatch date is only valid for a hatched egg" });
+  }
+  if (value.status === "hatched" && value.hatchedAt === null) {
+    ctx.addIssue({ code: "custom", path: ["hatchedAt"], message: "A hatch date is required for a hatched egg" });
+  }
+  if (value.status !== undefined && value.status !== "hatched" && value.offspringAnimalId) {
+    ctx.addIssue({ code: "custom", path: ["offspringAnimalId"], message: "A linked hatchling requires hatched status" });
+  }
+  const laidDate = value.laidAt?.slice(0, 10);
+  if (laidDate && value.expectedHatchAt && value.expectedHatchAt < laidDate) {
+    ctx.addIssue({ code: "custom", path: ["expectedHatchAt"], message: "Expected hatch date cannot precede laying" });
+  }
+  if (laidDate && value.hatchedAt && value.hatchedAt < laidDate) {
+    ctx.addIssue({ code: "custom", path: ["hatchedAt"], message: "Hatch date cannot precede laying" });
+  }
+}).refine((value) => Object.keys(value).length > 0, "At least one field is required");
 
 export const eggMeasurementSchema = z.object({
   measuredAt: z.string().datetime({ offset: true }),
@@ -347,7 +377,12 @@ export interface ReproductionCycleDto extends ReproductionCycleSummaryDto {
 
 export interface ClutchDetailDto extends ClutchDto {
   cycle: Pick<ReproductionCycleSummaryDto, "id" | "name" | "status">;
+  incubator?: Pick<IncubatorDto, "id" | "name" | "identifier" | "isActive" | "maintenanceIntervalDays" | "nextMaintenanceAt"> | null;
+  sourceEvent?: Pick<ReproductiveEventDto, "id" | "eventType" | "occurredAt"> | null;
   eggs: EggDto[];
+  offspringBatches?: Array<OffspringBatchDto & {
+    originAnimals?: Array<Pick<AnimalSummaryDto, "id" | "name" | "identifier" | "species">>;
+  }>;
   incubationLogs: IncubationLogDto[];
   monitoring?: { temperatureOutOfRange: number; humidityOutOfRange: number; lastCheckAt: string | null; nextCheckDueAt: string | null; averageTemperatureC: number | null; averageHumidityPct: number | null };
   eggSummary?: { registered: number; declared: number; unregisteredDeclared: number; byStatus: Record<string, number>; hatchRatePct: number | null; averageIncubationDays: number | null };

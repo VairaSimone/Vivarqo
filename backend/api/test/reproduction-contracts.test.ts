@@ -59,10 +59,20 @@ describe("reproduction lifecycle contracts", () => {
     expect(eggSchema.safeParse({ code: "E-02", status: "something-free-text" }).success).toBe(false);
   });
 
-  it("requires a valid hatch date format and accepts a linked hatchling id", () => {
+  it("requires coherent hatch dates, status and hatchling linkage", () => {
     const animalId = "c0a80101-0000-4000-8000-000000000001";
+    expect(eggSchema.safeParse({ code: "E-01", status: "hatched", laidAt: "2026-10-10T12:00:00.000Z", hatchedAt: "2026-11-15" }).success).toBe(true);
+    expect(eggSchema.safeParse({ code: "E-02", status: "hatched" }).success).toBe(false);
+    expect(eggSchema.safeParse({ code: "E-03", status: "incubating", hatchedAt: "2026-11-15" }).success).toBe(false);
+    expect(eggSchema.safeParse({ code: "E-04", status: "hatched", laidAt: "2026-11-16T12:00:00.000Z", hatchedAt: "2026-11-15" }).success).toBe(false);
+    expect(eggSchema.safeParse({ code: "E-05", status: "incubating", laidAt: "2026-11-16T12:00:00.000Z", expectedHatchAt: "2026-11-15" }).success).toBe(false);
     expect(patchEggSchema.safeParse({ status: "hatched", hatchedAt: "2026-11-15", offspringAnimalId: animalId }).success).toBe(true);
     expect(patchEggSchema.safeParse({ status: "hatched", hatchedAt: "15/11/2026" }).success).toBe(false);
+    expect(patchEggSchema.safeParse({ status: "hatched" }).success).toBe(true);
+    expect(patchEggSchema.safeParse({ status: "hatched", hatchedAt: null }).success).toBe(false);
+    expect(patchEggSchema.safeParse({ status: "incubating", hatchedAt: "2026-11-15" }).success).toBe(false);
+    expect(patchEggSchema.safeParse({ status: "incubating", offspringAnimalId: animalId }).success).toBe(false);
+    expect(patchEggSchema.safeParse({ laidAt: "2026-11-16T12:00:00.000Z", expectedHatchAt: "2026-11-15" }).success).toBe(false);
   });
 
   it("accepts an optional source event reference on a clutch", () => {

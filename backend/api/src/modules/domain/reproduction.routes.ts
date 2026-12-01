@@ -442,10 +442,14 @@ export function createReproductionRouter() {
   router.post("/eggs/:id/measurements", requireSession, async (req, res) => {
     const auth = res.locals.auth as AuthContext;
     const eggId = routeUuid(req.params.id, "egg id");
-    const egg = await prisma.egg.findFirst({ where: { id: eggId, clutch: { is: { cycle: { is: { userId: auth.userId } } } }, status: { notIn: ["hatched", "lost"] } }, select: { id: true } });
+    const egg = await prisma.egg.findFirst({ where: { id: eggId, clutch: { is: { cycle: { is: { userId: auth.userId } } } }, status: { notIn: ["hatched", "lost"] } }, select: { id: true, laidAt: true } });
     if (!egg) throw new AppError(404, "EGG_NOT_FOUND_OR_CLOSED", "Egg not found or no longer measurable");
     const input = parseBody(eggMeasurementSchema, req.body);
-    const measurement = await prisma.eggMeasurement.create({ data: { eggId, measuredAt: new Date(input.measuredAt), weightG: input.weightG, notes: input.notes ?? null } });
+    const measuredAt = new Date(input.measuredAt);
+    if (egg.laidAt && measuredAt.getTime() < egg.laidAt.getTime()) {
+      throw new AppError(400, "EGG_MEASUREMENT_BEFORE_LAYING", "A measurement cannot precede the egg laying date");
+    }
+    const measurement = await prisma.eggMeasurement.create({ data: { eggId, measuredAt, weightG: input.weightG, notes: input.notes ?? null } });
     res.status(201).json({ measurement });
   });
 
@@ -453,9 +457,15 @@ export function createReproductionRouter() {
     const auth = res.locals.auth as AuthContext;
     const eggId = routeUuid(req.params.id, "egg id");
     const measurementId = routeUuid(req.params.measurementId, "measurement id");
-    const egg = await prisma.egg.findFirst({ where: { id: eggId, clutch: { is: { cycle: { is: { userId: auth.userId } } } } }, select: { id: true } });
+    const egg = await prisma.egg.findFirst({ where: { id: eggId, clutch: { is: { cycle: { is: { userId: auth.userId } } } } }, select: { id: true, laidAt: true } });
     if (!egg) throw new AppError(404, "EGG_NOT_FOUND", "Egg not found");
     const input = parseBody(patchEggMeasurementSchema, req.body);
+    const existingMeasurement = await prisma.eggMeasurement.findFirst({ where: { id: measurementId, eggId }, select: { measuredAt: true } });
+    if (!existingMeasurement) throw new AppError(404, "EGG_MEASUREMENT_NOT_FOUND", "Egg measurement not found");
+    const nextMeasuredAt = input.measuredAt ? new Date(input.measuredAt) : existingMeasurement.measuredAt;
+    if (egg.laidAt && nextMeasuredAt.getTime() < egg.laidAt.getTime()) {
+      throw new AppError(400, "EGG_MEASUREMENT_BEFORE_LAYING", "A measurement cannot precede the egg laying date");
+    }
     const measurement = await prisma.eggMeasurement.updateMany({
       where: { id: measurementId, eggId },
       data: {
@@ -861,7 +871,16 @@ export function createReproductionRouter() {
       where: { id: clutchId, cycle: { is: { userId: auth.userId } } },
       include: {
         cycle: { select: { id: true, name: true, status: true } },
+        incubator: { select: { id: true, name: true, identifier: true, isActive: true, maintenanceIntervalDays: true, nextMaintenanceAt: true } },
+        sourceEvent: { select: { id: true, eventType: true, occurredAt: true } },
         eggs: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], take: 100, include: { currentIncubator: { select: { id: true, name: true, identifier: true } }, offspringAnimal: { select: { id: true, name: true, identifier: true, species: true } }, history: { orderBy: [{ occurredAt: "asc" }, { id: "asc" }] } } },
+        offspringBatches: {
+          orderBy: [{ bornOn: "asc" }, { id: "asc" }],
+          include: {
+            originAnimals: { orderBy: [{ name: "asc" }, { id: "asc" }], take: 50, select: { id: true, name: true, identifier: true, species: true } },
+            _count: { select: { originAnimals: true } },
+          },
+        },
         incubationLogs: { orderBy: [{ recordedAt: "desc" }, { id: "desc" }], take: 100 },
         history: { orderBy: [{ occurredAt: "desc" }, { id: "desc" }], take: 100 },
         _count: { select: { eggs: true, incubationLogs: true } },
@@ -1019,6 +1038,14 @@ export function createReproductionRouter() {
           declaredCount: currentClutch.eggCount, registeredCount: registeredEggs, requestedCount: input.eggs.length,
         });
       }
+      if (codes.length) {
+        const existingCodes = await tx.egg.findMany({ where: { clutchId, code: { not: null } }, select: { code: true } });
+        const existingCodeSet = new Set(existingCodes.map((egg) => egg.code!.trim().toLocaleLowerCase("it-IT")));
+        const duplicates = codes.filter((code) => existingCodeSet.has(code));
+        if (duplicates.length) {
+          throw new AppError(409, "DUPLICATE_EGG_CODES", "One or more egg codes are already registered in this clutch", { codes: [...new Set(duplicates)] });
+        }
+      }
       const results = [];
       for (const egg of input.eggs) {
         const created = await tx.egg.create({ data: { clutchId, code: egg.code ?? null, status: egg.status, laidAt: egg.laidAt ? new Date(egg.laidAt) : null, expectedHatchAt: egg.expectedHatchAt ? validDate(egg.expectedHatchAt) : null, hatchedAt: egg.hatchedAt ? validDate(egg.hatchedAt) : null, incubatorId: clutch.incubatorId, notes: egg.notes ?? null } });
@@ -1039,21 +1066,48 @@ export function createReproductionRouter() {
     const input = parseBody(patchEggSchema, req.body);
     const existing = await prisma.egg.findFirst({ where: { id: eggId, clutch: { is: { cycle: { is: { userId: auth.userId } } } } } });
     if (!existing) throw new AppError(404, "EGG_NOT_FOUND", "Egg not found");
-    if (existing.offspringAnimalId && input.status && input.status !== "hatched" && input.offspringAnimalId === undefined) {
-      throw new AppError(400, "EGG_HATCHLING_LINKED", "Unlink the hatchling before changing a hatched egg to another status");
+    const nextStatus = input.status ?? existing.status;
+    const nextLaidAt = input.laidAt !== undefined ? (input.laidAt ? new Date(input.laidAt) : null) : existing.laidAt;
+    const nextExpectedHatchAt = input.expectedHatchAt !== undefined ? (input.expectedHatchAt ? validDate(input.expectedHatchAt) : null) : existing.expectedHatchAt;
+    const nextHatchedAt = input.hatchedAt !== undefined ? (input.hatchedAt ? validDate(input.hatchedAt) : null) : existing.hatchedAt;
+    const nextOffspringAnimalId = input.offspringAnimalId !== undefined ? input.offspringAnimalId : existing.offspringAnimalId;
+    if (nextStatus === "hatched" && !nextHatchedAt) {
+      throw new AppError(400, "HATCH_DATE_REQUIRED", "A hatch date is required when marking an egg as hatched");
+    }
+    if (nextStatus !== "hatched" && nextHatchedAt) {
+      throw new AppError(400, "EGG_HATCH_STATUS_REQUIRED", "A hatch date requires hatched status");
+    }
+    if (nextOffspringAnimalId && nextStatus !== "hatched") {
+      throw new AppError(400, "EGG_HATCH_STATUS_REQUIRED", "A linked hatchling requires hatched status");
+    }
+    const layingDay = nextLaidAt?.toISOString().slice(0, 10);
+    if (layingDay && nextExpectedHatchAt && nextExpectedHatchAt.toISOString().slice(0, 10) < layingDay) {
+      throw new AppError(400, "EXPECTED_HATCH_BEFORE_LAYING", "Expected hatch date cannot precede the laying date");
+    }
+    if (layingDay && nextHatchedAt && nextHatchedAt.toISOString().slice(0, 10) < layingDay) {
+      throw new AppError(400, "HATCH_BEFORE_LAYING", "Hatch date cannot precede the laying date");
+    }
+    const layingDateChanged = input.laidAt !== undefined && (nextLaidAt?.getTime() ?? null) !== (existing.laidAt?.getTime() ?? null);
+    if (layingDateChanged && nextLaidAt) {
+      const firstMeasurement = await prisma.eggMeasurement.findFirst({
+        where: { eggId },
+        orderBy: [{ measuredAt: "asc" }, { id: "asc" }],
+        select: { measuredAt: true },
+      });
+      if (firstMeasurement && nextLaidAt.getTime() > firstMeasurement.measuredAt.getTime()) {
+        throw new AppError(400, "EGG_LAYING_AFTER_MEASUREMENT", "Laying date cannot be later than an existing egg measurement");
+      }
     }
     if (input.offspringAnimalId) {
       const linkedAnimal = await prisma.animal.findFirst({ where: { id: input.offspringAnimalId, userId: auth.userId, originClutchId: existing.clutchId }, select: { id: true } });
       if (!linkedAnimal) throw new AppError(400, "HATCHLING_CLUTCH_MISMATCH", "The linked animal must have been created from this clutch");
-      if (input.status && input.status !== "hatched") throw new AppError(400, "EGG_HATCH_STATUS_REQUIRED", "An egg linked to a hatchling must have hatched status");
     }
-    if (input.status === "hatched" && !input.hatchedAt && !existing.hatchedAt) throw new AppError(400, "HATCH_DATE_REQUIRED", "A hatch date is required when marking an egg as hatched");
     const data: Record<string, unknown> = { ...input };
     const nextIncubatorId = input.incubatorId !== undefined ? input.incubatorId : existing.incubatorId;
     const nextIncubatorPosition = input.incubatorPosition !== undefined ? input.incubatorPosition : existing.incubatorPosition;
-    if (input.incubatorId) {
+    if (input.incubatorId && input.incubatorId !== existing.incubatorId) {
       const incubator = await prisma.incubator.findFirst({ where: { id: input.incubatorId, userId: auth.userId, isActive: true }, select: { id: true } });
-      if (!incubator) throw new AppError(404, "INCUBATOR_NOT_FOUND", "Incubator not found");
+      if (!incubator) throw new AppError(404, "INCUBATOR_NOT_FOUND", "Incubator not found or unavailable for new assignments");
     }
     if (!nextIncubatorId && nextIncubatorPosition) throw new AppError(400, "EGG_POSITION_REQUIRES_INCUBATOR", "An egg position requires an incubator");
     if (input.incubatorId !== undefined) data.incubatorId = input.incubatorId;
@@ -1063,9 +1117,7 @@ export function createReproductionRouter() {
     if (input.expectedHatchAt !== undefined) data.expectedHatchAt = input.expectedHatchAt ? validDate(input.expectedHatchAt) : null;
     if (input.offspringAnimalId) {
       data.status = "hatched";
-      if (input.hatchedAt === undefined && !existing.hatchedAt) data.hatchedAt = new Date();
     }
-    if (input.status === "hatched" && input.hatchedAt === undefined && !existing.hatchedAt) data.hatchedAt = new Date();
     const historyNotes = [
       input.code !== undefined ? "Codice aggiornato" : null,
       input.laidAt !== undefined ? "Data di deposizione aggiornata" : null,
@@ -1193,12 +1245,14 @@ export function createReproductionRouter() {
     const auth = res.locals.auth as AuthContext;
     const input = parseBody(offspringSchema, req.body);
     await ownedCycle(auth.userId, input.cycleId);
-    if (input.clutchId) {
-      const clutch = await ownedClutch(auth.userId, input.clutchId);
-      if (clutch.cycleId !== input.cycleId) throw new AppError(400, "CLUTCH_CYCLE_MISMATCH", "Clutch and offspring batch must belong to the same cycle");
+    const linkedClutch = input.clutchId ? await ownedClutch(auth.userId, input.clutchId) : null;
+    if (linkedClutch && linkedClutch.cycleId !== input.cycleId) throw new AppError(400, "CLUTCH_CYCLE_MISMATCH", "Clutch and offspring batch must belong to the same cycle");
+    const bornOn = validDate(input.bornOn);
+    if (linkedClutch && bornOn.getTime() < linkedClutch.laidOn.getTime()) {
+      throw new AppError(400, "OFFSPRING_BEFORE_CLUTCH", "An offspring batch cannot predate its clutch");
     }
     const batch = await prisma.offspringBatch.create({
-      data: { cycleId: input.cycleId, clutchId: input.clutchId ?? null, bornOn: validDate(input.bornOn), count: input.count, notes: input.notes ?? null },
+      data: { cycleId: input.cycleId, clutchId: input.clutchId ?? null, bornOn, count: input.count, notes: input.notes ?? null },
     });
     res.status(201).json({ offspringBatch: batch });
   });
@@ -1449,9 +1503,12 @@ export function createReproductionRouter() {
       where: { id: batchId, cycle: { is: { userId: auth.userId } } },
     });
     if (!existing) throw new AppError(404, "OFFSPRING_BATCH_NOT_FOUND", "Offspring batch not found");
-    if (input.clutchId) {
-      const clutch = await ownedClutch(auth.userId, input.clutchId);
-      if (clutch.cycleId !== existing.cycleId) throw new AppError(400, "CLUTCH_CYCLE_MISMATCH", "Clutch and offspring batch must belong to the same cycle");
+    const nextClutchId = input.clutchId !== undefined ? input.clutchId : existing.clutchId;
+    const linkedClutch = nextClutchId ? await ownedClutch(auth.userId, nextClutchId) : null;
+    if (linkedClutch && linkedClutch.cycleId !== existing.cycleId) throw new AppError(400, "CLUTCH_CYCLE_MISMATCH", "Clutch and offspring batch must belong to the same cycle");
+    const nextBornOn = input.bornOn ? validDate(input.bornOn) : existing.bornOn;
+    if (linkedClutch && nextBornOn.getTime() < linkedClutch.laidOn.getTime()) {
+      throw new AppError(400, "OFFSPRING_BEFORE_CLUTCH", "An offspring batch cannot predate its clutch");
     }
     if (input.clutchId !== undefined && input.clutchId !== existing.clutchId) {
       const linkedAnimals = await prisma.animal.count({ where: { userId: auth.userId, originOffspringBatchId: batchId } });
