@@ -313,7 +313,7 @@ export function CycleList({ locale, path, navigate }: { locale: Locale; path: st
             </footer>
           </article>;
         })}</div> : <EmptyState title={locale === "it" ? "Nessun gruppo di nati" : "No offspring groups"} description={locale === "it" ? "Registra qui una nascita per tenere insieme numero di piccoli, data, ciclo e covata." : "Record a birth here to keep the offspring count, date, cycle and clutch together."} action={<Button size="sm" onClick={openOffspringModal}><Icon name="plus" size={14} />{locale === "it" ? "Aggiungi gruppo di nati" : "Add offspring group"}</Button>} />}
-    </Panel>
+    </Panel>}
     {tab === "offspring" && batches.data?.pagination && <Pagination page={batchPage} totalPages={batches.data.pagination.totalPages} onChange={setBatchPage} label={t("page")} />}
     </div>
     {conversionBatch && <OffspringConversionModal key={getString(conversionBatch, "id")} batch={conversionBatch} locale={locale} busy={conversionBusy} onClose={() => setConversionBatch(null)} onSubmit={convertBatchAnimals} />}
