@@ -823,11 +823,12 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
 
     {tab === "timeline" && <div className="page-stack animal-timeline-section">
       <Panel><PanelHeader title={t("documentsTab")} action={!isArchived ? <Button onClick={() => navigate(`/documents?animalId=${id}`)}><Icon name="upload" size={15} />{t("uploadDocument")}</Button> : undefined} />
-      {documents.data?.documents?.length ? <DataTable headers={[t("name"), t("documentCategory"), t("date"), locale === "it" ? "Scadenza" : "Expiry", t("actions")]} rows={documents.data.documents.map((doc) => [
+      {documents.loading && !documents.data ? <LoadingState /> : documents.error ? <ErrorState message={documents.error.message} retry={documents.reload} /> :
+        documents.data?.documents?.length ? <DataTable headers={[t("name"), t("documentCategory"), t("date"), locale === "it" ? "Scadenza" : "Expiry", t("actions")]} rows={documents.data.documents.map((doc) => [
         <strong>{getString(doc, "originalFilename")}</strong>, getString(doc, "category"), formatDate(getString(doc, "createdAt"), locale),
         getString(doc, "expiresAt") ? formatDate(getString(doc, "expiresAt"), locale) : "—",
         <div className="row-actions"><IconButton label={t("download")} onClick={() => void api.download(`/documents/${getString(doc, "id")}/download`, getString(doc, "originalFilename", "document"))}><Icon name="download" /></IconButton></div>
-      ])} empty={t("noDocuments")} /> : <EmptyState title={t("noDocuments")} description={t("emptyHint")} />}</Panel>}
+      ])} empty={t("noDocuments")} /> : <EmptyState title={t("noDocuments")} description={t("emptyHint")} /></Panel>
       <div className="detail-grid">
         <Panel><PanelHeader title={t("animalNotes")} action={!isArchived ? <Button size="sm" onClick={() => openRecord("note")}><Icon name="plus" size={14} />{t("add")}</Button> : undefined} />
           <RecordList readOnly={isArchived} records={notes.data?.notes ?? []} kind="note" locale={locale} onEdit={(record) => openRecord("note", record)} onDelete={(record) => void deleteRecord("note", record)} />
