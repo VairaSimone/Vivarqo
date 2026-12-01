@@ -141,6 +141,14 @@ export function CarePage({ locale, path, timezone }: { locale: Locale; path: str
     }));
   }
 
+  function validateFeedingDate(): boolean {
+    if (!performedAt || Number.isNaN(new Date(performedAt).getTime())) {
+      setError(locale === "it" ? "Inserisci una data e un orario validi." : "Enter a valid date and time.");
+      return false;
+    }
+    return true;
+  }
+
   function validateEntryValues(): boolean {
     for (const id of selected) {
       const entry = entryFor(id);
@@ -164,6 +172,7 @@ export function CarePage({ locale, path, timezone }: { locale: Locale; path: str
   }
 
   function advanceToSummary() {
+    if (!validateFeedingDate()) return;
     if (!selected.length) {
       setError(t("selectAnimals"));
       return;
@@ -180,6 +189,7 @@ export function CarePage({ locale, path, timezone }: { locale: Locale; path: str
     if (bulk && wizardStep !== 3) {
       event.preventDefault();
       if (wizardStep === 1) {
+        if (!validateFeedingDate()) return;
         if (!selected.length) {
           setError(t("selectAnimals"));
           return;
@@ -202,6 +212,7 @@ export function CarePage({ locale, path, timezone }: { locale: Locale; path: str
     event.preventDefault();
     if (busy) return;
     setError("");
+    if (!validateFeedingDate()) return;
     if (selected.length === 0) {
       setError(t("selectAnimals"));
       return;
@@ -702,8 +713,11 @@ export function CarePage({ locale, path, timezone }: { locale: Locale; path: str
             </Button>
             {wizardStep < 3
               ? <Button type="button" disabled={busy || (wizardStep === 1 && (!selected.length || selectedCategoryPending))} onClick={() => {
-                  if (wizardStep === 1) { setError(""); setWizardStep(2); }
-                  else advanceToSummary();
+                  if (wizardStep === 1) {
+                    if (!validateFeedingDate()) return;
+                    setError("");
+                    setWizardStep(2);
+                  } else advanceToSummary();
                 }}>{locale === "it" ? "Continua" : "Continue"}<Icon name="arrow" size={15} /></Button>
               : <Button type="submit" disabled={busy || !selected.length}>{busy ? t("loading") : (locale === "it" ? "Registra sessione" : "Register session")}<Icon name="check" size={15} /></Button>}
           </> : <>
@@ -712,7 +726,7 @@ export function CarePage({ locale, path, timezone }: { locale: Locale; path: str
           </>}
         </div>
       </form>
-    </Modal>
+    </Modal>}
 
     {editEntry && <Modal title={t("edit")} onClose={() => setEditEntry(null)}>
       <form className="form-stack" onSubmit={saveEntry}>{error && <Alert tone="danger">{error}</Alert>}
