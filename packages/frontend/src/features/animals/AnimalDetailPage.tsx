@@ -108,17 +108,19 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
   });
   const { toast, show } = useToast();
   const animal = animalResource.data?.animal;
-  const summaryWeights = useResource<{ weights: WeightDto[] }>(animal && tab === "overview" ? `/animals/${id}/weights?page=1&pageSize=1` : null);
-  const summaryFeedings = useResource<FeedingSessionsResponseDto>(animal && tab === "overview" ? "/feeding-sessions" + queryString({ animalId: id, page: 1, pageSize: 1 }) : null, parseFeedingSessionsResponse);
-  const weights = useResource<{ weights: WeightDto[] }>(animal && tab === "history" ? `/animals/${id}/weights?page=1&pageSize=100` : null);
-  const sheds = useResource<{ sheds: ShedDto[] }>(animal?.category === "reptiles" && tab === "history" ? `/animals/${id}/sheds?page=1&pageSize=100` : null);
-  const notes = useResource<{ notes: AnimalNoteDto[] }>(animal && tab === "history" ? `/animals/${id}/notes?page=1&pageSize=100` : null);
-  const feedings = useResource<FeedingSessionsResponseDto>(animal && tab === "history" ? "/feeding-sessions" + queryString({ animalId: id, page: feedingPage, pageSize: 10 }) : null, parseFeedingSessionsResponse);
+  const summaryWeights = useResource<{ weights: WeightDto[]; pagination?: { total: number } }>(animal ? `/animals/${id}/weights?page=1&pageSize=1` : null);
+  const summaryFeedings = useResource<FeedingSessionsResponseDto>(animal ? "/feeding-sessions" + queryString({ animalId: id, page: 1, pageSize: 1 }) : null, parseFeedingSessionsResponse);
+  const summarySheds = useResource<{ sheds: ShedDto[]; pagination?: { total: number } }>(animal?.category === "reptiles" ? `/animals/${id}/sheds?page=1&pageSize=1` : null);
+  const healthCheckSummary = useResource<{ records: Array<{ id: string; title: string; status: "ongoing" | "resolved" | "chronic"; nextDueAt: string | null }> }>(animal ? `/animals/${id}/health-records` : null);
+  const weights = useResource<{ weights: WeightDto[] }>(animal && tab === "feeding" ? `/animals/${id}/weights?page=1&pageSize=100` : null);
+  const sheds = useResource<{ sheds: ShedDto[] }>(animal?.category === "reptiles" && tab === "health" ? `/animals/${id}/sheds?page=1&pageSize=100` : null);
+  const notes = useResource<{ notes: AnimalNoteDto[] }>(animal && tab === "timeline" ? `/animals/${id}/notes?page=1&pageSize=100` : null);
+  const feedings = useResource<FeedingSessionsResponseDto>(animal && tab === "feeding" ? "/feeding-sessions" + queryString({ animalId: id, page: feedingPage, pageSize: 10 }) : null, parseFeedingSessionsResponse);
   const preyInventory = useResource<{ items: Array<{ id: string; name: string; unit: string; quantityOnHand: string | number }> }>(
     animal?.category === "reptiles" && feedingEditEntry ? "/inventory/items?page=1&pageSize=100&category=food" : null
   );
-  const documents = useResource<{ documents: AnimalDocumentDto[] }>(animal && tab === "documents" ? `/documents?animalId=${encodeURIComponent(id)}&page=1&pageSize=100` : null);
-  const traits = useResource<{ traits: GeneticTraitDto[] }>(animal?.category === "reptiles" && tab === "traits" ? `/animals/${id}/genetic-traits?page=1&pageSize=100` : null);
+  const documents = useResource<{ documents: AnimalDocumentDto[] }>(animal && tab === "timeline" ? `/documents?animalId=${encodeURIComponent(id)}&page=1&pageSize=100` : null);
+  const traits = useResource<{ traits: GeneticTraitDto[] }>(animal?.category === "reptiles" && tab === "reproduction" ? `/animals/${id}/genetic-traits?page=1&pageSize=100` : null);
   const hatchlingCare = useResource<{ care: { firstFeedingAt: string | null; firstFeedingAccepted: boolean | null; firstShedAt: string | null; readyForRehomingAt: string | null; availabilityStatus: "not_available" | "available" | "reserved" | "transferred"; healthStatus: "unknown" | "healthy" | "monitoring" | "treatment"; healthNotes: string | null; notes: string | null } | null; feedingCount: number; acceptedFeedings: number; weights: WeightDto[]; sheds: ShedDto[] }>(animal?.originOffspringBatchId ? `/animals/${id}/hatchling-care` : null);
   const share = useResource<{ share: PublicShareDto }>(animal && tab === "share" ? `/animals/${id}/public-share` : null);
   const birdProfile = useResource<{ profile: {
@@ -471,6 +473,16 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
   const latestWeight = summaryWeights.data?.weights?.[0];
   const latestFeedingSession = summaryFeedings.data?.sessions?.[0];
   const latestFeedingEntry = latestFeedingSession?.entries.find((entry) => getString(entry, "animalId") === id);
+  const latestShed = summarySheds.data?.sheds?.[0];
+  const nowMs = Date.now();
+  const upcomingHealthChecks = (healthCheckSummary.data?.records ?? [])
+    .filter((record) => {
+      if (record.status === "resolved" || !record.nextDueAt) return false;
+      const dueAt = new Date(record.nextDueAt).getTime();
+      return Number.isFinite(dueAt) && dueAt <= nowMs + 30 * 86_400_000;
+    })
+    .sort((a, b) => new Date(a.nextDueAt!).getTime() - new Date(b.nextDueAt!).getTime())
+    .slice(0, 3);
   const profile = (animal.domainProfile ?? {}) as Record<string, unknown>;
   const completeness = calculateAnimalCompleteness({
     ...animal,
@@ -584,8 +596,11 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
   }
   if (animal.category === "reptiles") addProfileField("feedingIntervalDays", animal.feedingIntervalDays);
   const tabItems = [
-    ["overview", t("overview")], ["history", t("careHistory")], ["health", locale === "it" ? "Salute" : "Health"], ...(animal.category === "reptiles" ? [["reptile-care", locale === "it" ? "Cura rettili" : "Reptile care"]] : []), ["documents", t("documentsTab")],
-    ...(animal.category === "reptiles" ? [["traits", t("traits")]] : []), ["share", t("publicShare")]
+    ["overview", t("overview")],
+    ["health", locale === "it" ? "Salute e cura" : "Health & care"],
+    ["feeding", locale === "it" ? "Alimentazione e crescita" : "Feeding & growth"],
+    ["reproduction", locale === "it" ? "Riproduzione e genetica" : "Reproduction & genetics"],
+    ["timeline", locale === "it" ? "Documenti e cronologia" : "Documents & timeline"],
   ];
 
   async function downloadInternalQr() {
@@ -619,15 +634,60 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
         <div className="animal-profile-avatar">{getString(animal, "photoUrl") ? <img src={getString(animal, "photoUrl")} alt="" /> : <Icon name="snake" size={30} />}</div>
         <div className="animal-profile-main">
           <div className="animal-hero-title"><h1>{animalName}</h1><Badge tone={getString(animal, "status") === "active" ? "success" : "neutral"}>{t(`animalStatus_${getString(animal, "status")}`)}</Badge></div>
-          <p className="animal-hero-meta">{getString(animal, "species") || "—"} <span>·</span> {getString(animal, "sex") ? t(getString(animal, "sex")) : "—"} <span>·</span> {getString(animal, "identifier") || t("identifierMissing")}</p>
-          {animal.category === "reptiles" && getString(animal, "morph") && <p className="animal-hero-morph">{getString(animal, "morph")}</p>}
+          <p className="animal-hero-meta">{getString(animal, "species") || "—"} <span>·</span> {getString(animal, "sex") ? t(getString(animal, "sex")) : t("unknown")} <span>·</span> {locale === "it" ? "Codice" : "Code"}: {getString(animal, "identifier") || t("identifierMissing")}</p>
+          <div className="animal-hero-classification">
+            <Badge tone="neutral">{animal.category === "reptiles" ? (locale === "it" ? "Rettili" : "Reptiles") : animal.category === "fish" ? (locale === "it" ? "Pesci" : "Fish") : animal.category === "birds" ? (locale === "it" ? "Uccelli" : "Birds") : (locale === "it" ? "Cani e gatti" : "Dogs and cats")}</Badge>
+            {animal.category === "reptiles" && getString(animal, "morph") && <span className="animal-hero-morph">{getString(animal, "morph")}</span>}
+          </div>
         </div>
       </div>
       <div className="animal-hero-actions">
-        <Button variant="secondary" onClick={() => window.print()}><Icon name="download" size={16} />{locale === "it" ? "Stampa / PDF" : "Print / PDF"}</Button><Button variant="secondary" onClick={() => void downloadInternalQr()} disabled={internalQrBusy}><Icon name="qr-code" size={16} />{locale === "it" ? "QR interno" : "Internal QR"}</Button><Button variant="secondary" onClick={openAnimalEdit}><Icon name="edit" size={16} />{t("edit")}</Button>
-        {isArchived && <Button onClick={() => void restoreAnimal()}><Icon name="restore" size={16} />{t("restoreAnimal")}</Button>}
+        <Button onClick={openAnimalEdit}><Icon name="edit" size={16} />{locale === "it" ? "Modifica scheda" : "Edit profile"}</Button>
+        <details className="animal-detail-more-actions">
+          <summary aria-label={locale === "it" ? "Altre azioni sulla scheda" : "More profile actions"}><Icon name="more-horizontal" size={19} /><span>{locale === "it" ? "Altre azioni" : "More actions"}</span></summary>
+          <div className="animal-detail-more-menu">
+            <button type="button" onClick={(event) => { window.print(); event.currentTarget.closest("details")?.removeAttribute("open"); }}><Icon name="download" size={16} />{locale === "it" ? "Stampa / PDF" : "Print / PDF"}</button>
+            <button type="button" disabled={internalQrBusy} onClick={(event) => { void downloadInternalQr(); event.currentTarget.closest("details")?.removeAttribute("open"); }}><Icon name="qr-code" size={16} />{locale === "it" ? "Scarica QR interno" : "Download internal QR"}</button>
+            <button type="button" onClick={(event) => { setTab("share"); event.currentTarget.closest("details")?.removeAttribute("open"); }}><Icon name="share-2" size={16} />{locale === "it" ? "Gestisci condivisione" : "Manage sharing"}</button>
+            {isArchived && <button type="button" onClick={(event) => { void restoreAnimal(); event.currentTarget.closest("details")?.removeAttribute("open"); }}><Icon name="restore" size={16} />{t("restoreAnimal")}</button>}
+          </div>
+        </details>
       </div>
     </section>
+
+    <section className="animal-operational-context" aria-label={locale === "it" ? "Posizione e prossimi controlli" : "Location and upcoming checks"}>
+      <article className="animal-current-location">
+        <span className="animal-context-icon"><Icon name="map-pin" size={18} /></span>
+        <div><span>{locale === "it" ? "Posizione attuale" : "Current location"}</span><strong>{getString(animal, "locationLabel") || (locale === "it" ? "Nessuna posizione assegnata" : "No location assigned")}</strong></div>
+      </article>
+      <article className="animal-upcoming-checks">
+        <div className="animal-upcoming-checks-heading"><span className="animal-context-icon"><Icon name="calendar-clock" size={18} /></span><div><span>{locale === "it" ? "Controlli sanitari" : "Health checks"}</span><button type="button" onClick={() => setTab("health")}>{locale === "it" ? "Apri salute e cura" : "Open health & care"}</button></div></div>
+        {healthCheckSummary.loading && !healthCheckSummary.data ? <p className="muted-note">{t("loading")}</p>
+          : healthCheckSummary.error ? <div className="animal-upcoming-empty"><span>{locale === "it" ? "Controlli non disponibili" : "Checks unavailable"}</span><button type="button" onClick={healthCheckSummary.reload}>{t("retry")}</button></div>
+          : upcomingHealthChecks.length ? <ul>{upcomingHealthChecks.map((record) => {
+              const dueAt=new Date(record.nextDueAt!);
+              const overdue=dueAt.getTime()<new Date(new Date().toDateString()).getTime();
+              return <li key={record.id} className={overdue?"is-overdue":""}><strong>{record.title}</strong><span>{overdue?(locale==="it"?"Scaduto":"Overdue"):(locale==="it"?"In scadenza":"Due soon")} · {formatDate(record.nextDueAt!,locale)}</span></li>;
+            })}</ul>
+          : <p className="animal-upcoming-empty">{locale === "it" ? "Nessun controllo sanitario imminente registrato." : "No upcoming health checks recorded."}</p>}
+      </article>
+    </section>
+
+    <section className="animal-summary-grid" aria-label={locale === "it" ? "Ultime registrazioni" : "Latest records"}>
+      <article className="animal-summary-card">
+        <span>{t("lastWeight")}</span>
+        {summaryWeights.loading && !summaryWeights.data ? <strong>…</strong> : summaryWeights.error ? <><strong className="animal-summary-empty">{t("summaryUnavailable")}</strong><button className="text-link" onClick={summaryWeights.reload}>{t("retry")}</button></> : latestWeight ? <><strong>{formatAnimalWeight(Number(latestWeight.weightG),locale,animal.category)}</strong><small>{formatDate(latestWeight.measuredAt,locale)} · {(summaryWeights.data?.pagination?.total??1)} {locale==="it"?"pesate registrate":"weigh-ins recorded"}</small></> : <strong className="animal-summary-empty">{locale==="it"?"Nessuna pesata registrata":"No weight recorded"}</strong>}
+      </article>
+      <article className="animal-summary-card">
+        <span>{t("lastFeeding")}</span>
+        {summaryFeedings.loading && !summaryFeedings.data ? <strong>…</strong> : summaryFeedings.error ? <><strong className="animal-summary-empty">{t("summaryUnavailable")}</strong><button className="text-link" onClick={summaryFeedings.reload}>{t("retry")}</button></> : latestFeedingSession && latestFeedingEntry ? <><strong>{formatDate(latestFeedingSession.performedAt,locale)}</strong><small>{t(getString(latestFeedingEntry,"outcome")==="unknown"?"feedingUnknown":getString(latestFeedingEntry,"outcome"))} · {(summaryFeedings.data?.pagination.total??1)} {locale==="it"?"registrazioni":"records"}</small></> : <strong className="animal-summary-empty">{locale==="it"?"Nessun pasto registrato":"No feeding recorded"}</strong>}
+      </article>
+      {animal.category==="reptiles" && <article className="animal-summary-card">
+        <span>{locale==="it"?"Ultima muta":"Last shed"}</span>
+        {summarySheds.loading && !summarySheds.data ? <strong>…</strong> : summarySheds.error ? <><strong className="animal-summary-empty">{t("summaryUnavailable")}</strong><button className="text-link" onClick={summarySheds.reload}>{t("retry")}</button></> : latestShed ? <><strong>{formatDate(latestShed.occurredAt,locale)}</strong><small>{latestShed.outcome==="complete"?(locale==="it"?"Completa":"Complete"):latestShed.outcome==="partial"?(locale==="it"?"Parziale":"Partial"):t("unknown")} · {(summarySheds.data?.pagination?.total??1)} {locale==="it"?"mute registrate":"sheds recorded"}</small></> : <strong className="animal-summary-empty">{locale==="it"?"Nessuna muta registrata":"No shed recorded"}</strong>}
+      </article>}
+    </section>
+
     <section className="animal-completeness-panel" aria-label={locale === "it" ? "Completezza del profilo" : "Profile completeness"}>
       <div className="animal-completeness-header">
         <div>
@@ -653,26 +713,11 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
       </p>
     </section>
     {isArchived && <Alert tone="warning">{t("archivedAnimalNotice")}</Alert>}
-    <section className="animal-summary-grid" aria-label={t("recentActivity")}>
-      <article className="animal-summary-card">
-        <span>{t("lastWeight")}</span>
-        {summaryWeights.loading && !summaryWeights.data ? <strong>…</strong> : summaryWeights.error ? <><strong className="animal-summary-empty">{t("summaryUnavailable")}</strong><button className="text-link" onClick={summaryWeights.reload}>{t("retry")}</button></> : latestWeight ? <><strong>{formatWeight(latestWeight.weightG, locale)}</strong><small>{formatDate(latestWeight.measuredAt, locale)}</small></> : <strong className="animal-summary-empty">{t("notRecorded")}</strong>}
-      </article>
-      <article className="animal-summary-card">
-        <span>{t("lastFeeding")}</span>
-        {summaryFeedings.loading && !summaryFeedings.data ? <strong>…</strong> : summaryFeedings.error ? <><strong className="animal-summary-empty">{t("summaryUnavailable")}</strong><button className="text-link" onClick={summaryFeedings.reload}>{t("retry")}</button></> : latestFeedingSession && latestFeedingEntry ? <><strong>{formatDate(latestFeedingSession.performedAt, locale)}</strong><small>{t(getString(latestFeedingEntry, "outcome") === "unknown" ? "feedingUnknown" : getString(latestFeedingEntry, "outcome"))}</small></> : <strong className="animal-summary-empty">{t("notRecorded")}</strong>}
-      </article>
-    </section>
-    <div className="animal-profile-actions animal-quick-actions">
-      <Button variant="secondary" disabled={isArchived} onClick={() => navigate(`/feeding?animalId=${encodeURIComponent(id)}&create=1`)}><Icon name="feed" size={15} />{t("newFeeding")}</Button>
-      <Button variant="secondary" disabled={isArchived} onClick={() => openRecord("weight")}><Icon name="weight" size={15} />{t("addWeight")}</Button>
-      {animal.category === "reptiles" && <Button variant="secondary" disabled={isArchived} onClick={() => openRecord("shed")}><Icon name="refresh" size={15} />{t("addShed")}</Button>}
-      <Button variant="secondary" disabled={isArchived} onClick={() => openRecord("note")}><Icon name="file" size={15} />{t("addNote")}</Button>
-    </div>
-    <div className="tabs-line" role="tablist">{tabItems.map(([key, label]) => <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? "selected" : ""} onClick={() => setTab(key)}>{label}</button>)}</div>
+    {tab !== "share" && <nav className="animal-section-tabs" aria-label={locale === "it" ? "Sezioni della scheda animale" : "Animal profile sections"}>
+      {tabItems.map(([key,label]) => <button key={key} type="button" aria-current={tab===key?"page":undefined} className={tab===key?"selected":""} onClick={() => setTab(key)}>{label}</button>)}
+    </nav>}
 
     {tab === "overview" && <div className="detail-grid">
-      <AnimalFeedingInsights id={id} locale={locale} readOnly={isArchived} />
       {animal.populationOrigin?.population && <Panel>
         <PanelHeader title={locale === "it" ? "Provenienza dalla popolazione acquario" : "Aquarium population origin"} />
         <div className="detail-fields">
@@ -682,23 +727,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
           <Detail label={locale === "it" ? "Data conversione" : "Conversion date"} value={formatDate(animal.populationOrigin.convertedAt, locale)} />
         </div>
       </Panel>}
-      {animal.originOffspringBatchId && <Panel>
-        <PanelHeader title={locale === "it" ? "Crescita e prime cure" : "Hatchling care"} action={!isArchived ? <Button size="sm" variant="secondary" onClick={openHatchlingCare}>{locale === "it" ? "Aggiorna tappe" : "Update milestones"}</Button> : undefined} />
-        <div className="detail-fields">
-          <Detail label={locale === "it" ? "Prime alimentazioni" : "Feedings"} value={hatchlingCare.data ? `${hatchlingCare.data.acceptedFeedings}/${hatchlingCare.data.feedingCount} ${locale === "it" ? "accettate" : "accepted"}` : "—"} />
-          <Detail label={locale === "it" ? "Misurazioni peso" : "Weight records"} value={String(hatchlingCare.data?.weights.length ?? 0)} />
-          {animal.category === "reptiles" && <Detail label={locale === "it" ? "Mute registrate" : "Sheds recorded"} value={String(hatchlingCare.data?.sheds.length ?? 0)} />}
-          <Detail label={locale === "it" ? "Disponibilità cessione" : "Rehoming status"} value={locale === "it" ? ({ not_available: "Non disponibile", available: "Disponibile", reserved: "Riservato", transferred: "Ceduto" }[hatchlingCare.data?.care?.availabilityStatus ?? "not_available"]) : ({ not_available: "Not available", available: "Available", reserved: "Reserved", transferred: "Transferred" }[hatchlingCare.data?.care?.availabilityStatus ?? "not_available"])} />
-          <Detail label={locale === "it" ? "Prima alimentazione" : "First feeding"} value={formatDate(hatchlingCare.data?.care?.firstFeedingAt ?? "", locale)} />
-          <Detail label={locale === "it" ? "Prima alimentazione accettata" : "First feeding accepted"} value={hatchlingCare.data?.care?.firstFeedingAccepted == null ? "—" : hatchlingCare.data.care.firstFeedingAccepted ? (locale === "it" ? "Sì" : "Yes") : (locale === "it" ? "No" : "No")} />
-          {animal.category === "reptiles" && <Detail label={locale === "it" ? "Prima muta" : "First shed"} value={formatDate(hatchlingCare.data?.care?.firstShedAt ?? "", locale)} />}
-          <Detail label={locale === "it" ? "Pronto per cessione dal" : "Ready for rehoming"} value={formatDate(hatchlingCare.data?.care?.readyForRehomingAt ?? "", locale)} />
-          <Detail label={locale === "it" ? "Stato di salute" : "Health status"} value={({ unknown: locale === "it" ? "Non valutato" : "Unknown", healthy: locale === "it" ? "Regolare" : "Healthy", monitoring: locale === "it" ? "Da monitorare" : "Monitoring", treatment: locale === "it" ? "In trattamento" : "Under treatment" } as Record<string,string>)[hatchlingCare.data?.care?.healthStatus ?? "unknown"]} />
-        </div>
-        {hatchlingCare.data?.care?.healthNotes && <p className="detail-copy">{locale === "it" ? "Note sanitarie: " : "Health notes: "}{hatchlingCare.data.care.healthNotes}</p>}
-        {hatchlingCare.data?.care?.notes && <p className="detail-copy">{hatchlingCare.data.care.notes}</p>}
-        <p className="muted-note">{locale === "it" ? "Le alimentazioni, i pesi e le mute provengono dai normali registri di cura dell'animale." : "Feedings, weights and sheds are sourced from the animal's standard care records."}</p>
-      </Panel>}
+
             <Panel><PanelHeader title={t("overview")} /><div className="detail-fields">
         <Detail label={t("identifier")} value={getString(animal, "identifier")} /><Detail label={t("species")} value={getString(animal, "species")} />
         <Detail label={t("sex")} value={getString(animal, "sex") ? t(getString(animal, "sex")) : ""} />{animal.category === "reptiles" && <Detail label={t("morph")} value={getString(animal, "morph")} />}
@@ -728,20 +757,13 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
         <PanelHeader title={locale === "it" ? "Dati specifici della categoria" : "Category-specific details"} />
         <div className="detail-fields">{profileFields.map((field) => <Detail key={field.label} label={field.label} value={field.value} />)}</div>
       </Panel>}
-      <Panel>
-        <PanelHeader title={locale === "it" ? "Genealogia" : "Genealogy"} description={locale === "it" ? "Apri i genitori per consultare anche le generazioni precedenti." : "Open either parent to inspect earlier generations."} />
-        <div className="detail-fields">
-          <div className="detail-field"><span>{locale === "it" ? "Madre" : "Mother"}</span>{animal.mother ? <button className="text-link" onClick={() => navigate(`/animals/${encodeURIComponent(animal.mother!.id)}`)}>{animal.mother.name}{animal.category === "reptiles" && animal.mother.morph ? ` · ${animal.mother.morph}` : ""}</button> : <strong>{getString(animal, "motherDescription") || "—"}</strong>}</div>
-          <div className="detail-field"><span>{locale === "it" ? "Padre" : "Father"}</span>{animal.father ? <button className="text-link" onClick={() => navigate(`/animals/${encodeURIComponent(animal.father!.id)}`)}>{animal.father.name}{animal.category === "reptiles" && animal.father.morph ? ` · ${animal.father.morph}` : ""}</button> : <strong>{getString(animal, "fatherDescription") || "—"}</strong>}</div>
-          <div className="detail-field"><span>{locale === "it" ? "Covata di provenienza" : "Source clutch"}</span>{animal.originClutchId ? <button className="text-link" onClick={() => navigate(`/clutches/${encodeURIComponent(animal.originClutchId!)}`)}>{locale === "it" ? "Apri covata" : "Open clutch"}</button> : <strong>—</strong>}</div>
-        </div>
-        <p className="muted-note">{locale === "it" ? "La genealogia completa si esplora seguendo i collegamenti dei genitori, generazione dopo generazione." : "Explore the full pedigree by following parent links, generation by generation."}</p>
-      </Panel>
-      <Panel><PanelHeader title={t("genetics")} /><p className="detail-copy">{getString(animal, "geneticsNotes") || t("noRecords")}</p><PanelHeader title={t("origin")} /><p className="detail-copy">{getString(animal, "originDescription") || t("noRecords")}</p><PanelHeader title={t("animalNotes")} /><p className="detail-copy">{getString(animal, "notes") || t("noRecords")}</p></Panel>
+
+
 
     </div>}
 
-    {tab === "history" && <div className="page-stack">
+    {tab === "feeding" && <div className="page-stack">
+      <AnimalFeedingInsights id={id} locale={locale} readOnly={isArchived} />
       <div className="detail-grid">
         <Panel>
           <PanelHeader title={t("feedingHistory")} action={!isArchived ? <Button size="sm" onClick={() => navigate("/feeding?animalId=" + encodeURIComponent(id) + "&create=1")}><Icon name="feed" size={14} />{t("newFeeding")}</Button> : undefined} />
@@ -783,27 +805,70 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
           <WeightGrowthPanel animalId={id} category={animal.category} locale={locale} readOnly={isArchived} />
           <RecordList readOnly={isArchived} records={weights.data?.weights ?? []} kind="weight" category={animal.category} locale={locale} onEdit={(record) => openRecord("weight", record)} onDelete={(record) => void deleteRecord("weight", record)} />
         </Panel>
-        {animal.category === "reptiles" && <Panel><PanelHeader title={t("addShed")} action={!isArchived ? <Button size="sm" onClick={() => openRecord("shed")}><Icon name="plus" size={14} />{t("add")}</Button> : undefined} />
-          <RecordList readOnly={isArchived} records={sheds.data?.sheds ?? []} kind="shed" locale={locale} onEdit={(record) => openRecord("shed", record)} onDelete={(record) => void deleteRecord("shed", record)} />
-        </Panel>}
-        <Panel><PanelHeader title={t("animalNotes")} action={!isArchived ? <Button size="sm" onClick={() => openRecord("note")}><Icon name="plus" size={14} />{t("add")}</Button> : undefined} />
-          <RecordList readOnly={isArchived} records={notes.data?.notes ?? []} kind="note" locale={locale} onEdit={(record) => openRecord("note", record)} onDelete={(record) => void deleteRecord("note", record)} />
-        </Panel>
+
+
       </div>
-      <AnimalMovementHistory id={id} locale={locale} readOnly={isArchived} onTransferRecorded={animalResource.reload} />
+
     </div>}
 
-    {tab === "health" && <AnimalHealthPanel animalId={id} locale={locale} archived={isArchived} onDocuments={() => setTab("documents")} />}
-    {tab === "reptile-care" && animal.category === "reptiles" && <ReptileCarePanel animalId={id} locale={locale} archived={isArchived} />}
+    {tab === "health" && <div className="page-stack animal-health-section">
+      <AnimalHealthPanel animalId={id} locale={locale} archived={isArchived} onDocuments={() => setTab("timeline")} />
+      {animal.category === "reptiles" && <ReptileCarePanel animalId={id} locale={locale} archived={isArchived} />}
+      {animal.category === "reptiles" && <Panel>
+        <PanelHeader title={locale === "it" ? "Storico mute" : "Shed history"} action={!isArchived ? <Button size="sm" onClick={() => openRecord("shed")}><Icon name="plus" size={14} />{t("add")}</Button> : undefined} />
+        {sheds.loading && !sheds.data ? <LoadingState /> : sheds.error ? <ErrorState message={sheds.error.message} retry={sheds.reload} /> :
+          <RecordList readOnly={isArchived} records={sheds.data?.sheds ?? []} kind="shed" locale={locale} onEdit={(record) => openRecord("shed", record)} onDelete={(record) => void deleteRecord("shed", record)} />}
+      </Panel>}
+    </div>}
 
-    {tab === "documents" && <Panel><PanelHeader title={t("documentsTab")} action={!isArchived ? <Button onClick={() => navigate(`/documents?animalId=${id}`)}><Icon name="upload" size={15} />{t("uploadDocument")}</Button> : undefined} />
+    {tab === "timeline" && <div className="page-stack animal-timeline-section">
+      <Panel><PanelHeader title={t("documentsTab")} action={!isArchived ? <Button onClick={() => navigate(`/documents?animalId=${id}`)}><Icon name="upload" size={15} />{t("uploadDocument")}</Button> : undefined} />
       {documents.data?.documents?.length ? <DataTable headers={[t("name"), t("documentCategory"), t("date"), locale === "it" ? "Scadenza" : "Expiry", t("actions")]} rows={documents.data.documents.map((doc) => [
         <strong>{getString(doc, "originalFilename")}</strong>, getString(doc, "category"), formatDate(getString(doc, "createdAt"), locale),
         getString(doc, "expiresAt") ? formatDate(getString(doc, "expiresAt"), locale) : "—",
         <div className="row-actions"><IconButton label={t("download")} onClick={() => void api.download(`/documents/${getString(doc, "id")}/download`, getString(doc, "originalFilename", "document"))}><Icon name="download" /></IconButton></div>
       ])} empty={t("noDocuments")} /> : <EmptyState title={t("noDocuments")} description={t("emptyHint")} />}</Panel>}
+      <div className="detail-grid">
+        <Panel><PanelHeader title={t("animalNotes")} action={!isArchived ? <Button size="sm" onClick={() => openRecord("note")}><Icon name="plus" size={14} />{t("add")}</Button> : undefined} />
+          <RecordList readOnly={isArchived} records={notes.data?.notes ?? []} kind="note" locale={locale} onEdit={(record) => openRecord("note", record)} onDelete={(record) => void deleteRecord("note", record)} />
+        </Panel>
+<Panel><PanelHeader title={locale === "it" ? "Note anagrafiche" : "Profile notes"} /><p className="detail-copy">{getString(animal, "notes") || (locale === "it" ? "Nessuna nota anagrafica registrata." : "No profile notes recorded.")}</p></Panel>
+      </div>
+      <AnimalMovementHistory id={id} locale={locale} readOnly={isArchived} onTransferRecorded={animalResource.reload} />
+    </div>}
 
-    {tab === "traits" && animal.category === "reptiles" && <Panel>
+    {tab === "reproduction" && <div className="page-stack animal-reproduction-section">
+      <div className="detail-grid">
+      {animal.originOffspringBatchId && <Panel>
+        <PanelHeader title={locale === "it" ? "Crescita e prime cure" : "Hatchling care"} action={!isArchived ? <Button size="sm" variant="secondary" onClick={openHatchlingCare}>{locale === "it" ? "Aggiorna tappe" : "Update milestones"}</Button> : undefined} />
+        <div className="detail-fields">
+          <Detail label={locale === "it" ? "Prime alimentazioni" : "Feedings"} value={hatchlingCare.data ? `${hatchlingCare.data.acceptedFeedings}/${hatchlingCare.data.feedingCount} ${locale === "it" ? "accettate" : "accepted"}` : "—"} />
+          <Detail label={locale === "it" ? "Misurazioni peso" : "Weight records"} value={String(hatchlingCare.data?.weights.length ?? 0)} />
+          {animal.category === "reptiles" && <Detail label={locale === "it" ? "Mute registrate" : "Sheds recorded"} value={String(hatchlingCare.data?.sheds.length ?? 0)} />}
+          <Detail label={locale === "it" ? "Disponibilità cessione" : "Rehoming status"} value={locale === "it" ? ({ not_available: "Non disponibile", available: "Disponibile", reserved: "Riservato", transferred: "Ceduto" }[hatchlingCare.data?.care?.availabilityStatus ?? "not_available"]) : ({ not_available: "Not available", available: "Available", reserved: "Reserved", transferred: "Transferred" }[hatchlingCare.data?.care?.availabilityStatus ?? "not_available"])} />
+          <Detail label={locale === "it" ? "Prima alimentazione" : "First feeding"} value={formatDate(hatchlingCare.data?.care?.firstFeedingAt ?? "", locale)} />
+          <Detail label={locale === "it" ? "Prima alimentazione accettata" : "First feeding accepted"} value={hatchlingCare.data?.care?.firstFeedingAccepted == null ? "—" : hatchlingCare.data.care.firstFeedingAccepted ? (locale === "it" ? "Sì" : "Yes") : (locale === "it" ? "No" : "No")} />
+          {animal.category === "reptiles" && <Detail label={locale === "it" ? "Prima muta" : "First shed"} value={formatDate(hatchlingCare.data?.care?.firstShedAt ?? "", locale)} />}
+          <Detail label={locale === "it" ? "Pronto per cessione dal" : "Ready for rehoming"} value={formatDate(hatchlingCare.data?.care?.readyForRehomingAt ?? "", locale)} />
+          <Detail label={locale === "it" ? "Stato di salute" : "Health status"} value={({ unknown: locale === "it" ? "Non valutato" : "Unknown", healthy: locale === "it" ? "Regolare" : "Healthy", monitoring: locale === "it" ? "Da monitorare" : "Monitoring", treatment: locale === "it" ? "In trattamento" : "Under treatment" } as Record<string,string>)[hatchlingCare.data?.care?.healthStatus ?? "unknown"]} />
+        </div>
+        {hatchlingCare.data?.care?.healthNotes && <p className="detail-copy">{locale === "it" ? "Note sanitarie: " : "Health notes: "}{hatchlingCare.data.care.healthNotes}</p>}
+        {hatchlingCare.data?.care?.notes && <p className="detail-copy">{hatchlingCare.data.care.notes}</p>}
+        <p className="muted-note">{locale === "it" ? "Le alimentazioni, i pesi e le mute provengono dai normali registri di cura dell'animale." : "Feedings, weights and sheds are sourced from the animal's standard care records."}</p>
+      </Panel>}
+      <Panel>
+        <PanelHeader title={locale === "it" ? "Genealogia" : "Genealogy"} description={locale === "it" ? "Apri i genitori per consultare anche le generazioni precedenti." : "Open either parent to inspect earlier generations."} />
+        <div className="detail-fields">
+          <div className="detail-field"><span>{locale === "it" ? "Madre" : "Mother"}</span>{animal.mother ? <button className="text-link" onClick={() => navigate(`/animals/${encodeURIComponent(animal.mother!.id)}`)}>{animal.mother.name}{animal.category === "reptiles" && animal.mother.morph ? ` · ${animal.mother.morph}` : ""}</button> : <strong>{getString(animal, "motherDescription") || "—"}</strong>}</div>
+          <div className="detail-field"><span>{locale === "it" ? "Padre" : "Father"}</span>{animal.father ? <button className="text-link" onClick={() => navigate(`/animals/${encodeURIComponent(animal.father!.id)}`)}>{animal.father.name}{animal.category === "reptiles" && animal.father.morph ? ` · ${animal.father.morph}` : ""}</button> : <strong>{getString(animal, "fatherDescription") || "—"}</strong>}</div>
+          <div className="detail-field"><span>{locale === "it" ? "Covata di provenienza" : "Source clutch"}</span>{animal.originClutchId ? <button className="text-link" onClick={() => navigate(`/clutches/${encodeURIComponent(animal.originClutchId!)}`)}>{locale === "it" ? "Apri covata" : "Open clutch"}</button> : <strong>—</strong>}</div>
+        </div>
+        <p className="muted-note">{locale === "it" ? "La genealogia completa si esplora seguendo i collegamenti dei genitori, generazione dopo generazione." : "Explore the full pedigree by following parent links, generation by generation."}</p>
+      </Panel>
+      <Panel><PanelHeader title={t("genetics")} /><p className="detail-copy">{getString(animal, "geneticsNotes") || t("noRecords")}</p><PanelHeader title={t("origin")} /><p className="detail-copy">{getString(animal, "originDescription") || t("noRecords")}</p></Panel>
+      </div>
+    </div>}
+    {tab === "reproduction" && animal.category === "reptiles" && <Panel>
       <PanelHeader title={t("traits")} action={!isArchived ? <Button onClick={() => openGeneticTrait()}><Icon name="plus" size={15} />{t("addGeneticTrait")}</Button> : undefined} />
       {traits.loading && !traits.data ? <LoadingState /> : traits.error ? <ErrorState message={traits.error.message} retry={traits.reload} /> : traits.data?.traits?.length ? traits.data.traits.map((trait) => (
         <div className="simple-row genetic-trait-row" key={trait.id}>
@@ -824,7 +889,10 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
       )) : <EmptyState title={t("noRecords")} />}
     </Panel>}
 
-    {tab === "share" && <PublicSharePanel animalId={id} locale={locale} hasPhoto={Boolean(getString(animal, "photoUrl"))} resource={share.data?.share ?? null} reload={share.reload} show={show} />}
+    {tab === "share" && <section className="animal-share-section">
+      <div className="animal-share-back"><Button size="sm" variant="secondary" onClick={() => setTab("overview")}><Icon name="arrow-left" size={14} />{locale === "it" ? "Torna alla scheda" : "Back to profile"}</Button></div>
+      <PublicSharePanel animalId={id} locale={locale} hasPhoto={Boolean(getString(animal, "photoUrl"))} resource={share.data?.share ?? null} reload={share.reload} show={show} />
+    </section>}
     {hatchlingCareModal && <Modal title={locale === "it" ? "Prime cure del piccolo" : "Hatchling care milestones"} onClose={() => setHatchlingCareModal(false)}>
       <form className="form-stack" onSubmit={saveHatchlingCare}>
         <Field label={locale === "it" ? "Data prima alimentazione" : "First feeding date"}><Input type="date" value={hatchlingCareForm.firstFeedingAt} onChange={(e) => setHatchlingCareForm({ ...hatchlingCareForm, firstFeedingAt: e.target.value })} /></Field>

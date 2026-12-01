@@ -6797,3 +6797,97 @@ label,
   .animal-selection-actions .btn:last-child { grid-column: auto; }
   .animal-card-domain-details span { font-size: 12px; }
 }
+
+
+/* Animal detail 3.5 — identity, current context and five task-oriented sections. */
+.animal-detail-page { gap: 16px; }
+.animal-hero { padding: 18px 20px; gap: 18px; }
+.animal-hero-identity { flex: 1 1 auto; min-width: 0; }
+.animal-hero .animal-profile-main { flex: 1 1 auto; min-width: 0; }
+.animal-hero-title { min-width: 0; }
+.animal-hero-title h1 { min-width: 0; max-width: min(100%, 780px); font-size: clamp(26px, 2.5vw, 33px); overflow-wrap: anywhere; }
+.animal-hero-classification { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.animal-hero-classification .badge { min-height: 24px; }
+.animal-hero-actions { align-items: center; }
+.animal-hero-actions > .btn { min-height: 44px; }
+.animal-detail-more-actions { position: relative; }
+.animal-detail-more-actions > summary { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--text); font-size: 13px; font-weight: 650; cursor: pointer; list-style: none; }
+.animal-detail-more-actions > summary::-webkit-details-marker { display: none; }
+.animal-detail-more-actions[open] > summary { border-color: var(--forest-2); color: var(--forest-2); }
+.animal-detail-more-menu { position: absolute; z-index: 20; top: calc(100% + 6px); right: 0; display: grid; min-width: 224px; padding: 6px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow-modal); }
+.animal-detail-more-menu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text); text-align: left; font-size: 13px; cursor: pointer; }
+.animal-detail-more-menu button:hover:not(:disabled) { background: var(--surface-soft); }
+.animal-detail-more-menu button:disabled { opacity: .5; cursor: not-allowed; }
+.animal-operational-context { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 12px; min-width: 0; }
+.animal-current-location, .animal-upcoming-checks { display: flex; align-items: flex-start; gap: 12px; min-width: 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: 13px; background: var(--surface); }
+.animal-context-icon { display: grid; place-items: center; width: 36px; height: 36px; flex: 0 0 36px; border-radius: 10px; background: var(--surface-soft); color: var(--forest-2); }
+.animal-current-location > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.animal-current-location > div > span, .animal-upcoming-checks-heading > div > span { color: var(--muted); font-size: 12px; font-weight: 650; }
+.animal-current-location strong { color: var(--text); font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.animal-upcoming-checks { flex-direction: column; gap: 9px; }
+.animal-upcoming-checks-heading { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.animal-upcoming-checks-heading > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.animal-upcoming-checks-heading button, .animal-upcoming-empty button { width: fit-content; padding: 0; border: 0; background: transparent; color: var(--forest-2); font-size: 12px; font-weight: 650; text-align: left; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.animal-upcoming-checks ul { display: grid; gap: 6px; width: 100%; margin: 0; padding: 0; list-style: none; }
+.animal-upcoming-checks li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0; padding: 7px 0 0; border-top: 1px solid var(--border); }
+.animal-upcoming-checks li strong { min-width: 0; color: var(--text); font-size: 13px; overflow-wrap: anywhere; }
+.animal-upcoming-checks li span { flex: 0 0 auto; color: var(--muted); font-size: 12px; text-align: right; }
+.animal-upcoming-checks li.is-overdue span { color: var(--danger); font-weight: 700; }
+.animal-upcoming-empty { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.animal-upcoming-empty button { margin-left: 6px; }
+.animal-summary-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
+.animal-summary-card { min-height: 102px; padding: 13px 15px; }
+.animal-summary-card > strong { font-size: 21px; }
+.animal-summary-card > small { line-height: 1.4; }
+.animal-section-tabs { position: relative; display: flex; align-items: stretch; gap: 5px; min-width: 0; overflow-x: auto; padding: 2px 0 1px; border-bottom: 1px solid var(--border); scrollbar-width: thin; overscroll-behavior-inline: contain; scroll-snap-type: x proximity; }
+.animal-section-tabs button { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; min-height: 46px; padding: 0 13px; border: 0; border-radius: 9px 9px 0 0; background: transparent; color: var(--muted); font-size: 13px; font-weight: 650; white-space: nowrap; cursor: pointer; scroll-snap-align: start; }
+.animal-section-tabs button.selected { background: var(--surface-soft); color: var(--forest-2); }
+.animal-section-tabs button.selected::after { position: absolute; right: 9px; bottom: 0; left: 9px; height: 3px; border-radius: 3px 3px 0 0; background: var(--terracotta); content: ""; }
+.animal-health-section, .animal-reproduction-section, .animal-timeline-section { gap: 14px; }
+.animal-share-section { display: grid; gap: 12px; }
+.animal-share-back { display: flex; justify-content: flex-start; }
+.animal-detail-page .detail-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 13px 18px; }
+.animal-detail-page .detail-field { min-width: 0; padding-bottom: 7px; border-bottom: 1px solid color-mix(in srgb, var(--border) 76%, transparent); }
+.animal-detail-page .detail-field > span { font-size: 12px; line-height: 1.4; }
+.animal-detail-page .detail-field > strong, .animal-detail-page .detail-field > button { font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.animal-detail-page .panel-header h2 { overflow-wrap: anywhere; }
+.animal-detail-page .record-row { align-items: flex-start; min-width: 0; }
+.animal-detail-page .record-row > div:first-child { min-width: 0; }
+.animal-detail-page .record-row small { line-height: 1.45; overflow-wrap: anywhere; }
+.animal-detail-page .row-actions .icon-button { min-width: 44px; min-height: 44px; }
+.animal-detail-page .weight-growth-chart, .animal-detail-page .chart-wrap { width: 100%; max-width: 100%; }
+.animal-detail-page .weight-growth-chart svg, .animal-detail-page .chart-wrap svg { display: block; width: 100%; height: auto; }
+@media (max-width: 1024px) {
+  .animal-hero { align-items: flex-start; }
+  .animal-hero-actions { flex: 0 0 auto; }
+}
+@media (max-width: 760px) {
+  .animal-hero { align-items: stretch; flex-direction: column; gap: 14px; padding: 15px; }
+  .animal-hero-identity { align-items: flex-start; gap: 11px; }
+  .animal-hero .animal-profile-avatar { width: 58px; height: 58px; flex-basis: 58px; }
+  .animal-hero-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); width: 100%; gap: 8px; }
+  .animal-hero-actions > .btn, .animal-detail-more-actions > summary { width: 100%; min-height: 46px; }
+  .animal-detail-more-menu { right: 0; left: auto; width: min(88vw, 320px); }
+  .animal-operational-context { grid-template-columns: minmax(0, 1fr); }
+  .animal-section-tabs { margin-inline: -2px; padding-inline: 2px; }
+  .animal-section-tabs button { min-height: 48px; }
+  .animal-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .animal-summary-card { min-height: 96px; padding: 11px; }
+  .animal-summary-card > strong { font-size: 18px; }
+  .animal-summary-card > small { font-size: 12px; }
+  .animal-detail-page .detail-grid { grid-template-columns: minmax(0, 1fr); }
+  .animal-detail-page .detail-fields { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  .animal-detail-page .record-row { gap: 9px; }
+}
+@media (max-width: 390px) {
+  .animal-hero-title { align-items: flex-start; flex-direction: column; gap: 6px; }
+  .animal-hero-title h1 { font-size: 25px; line-height: 1.15; }
+  .animal-hero-meta { font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+  .animal-hero-actions { grid-template-columns: minmax(0, 1fr); }
+  .animal-detail-more-menu { width: min(90vw, 300px); }
+  .animal-summary-grid { grid-template-columns: minmax(0, 1fr); }
+  .animal-summary-card { min-height: 88px; }
+  .animal-upcoming-checks li { align-items: flex-start; flex-direction: column; gap: 3px; }
+  .animal-upcoming-checks li span { text-align: left; }
+  .animal-section-tabs button { min-height: 46px; padding-inline: 11px; font-size: 12px; }
+}

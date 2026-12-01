@@ -140,7 +140,7 @@ export function WeightGrowthPanel({ animalId, category, locale, readOnly }: { an
   const formatWeightChange = (changeG: number | null) =>
     changeG == null ? "—" : (companion ? number(changeG / 1000) + " kg" : number(changeG) + " g");
   return <div className="weight-growth-analysis">
-    <PanelHeader title={locale === "it" ? "Analisi della crescita" : "Growth analysis"} action={<Button size="sm" variant="secondary" disabled={exportBusy || points.length === 0} onClick={() => void exportHistory()}>{exportBusy ? t("loading") : (locale === "it" ? "Esporta CSV" : "Export CSV")}</Button>} />
+    <PanelHeader title={locale === "it" ? "Analisi della crescita" : "Growth analysis"} description={companion ? (locale === "it" ? "Peso espresso in kg · periodo selezionabile" : "Weight in kg · selectable period") : (locale === "it" ? "Peso espresso in g · periodo selezionabile" : "Weight in g · selectable period")} action={<Button size="sm" variant="secondary" disabled={exportBusy || points.length === 0} onClick={() => void exportHistory()}>{exportBusy ? t("loading") : (locale === "it" ? "Esporta CSV" : "Export CSV")}</Button>} />
     <div className="weight-growth-controls">
       <Field label={locale === "it" ? "Periodo analizzato" : "Analysis period"}>
         <select value={period} onChange={(event) => setPeriod(event.target.value)}>
