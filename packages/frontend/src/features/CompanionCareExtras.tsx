@@ -35,18 +35,25 @@ export function CompanionCareExtras({ animalId, locale, section }: { animalId: s
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  async function reload() {
-    const [logResult, policyResult] = await Promise.all([
+  async function loadRecords() {
+    return Promise.all([
       api.get<{ logs: Log[] }>(`/companion-care/logs?animalId=${encodeURIComponent(animalId)}`),
       api.get<{ policies: Policy[] }>(`/companion-care/policies?animalId=${encodeURIComponent(animalId)}`),
     ]);
+  }
+  async function reload() {
+    const [logResult, policyResult] = await loadRecords();
     setLogs(logResult.logs);
     setPolicies(policyResult.policies);
   }
   useEffect(() => {
     let active = true;
     setLogs([]); setPolicies([]); setError(""); setNotice("");
-    reload().catch((reason: unknown) => {
+    loadRecords().then(([logResult, policyResult]) => {
+      if (!active) return;
+      setLogs(logResult.logs);
+      setPolicies(policyResult.policies);
+    }).catch((reason: unknown) => {
       if (active) setError(reason instanceof ApiError ? reason.message : (it ? "Caricamento non riuscito." : "Unable to load records."));
     });
     return () => { active = false; };
