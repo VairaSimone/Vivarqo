@@ -7868,3 +7868,93 @@ label,
   .genetics-form-action { align-items:stretch; }
   .genetics-form-action .btn { width:100%; }
 }
+
+
+/* Aquarium workspace */
+.aquarium-workspace { display:grid; gap:16px; min-width:0; }
+.aquarium-selector-panel,.aquarium-overview-panel,.aquarium-water-panel,.aquarium-trend-panel,.aquarium-range-panel,.aquarium-reading-history-panel { min-width:0; }
+.aquarium-overview-meta { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-top:14px; }
+.aquarium-overview-meta > div { display:grid; gap:5px; min-width:0; padding:11px 12px; border:1px solid var(--border); border-radius:10px; background:var(--surface-muted); }
+.aquarium-overview-meta span { color:var(--muted); font-size:12px; }
+.aquarium-overview-meta strong { font-size:14px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.aquarium-section-tabs { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:7px; padding:6px; border:1px solid var(--border); border-radius:12px; background:var(--surface-muted); }
+.aquarium-section-tabs .btn { min-width:0; justify-content:center; white-space:normal; text-align:center; }
+.aquarium-parameter-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(155px,1fr)); gap:10px; margin-top:4px; }
+.aquarium-parameter-card { display:grid; gap:8px; min-width:0; padding:12px; border:1px solid var(--border); border-radius:11px; background:var(--surface); }
+.aquarium-parameter-card.is-outside { border-color:color-mix(in srgb,var(--danger) 35%,var(--border)); }
+.aquarium-parameter-card-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:7px; }
+.aquarium-parameter-card-heading > span { font-size:12px; font-weight:650; }
+.aquarium-parameter-value { font-size:clamp(19px,2.4vw,25px); line-height:1.15; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.aquarium-parameter-card > small { color:var(--muted); font-size:11px; line-height:1.4; overflow-wrap:anywhere; }
+.aquarium-chart-controls { display:grid; grid-template-columns:repeat(2,minmax(135px,1fr)) auto; align-items:end; gap:9px; min-width:0; }
+.aquarium-chart-controls .field { min-width:0; }
+.aquarium-chart-controls .btn { white-space:nowrap; }
+.ecosys-chart-empty { display:grid; gap:4px; padding:14px 0; }
+.ecosys-chart-empty small { color:var(--muted); font-size:12px; }
+.ecosys-trend-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:9px 0 5px; }
+.ecosys-trend-summary > span { display:grid; gap:3px; padding:8px 10px; border:1px solid var(--border); border-radius:8px; background:var(--surface-muted); }
+.ecosys-trend-summary small { color:var(--muted); font-size:11px; }
+.ecosys-trend-summary strong { font-size:14px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.aquarium-range-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.aquarium-form-disclosure { min-width:0; margin:10px 0 14px; padding:11px 12px; border:1px solid var(--border); border-radius:10px; background:var(--surface); }
+.aquarium-form-disclosure > summary { cursor:pointer; color:var(--forest-2); font-size:13px; font-weight:700; line-height:1.45; }
+.aquarium-form-disclosure[open] > summary { margin-bottom:12px; }
+.aquarium-form-disclosure > form { margin-top:9px; }
+.aquarium-form-disclosure > p { margin:8px 0 12px; }
+.aquarium-reading-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(270px,1fr)); gap:10px; }
+.aquarium-reading-card { display:grid; gap:11px; min-width:0; padding:12px; border:1px solid var(--border); border-radius:10px; }
+.aquarium-reading-card > header { display:flex; align-items:flex-start; justify-content:space-between; gap:9px; }
+.aquarium-reading-card > header strong { font-size:12px; line-height:1.45; }
+.aquarium-reading-values { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+.aquarium-reading-values > span { min-width:0; padding:7px 8px; border-radius:7px; background:var(--surface-muted); font-size:11px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.aquarium-reading-actions { display:flex; justify-content:flex-end; gap:7px; }
+.aquarium-population-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; margin:8px 0 15px; }
+.aquarium-population-card { display:grid; align-content:start; gap:7px; min-width:0; padding:12px; border:1px solid var(--border); border-radius:10px; }
+.aquarium-population-card > div { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.aquarium-population-card > div strong { min-width:0; font-size:14px; overflow-wrap:anywhere; }
+.aquarium-population-card > span,.aquarium-population-card > small { color:var(--muted); font-size:12px; overflow-wrap:anywhere; }
+.aquarium-inline-conversion { margin-top:7px; padding-top:10px; border-top:1px solid var(--border); }
+.aquarium-operation-block { min-width:0; margin-top:18px; padding-top:15px; border-top:1px solid var(--border); }
+.aquarium-operation-block > h3,.aquarium-operation-history-section > h3 { margin:0 0 9px; font-size:14px; }
+.aquarium-operation-history { margin-top:10px; }
+.aquarium-operation-record { min-width:0; padding:11px 12px; border:1px solid var(--border); border-radius:9px; background:var(--surface); }
+.aquarium-record-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+.aquarium-record-heading > strong { min-width:0; font-size:13px; overflow-wrap:anywhere; }
+.aquarium-operation-record > span,.aquarium-operation-record > small { color:var(--muted); font-size:12px; line-height:1.45; overflow-wrap:anywhere; }
+.aquarium-release-action { max-width:520px; margin:10px 0; }
+.aquarium-history-groups { display:grid; gap:15px; min-width:0; }
+.aquarium-history-groups > section { min-width:0; padding-top:12px; border-top:1px solid var(--border); }
+.aquarium-history-groups > section:first-child { padding-top:0; border-top:0; }
+.aquarium-history-groups h3 { margin:0 0 6px; font-size:14px; }
+.aquarium-calculated-volume { align-self:end; display:grid; gap:7px; min-height:42px; }
+.aquarium-calculated-volume strong { font-size:16px; font-variant-numeric:tabular-nums; }
+.aquarium-management-section > .panel-header { margin-bottom:12px; }
+.aquarium-archived-list { grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); }
+@media(max-width:900px) {
+  .aquarium-section-tabs { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .aquarium-chart-controls { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .aquarium-chart-controls .btn { grid-column:1 / -1; }
+}
+@media(max-width:640px) {
+  .aquarium-overview-meta { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .aquarium-section-tabs { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .aquarium-parameter-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .aquarium-parameter-card { padding:10px; }
+  .aquarium-parameter-card-heading { align-items:flex-start; flex-direction:column; }
+  .aquarium-parameter-card-heading .badge { max-width:100%; }
+  .aquarium-parameter-value { font-size:19px; }
+  .aquarium-chart-controls { grid-template-columns:minmax(0,1fr); }
+  .aquarium-chart-controls .btn { grid-column:auto; width:100%; }
+  .aquarium-reading-cards,.aquarium-population-grid { grid-template-columns:minmax(0,1fr); }
+  .aquarium-reading-values { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .aquarium-range-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .aquarium-record-heading { align-items:flex-start; }
+  .aquarium-history-groups { gap:12px; }
+  .modal-backdrop:has(.aquarium-reading-form),.modal-backdrop:has(.aquarium-tank-form) { padding:0; place-items:stretch; }
+  .modal:has(.aquarium-reading-form),.modal:has(.aquarium-tank-form) { width:100%; height:100dvh; max-height:100dvh; border:0; border-radius:0; }
+  .modal:has(.aquarium-reading-form) .modal-content,.modal:has(.aquarium-tank-form) .modal-content { padding:14px; }
+}
+@media(max-width:360px) {
+  .aquarium-overview-meta,.aquarium-parameter-grid { grid-template-columns:minmax(0,1fr); }
+  .aquarium-reading-values { grid-template-columns:minmax(0,1fr); }
+}
