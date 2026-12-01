@@ -975,7 +975,11 @@ test("reproduction cycle, event, clutch, eggs, incubation and offspring persist"
     response.url().includes("/api/v1/offspring-batches/" + batch.id + "/animals") &&
     response.request().method() === "POST"
   );
-  await conversionDialog.getByRole("button", { name: "Crea schede animali" }).click();
+  await conversionDialog.getByRole("button", { name: "Rivedi 2 schede" }).click();
+  await expect(conversionDialog.getByRole("heading", { name: "Controlla le schede da creare" })).toBeVisible();
+  await expect(conversionDialog.getByText("E2E Baby 1", { exact: true })).toBeVisible();
+  await expect(conversionDialog.getByText("E2E Baby 2", { exact: true })).toBeVisible();
+  await conversionDialog.getByRole("button", { name: "Crea 2 schede animali" }).click();
   const babiesResponse = await conversionResponsePromise;
   expect(babiesResponse.status(), await babiesResponse.text()).toBe(201);
   const converted = await babiesResponse.json();

@@ -597,24 +597,63 @@ export function createReproductionRouter() {
 
   router.get("/reproduction-cycles", requireSession, async (req, res) => {
     const auth = res.locals.auth as AuthContext;
-    const page = parseBody(z.object({ page: z.coerce.number().int().min(1).default(1), pageSize: z.coerce.number().int().min(1).max(100).default(25), status: reproductionCycleStatusSchema.or(z.literal("all")).default("all") }), req.query);
+    const page = parseBody(z.object({
+      page: z.coerce.number().int().min(1).default(1),
+      pageSize: z.coerce.number().int().min(1).max(100).default(25),
+      status: reproductionCycleStatusSchema.or(z.literal("all")).default("all"),
+      sort: z.enum(["date", "priority"]).default("date"),
+    }), req.query);
     const search = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 160) : "";
     const where = {
       userId: auth.userId,
       ...(page.status === "all" ? {} : { status: page.status }),
       ...(search ? { name: { contains: search, mode: "insensitive" as const } } : {}),
     };
-    const [total, cycles] = await Promise.all([
-      prisma.reproductionCycle.count({ where }),
-      prisma.reproductionCycle.findMany({
+    const skip = (page.page - 1) * page.pageSize;
+    const cyclesPromise = page.sort === "priority"
+      ? (async () => {
+        // Keep priority ordering stable across pages instead of sorting only the
+        // 25 rows already selected by the date-based query.
+        const orderedIds = await prisma.$queryRaw<Array<{ id: string }>>`
+          SELECT id::text AS id
+          FROM reproduction_cycles
+          WHERE user_id = ${auth.userId}::uuid
+            AND (${page.status === "all"} OR status = ${page.status})
+            AND (${search.length === 0} OR name ILIKE ${`%${search}%`})
+          ORDER BY CASE status
+            WHEN 'active' THEN 0
+            WHEN 'planned' THEN 1
+            WHEN 'completed' THEN 2
+            WHEN 'cancelled' THEN 3
+            ELSE 4
+          END ASC, started_on DESC, created_at DESC
+          OFFSET ${skip} LIMIT ${page.pageSize}
+        `;
+        if (!orderedIds.length) return [];
+        const pageCycles = await prisma.reproductionCycle.findMany({
+          where: { ...where, id: { in: orderedIds.map(({ id }) => id) } },
+          include: {
+            parentA: { select: { id: true, name: true, identifier: true, species: true, category: true } },
+            parentB: { select: { id: true, name: true, identifier: true, species: true, category: true } },
+            _count: { select: { events: true, clutches: true, offspringBatches: true } },
+          },
+        });
+        const positionById = new Map<string, number>();
+        orderedIds.forEach(({ id }, index) => positionById.set(id, index));
+        return pageCycles.sort((a, b) => (positionById.get(a.id) ?? 0) - (positionById.get(b.id) ?? 0));
+      })()
+      : prisma.reproductionCycle.findMany({
         where, orderBy: [{ startedOn: "desc" }, { createdAt: "desc" }],
-        skip: (page.page - 1) * page.pageSize, take: page.pageSize,
+        skip, take: page.pageSize,
         include: {
           parentA: { select: { id: true, name: true, identifier: true, species: true, category: true } },
           parentB: { select: { id: true, name: true, identifier: true, species: true, category: true } },
           _count: { select: { events: true, clutches: true, offspringBatches: true } },
         },
-      }),
+      });
+    const [total, cycles] = await Promise.all([
+      prisma.reproductionCycle.count({ where }),
+      cyclesPromise,
     ]);
     res.status(200).json({ cycles, pagination: { page: page.page, pageSize: page.pageSize, total, totalPages: Math.ceil(total / page.pageSize) } });
   });

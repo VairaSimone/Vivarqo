@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import type { OffspringBatchDto, ReproductionCycleSummaryDto } from "@vivarqo/contracts/reproduction";
+import type { ClutchDto, OffspringBatchDto, ReproductionCycleSummaryDto } from "@vivarqo/contracts/reproduction";
 import { cycleStatuses } from "./types";
 import { OffspringConversionModal, type OffspringAnimalDraft } from "./OffspringConversionModal";
 import { api, ApiError } from "../../lib/api";
@@ -28,10 +28,13 @@ export function CycleList({ locale, path, navigate }: { locale: Locale; path: st
   const [conversionBusy, setConversionBusy] = useState(false);
   const [offspringForm, setOffspringForm] = useState({ cycleId: "", clutchId: "", bornOn: todayDate(), count: "1", notes: "" });
   const cycles = useResource<{ cycles: ReproductionCycleSummaryDto[]; pagination: { page: number; totalPages: number; total: number } }>(
-    tab === "cycles" ? `/reproduction-cycles${queryString({ page, pageSize: 25, status })}` : null
+    tab === "cycles" ? `/reproduction-cycles${queryString({ page, pageSize: 25, status, sort: "priority" })}` : null
   );
   const batches = useResource<{ offspringBatches: OffspringBatchDto[]; pagination: { page: number; totalPages: number; total: number } }>(
     tab === "offspring" ? `/offspring-batches${queryString({ page: batchPage, pageSize: 25 })}` : null
+  );
+  const offspringClutchesResource = useResource<{ clutches: ClutchDto[] }>(
+    offspringForm.cycleId ? `/reproduction-cycles/${encodeURIComponent(offspringForm.cycleId)}/clutches?page=1&pageSize=100` : null
   );
   const cycleMotherResource = useResource<{ animal: { id: string; name: string } }>(
     cycleForm.parentAAnimalId ? `/animals/${encodeURIComponent(cycleForm.parentAAnimalId)}` : null
@@ -66,6 +69,12 @@ export function CycleList({ locale, path, navigate }: { locale: Locale; path: st
     setError("");
     setModal(true);
   }, [createRequested, tab]);
+
+  function openOffspringModal() {
+    setOffspringForm({ cycleId: "", clutchId: "", bornOn: todayDate(), count: "1", notes: "" });
+    setError("");
+    setOffspringModal(true);
+  }
 
   function continueCycleStep() {
     if (cycleStep === 0) {
@@ -149,23 +158,48 @@ export function CycleList({ locale, path, navigate }: { locale: Locale; path: st
   }
 
   async function saveOffspring(event: FormEvent) {
-    event.preventDefault(); setBusy(true); setError("");
+    event.preventDefault();
+    const count = Number(offspringForm.count);
+    if (!offspringForm.cycleId || !offspringForm.bornOn || !Number.isInteger(count) || count < 1 || count > 10000) {
+      setError(locale === "it" ? "Indica un ciclo, una data valida e almeno un esemplare (massimo 10.000)." : "Choose a cycle, a valid date and at least one offspring (maximum 10,000).");
+      return;
+    }
+    setBusy(true); setError("");
     try {
-      await api.post("/offspring-batches", { cycleId: offspringForm.cycleId, clutchId: offspringForm.clutchId || null, bornOn: offspringForm.bornOn, count: Number(offspringForm.count), notes: offspringForm.notes || null });
+      await api.post("/offspring-batches", { cycleId: offspringForm.cycleId, clutchId: offspringForm.clutchId || null, bornOn: offspringForm.bornOn, count, notes: offspringForm.notes || null });
       setOffspringModal(false); setBatchPage(1); batches.reload(); show(t("saveSuccess"));
     } catch (reason) { setError(reason instanceof ApiError ? reason.message : t("operationFailed")); }
     finally { setBusy(false); }
   }
 
-  return <div className="page-stack">
-    <PageHeader eyebrow={t("navBreeding")} title={t("breedingTitle")} description={t("breedingSubtitle")} action={<Button onClick={() => tab === "cycles" ? openCycle() : (setOffspringForm({ cycleId: "", clutchId: "", bornOn: todayDate(), count: "1", notes: "" }), setOffspringModal(true))}><Icon name="plus" />{tab === "cycles" ? t("newCycle") : t("addOffspring")}</Button>} />
+  async function deleteOffspringBatch(batch: OffspringBatchDto) {
+    if (Number(batch._count?.originAnimals ?? 0) > 0) {
+      show(locale === "it" ? "Il gruppo ha già schede animali collegate e non può essere eliminato." : "This group already has linked animal profiles and cannot be deleted.");
+      return;
+    }
+    if (!window.confirm(t("confirmDelete"))) return;
+    try {
+      await api.delete(`/offspring-batches/${getString(batch, "id")}`);
+      batches.reload();
+      show(t("delete"));
+    } catch (reason) {
+      show(reason instanceof ApiError ? reason.message : t("operationFailed"));
+    }
+  }
+
+  return <div className="page-stack reproduction-page">
+    <PageHeader eyebrow={t("navBreeding")} title={t("breedingTitle")} description={t("breedingSubtitle")} action={<Button onClick={() => tab === "cycles" ? openCycle() : openOffspringModal()}><Icon name="plus" />{tab === "cycles" ? t("newCycle") : (locale === "it" ? "Aggiungi gruppo di nati" : "Add offspring group")}</Button>} />
     <WorkflowGuide
       label={locale === "it" ? "COME FUNZIONA" : "HOW IT WORKS"}
       title={locale === "it" ? "Segui il ciclo fino ai nuovi nati" : "Follow a breeding cycle through to offspring"}
       description={locale === "it" ? "Il ciclo raccoglie gli eventi riproduttivi e mantiene collegati riproduttori, deposizioni e prole." : "Keep breeding events connected to the parents, clutches and offspring."}
       steps={locale === "it" ? [{ title: "Apri un ciclo", description: "Crea il ciclo e collega gli animali coinvolti." }, { title: "Registra gli eventi", description: "Aggiungi accoppiamenti, deposizioni e informazioni sulle uova." }, { title: "Gestisci la prole", description: "Segui incubazione e schiusa, poi crea le schede dei nuovi animali." }] : [{ title: "Start a cycle", description: "Create the cycle and link the animals involved." }, { title: "Record events", description: "Add pairings, clutches and egg information." }, { title: "Manage offspring", description: "Track incubation and hatching, then create new animal profiles." }]}
     />
-    <div className="tabs-line"><button className={tab === "cycles" ? "selected" : ""} onClick={() => navigate("/reproduction")}>{t("cycles")}</button><button className={tab === "offspring" ? "selected" : ""} onClick={() => navigate("/reproduction?tab=offspring")}>{t("offspring")}</button></div>
+    <div className="tabs-line reproduction-tabs" role="tablist" aria-label={locale === "it" ? "Sezioni riproduzione" : "Reproduction sections"}>
+      <button type="button" role="tab" id="reproduction-tab-cycles" aria-selected={tab === "cycles"} aria-controls="reproduction-tabpanel" className={tab === "cycles" ? "selected" : ""} onClick={() => navigate("/reproduction")}>{locale === "it" ? "Cicli" : "Cycles"}</button>
+      <button type="button" role="tab" id="reproduction-tab-offspring" aria-selected={tab === "offspring"} aria-controls="reproduction-tabpanel" className={tab === "offspring" ? "selected" : ""} onClick={() => navigate("/reproduction?tab=offspring")}>{locale === "it" ? "Gruppi di nati" : "Offspring groups"}</button>
+    </div>
+    <div id="reproduction-tabpanel" role="tabpanel" aria-labelledby={tab === "cycles" ? "reproduction-tab-cycles" : "reproduction-tab-offspring"} className="reproduction-tabpanel">
     {tab === "cycles" ? <>
       <Panel>
         <PanelHeader title={locale === "it" ? "Statistiche riproduttive" : "Breeding statistics"} action={<Button size="sm" variant="secondary" onClick={statistics.reload}>{locale === "it" ? "Aggiorna" : "Refresh"}</Button>} />
@@ -196,41 +230,95 @@ export function CycleList({ locale, path, navigate }: { locale: Locale; path: st
 
       <Panel className="filters-panel"><div className="filter-row"><Select aria-label={t("status")} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}><option value="all">{t("allStatuses")}</option>{cycleStatuses.map((value) => <option value={value} key={value}>{t(`cycleStatus_${value}`)}</option>)}</Select><span className="muted-note">{cycles.data?.pagination.total ?? 0} {t("cycles")}</span></div></Panel>
       {cycles.loading && !cycles.data ? <LoadingState /> : cycles.error ? <ErrorState message={cycles.error.message} retry={cycles.reload} /> :
-        cycles.data?.cycles.length ? <div className="cycle-timeline">{[...(cycles.data?.cycles ?? [])].sort((a, b) => Date.parse(getString(a, "startedOn")) - Date.parse(getString(b, "startedOn"))).map((cycle) => {
-          const parentA = cycle.parentA; const parentB = cycle.parentB; const count = cycle._count;
+        cycles.data?.cycles.length ? <div className="reproduction-cycle-grid">{[...(cycles.data?.cycles ?? [])].sort((a, b) => {
+          const order: Record<string, number> = { active: 0, planned: 1, completed: 2, cancelled: 3 };
+          return (order[a.status] ?? 4) - (order[b.status] ?? 4) || Date.parse(b.startedOn) - Date.parse(a.startedOn);
+        }).map((cycle) => {
+          const count = cycle._count;
           const cycleStatus = getString(cycle, "status");
-          return <div className="cycle-timeline-entry" key={getString(cycle, "id")}>
-            <div className="cycle-timeline-date">
-              <span className="cycle-timeline-marker" aria-hidden="true" />
-              <strong>{formatDate(getString(cycle, "startedOn"), locale)}</strong>
-              <small>{getString(cycle, "endedOn")
-                ? (locale === "it" ? "Concluso il " : "Ended ") + formatDate(getString(cycle, "endedOn"), locale)
-                : cycleStatus === "active" ? (locale === "it" ? "In corso" : "In progress")
-                : cycleStatus === "planned" ? (locale === "it" ? "Pianificato" : "Planned")
-                : (locale === "it" ? "Data di chiusura non indicata" : "No end date recorded")}</small>
-            </div>
-            <article className="cycle-card">
-              <div className="cycle-card-top"><span className="cycle-symbol"><Icon name="leaf" size={21} /></span><Badge tone={cycleStatus === "active" ? "success" : "neutral"}>{t(`cycleStatus_${cycleStatus}`)}</Badge></div>
-              <button className="cycle-title" onClick={() => navigate(`/reproduction-cycles/${getString(cycle, "id")}`)}><strong>{getString(cycle, "name") || t("cycles")}</strong><span>{formatDate(getString(cycle, "startedOn"), locale)}{getString(cycle, "endedOn") ? ` – ${formatDate(getString(cycle, "endedOn"), locale)}` : ""}</span></button>
-              <div className="cycle-parents"><span>{locale === "it" ? "Madre" : "Mother"}: <b>{getString(parentA, "name") || "—"}</b></span><span>{locale === "it" ? "Padre" : "Father"}: <b>{getString(parentB, "name") || "—"}</b></span></div>
-              <div className="cycle-timeline-milestones">
-                <span><i className="cycle-milestone-dot" />{locale === "it" ? "Avvio" : "Started"}</span>
-                <span><i className="cycle-milestone-dot" />{Number(count?.events ?? 0)} {t("events")}</span>
-                <span><i className="cycle-milestone-dot" />{Number(count?.clutches ?? 0)} {t("clutches")}</span>
-                <span><i className="cycle-milestone-dot" />{Number(count?.offspringBatches ?? 0)} {t("offspring")}</span>
+          const name = getString(cycle, "name") || (locale === "it" ? "Ciclo senza nome" : "Unnamed cycle");
+          const startedOn = getString(cycle, "startedOn");
+          const endedOn = getString(cycle, "endedOn");
+          return <article className={`reproduction-cycle-card status-${cycleStatus}`} key={getString(cycle, "id")}>
+            <header className="reproduction-cycle-heading">
+              <div className="reproduction-cycle-title-group">
+                <Badge tone={cycleStatus === "active" ? "success" : cycleStatus === "cancelled" ? "warning" : "neutral"}>{t(`cycleStatus_${cycleStatus}`)}</Badge>
+                <button type="button" className="reproduction-cycle-title" onClick={() => navigate(`/reproduction-cycles/${getString(cycle, "id")}`)}>{name}</button>
               </div>
-              <div className="cycle-card-bottom"><span>{Number(count?.events ?? 0)} {t("events")} · {Number(count?.clutches ?? 0)} {t("clutches")} · {Number(count?.offspringBatches ?? 0)} {t("offspring")}</span><div className="row-actions"><IconButton label={t("edit")} onClick={() => openCycle(cycle)}><Icon name="edit" /></IconButton><IconButton label={t("delete")} onClick={() => void deleteCycle(cycle)}><Icon name="trash" /></IconButton><IconButton label={t("details")} onClick={() => navigate(`/reproduction-cycles/${getString(cycle, "id")}`)}><Icon name="chevron" /></IconButton></div></div>
-            </article>
-          </div>;
+              <IconButton label={t("details")} onClick={() => navigate(`/reproduction-cycles/${getString(cycle, "id")}`)}><Icon name="chevron" /></IconButton>
+            </header>
+            <div className="reproduction-cycle-period" aria-label={locale === "it" ? "Periodo del ciclo" : "Cycle period"}>
+              <span className="reproduction-period-point" />
+              <strong>{formatDate(startedOn, locale)}</strong>
+              <span className="reproduction-period-line" />
+              <strong>{endedOn ? formatDate(endedOn, locale) : (cycleStatus === "active" ? (locale === "it" ? "In corso" : "In progress") : (locale === "it" ? "Non concluso" : "Not ended"))}</strong>
+            </div>
+            <div className="reproduction-cycle-parents">
+              <div><span>{locale === "it" ? "Madre" : "Mother"}</span><strong>{getString(cycle.parentA, "name") || "—"}</strong></div>
+              <div><span>{locale === "it" ? "Padre" : "Father"}</span><strong>{getString(cycle.parentB, "name") || "—"}</strong></div>
+            </div>
+            <div className="reproduction-cycle-counts" aria-label={locale === "it" ? "Conteggi del ciclo" : "Cycle counts"}>
+              <div><strong>{Number(count?.events ?? 0)}</strong><span>{t("events")}</span></div>
+              <div><strong>{Number(count?.clutches ?? 0)}</strong><span>{t("clutches")}</span></div>
+              <div><strong>{Number(count?.offspringBatches ?? 0)}</strong><span>{locale === "it" ? "Gruppi di nati" : "Offspring groups"}</span></div>
+            </div>
+            <footer className="reproduction-cycle-actions">
+              <Button size="sm" variant="secondary" onClick={() => navigate(`/reproduction-cycles/${getString(cycle, "id")}`)}>{locale === "it" ? "Apri ciclo" : "Open cycle"}</Button>
+              <div className="row-actions">
+                <IconButton label={t("edit")} onClick={() => openCycle(cycle)}><Icon name="edit" /></IconButton>
+                <IconButton label={t("delete")} onClick={() => void deleteCycle(cycle)}><Icon name="trash" /></IconButton>
+              </div>
+            </footer>
+          </article>;
         })}</div> : status === "all" ? <EmptyState title={locale === "it" ? "Non hai ancora registrato riproduzioni" : "You haven't recorded any breeding cycles yet"} description={locale === "it" ? "Crea il tuo primo ciclo per collegare i riproduttori, annotare gli eventi e tenere sotto controllo covate e piccoli." : "Create your first cycle to link the breeding animals, record events and keep track of clutches and offspring."} action={<Button onClick={() => openCycle()}><Icon name="plus" size={15} />{locale === "it" ? "Crea il primo ciclo" : "Create your first cycle"}</Button>} /> : <EmptyState title={t("noRecords")} description={locale === "it" ? "Nessun ciclo corrisponde ai filtri selezionati." : "No cycles match the selected filters."} />}
       {cycles.data?.pagination && <Pagination page={page} totalPages={cycles.data.pagination.totalPages} onChange={setPage} label={t("page")} />}
-    </> : <Panel><PanelHeader title={t("offspring")} action={<Button onClick={() => setOffspringModal(true)}><Icon name="plus" />{t("addOffspring")}</Button>} />
+    </> : <Panel className="offspring-groups-panel"><PanelHeader title={locale === "it" ? "Gruppi di nati" : "Offspring groups"} />
       {batches.loading && !batches.data ? <LoadingState /> : batches.error ? <ErrorState message={batches.error.message} retry={batches.reload} /> :
-        batches.data?.offspringBatches.length ? <div className="record-list">{batches.data.offspringBatches.map((batch) => <div className="record-row" key={getString(batch, "id")}><div><strong>{getString(batch, "count")} {t("offspring")}</strong><small>{formatDate(getString(batch, "bornOn"), locale)} · {getString(batch, "cycle") ? getString(batch.cycle, "name") : ""}</small><p>{getString(batch, "notes")}</p></div><div className="row-actions"><IconButton label={t("convertToAnimals")} onClick={() => setConversionBatch(batch)}><Icon name="plus" /></IconButton><IconButton label={t("details")} onClick={() => navigate(`/reproduction-cycles/${getString(batch, "cycleId")}`)}><Icon name="chevron" /></IconButton><IconButton label={t("delete")} onClick={() => { if (window.confirm(t("confirmDelete"))) void api.delete(`/offspring-batches/${getString(batch, "id")}`).then(() => batches.reload()).catch((reason) => show(reason instanceof ApiError ? reason.message : t("operationFailed"))); }}><Icon name="trash" /></IconButton></div></div>)}</div> : <EmptyState title={locale === "it" ? "Nessun piccolo registrato" : "No offspring recorded"} description={locale === "it" ? "Quando nasceranno i piccoli, registra qui il gruppo collegandolo al ciclo e alla covata." : "When offspring are born, record the batch here and link it to its cycle and clutch."} action={<Button size="sm" onClick={() => setOffspringModal(true)}><Icon name="plus" size={14} />{t("addOffspring")}</Button>} />}</Panel>}
+        batches.data?.offspringBatches.length ? <div className="offspring-batch-list">{batches.data.offspringBatches.map((batch) => {
+          const declared = Number(batch.count ?? 0);
+          const registered = Number(batch._count?.originAnimals ?? 0);
+          const hasProfiles = registered > 0;
+          const canConvert = !hasProfiles && declared > 0 && declared <= 500;
+          return <article className="offspring-batch-card" key={getString(batch, "id")}>
+            <header className="offspring-batch-heading">
+              <div>
+                <span className="offspring-batch-eyebrow">{locale === "it" ? "Gruppo di nati" : "Offspring group"}</span>
+                <strong className="offspring-batch-count">{declared} {locale === "it" ? (declared === 1 ? "esemplare" : "esemplari") : "offspring"}</strong>
+                <span className="offspring-batch-date">{formatDate(getString(batch, "bornOn"), locale)}</span>
+              </div>
+              <Badge tone={hasProfiles ? "success" : "neutral"}>{hasProfiles
+                ? (locale === "it" ? `Schede create: ${registered}/${declared}` : `Profiles created: ${registered}/${declared}`)
+                : (locale === "it" ? "Da convertire" : "Ready to convert")}</Badge>
+            </header>
+            <div className="offspring-batch-links">
+              <div><span>{locale === "it" ? "Ciclo" : "Cycle"}</span><button type="button" onClick={() => navigate(`/reproduction-cycles/${getString(batch, "cycleId")}`)}>{getString(batch.cycle, "name") || (locale === "it" ? "Ciclo senza nome" : "Unnamed cycle")}</button></div>
+              <div><span>{locale === "it" ? "Covata" : "Clutch"}</span>{batch.clutchId
+                ? <button type="button" onClick={() => navigate(`/clutches/${getString(batch, "clutchId")}`)}>{batch.clutch?.laidOn ? formatDate(getString(batch.clutch, "laidOn"), locale) : (locale === "it" ? "Apri covata" : "Open clutch")}</button>
+                : <strong>{locale === "it" ? "Non collegata" : "Not linked"}</strong>}</div>
+            </div>
+            {getString(batch, "notes") && <p className="offspring-batch-notes">{getString(batch, "notes")}</p>}
+            {declared > 500 && !hasProfiles && <p className="offspring-batch-limit">{locale === "it" ? "Questo gruppo supera il limite di 500 schede per singola conversione. Riduci il gruppo prima di convertirlo." : "This group exceeds the 500-profile limit for a single conversion. Reduce the group before converting it."}</p>}
+            <footer className="offspring-batch-actions">
+              <Button size="sm" onClick={() => setConversionBatch(batch)} disabled={!canConvert}>
+                <Icon name="plus" />{locale === "it" ? "Crea schede animali" : "Create animal profiles"}
+              </Button>
+              <details className="offspring-overflow">
+                <summary aria-label={locale === "it" ? "Altre azioni" : "More actions"}><Icon name="more-horizontal" /></summary>
+                <div className="offspring-overflow-menu">
+                  <button type="button" onClick={() => navigate(`/reproduction-cycles/${getString(batch, "cycleId")}`)}>{locale === "it" ? "Apri ciclo" : "Open cycle"}</button>
+                  {batch.clutchId && <button type="button" onClick={() => navigate(`/clutches/${getString(batch, "clutchId")}`)}>{locale === "it" ? "Apri covata" : "Open clutch"}</button>}
+                  {!hasProfiles && <button type="button" className="danger" onClick={() => void deleteOffspringBatch(batch)}>{locale === "it" ? "Elimina gruppo" : "Delete group"}</button>}
+                </div>
+              </details>
+            </footer>
+          </article>;
+        })}</div> : <EmptyState title={locale === "it" ? "Nessun gruppo di nati" : "No offspring groups"} description={locale === "it" ? "Registra qui una nascita per tenere insieme numero di piccoli, data, ciclo e covata." : "Record a birth here to keep the offspring count, date, cycle and clutch together."} action={<Button size="sm" onClick={openOffspringModal}><Icon name="plus" size={14} />{locale === "it" ? "Aggiungi gruppo di nati" : "Add offspring group"}</Button>} />}
+    </Panel>
     {tab === "offspring" && batches.data?.pagination && <Pagination page={batchPage} totalPages={batches.data.pagination.totalPages} onChange={setBatchPage} label={t("page")} />}
+    </div>
     {conversionBatch && <OffspringConversionModal key={getString(conversionBatch, "id")} batch={conversionBatch} locale={locale} busy={conversionBusy} onClose={() => setConversionBatch(null)} onSubmit={convertBatchAnimals} />}
 
-    {modal && <Modal title={editing ? (locale === "it" ? "Modifica ciclo" : "Edit cycle") : (locale === "it" ? "Nuovo ciclo riproduttivo" : "New breeding cycle")} onClose={() => { setModal(false); setCycleStep(0); setError(""); }} wide>
+    {modal && <Modal className="reproduction-cycle-editor" title={editing ? (locale === "it" ? "Modifica ciclo" : "Edit cycle") : (locale === "it" ? "Nuovo ciclo riproduttivo" : "New breeding cycle")} onClose={() => { setModal(false); setCycleStep(0); setError(""); }} wide>
       <form className="form-stack guided-form" onSubmit={saveCycle}>
         <FormStepper steps={locale === "it" ? ["Dati del ciclo", "Riproduttori", "Riepilogo"] : ["Cycle details", "Breeding animals", "Review"]} activeStep={cycleStep} />
         {error && <Alert tone="danger">{error}</Alert>}
@@ -282,10 +370,17 @@ export function CycleList({ locale, path, navigate }: { locale: Locale; path: st
         </div>
       </form>
     </Modal>}
-    {offspringModal && <Modal title={t("addOffspring")} onClose={() => setOffspringModal(false)}>
+    {offspringModal && <Modal className="offspring-group-editor" title={locale === "it" ? "Aggiungi gruppo di nati" : "Add offspring group"} onClose={() => setOffspringModal(false)} wide>
       <form className="form-stack" onSubmit={saveOffspring}>{error && <Alert tone="danger">{error}</Alert>}
-        <RemoteSelect label={t("cycles")} value={offspringForm.cycleId} onChange={(cycleId) => setOffspringForm({ ...offspringForm, cycleId })} endpoint="/reproduction-cycles" responseKey="cycles" filters={{ status: "all" }} detailEndpoint={(id) => `/reproduction-cycles/${encodeURIComponent(id)}`} detailKey="cycle" locale={locale} />
-        <div className="form-grid"><Field label={t("bornOn")}><Input required type="date" value={offspringForm.bornOn} onChange={(e) => setOffspringForm({ ...offspringForm, bornOn: e.target.value })} /></Field><Field label={t("count")}><Input required type="number" min="0" max="10000" value={offspringForm.count} onChange={(e) => setOffspringForm({ ...offspringForm, count: e.target.value })} /></Field></div>
+        <RemoteSelect label={locale === "it" ? "Ciclo riproduttivo" : "Breeding cycle"} value={offspringForm.cycleId} onChange={(cycleId) => setOffspringForm({ ...offspringForm, cycleId, clutchId: "" })} endpoint="/reproduction-cycles" responseKey="cycles" filters={{ status: "all" }} detailEndpoint={(id) => `/reproduction-cycles/${encodeURIComponent(id)}`} detailKey="cycle" locale={locale} />
+        <Field label={locale === "it" ? "Covata collegata (facoltativa)" : "Linked clutch (optional)"}>
+          <Select value={offspringForm.clutchId} disabled={!offspringForm.cycleId || offspringClutchesResource.loading} onChange={(e) => setOffspringForm({ ...offspringForm, clutchId: e.target.value })}>
+            <option value="">{locale === "it" ? "Nessuna covata collegata" : "No clutch linked"}</option>
+            {(offspringClutchesResource.data?.clutches ?? []).map((clutch) => <option key={clutch.id} value={clutch.id}>{formatDate(clutch.laidOn, locale)} · {clutch.eggCount} {t("eggs")}</option>)}
+          </Select>
+          {offspringForm.cycleId && !offspringClutchesResource.loading && !offspringClutchesResource.data?.clutches.length && <span className="field-hint">{locale === "it" ? "Questo ciclo non ha ancora covate registrate." : "This cycle has no recorded clutches yet."}</span>}
+        </Field>
+        <div className="form-grid"><Field label={t("bornOn")}><Input required type="date" value={offspringForm.bornOn} onChange={(e) => setOffspringForm({ ...offspringForm, bornOn: e.target.value })} /></Field><Field label={locale === "it" ? "Numero esemplari" : "Number of offspring"}><Input required type="number" min="1" max="10000" step="1" value={offspringForm.count} onChange={(e) => setOffspringForm({ ...offspringForm, count: e.target.value })} /></Field></div>
         <Field label={t("notes")}><Textarea rows={2} value={offspringForm.notes} onChange={(e) => setOffspringForm({ ...offspringForm, notes: e.target.value })} /></Field>
         <div className="modal-actions"><Button variant="secondary" type="button" onClick={() => setOffspringModal(false)}>{t("cancel")}</Button><Button type="submit" disabled={busy}>{t("save")}</Button></div>
       </form>
