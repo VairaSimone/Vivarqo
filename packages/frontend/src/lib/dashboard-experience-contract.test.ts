@@ -1,0 +1,67 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
+
+describe("today dashboard experience contract", () => {
+  const page = read("src/features/DashboardPage.tsx");
+  const styles = read("src/styles.css");
+  const homeRoutes = read("../../backend/api/src/modules/operations/home-calendar.routes.ts");
+
+  it("places the operational task list before actions, alerts and secondary overviews", () => {
+    const priorities = page.indexOf('title={english ? "To do" : "Da fare"}');
+    const actions = page.indexOf('title={t("quickActions")}');
+    const alerts = page.indexOf('title={english ? "Alerts to review" : "Avvisi da gestire"}');
+    const summary = page.indexOf('title={english ? "Collection overview" : "Panoramica allevamento"}');
+    const recent = page.indexOf('title={t("recentActivity")}');
+    expect(priorities).toBeGreaterThan(-1);
+    expect(actions).toBeGreaterThan(priorities);
+    expect(alerts).toBeGreaterThan(actions);
+    expect(summary).toBeGreaterThan(alerts);
+    expect(recent).toBeGreaterThan(summary);
+  });
+
+  it("shows task counts on every filter and keeps completion and detail actions available", () => {
+    expect(page).toContain("dashboard-task-filter-count");
+    expect(page).toContain('aria-pressed={taskFilter === key}');
+    expect(page).toContain('aria-label={`${t("completeTask")}: ${task.title}`}');
+    expect(page).toContain('aria-label={english ? `Open details: ${task.title}` : `Apri dettaglio: ${task.title}`}');
+    expect(page).toContain("task.recurrence.nextDueAt");
+    expect(page).toContain("result.nextDueAt");
+  });
+
+  it("keeps the first quick actions focused on the three routine operations", () => {
+    const first = page.indexOf('label={english ? "Record feedings" : "Registra pasti"}');
+    const second = page.indexOf('label={t("addTask")}');
+    const third = page.indexOf('label={t("addAnimal")}');
+    expect(first).toBeGreaterThan(-1);
+    expect(second).toBeGreaterThan(first);
+    expect(third).toBeGreaterThan(second);
+  });
+
+  it("exposes accessible dashboard customization and persists order and visibility", () => {
+    expect(page).toContain('aria-expanded={widgetSettingsOpen}');
+    expect(page).toContain('aria-controls="dashboard-customize-panel"');
+    expect(page).toContain('english ? "Reset layout" : "Ripristina"');
+    expect(page).toContain("Move ${widgetLabels[key]} up");
+    expect(page).toContain("Move ${widgetLabels[key]} down");
+    expect(page).toContain("dashboardLayout: { order: widgetOrder, visibility: widgetVisibility }");
+  });
+
+  it("avoids duplicating tasks in the 8–14 day outlook and keeps collection data collapsible", () => {
+    expect(page).toContain("filter((item) => !openNextWeekIds.has(item.id))");
+    expect(page).toContain('<details className="dashboard-collection-details">');
+    expect(page).toContain("lowStockItems.slice(0, 4)");
+    expect(homeRoutes).toContain("dueAt: { gte: new Date(), lte: new Date(Date.now() + 14 * 86_400_000) }");
+  });
+
+  it("keeps task rows and quick actions usable on narrow mobile screens", () => {
+    expect(styles).toContain(".dashboard-task-row .task-check");
+    expect(styles).toContain("min-height: 44px");
+    expect(styles).toContain("@media (max-width: 390px)");
+    expect(styles).toContain("@media (max-width: 320px)");
+    expect(styles).toContain("scroll-snap-type: x mandatory");
+    expect(styles).not.toContain(".dashboard-customize-panel { position: sticky");
+  });
+});

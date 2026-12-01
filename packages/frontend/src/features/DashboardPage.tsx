@@ -7,63 +7,124 @@ import { translate } from "../lib/i18n";
 import { useResource } from "../hooks/useResource";
 import { OnboardingChecklist } from "../components/OnboardingChecklist";
 import { PlanUsageSummary } from "../components/PlanUsageSummary";
-import { Badge, Button, EmptyState, ErrorState, Icon, PageHeader, Panel, PanelHeader, Skeleton, useToast } from "../components/ui";
+import { Badge, Button, ErrorState, Icon, PageHeader, Panel, PanelHeader, Skeleton, useToast } from "../components/ui";
+
+type TaskFilter = "all" | "overdue" | "today" | "upcoming" | "completed";
+type WidgetKey = "priorities" | "quickActions" | "feedingAlerts" | "reminders" | "recent" | "summary" | "onboarding" | "plan";
+
+const widgetKeys: WidgetKey[] = ["priorities", "quickActions", "feedingAlerts", "reminders", "summary", "recent", "onboarding", "plan"];
+const defaultWidgetOrder: WidgetKey[] = ["priorities", "quickActions", "feedingAlerts", "reminders", "summary", "recent", "onboarding", "plan"];
+const defaultVisibility: Record<WidgetKey, boolean> = {
+  priorities: true, quickActions: true, feedingAlerts: true, reminders: true,
+  recent: true, summary: true, onboarding: true, plan: false
+};
+
+type DashboardTasksResponse = {
+  tasks: {
+    dueToday: DashboardTaskDto[];
+    overdue: DashboardTaskDto[];
+    completedToday: DashboardTaskDto[];
+    upcoming: DashboardTaskDto[];
+  };
+  counts: { dueToday: number; overdue: number; completedToday: number; upcoming: number };
+  truncated: { dueToday: boolean; overdue: boolean; completedToday: boolean; upcoming: boolean };
+};
+
+type FeedingAlert = {
+  id: string;
+  name: string;
+  species: string;
+  photoUrl?: string | null;
+  lastMealAt: string | null;
+  daysSinceLastMeal: number;
+  feedingIntervalDays: number;
+  feedingStatus: "no_history" | "overdue" | "due_soon";
+};
+
+type Overview = {
+  activeAnimals: number;
+  feedingsToday: number;
+  lowStockItems: Array<{ id: string; name: string; quantityOnHand: string; minimumQuantity: string; unit: string }>;
+  lowStockCount: number;
+};
+
+type CollectionOverview = {
+  totals: { total: number; active: number; archived: number };
+  categories: Array<{ category: string; total: number; active: number; archived: number }>;
+  upcoming: Array<{ id: string; title: string; dueAt: string; category: string; animal: { id: string; name: string; category: string } | null; targetPath: string }>;
+  recentNotes: Array<{ id: string; title: string; occurredAt: string; animal: { id: string; name: string; category: string }; targetPath: string }>;
+};
 
 export function DashboardPage({ locale, timezone, navigate }: { locale: Locale; timezone: string; navigate: (path: string) => void }) {
   const t = (key: string) => translate(locale, key);
-  const tasksResource = useResource<{ tasks: { dueToday: DashboardTaskDto[]; overdue: DashboardTaskDto[]; completedToday: DashboardTaskDto[]; upcoming: DashboardTaskDto[] }; counts: { dueToday: number; overdue: number; completedToday: number; upcoming: number }; truncated: { dueToday: boolean; overdue: boolean; completedToday: boolean; upcoming: boolean } }>("/home/today/tasks");
+  const english = locale === "en";
+  const tasksResource = useResource<DashboardTasksResponse>("/home/today/tasks");
   const remindersResource = useResource<{ items: Array<Record<string, unknown>>; count: number; truncated: boolean }>("/home/today/reminders");
-  const feedingAlertsResource = useResource<{ items: Array<{ id: string; name: string; species: string; photoUrl?: string | null; lastMealAt: string | null; daysSinceLastMeal: number; feedingIntervalDays: number; feedingStatus: "no_history" | "overdue" | "due_soon" }> }>("/home/today/feeding-alerts");
-  const overviewResource = useResource<{ activeAnimals: number; feedingsToday: number; lowStockItems: Array<{ id: string; name: string; quantityOnHand: string; minimumQuantity: string; unit: string }>; lowStockCount: number }>("/home/today/overview");
-  const collectionResource = useResource<{ totals: { total: number; active: number; archived: number }; categories: Array<{ category: string; total: number; active: number; archived: number }>; upcoming: Array<{ id: string; title: string; dueAt: string; category: string; animal: { id: string; name: string; category: string } | null; targetPath: string }>; recentNotes: Array<{ id: string; title: string; occurredAt: string; animal: { id: string; name: string; category: string }; targetPath: string }> }>("/home/today/collection");
+  const feedingAlertsResource = useResource<{ items: FeedingAlert[] }>("/home/today/feeding-alerts");
+  const overviewResource = useResource<Overview>("/home/today/overview");
+  const collectionResource = useResource<CollectionOverview>("/home/today/collection");
   const recentResource = useResource<{ events: Array<{ type: string; occurredAt: string; title: string; targetPath: string }>; smartSuggestions: Array<{ id: string; type: string; title: string; dueAt: string | null; targetPath: string }> }>("/home/today/recent");
-  const { toast, show } = useToast();
   const accountPreferences = useResource<{ preferences: { dashboardLayout?: { order?: string[]; visibility?: Record<string, boolean> } } }>("/account/preferences");
+  const { toast, show } = useToast();
+
   const [layoutReady, setLayoutReady] = useState(false);
-  const [completing, setCompleting] = useState<string | null>(null);
-  const [taskFilter, setTaskFilter] = useState<"all" | "overdue" | "today" | "upcoming" | "completed">("all");
-  const [optimisticallyCompleted, setOptimisticallyCompleted] = useState<string[]>([]);
-  const widgetKeys = ["priorities", "quickActions", "feedingAlerts", "reminders", "recent", "summary", "onboarding", "plan"] as const;
-  type WidgetKey = typeof widgetKeys[number];
-  const defaultVisibility: Record<WidgetKey, boolean> = { priorities: true, quickActions: true, feedingAlerts: true, reminders: true, recent: true, summary: true, onboarding: true, plan: false };
+  const [layoutSaveStatus, setLayoutSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [widgetVisibility, setWidgetVisibility] = useState<Record<WidgetKey, boolean>>(defaultVisibility);
   const [widgetSettingsOpen, setWidgetSettingsOpen] = useState(false);
-  const [widgetOrder, setWidgetOrder] = useState<WidgetKey[]>(["feedingAlerts", "priorities", "reminders", "summary", "quickActions", "recent", "onboarding", "plan"]);
+  const [widgetOrder, setWidgetOrder] = useState<WidgetKey[]>(defaultWidgetOrder);
+  const [completing, setCompleting] = useState<string | null>(null);
+  const [taskFilter, setTaskFilter] = useState<TaskFilter>("all");
+  const [optimisticallyCompleted, setOptimisticallyCompleted] = useState<string[]>([]);
+
+  const widgetLabels: Record<WidgetKey, string> = {
+    priorities: english ? "Tasks and priorities" : "Attività e priorità",
+    quickActions: english ? "Quick actions" : "Azioni rapide",
+    feedingAlerts: english ? "Alerts to review" : "Avvisi da gestire",
+    reminders: english ? "Reminders" : "Promemoria",
+    summary: english ? "Collection overview" : "Panoramica allevamento",
+    recent: english ? "Recent activity" : "Attività recenti",
+    onboarding: english ? "Getting started" : "Primi passi e onboarding",
+    plan: english ? "Plan and usage" : "Piano e utilizzo",
+  };
+
+  function showLayoutSaveError() {
+    setLayoutSaveStatus("error");
+    show(english
+      ? "Couldn't save the dashboard layout. Change a setting to retry."
+      : "Impossibile salvare il layout della dashboard. Modifica un'opzione per riprovare.", "error");
+  }
+
   useEffect(() => {
     const layout = accountPreferences.data?.preferences.dashboardLayout;
     if (!layoutReady && accountPreferences.data) {
-      const valid = Array.isArray(layout?.order) ? [...new Set(layout.order.filter((key): key is WidgetKey => widgetKeys.includes(key as WidgetKey)))] : [];
-      setWidgetOrder(valid.length ? [...valid, ...widgetKeys.filter((key) => !valid.includes(key))] : ["feedingAlerts", "priorities", "reminders", "summary", "quickActions", "recent", "onboarding", "plan"]);
+      const valid = Array.isArray(layout?.order)
+        ? [...new Set(layout.order.filter((key): key is WidgetKey => widgetKeys.includes(key as WidgetKey)))]
+        : [];
+      setWidgetOrder([...valid, ...defaultWidgetOrder.filter((key) => !valid.includes(key))]);
       setWidgetVisibility({ ...defaultVisibility, ...(layout?.visibility ?? {}) });
       setLayoutReady(true);
     }
   }, [accountPreferences.data, layoutReady]);
+
   useEffect(() => {
     if (!layoutReady) return;
+    setLayoutSaveStatus("saving");
     const timer = window.setTimeout(() => {
-      void api.patch("/account/preferences", { dashboardLayout: { order: widgetOrder, visibility: widgetVisibility } }).then(() => accountPreferences.reload()).catch(() => {
-        showLayoutSaveError();
-      });
-    }, 350);
+      void api.patch("/account/preferences", {
+        dashboardLayout: { order: widgetOrder, visibility: widgetVisibility }
+      }).then(() => {
+        setLayoutSaveStatus("saved");
+        accountPreferences.reload();
+      }).catch(showLayoutSaveError);
+    }, 450);
     return () => window.clearTimeout(timer);
   }, [layoutReady, widgetOrder, widgetVisibility]);
-  const widgetLabels: Record<WidgetKey, string> = {
-    priorities: locale === "it" ? "Attività e priorità" : "Tasks and priorities",
-    plan: locale === "it" ? "Piano e utilizzo" : "Plan and usage",
-    onboarding: locale === "it" ? "Primi passi e onboarding" : "Getting started",
-    quickActions: locale === "it" ? "Azioni rapide" : "Quick actions",
-    feedingAlerts: locale === "it" ? "Avvisi alimentazione" : "Feeding alerts",
-    reminders: locale === "it" ? "Promemoria" : "Reminders",
-    recent: locale === "it" ? "Attività recenti" : "Recent activity",
-    summary: locale === "it" ? "Riepilogo" : "Summary",
-  };
-  function showLayoutSaveError() {
-    show(locale === "it" ? "Impossibile salvare il layout della dashboard. Riprova dalle impostazioni." : "Couldn't save the dashboard layout. Please retry from settings.", "error");
-  }
+
   function resetDashboardLayout() {
     setWidgetVisibility({ ...defaultVisibility });
-    setWidgetOrder(["feedingAlerts", "priorities", "reminders", "summary", "quickActions", "recent", "onboarding", "plan"]);
+    setWidgetOrder([...defaultWidgetOrder]);
   }
+
   function moveWidget(key: WidgetKey, direction: -1 | 1) {
     setWidgetOrder((current) => {
       const index = current.indexOf(key);
@@ -74,49 +135,76 @@ export function DashboardPage({ locale, timezone, navigate }: { locale: Locale; 
       return next;
     });
   }
+
   function toggleWidget(key: WidgetKey, visible: boolean) {
     setWidgetVisibility((current) => ({ ...current, [key]: visible }));
   }
+
   const taskData = tasksResource.data;
   const due = taskData?.tasks.dueToday ?? [];
   const overdue = taskData?.tasks.overdue ?? [];
   const upcoming = taskData?.tasks.upcoming ?? [];
+  const serverCompleted = taskData?.tasks.completedToday ?? [];
   const taskLookup = [...overdue, ...due, ...upcoming];
-  const completed = [...(taskData?.tasks.completedToday ?? []), ...taskLookup.filter((task) => optimisticallyCompleted.includes(task.id) && !(taskData?.tasks.completedToday ?? []).some((done) => done.id === task.id))];
+  const completedOptimistically = taskLookup.filter((task) =>
+    optimisticallyCompleted.includes(task.id) && !serverCompleted.some((done) => done.id === task.id)
+  );
+  const completed = [...serverCompleted, ...completedOptimistically];
+
   const visibleOverdue = overdue.filter((task) => !optimisticallyCompleted.includes(task.id));
   const visibleDue = due.filter((task) => !optimisticallyCompleted.includes(task.id));
   const visibleUpcoming = upcoming.filter((task) => !optimisticallyCompleted.includes(task.id));
+  const optimisticOverdueCount = overdue.filter((task) => optimisticallyCompleted.includes(task.id)).length;
+  const optimisticDueCount = due.filter((task) => optimisticallyCompleted.includes(task.id)).length;
+  const optimisticUpcomingCount = upcoming.filter((task) => optimisticallyCompleted.includes(task.id)).length;
+  const counts = taskData?.counts;
+
+  const filterCounts: Record<TaskFilter, number> = {
+    all: Math.max(0, (counts?.overdue ?? overdue.length) - optimisticOverdueCount)
+      + Math.max(0, (counts?.dueToday ?? due.length) - optimisticDueCount)
+      + Math.max(0, (counts?.upcoming ?? upcoming.length) - optimisticUpcomingCount),
+    overdue: Math.max(0, (counts?.overdue ?? overdue.length) - optimisticOverdueCount),
+    today: Math.max(0, (counts?.dueToday ?? due.length) - optimisticDueCount),
+    upcoming: Math.max(0, (counts?.upcoming ?? upcoming.length) - optimisticUpcomingCount),
+    completed: Math.max(counts?.completedToday ?? 0, completed.length),
+  };
+
   const reminders = remindersResource.data?.items ?? [];
   const feedingAlerts = feedingAlertsResource.data?.items ?? [];
-  const recent = recentResource.data?.events ?? [];
-  const counts = taskData?.counts;
   const overview = overviewResource.data;
-  const smartSuggestions = recentResource.data?.smartSuggestions ?? [];
-  const truncated = taskData?.truncated;
-  const dashboardTone = tasksResource.error || (tasksResource.loading && !taskData) ? "attention" : visibleOverdue.length > 0 ? "critical" : visibleDue.length > 0 ? "attention" : "normal";
+  const recent = recentResource.data?.events ?? [];
+  const technicalSuggestions = (recentResource.data?.smartSuggestions ?? [])
+    .filter((item) => item.type === "incubator_maintenance" || item.type === "expected_hatch");
+
+  const openNextWeekIds = new Set(upcoming.map((task) => task.id));
+  // The collection endpoint spans 14 days; remove tasks already returned by the 7-day endpoint.
+  const upcomingDaysEightToFourteen = taskData
+    ? (collectionResource.data?.upcoming ?? []).filter((item) => !openNextWeekIds.has(item.id))
+    : [];
+
   const greeting = getGreeting(timezone, locale);
-  const dayStatus = tasksResource.error
-    ? (locale === "it" ? "Impossibile caricare le priorità. Riprova dal widget attività." : "Could not load priorities. Retry from the tasks widget.")
+  const priorityStatus = tasksResource.error
+    ? (english ? "Today’s priorities could not be loaded." : "Non è stato possibile caricare le priorità di oggi.")
     : tasksResource.loading && !taskData
-      ? (locale === "it" ? "Caricamento delle attività della giornata..." : "Loading today’s tasks...")
+      ? (english ? "Loading today’s priorities…" : "Caricamento delle priorità…")
       : visibleOverdue.length > 0
-    ? (locale === "it" ? `${visibleOverdue.length} ${visibleOverdue.length === 1 ? "attività in ritardo" : "attività in ritardo"} da verificare` : `${visibleOverdue.length} overdue ${visibleOverdue.length === 1 ? "task" : "tasks"} to review`)
-    : visibleDue.length > 0
-      ? (locale === "it" ? `${visibleDue.length} attività da gestire oggi` : `${visibleDue.length} tasks to handle today`)
-      : (locale === "it" ? "Nessuna urgenza: puoi dedicarti alla routine." : "No urgent items. You can focus on routine care.");
+        ? (english ? "Start with the overdue tasks, then work through today’s list." : "Inizia dalle attività scadute, poi passa a quelle di oggi.")
+        : visibleDue.length > 0
+          ? (english ? "These tasks are scheduled for today." : "Queste attività sono in programma per oggi.")
+          : (english ? "No urgent tasks today. You can focus on routine care." : "Nessuna urgenza oggi: puoi dedicarti alla routine.");
 
   async function complete(id: string) {
     setCompleting(id);
+    setOptimisticallyCompleted((current) => current.includes(id) ? current : [...current, id]);
     try {
-      setOptimisticallyCompleted((current) => current.includes(id) ? current : [...current, id]);
       const result = await api.post<{ nextTask: { dueAt: string } | null; nextDueAt: string | null }>(`/tasks/${id}/complete`);
       show(result.nextDueAt
-        ? (locale === "it" ? `Attività completata. Prossima scadenza: ${formatDateTime(result.nextDueAt, locale, timezone)}` : `Task completed. Next due: ${formatDateTime(result.nextDueAt, locale, timezone)}`)
+        ? (english ? `Task completed. Next due: ${formatDateTime(result.nextDueAt, locale, timezone)}` : `Attività completata. Prossima scadenza: ${formatDateTime(result.nextDueAt, locale, timezone)}`)
         : t("taskCompleted"));
       tasksResource.reload();
-    } catch (error) {
+    } catch (reason) {
       setOptimisticallyCompleted((current) => current.filter((taskId) => taskId !== id));
-      show(error instanceof ApiError ? error.message : t("operationFailed"));
+      show(reason instanceof ApiError ? reason.message : t("operationFailed"), "error");
     } finally {
       setCompleting(null);
     }
@@ -126,212 +214,419 @@ export function DashboardPage({ locale, timezone, navigate }: { locale: Locale; 
     const id = task.id;
     const animal = task.animal;
     const category = task.category || "custom";
-    const categoryIcon = category === "feeding" ? "feed" : category === "weighing" ? "weight" : category === "shed_check" ? "leaf" : category === "reproduction" || category === "incubation" ? "egg" : category === "inventory" ? "box" : category === "document" ? "file" : category === "health" ? "heart" : "calendar";
-    const categoryLabel: Record<string, string> = { feeding: locale === "it" ? "Alimentazione" : "Feeding", weighing: locale === "it" ? "Peso" : "Weight", shed_check: locale === "it" ? "Muta" : "Shed", cleaning: locale === "it" ? "Pulizia" : "Cleaning", reproduction: locale === "it" ? "Riproduzione" : "Reproduction", incubation: locale === "it" ? "Incubazione" : "Incubation", document: locale === "it" ? "Documento" : "Document", inventory: locale === "it" ? "Scorte" : "Inventory", health: locale === "it" ? "Salute e veterinario" : "Health & veterinary", custom: locale === "it" ? "Personalizzata" : "Custom" };
+    const categoryIcon = category === "feeding" ? "feed"
+      : category === "weighing" ? "weight"
+      : category === "shed_check" ? "leaf"
+      : category === "reproduction" || category === "incubation" ? "egg"
+      : category === "inventory" ? "box"
+      : category === "document" ? "file"
+      : category === "health" ? "shield" : "calendar";
+    const categoryLabel: Record<string, string> = {
+      feeding: english ? "Feeding" : "Alimentazione",
+      weighing: english ? "Weight" : "Peso",
+      shed_check: english ? "Shed" : "Muta",
+      cleaning: english ? "Cleaning" : "Pulizia",
+      reproduction: english ? "Reproduction" : "Riproduzione",
+      incubation: english ? "Incubation" : "Incubazione",
+      document: english ? "Document" : "Documento",
+      inventory: english ? "Stock" : "Scorte",
+      health: english ? "Health and veterinary" : "Salute e veterinario",
+      custom: english ? "Custom" : "Personalizzata"
+    };
+    const detailPath = category === "health" ? "/companion-care" : `/tasks/${encodeURIComponent(id)}`;
+
     return <div className={`task-row dashboard-task-row${late ? " task-row-overdue" : ""}${isComplete ? " is-complete" : ""}`} key={id}>
-      <button className={`task-check${isComplete ? " muted" : ""}`} aria-label={`${t("completeTask")}: ${task.title}`} disabled={isComplete || completing === id} onClick={() => void complete(id)}><Icon name="check" size={14} /></button>
+      {isComplete
+        ? <span className="task-check task-check-complete" aria-label={english ? "Completed" : "Completata"}><Icon name="check" size={17} /></span>
+        : <button
+            className="task-check"
+            aria-label={`${t("completeTask")}: ${task.title}`}
+            title={english ? "Complete task" : "Completa attività"}
+            disabled={completing === id}
+            onClick={() => void complete(id)}
+          ><Icon name="check" size={17} /></button>}
       <div className="dashboard-task-content">
-        <button className="task-main" aria-label={`${t("openTask")}: ${task.title}`} onClick={() => navigate(category === "health" ? "/companion-care" : `/tasks/${encodeURIComponent(id)}`)}>
+        <button className="task-main" aria-label={`${t("openTask")}: ${task.title}`} onClick={() => navigate(detailPath)}>
           <strong>{task.title}</strong>
           <small>{formatDateTime(task.dueAt, locale, timezone)}</small>
         </button>
-        <div className="dashboard-task-meta"><span className="dashboard-task-category"><Icon name={categoryIcon} size={13} />{categoryLabel[category] ?? categoryLabel.custom}</span>
+        <div className="dashboard-task-meta">
+          <span className="dashboard-task-category"><Icon name={categoryIcon} size={14} />{categoryLabel[category] ?? categoryLabel.custom}</span>
           {animal && <button className="dashboard-task-animal" onClick={() => navigate(`/animals/${encodeURIComponent(getString(animal, "id"))}`)}>{getString(animal, "name")}</button>}
-          {task.recurrence?.enabled && <span className="dashboard-task-recurrence" title={locale === "it" ? `Ricorrente ogni ${task.recurrence.intervalDays} giorni` : `Repeats every ${task.recurrence.intervalDays} days`}>{isComplete ? (locale === "it" ? `Prossima scadenza: ${formatDateTime(task.recurrence.nextDueAt, locale, timezone)}` : `Next due: ${formatDateTime(task.recurrence.nextDueAt, locale, timezone)}`) : (locale === "it" ? `Ricorrente ogni ${task.recurrence.intervalDays} gg` : `Repeats every ${task.recurrence.intervalDays} days`)}</span>}
+          {task.recurrence?.enabled && <span className="dashboard-task-recurrence">
+            {isComplete
+              ? (english ? `Next due ${formatDateTime(task.recurrence.nextDueAt, locale, timezone)}` : `Prossima scadenza ${formatDateTime(task.recurrence.nextDueAt, locale, timezone)}`)
+              : (english ? `Repeats every ${task.recurrence.intervalDays} days` : `Ricorrente ogni ${task.recurrence.intervalDays} giorni`)}
+          </span>}
         </div>
       </div>
       {late && <Badge tone="danger">{t("overdue")}</Badge>}
       {isComplete && <Badge tone="success">{t("completed")}</Badge>}
-      {!isComplete && <button className="dashboard-row-open" aria-label={t("openTask")} onClick={() => navigate(category === "health" ? "/companion-care" : `/tasks/${encodeURIComponent(id)}`)}><Icon name="chevron" size={16} /></button>}
+      <button className="dashboard-row-open" aria-label={english ? `Open details: ${task.title}` : `Apri dettaglio: ${task.title}`} title={t("openTask")} onClick={() => navigate(detailPath)}>
+        <Icon name="chevron" size={17} />
+      </button>
     </div>;
   };
 
+  const renderTaskGroup = (title: string, items: DashboardTaskDto[], late = false, isComplete = false, limit = 4) => {
+    if (!items.length) return null;
+    return <section className="dashboard-task-group">
+      <h3>{title}</h3>
+      {items.slice(0, limit).map((task) => taskCard(task, late, isComplete))}
+      {items.length > limit && <p className="dashboard-list-more">{english ? `Showing ${limit} of ${items.length} tasks.` : `Mostrate ${limit} attività su ${items.length}.`}</p>}
+    </section>;
+  };
+
+  const taskFilterLabels: Record<TaskFilter, string> = {
+    all: english ? "All" : "Tutte",
+    overdue: english ? "Overdue" : "Scadute",
+    today: english ? "Today" : "Oggi",
+    upcoming: english ? "Next 7 days" : "Prossimi 7 giorni",
+    completed: english ? "Completed" : "Completate",
+  };
+
+  const categoryLabels: Record<string, string> = {
+    reptiles: english ? "Reptiles" : "Rettili",
+    fish: english ? "Fish" : "Pesci",
+    birds: english ? "Birds" : "Uccelli",
+    dogs_cats: english ? "Dogs and cats" : "Cani e gatti",
+  };
 
   return <div className="page-stack dashboard-page">
-    <PageHeader eyebrow={formatDate(new Date(), locale, timezone)} title={t("dashboardTitle")} description={t("dashboardSubtitle")} action={<Button onClick={() => navigate("/calendar")} variant="secondary"><Icon name="calendar" size={16} />{t("openCalendar")}</Button>} />
+    <PageHeader
+      eyebrow={formatDate(new Date(), locale, timezone)}
+      title={t("dashboardTitle")}
+      description={greeting}
+      action={<Button onClick={() => navigate("/calendar")} variant="secondary"><Icon name="calendar" size={16} />{t("openCalendar")}</Button>}
+    />
 
-    <div className={`dashboard-intro dashboard-intro-${dashboardTone}`} aria-live="polite">
-      <div>
-        <span className="eyebrow">{locale === "it" ? "PRIORITÀ DELL'ALLEVAMENTO" : "COLLECTION PRIORITIES"}</span>
-        <h2>{greeting}</h2>
-        <p>{dayStatus}</p>
+    <section className="dashboard-customization" aria-label={english ? "Dashboard customization" : "Personalizzazione dashboard"}>
+      <button
+        type="button"
+        className="dashboard-customize-trigger"
+        aria-expanded={widgetSettingsOpen}
+        aria-controls="dashboard-customize-panel"
+        onClick={() => setWidgetSettingsOpen((open) => !open)}
+      >
+        <Icon name="settings" size={18} />
+        <span>{english ? "Customize dashboard" : "Personalizza dashboard"}</span>
+        <small>{english ? "Show, hide and reorder sections" : "Mostra, nascondi e riordina le sezioni"}</small>
+        <Icon className={widgetSettingsOpen ? "is-open" : ""} name="chevron" size={18} />
+      </button>
+      <div id="dashboard-customize-panel" className="dashboard-customize-panel" hidden={!widgetSettingsOpen}>
+        <div className="dashboard-customize-heading">
+          <p>{english ? "Choose which sections to show and set their order." : "Scegli quali sezioni mostrare e in quale ordine."}</p>
+          <Button size="sm" variant="secondary" onClick={resetDashboardLayout}>
+            <Icon name="refresh" size={15} />{english ? "Reset layout" : "Ripristina"}
+          </Button>
+        </div>
+        <div className="dashboard-widget-settings">
+          {widgetOrder.map((key, index) => <div className="dashboard-widget-setting" key={key}>
+            <label>
+              <input type="checkbox" checked={widgetVisibility[key]} onChange={(event) => toggleWidget(key, event.target.checked)} />
+              <span>{widgetLabels[key]}</span>
+            </label>
+            <span className="dashboard-widget-order-actions">
+              <Button size="sm" variant="ghost" disabled={index === 0} onClick={() => moveWidget(key, -1)} aria-label={english ? `Move ${widgetLabels[key]} up` : `Sposta ${widgetLabels[key]} su`} title={english ? "Move up" : "Sposta su"}>↑</Button>
+              <Button size="sm" variant="ghost" disabled={index === widgetOrder.length - 1} onClick={() => moveWidget(key, 1)} aria-label={english ? `Move ${widgetLabels[key]} down` : `Sposta ${widgetLabels[key]} giù`} title={english ? "Move down" : "Sposta giù"}>↓</Button>
+            </span>
+          </div>)}
+        </div>
+        <p className="dashboard-layout-status" role="status">
+          {layoutSaveStatus === "saving"
+            ? (english ? "Saving layout…" : "Salvataggio layout…")
+            : layoutSaveStatus === "saved"
+              ? (english ? "Layout saved." : "Layout salvato.")
+              : layoutSaveStatus === "error"
+                ? (english ? "Layout not saved." : "Layout non salvato.")
+                : (english ? "Changes are saved automatically." : "Le modifiche vengono salvate automaticamente.")}
+        </p>
       </div>
-      <div className="intro-mark"><Icon name="leaf" size={34} /></div>
-    </div>
+    </section>
 
-    <div className="dashboard-mobile-actions" aria-label={locale === "it" ? "Azioni principali" : "Main actions"}>
-      <Button onClick={() => navigate("/feeding?bulk=1")}><Icon name="feed" size={15} />{locale === "it" ? "Registra pasti" : "Record feedings"}</Button>
-      <Button variant="secondary" onClick={() => navigate("/tasks?create=1")}><Icon name="calendar" size={15} />{t("addTask")}</Button>
-      <Button variant="secondary" onClick={() => navigate("/animals?create=1")}><Icon name="snake" size={15} />{t("addAnimal")}</Button>
-    </div>
-    <div className="dashboard-first-steps">{widgetVisibility.onboarding && <OnboardingChecklist locale={locale} onNavigate={navigate} />}</div>
-    <div className="dashboard-section-heading"><span className="eyebrow">{locale === "it" ? "01 — SITUAZIONE OPERATIVA" : "01 — DAILY OVERVIEW"}</span><p>{locale === "it" ? "Prima le scadenze, poi il resto." : "Deadlines first, everything else after."}</p></div>
-    <div className="dashboard-grid">
-      <div className="dashboard-widget-settings-panel"><Panel><PanelHeader title={locale === "it" ? "Personalizza dashboard" : "Customize dashboard"} action={<Button size="sm" variant="ghost" onClick={() => setWidgetSettingsOpen((open) => !open)}>{widgetSettingsOpen ? (locale === "it" ? "Chiudi" : "Close") : (locale === "it" ? "Configura" : "Configure")}</Button>} />{widgetSettingsOpen && <div className="dashboard-widget-settings"><Button size="sm" variant="secondary" onClick={resetDashboardLayout}>{locale === "it" ? "Ripristina layout" : "Reset layout"}</Button>{widgetOrder.map((key, index) => <div className="dashboard-widget-setting" key={key}><label><input type="checkbox" checked={widgetVisibility[key]} onChange={(event) => toggleWidget(key, event.target.checked)} />{widgetLabels[key]}</label><span><Button size="sm" variant="ghost" disabled={index === 0} onClick={() => moveWidget(key, -1)} aria-label={locale === "it" ? `Sposta ${widgetLabels[key]} su` : `Move ${widgetLabels[key]} up`}>↑</Button><Button size="sm" variant="ghost" disabled={index === widgetOrder.length - 1} onClick={() => moveWidget(key, 1)} aria-label={locale === "it" ? `Sposta ${widgetLabels[key]} giù` : `Move ${widgetLabels[key]} down`}>↓</Button></span></div>)}</div>}</Panel></div>
-      {widgetVisibility.priorities && <div className="dashboard-widget dashboard-widget-priorities" style={{ order: 10 + widgetOrder.indexOf("priorities") * 10 }}>{tasksResource.loading && !taskData ? <Panel><Skeleton rows={7} /></Panel> : tasksResource.error ? <Panel><ErrorState message={tasksResource.error.message} retry={tasksResource.reload} /></Panel> : <Panel className="dashboard-tasks dashboard-priorities">
-        <section className="dashboard-task-section dashboard-overdue-section" style={{ display: taskFilter === "all" || taskFilter === "overdue" ? undefined : "none" }}>
-          <PanelHeader title={t("overdue")} action={visibleOverdue.length > 0 ? <Badge tone="danger">{visibleOverdue.length}</Badge> : undefined} />
-          <div className="dashboard-task-filters" role="group" aria-label={locale === "it" ? "Filtra attività" : "Filter tasks"}>
-            {(["all", "overdue", "today", "upcoming", "completed"] as const).map((key) => <button key={key} type="button" className={taskFilter === key ? "dashboard-task-filter is-active" : "dashboard-task-filter"} aria-pressed={taskFilter === key} onClick={() => setTaskFilter(key)}>{({ all: locale === "it" ? "Tutte" : "All", overdue: locale === "it" ? "Scadute" : "Overdue", today: locale === "it" ? "Oggi" : "Today", upcoming: locale === "it" ? "Prossimi 7 giorni" : "Next 7 days", completed: locale === "it" ? "Completate" : "Completed" })[key]}</button>)}
-          </div>
-          {(taskFilter === "all" || taskFilter === "overdue") && (visibleOverdue.length
-            ? visibleOverdue.slice(0, 6).map((task) => taskCard(task, true))
-            : <EmptyState title={t("overdueClear")} description={t("overdueClearHint")} />)}
-          {Boolean(truncated?.overdue) && <p className="muted-note">{t("truncatedNotice")}</p>}
-        </section>
+    <div className="dashboard-widgets">
+      {widgetVisibility.priorities && <div className="dashboard-widget dashboard-widget-priorities" style={{ order: 10 + widgetOrder.indexOf("priorities") * 10 }}>
+        {tasksResource.loading && !taskData
+          ? <Panel><PanelHeader title={english ? "To do" : "Da fare"} /><Skeleton rows={5} /></Panel>
+          : tasksResource.error
+            ? <Panel><PanelHeader title={english ? "To do" : "Da fare"} /><ErrorState message={tasksResource.error.message} retry={tasksResource.reload} /></Panel>
+            : <Panel className="dashboard-priorities">
+                <PanelHeader title={english ? "To do" : "Da fare"} description={priorityStatus} />
+                <div className="dashboard-task-filters" role="group" aria-label={english ? "Filter tasks" : "Filtra attività"}>
+                  {(Object.keys(taskFilterLabels) as TaskFilter[]).map((key) => <button
+                    key={key}
+                    type="button"
+                    className={taskFilter === key ? "dashboard-task-filter is-active" : "dashboard-task-filter"}
+                    aria-pressed={taskFilter === key}
+                    onClick={() => setTaskFilter(key)}
+                  >
+                    <span>{taskFilterLabels[key]}</span>
+                    <span className="dashboard-task-filter-count">{filterCounts[key]}</span>
+                  </button>)}
+                </div>
 
-        <div className="panel-separator" />
-        <section className="dashboard-task-section" style={{ display: taskFilter === "all" || taskFilter === "today" ? undefined : "none" }}>
-          <PanelHeader title={t("dueToday")} action={visibleDue.length > 0 ? <Badge tone="warning">{visibleDue.length}</Badge> : undefined} />
-          {(taskFilter === "all" || taskFilter === "today") && (visibleDue.length
-            ? visibleDue.slice(0, 8).map((task) => taskCard(task))
-            : <EmptyState title={t("todayClear")} description={t("todayClearHint")} action={<Button size="sm" variant="secondary" onClick={() => navigate("/tasks?create=1")}><Icon name="plus" size={14} />{t("addTask")}</Button>} />)}
-          {Boolean(truncated?.dueToday) && <p className="muted-note">{t("truncatedNotice")}</p>}
-        </section>
+                {taskFilter === "all" && <>
+                  {renderTaskGroup(english ? "Overdue" : "Scadute", visibleOverdue, true)}
+                  {renderTaskGroup(english ? "Due today" : "In programma oggi", visibleDue)}
+                  {!visibleOverdue.length && !visibleDue.length && <div className="dashboard-task-empty" role="status">
+                    <Icon name="checkCircle" size={19} />
+                    <span>{english ? "No urgent tasks today. The next ones are listed below." : "Nessuna urgenza oggi. Le prossime attività sono riepilogate qui sotto."}</span>
+                  </div>}
+                  {visibleUpcoming.length > 0 && <details className="dashboard-future-tasks">
+                    <summary>{english ? "Next 7 days" : "Prossimi 7 giorni"} <span>{filterCounts.upcoming}</span></summary>
+                    {visibleUpcoming.slice(0, 5).map((task) => taskCard(task))}
+                    {Boolean(taskData?.truncated.upcoming) && <p className="dashboard-list-more">{t("truncatedNotice")}</p>}
+                    <Button size="sm" variant="ghost" onClick={() => navigate("/tasks")}>{t("viewAll")} <Icon name="arrow" size={14} /></Button>
+                  </details>}
+                </>}
 
-        <div className="panel-separator" />
-        <section className="dashboard-task-section" style={{ display: taskFilter === "all" || taskFilter === "upcoming" ? undefined : "none" }}>
-          <PanelHeader title={t("upcomingTasks")} action={visibleUpcoming.length > 0 ? <Button variant="ghost" size="sm" onClick={() => navigate("/tasks")}>{t("viewAll")} <Icon name="arrow" size={14} /></Button> : undefined} />
-          {(taskFilter === "all" || taskFilter === "upcoming") && (visibleUpcoming.length
-            ? visibleUpcoming.slice(0, 6).map((task) => taskCard(task))
-            : <EmptyState title={t("upcomingEmpty")} description={t("upcomingEmptyHint")} action={<Button size="sm" variant="secondary" onClick={() => navigate("/calendar")}><Icon name="calendar" size={14} />{t("openCalendar")}</Button>} />)}
-          {Boolean(truncated?.upcoming) && <p className="muted-note">{t("truncatedNotice")}</p>}
-        </section>
+                {taskFilter === "overdue" && (visibleOverdue.length
+                  ? renderTaskGroup(english ? "Overdue tasks" : "Attività scadute", visibleOverdue, true, false, 8)
+                  : <div className="dashboard-task-empty" role="status"><Icon name="checkCircle" size={19} /><span>{english ? "No overdue tasks." : "Non ci sono attività scadute."}</span></div>)}
 
-        {(taskFilter === "all" || taskFilter === "completed") && completed.length > 0 && <>
-          <div className="panel-separator" />
-          <section className="dashboard-task-section">
-            <PanelHeader title={t("completedToday")} action={<Badge tone="success">{Math.max(counts?.completedToday ?? 0, completed.length)}</Badge>} />
-            {completed.slice(0, 4).map((task) => taskCard(task, false, true))}
-            {Boolean(truncated?.completedToday) && <p className="muted-note">{t("truncatedNotice")}</p>}
-          </section>
-        </>}
-      </Panel>}</div>}
+                {taskFilter === "today" && (visibleDue.length
+                  ? renderTaskGroup(english ? "Tasks scheduled for today" : "Attività in programma oggi", visibleDue, false, false, 8)
+                  : <div className="dashboard-task-empty" role="status"><Icon name="checkCircle" size={19} /><span>{english ? "Nothing else is scheduled for today." : "Non ci sono altre attività in programma oggi."}</span></div>)}
 
-      <div className="dashboard-widget dashboard-collection-overview"><Panel>
-        <PanelHeader title={locale === "it" ? "Panoramica di tutti gli animali" : "All animals overview"} action={<Button size="sm" variant="ghost" onClick={() => collectionResource.reload()}>{locale === "it" ? "Aggiorna" : "Refresh"}</Button>} />
-        {collectionResource.loading && !collectionResource.data ? <Skeleton rows={3} /> : collectionResource.error ? <ErrorState message={collectionResource.error.message} retry={collectionResource.reload} /> : <>
-          <div className="dashboard-overview-grid">
-            <button className="dashboard-overview-item" onClick={() => navigate("/animals?status=all")}><strong>{collectionResource.data?.totals.total ?? 0}</strong><span>{locale === "it" ? "Totale animali" : "Total animals"}</span></button>
-            <button className="dashboard-overview-item" onClick={() => navigate("/animals?status=active")}><strong>{collectionResource.data?.totals.active ?? 0}</strong><span>{locale === "it" ? "Attivi" : "Active"}</span></button>
-            <button className="dashboard-overview-item" onClick={() => navigate("/animals?status=archived")}><strong>{collectionResource.data?.totals.archived ?? 0}</strong><span>{locale === "it" ? "Archiviati" : "Archived"}</span></button>
-          </div>
-          <div className="dashboard-collection-categories">{(collectionResource.data?.categories ?? []).map((item) => {
-            const labels: Record<string, string> = { reptiles: locale === "it" ? "Rettili" : "Reptiles", fish: locale === "it" ? "Pesci" : "Fish", birds: locale === "it" ? "Uccelli" : "Birds", dogs_cats: locale === "it" ? "Cani e gatti" : "Dogs & cats" };
-            return <button className="simple-row" key={item.category} onClick={() => navigate("/animals?category=" + encodeURIComponent(item.category))}><span><strong>{labels[item.category] ?? item.category}</strong><small>{item.active} {locale === "it" ? "attivi" : "active"} · {item.archived} {locale === "it" ? "archiviati" : "archived"}</small></span><Icon name="chevron" size={15} /></button>;
-          })}</div>
-          {(collectionResource.data?.upcoming.length ?? 0) > 0 && <><div className="panel-separator" /><h3>{locale === "it" ? "Scadenze nei prossimi 14 giorni" : "Due in the next 14 days"}</h3>{collectionResource.data?.upcoming.slice(0,5).map((item) => <button className="simple-row" key={item.id} onClick={() => navigate(item.targetPath)}><span><strong>{item.title}</strong><small>{item.animal?.name ?? (locale === "it" ? "Attività generale" : "General task")} · {formatDateTime(item.dueAt, locale, timezone)}</small></span><Icon name="calendar" size={15} /></button>)}</>}
-          {(collectionResource.data?.recentNotes.length ?? 0) > 0 && <><div className="panel-separator" /><h3>{locale === "it" ? "Ultime note sugli animali" : "Latest animal notes"}</h3>{collectionResource.data?.recentNotes.slice(0,4).map((item) => <button className="simple-row" key={item.id} onClick={() => navigate(item.targetPath)}><span><strong>{item.title}</strong><small>{item.animal.name} · {formatDateTime(item.occurredAt, locale, timezone)}</small></span><Icon name="chevron" size={15} /></button>)}</>}
-        </>}
-      </Panel></div>
-      <div className="dashboard-section-heading dashboard-section-heading-secondary dashboard-section-heading-operations"><span className="eyebrow">{locale === "it" ? "02 — OPERAZIONI" : "02 — OPERATIONS"}</span><p>{locale === "it" ? "Registra le attività di cura." : "Record routine care."}</p></div>
-      <div className="dashboard-widget dashboard-bulk-feeding-widget"><Panel>
-        <PanelHeader title={locale === "it" ? "Registrazione multipla delle alimentazioni" : "Bulk feeding registration"} />
-        <p className="muted-note">{locale === "it" ? "Seleziona più animali, filtra per specie o rack, imposta data, alimento ed esito e registra tutto con un'unica operazione." : "Select multiple animals, filter by species or rack, set the date, food and outcome, then save everything in one operation."}</p>
-        <Button onClick={() => navigate("/feeding?bulk=1")}><Icon name="feed" size={15} />{t("bulkFeeding")}</Button>
-      </Panel></div>
-      {widgetVisibility.quickActions && <div className="dashboard-widget" style={{ order: 10 + widgetOrder.indexOf("quickActions") * 10 }}><Panel>
+                {taskFilter === "upcoming" && (visibleUpcoming.length
+                  ? renderTaskGroup(english ? "Next 7 days" : "Prossimi 7 giorni", visibleUpcoming, false, false, 10)
+                  : <div className="dashboard-task-empty" role="status"><Icon name="calendar" size={19} /><span>{english ? "No tasks are scheduled in the next 7 days." : "Non ci sono attività in programma nei prossimi 7 giorni."}</span></div>)}
+
+                {taskFilter === "completed" && (completed.length
+                  ? renderTaskGroup(english ? "Completed today" : "Completate oggi", completed, false, true, 8)
+                  : <div className="dashboard-task-empty" role="status"><Icon name="checkCircle" size={19} /><span>{english ? "No tasks completed yet today." : "Non hai ancora completato attività oggi."}</span></div>)}
+
+                {taskFilter === "all" && <>
+                  {Boolean(taskData?.truncated.overdue) && <p className="dashboard-list-more">{english ? "Some overdue tasks are not shown here." : "Alcune attività scadute non sono mostrate in questa anteprima."}</p>}
+                  {Boolean(taskData?.truncated.dueToday) && <p className="dashboard-list-more">{english ? "Some tasks due today are not shown here." : "Alcune attività di oggi non sono mostrate in questa anteprima."}</p>}
+                </>}
+                {taskFilter === "completed" && Boolean(taskData?.truncated.completedToday) && <p className="dashboard-list-more">{t("truncatedNotice")}</p>}
+              </Panel>}
+      </div>}
+
+      {widgetVisibility.quickActions && <div className="dashboard-widget" style={{ order: 10 + widgetOrder.indexOf("quickActions") * 10 }}>
+        <Panel className="dashboard-quick-actions-panel">
           <PanelHeader title={t("quickActions")} />
-          <div className="quick-action-grid">
-            
-            <QuickAction icon="weight" label={locale === "it" ? "Registra pesi" : "Record weights"} onClick={() => navigate("/animals")} />
-            <QuickAction icon="leaf" label={locale === "it" ? "Registra mute" : "Record sheds"} onClick={() => navigate("/animals")} />
-            <QuickAction icon="egg" label={locale === "it" ? "Riproduzione" : "Reproduction"} onClick={() => navigate("/reproduction-cycles")} />
+          <div className="quick-action-grid dashboard-primary-actions">
+            <QuickAction icon="feed" label={english ? "Record feedings" : "Registra pasti"} onClick={() => navigate("/feeding?bulk=1")} />
             <QuickAction icon="calendar" label={t("addTask")} onClick={() => navigate("/tasks?create=1")} />
             <QuickAction icon="snake" label={t("addAnimal")} onClick={() => navigate("/animals?create=1")} />
           </div>
-      </Panel></div>}
-
-      {widgetVisibility.feedingAlerts && <div className="dashboard-widget" style={{ order: 10 + widgetOrder.indexOf("feedingAlerts") * 10 }}><Panel>
-          <PanelHeader title={locale === "it" ? "Animali da controllare" : "Animals to check"} action={<Badge tone={feedingAlerts.length ? "danger" : "success"}>{feedingAlerts.length}</Badge>} />
-          <p className="muted-note">{locale === "it" ? "Avvisi basati sull'intervallo di alimentazione configurato per ciascun animale." : "Alerts use each animal's configured feeding interval."}</p>
-          {feedingAlertsResource.loading && !feedingAlertsResource.data ? <Skeleton rows={4} /> : feedingAlertsResource.error ? <ErrorState message={feedingAlertsResource.error.message} retry={feedingAlertsResource.reload} /> : feedingAlerts.length ? feedingAlerts.slice(0, 8).map((animal) => {
-            const noHistory = animal.feedingStatus === "no_history";
-            const overdueMeal = animal.feedingStatus === "overdue";
-            const nearDue = animal.feedingStatus === "due_soon";
-            const status = noHistory ? (locale === "it" ? "Nessuna alimentazione registrata" : "No feeding history") : overdueMeal ? (locale === "it" ? "Alimentazione in ritardo" : "Feeding overdue") : (locale === "it" ? "In prossimità della scadenza" : "Due soon");
-            return <button className={`simple-row dashboard-reminder-row dashboard-animal-alert${overdueMeal ? " dashboard-reminder-overdue" : ""}`} key={animal.id} onClick={() => navigate(`/animals/${encodeURIComponent(animal.id)}`)}>
-              {animal.photoUrl ? <img className="dashboard-animal-photo" src={animal.photoUrl} alt="" loading="lazy" /> : <span className="simple-row-icon"><Icon name={noHistory ? "info" : overdueMeal ? "alert" : "clock"} size={16} /></span>}
-              <span className="dashboard-reminder-copy"><strong>{animal.name}</strong><small>{animal.species} · {noHistory ? (locale === "it" ? "Nessun pasto nello storico" : "No meal in history") : (locale === "it" ? `Ultimo pasto: ${formatDateTime(animal.lastMealAt, locale, timezone)} · ${animal.daysSinceLastMeal} gg / intervallo ${animal.feedingIntervalDays} gg` : `Last meal: ${formatDateTime(animal.lastMealAt, locale, timezone)} · ${animal.daysSinceLastMeal}d / interval ${animal.feedingIntervalDays}d`)}</small><span className={`dashboard-animal-status ${overdueMeal ? "is-overdue" : nearDue ? "is-near" : ""}`}>{status}</span></span>
-              <Icon name="chevron" size={15} />
-            </button>;
-          }) : <EmptyState title={locale === "it" ? "Nessun controllo alimentazione" : "No feeding checks"} description={locale === "it" ? "Non risultano animali da controllare in base agli intervalli configurati." : "No animals currently need a feeding check based on their configured intervals."} />}
-          <Button size="sm" variant="ghost" onClick={() => toggleWidget("feedingAlerts", false)}>{locale === "it" ? "Nascondi widget" : "Hide widget"}</Button>
-        </Panel></div>}
-      {widgetVisibility.reminders && <div className="dashboard-widget" style={{ order: 10 + widgetOrder.indexOf("reminders") * 10 }}><Panel>
-          <PanelHeader title={t("upcomingReminders")} action={<Button variant="ghost" size="sm" onClick={() => navigate("/tasks?tab=reminders")}>{t("viewAll")} <Icon name="arrow" size={14} /></Button>} />
-          {remindersResource.loading && !remindersResource.data ? <Skeleton rows={4} /> : remindersResource.error ? <ErrorState message={remindersResource.error.message} retry={remindersResource.reload} /> : reminders.length
-            ? reminders.slice(0, 5).map((rule) => {
-                const reminderOverdue = Date.parse(getString(rule, "nextDueAt")) < Date.now();
-                return <button className={`simple-row dashboard-reminder-row${reminderOverdue ? " dashboard-reminder-overdue" : ""}`} key={getString(rule, "id")} onClick={() => navigate("/tasks?tab=reminders")}>
-                  <span className="simple-row-icon"><Icon name="clock" size={16} /></span>
-                  <span className="dashboard-reminder-copy"><strong>{getString(rule, "title")}</strong><small>{getString(getObject(rule, "animal"), "name") || t("noAnimalLinked")} · {formatDateTime(getString(rule, "nextDueAt"), locale, timezone)}</small></span>
-                  {reminderOverdue && <Badge tone="danger">{t("overdue")}</Badge>}
-                  <Icon name="chevron" size={15} />
-                </button>;
-              })
-            : <EmptyState title={t("remindersEmpty")} description={t("remindersEmptyHint")} action={<Button size="sm" variant="secondary" onClick={() => navigate("/tasks?tab=reminders&create=1")}>{t("createReminder")}</Button>} />}
-          {Boolean(remindersResource.data?.truncated) && <p className="muted-note">{t("truncatedNotice")}</p>}
-      </Panel></div>}
-
-      <div className="dashboard-section-heading dashboard-section-heading-secondary dashboard-section-heading-monitoring"><span className="eyebrow">{locale === "it" ? "03 — MONITORAGGIO" : "03 — MONITORING"}</span><p>{locale === "it" ? "Controlli e andamento dell’allevamento." : "Checks and collection activity."}</p></div>
-      {widgetVisibility.recent && <div className="dashboard-widget" style={{ order: 10 + widgetOrder.indexOf("recent") * 10 }}><Panel className="dashboard-recent">
-        <PanelHeader title={t("recentActivity")} action={<Button variant="ghost" size="sm" onClick={() => navigate("/animals")}>{t("viewAll")}</Button>} />
-        {recentResource.loading && !recentResource.data ? <Skeleton rows={5} /> : recentResource.error ? <ErrorState message={recentResource.error.message} retry={recentResource.reload} /> : recent.length
-          ? <div className="activity-list">{recent.slice(0, 8).map((event, index) => {
-              const target = getString(event, "targetPath");
-              const eventType = getString(event, "type");
-              const rawTitle = getString(event, "title");
-              const eventTitle = eventType === "feeding" ? (locale === "it" ? "Alimentazione registrata" : "Feeding recorded")
-                : eventType === "weight" ? (locale === "it" ? "Peso registrato" : "Weight recorded")
-                : eventType === "shed" ? (locale === "it" ? "Muta registrata" : "Shed recorded")
-                : eventType === "reproduction" ? ({ mating: locale === "it" ? "Accoppiamento registrato" : "Mating recorded", laying: locale === "it" ? "Deposizione registrata" : "Egg laying recorded" } as Record<string, string>)[rawTitle] ?? rawTitle
-                : eventType === "birth" ? (locale === "it" ? rawTitle.replace("Nascita:", "Nascita registrata:") : rawTitle.replace("Nascita:", "Birth recorded:"))
-                : eventType === "incubation" ? (locale === "it" ? rawTitle : rawTitle.replace("Manutenzione incubatrice:", "Incubator maintenance:"))
-                : eventType === "animal_update" ? (locale === "it" ? rawTitle : rawTitle.replace("Scheda aggiornata:", "Animal profile updated:"))
-                : eventType === "aquarium_reading" ? (locale === "it" ? rawTitle : rawTitle.replace("Misurazione:", "Water reading:"))
-                : eventType === "aviary_movement" ? (locale === "it" ? rawTitle : rawTitle.replace("Spostamento:", "Bird moved:"))
-                : eventType === "aviary_note" ? (locale === "it" ? rawTitle : rawTitle.replace("Nota:", "Aviary note:"))
-                : rawTitle;
-              return <button className="activity-row" key={`${eventType}-${index}`} onClick={() => navigate(target || "/animals")}>
-                <span className="activity-dot"><Icon name={eventType === "feeding" ? "feed" : eventType === "weight" ? "weight" : eventType === "reproduction" || eventType === "birth" ? "egg" : eventType === "incubation" ? "clock" : eventType === "animal_update" ? "edit" : eventType === "aquarium_reading" ? "calendar" : eventType === "aviary_movement" ? "leaf" : eventType === "aviary_note" || eventType === "note" ? "file" : "leaf"} size={15} /></span>
-                <span className="activity-copy"><strong>{eventTitle}</strong><small>{formatDateTime(getString(event, "occurredAt"), locale, timezone)}</small></span>
-                <Icon name="chevron" size={15} />
-              </button>;
-            })}</div>
-          : <EmptyState title={t("noRecentActivity")} description={t("recentActivityEmptyHint")} action={<Button size="sm" variant="secondary" onClick={() => navigate("/animals")}>{t("navAnimals")}</Button>} />}
-      </Panel></div>}
-
-      {widgetVisibility.summary && <div className="dashboard-widget dashboard-widget-summary" style={{ order: 10 + widgetOrder.indexOf("summary") * 10 }}>{overviewResource.loading && !overview ? <Panel><Skeleton rows={5} /></Panel> : overviewResource.error ? <Panel><ErrorState message={overviewResource.error.message} retry={overviewResource.reload} /></Panel> : <Panel className="dashboard-summary">
-      <PanelHeader title={locale === "it" ? "Stato dell'allevamento" : "Collection overview"} />
-      <div className="dashboard-overview-grid" aria-label={locale === "it" ? "Indicatori dell'allevamento" : "Collection indicators"}>
-        <button className="dashboard-overview-item" onClick={() => navigate("/animals?status=active")}>
-          <strong>{overview?.activeAnimals ?? 0}</strong><span>{locale === "it" ? "Animali attivi" : "Active animals"}</span>
-        </button>
-        <button className="dashboard-overview-item" onClick={() => navigate("/feeding")}>
-          <strong>{overview?.feedingsToday ?? 0}</strong><span>{locale === "it" ? "Alimentazioni oggi" : "Feedings today"}</span>
-        </button>
-        <button className="dashboard-overview-item dashboard-overview-item-stock" onClick={() => navigate("/inventory?lowStock=true")}>
-          <strong>{overview?.lowStockCount ?? 0}</strong><span>{locale === "it" ? "Scorte basse" : "Low stock"}</span>
-        </button>
-      </div>
-      {(overview?.lowStockItems.length ?? 0) > 0 && <div className="dashboard-low-stock-list">
-        {overview?.lowStockItems.slice(0, 4).map((item) => <button key={item.id} onClick={() => navigate(`/inventory?item=${encodeURIComponent(item.id)}`)}>
-          <span>{item.name}</span><small>{item.quantityOnHand} / {item.minimumQuantity} {item.unit}</small>
-        </button>)}
+        </Panel>
       </div>}
-      {smartSuggestions.length > 0 && <div className="dashboard-smart-suggestions">
-        <strong>{locale === "it" ? "Da tenere d'occhio" : "Worth checking"}</strong>
-        {smartSuggestions.slice(0, 5).map((item) => <button key={item.id} onClick={() => navigate(item.targetPath)}>
-          <Icon name={item.type === "expected_hatch" ? "egg" : item.type === "incubator_maintenance" ? "clock" : "calendar"} size={15} />
-          <span>{item.title}</span><small>{item.dueAt ? formatDateTime(item.dueAt, locale, timezone) : ""}</small>
-        </button>)}
+
+      {widgetVisibility.feedingAlerts && <div className="dashboard-widget" style={{ order: 10 + widgetOrder.indexOf("feedingAlerts") * 10 }}>
+        <Panel className="dashboard-alerts-panel">
+          <PanelHeader title={english ? "Alerts to review" : "Avvisi da gestire"} />
+          <div className="dashboard-alert-group">
+            <div className="dashboard-alert-heading">
+              <h3>{english ? "Animals to check" : "Animali da controllare"}</h3>
+              {!feedingAlertsResource.loading && !feedingAlertsResource.error && <Badge tone={feedingAlerts.length ? "warning" : "success"}>{feedingAlerts.length}</Badge>}
+            </div>
+            {feedingAlertsResource.loading && !feedingAlertsResource.data
+              ? <Skeleton rows={3} />
+              : feedingAlertsResource.error
+                ? <ErrorState message={feedingAlertsResource.error.message} retry={feedingAlertsResource.reload} />
+                : feedingAlerts.length
+                  ? <>
+                      {feedingAlerts.slice(0, 5).map((animal) => {
+                        const noHistory = animal.feedingStatus === "no_history";
+                        const overdueMeal = animal.feedingStatus === "overdue";
+                        const status = noHistory
+                          ? (english ? "No feeding history" : "Nessuna alimentazione registrata")
+                          : overdueMeal
+                            ? (english ? "Feeding overdue" : "Alimentazione in ritardo")
+                            : (english ? "Due soon" : "In prossimità della scadenza");
+                        return <button className={`simple-row dashboard-alert-row dashboard-animal-alert${overdueMeal ? " dashboard-reminder-overdue" : ""}`} key={animal.id} onClick={() => navigate(`/animals/${encodeURIComponent(animal.id)}`)}>
+                          {animal.photoUrl
+                            ? <img className="dashboard-animal-photo" src={animal.photoUrl} alt="" loading="lazy" />
+                            : <span className="simple-row-icon"><Icon name={noHistory ? "info" : overdueMeal ? "alert" : "clock"} size={17} /></span>}
+                          <span className="dashboard-reminder-copy">
+                            <strong>{animal.name}</strong>
+                            <small>{animal.species} · {noHistory
+                              ? (english ? "No meal recorded" : "Nessun pasto nello storico")
+                              : (english
+                                ? `Last meal ${formatDateTime(animal.lastMealAt, locale, timezone)} · ${animal.daysSinceLastMeal}d / interval ${animal.feedingIntervalDays}d`
+                                : `Ultimo pasto ${formatDateTime(animal.lastMealAt, locale, timezone)} · ${animal.daysSinceLastMeal} gg / intervallo ${animal.feedingIntervalDays} gg`)}</small>
+                            <span className={`dashboard-animal-status${overdueMeal ? " is-overdue" : animal.feedingStatus === "due_soon" ? " is-near" : ""}`}>{status}</span>
+                          </span>
+                          <Icon name="chevron" size={16} />
+                        </button>;
+                      })}
+                      {feedingAlerts.length > 5 && <Button size="sm" variant="ghost" onClick={() => navigate("/animals")}>{t("viewAll")} <Icon name="arrow" size={14} /></Button>}
+                    </>
+                  : <p className="dashboard-quiet-state">{english ? "No animals need a feeding check based on their configured intervals." : "Nessun animale richiede un controllo in base agli intervalli di alimentazione configurati."}</p>}
+          </div>
+
+          <div className="dashboard-alert-group">
+            <div className="dashboard-alert-heading">
+              <h3>{english ? "Low stock" : "Scorte basse"}</h3>
+              {!overviewResource.loading && !overviewResource.error && <Badge tone={(overview?.lowStockCount ?? 0) > 0 ? "warning" : "success"}>{overview?.lowStockCount ?? 0}</Badge>}
+            </div>
+            {overviewResource.loading && !overview
+              ? <Skeleton rows={2} />
+              : overviewResource.error
+                ? <ErrorState message={overviewResource.error.message} retry={overviewResource.reload} />
+                : overview?.lowStockItems.length
+                  ? <>
+                      <div className="dashboard-low-stock-list">
+                        {overview.lowStockItems.slice(0, 4).map((item) => <button key={item.id} onClick={() => navigate(`/inventory?item=${encodeURIComponent(item.id)}`)}>
+                          <span>{item.name}</span><small>{item.quantityOnHand} / {item.minimumQuantity} {item.unit}</small>
+                        </button>)}
+                      </div>
+                      <Button size="sm" variant="ghost" onClick={() => navigate("/inventory?lowStock=true")}>{t("viewAll")} <Icon name="arrow" size={14} /></Button>
+                    </>
+                  : <p className="dashboard-quiet-state">{english ? "No items are below their minimum stock level." : "Nessun articolo è sotto la soglia minima di scorta."}</p>}
+          </div>
+        </Panel>
       </div>}
-      </Panel>}</div>}
+
+      {widgetVisibility.reminders && <div className="dashboard-widget" style={{ order: 10 + widgetOrder.indexOf("reminders") * 10 }}>
+        <Panel className="dashboard-reminders-panel">
+          <PanelHeader
+            title={t("upcomingReminders")}
+            action={<Button variant="ghost" size="sm" onClick={() => navigate("/tasks?tab=reminders")}>{t("viewAll")} <Icon name="arrow" size={14} /></Button>}
+          />
+          {remindersResource.loading && !remindersResource.data
+            ? <Skeleton rows={3} />
+            : remindersResource.error
+              ? <ErrorState message={remindersResource.error.message} retry={remindersResource.reload} />
+              : reminders.length
+                ? <>
+                    {reminders.slice(0, 5).map((rule) => {
+                      const reminderOverdue = Date.parse(getString(rule, "nextDueAt")) < Date.now();
+                      return <button className={`simple-row dashboard-reminder-row${reminderOverdue ? " dashboard-reminder-overdue" : ""}`} key={getString(rule, "id")} onClick={() => navigate("/tasks?tab=reminders")}>
+                        <span className="simple-row-icon"><Icon name="clock" size={17} /></span>
+                        <span className="dashboard-reminder-copy"><strong>{getString(rule, "title")}</strong><small>{getString(getObject(rule, "animal"), "name") || t("noAnimalLinked")} · {formatDateTime(getString(rule, "nextDueAt"), locale, timezone)}</small></span>
+                        {reminderOverdue && <Badge tone="danger">{t("overdue")}</Badge>}
+                        <Icon name="chevron" size={16} />
+                      </button>;
+                    })}
+                    {Boolean(remindersResource.data?.truncated) && <p className="dashboard-list-more">{t("truncatedNotice")}</p>}
+                  </>
+                : <p className="dashboard-quiet-state">{english ? "No upcoming reminders." : "Nessun promemoria in arrivo."}</p>}
+        </Panel>
+      </div>}
+
+      {widgetVisibility.summary && <div className="dashboard-widget dashboard-widget-summary" style={{ order: 10 + widgetOrder.indexOf("summary") * 10 }}>
+        <Panel className="dashboard-summary">
+          <PanelHeader title={english ? "Collection overview" : "Panoramica allevamento"} />
+          {overviewResource.loading && !overview
+            ? <Skeleton rows={2} />
+            : overviewResource.error
+              ? <ErrorState message={overviewResource.error.message} retry={overviewResource.reload} />
+              : <div className="dashboard-kpi-strip">
+                  <div><strong>{overview?.activeAnimals ?? 0}</strong><span>{english ? "Active animals" : "Animali attivi"}</span></div>
+                  <div><strong>{overview?.feedingsToday ?? 0}</strong><span>{english ? "Feedings today" : "Pasti registrati oggi"}</span></div>
+                </div>}
+
+          {upcomingDaysEightToFourteen.length > 0 && <section className="dashboard-outlook-section">
+            <div className="dashboard-alert-heading">
+              <h3>{english ? "Due in 8–14 days" : "Scadenze tra 8 e 14 giorni"}</h3>
+            </div>
+            {upcomingDaysEightToFourteen.slice(0, 5).map((item) => <button className="simple-row dashboard-outlook-row" key={item.id} onClick={() => navigate(item.targetPath)}>
+              <span className="simple-row-icon"><Icon name="calendar" size={16} /></span>
+              <span className="dashboard-reminder-copy"><strong>{item.title}</strong><small>{item.animal?.name ?? (english ? "General task" : "Attività generale")} · {formatDateTime(item.dueAt, locale, timezone)}</small></span>
+              <Icon name="chevron" size={16} />
+            </button>)}
+          </section>}
+
+          {technicalSuggestions.length > 0 && <section className="dashboard-outlook-section">
+            <div className="dashboard-alert-heading"><h3>{english ? "Worth keeping an eye on" : "Da tenere d'occhio"}</h3></div>
+            {technicalSuggestions.slice(0, 4).map((item) => <button className="simple-row dashboard-outlook-row" key={item.id} onClick={() => navigate(item.targetPath)}>
+              <span className="simple-row-icon"><Icon name={item.type === "expected_hatch" ? "egg" : "clock"} size={16} /></span>
+              <span className="dashboard-reminder-copy"><strong>{item.title}</strong><small>{item.dueAt ? formatDateTime(item.dueAt, locale, timezone) : (english ? "Date not set" : "Data non impostata")}</small></span>
+              <Icon name="chevron" size={16} />
+            </button>)}
+          </section>}
+
+          <details className="dashboard-collection-details">
+            <summary>{english ? "Categories and recent notes" : "Categorie e note recenti"} <Icon name="chevron" size={17} /></summary>
+            {collectionResource.loading && !collectionResource.data
+              ? <Skeleton rows={3} />
+              : collectionResource.error
+                ? <ErrorState message={collectionResource.error.message} retry={collectionResource.reload} />
+                : <>
+                    <h3>{english ? "Animals by category" : "Animali per categoria"}</h3>
+                    <div className="dashboard-collection-categories">
+                      {(collectionResource.data?.categories ?? []).map((item) => <button className="simple-row" key={item.category} onClick={() => navigate("/animals?category=" + encodeURIComponent(item.category))}>
+                        <span className="dashboard-category-copy">
+                          <strong>{categoryLabels[item.category] ?? item.category}</strong>
+                          <small>{item.active} {english ? "active" : "attivi"} · {item.archived} {english ? "archived" : "archiviati"}</small>
+                        </span>
+                        <Badge>{item.total}</Badge>
+                        <Icon name="chevron" size={15} />
+                      </button>)}
+                      {!collectionResource.data?.categories.length && <p className="dashboard-quiet-state">{english ? "No animals registered yet." : "Non ci sono ancora animali registrati."}</p>}
+                    </div>
+                    {(collectionResource.data?.recentNotes.length ?? 0) > 0 && <>
+                      <h3 className="dashboard-collection-subheading">{english ? "Recent animal notes" : "Note recenti"}</h3>
+                      {(collectionResource.data?.recentNotes ?? []).slice(0, 4).map((item) => <button className="simple-row dashboard-outlook-row" key={item.id} onClick={() => navigate(item.targetPath)}>
+                        <span className="simple-row-icon"><Icon name="file" size={16} /></span>
+                        <span className="dashboard-reminder-copy"><strong>{item.title}</strong><small>{item.animal.name} · {formatDateTime(item.occurredAt, locale, timezone)}</small></span>
+                        <Icon name="chevron" size={15} />
+                      </button>)}
+                    </>}
+                  </>}
+          </details>
+        </Panel>
+      </div>}
+
+      {widgetVisibility.recent && <div className="dashboard-widget" style={{ order: 10 + widgetOrder.indexOf("recent") * 10 }}>
+        <Panel className="dashboard-recent">
+          <PanelHeader title={t("recentActivity")} action={<Button variant="ghost" size="sm" onClick={() => navigate("/animals")}>{t("viewAll")} <Icon name="arrow" size={14} /></Button>} />
+          {recentResource.loading && !recentResource.data
+            ? <Skeleton rows={4} />
+            : recentResource.error
+              ? <ErrorState message={recentResource.error.message} retry={recentResource.reload} />
+              : recent.length
+                ? <div className="activity-list">{recent.slice(0, 8).map((event, index) => {
+                    const target = getString(event, "targetPath");
+                    const eventType = getString(event, "type");
+                    const rawTitle = getString(event, "title");
+                    const eventTitle = eventType === "feeding" ? (english ? "Feeding recorded" : "Alimentazione registrata")
+                      : eventType === "weight" ? (english ? "Weight recorded" : "Peso registrato")
+                      : eventType === "shed" ? (english ? "Shed recorded" : "Muta registrata")
+                      : eventType === "reproduction" ? ({
+                          mating: english ? "Mating recorded" : "Accoppiamento registrato",
+                          laying: english ? "Egg laying recorded" : "Deposizione registrata"
+                        } as Record<string, string>)[rawTitle] ?? rawTitle
+                      : eventType === "birth" ? (english ? rawTitle.replace("Nascita:", "Birth:") : rawTitle.replace("Nascita:", "Nascita registrata:"))
+                      : eventType === "incubation" ? (english ? rawTitle.replace("Manutenzione incubatrice:", "Incubator maintenance:") : rawTitle)
+                      : eventType === "animal_update" ? (english ? rawTitle.replace("Scheda aggiornata:", "Animal profile updated:") : rawTitle)
+                      : eventType === "aquarium_reading" ? (english ? rawTitle.replace("Misurazione:", "Water reading:") : rawTitle)
+                      : eventType === "aviary_movement" ? (english ? rawTitle.replace("Spostamento:", "Bird moved:") : rawTitle)
+                      : eventType === "aviary_note" ? (english ? rawTitle.replace("Nota:", "Aviary note:") : rawTitle)
+                      : rawTitle;
+                    const eventIcon = eventType === "feeding" ? "feed"
+                      : eventType === "weight" ? "weight"
+                      : eventType === "reproduction" || eventType === "birth" ? "egg"
+                      : eventType === "incubation" ? "clock"
+                      : eventType === "animal_update" ? "settings"
+                      : eventType === "aquarium_reading" ? "calendar"
+                      : eventType === "aviary_movement" ? "leaf"
+                      : eventType === "aviary_note" || eventType === "note" ? "file" : "leaf";
+                    return <button className="activity-row" key={`${eventType}-${index}`} onClick={() => navigate(target || "/animals")}>
+                      <span className="activity-dot"><Icon name={eventIcon} size={16} /></span>
+                      <span className="activity-copy"><strong>{eventTitle}</strong><small>{formatDateTime(getString(event, "occurredAt"), locale, timezone)}</small></span>
+                      <Icon name="chevron" size={16} />
+                    </button>;
+                  })}</div>
+                : <p className="dashboard-quiet-state">{english ? "Your recent care records and updates will appear here." : "Qui compariranno le registrazioni e gli aggiornamenti recenti."}</p>}
+        </Panel>
+      </div>}
+
+      {widgetVisibility.onboarding && <div className="dashboard-widget" style={{ order: 10 + widgetOrder.indexOf("onboarding") * 10 }}>
+        <OnboardingChecklist locale={locale} onNavigate={navigate} />
+      </div>}
     </div>
+
     <div className="dashboard-account-widgets">
-      <div className="dashboard-section-heading"><span className="eyebrow">{locale === "it" ? "04 — ACCOUNT" : "04 — ACCOUNT"}</span><p>{locale === "it" ? "Piano e impostazioni, separati dal lavoro quotidiano." : "Plan and settings, separate from daily work."}</p></div>
-      {widgetVisibility.plan && <div className="dashboard-account-widget" style={{ order: widgetOrder.indexOf("plan") }}><PlanUsageSummary locale={locale} compact onNavigate={navigate} /></div>}
+      <div className="dashboard-section-heading">
+        <span className="eyebrow">{english ? "ACCOUNT" : "ACCOUNT"}</span>
+        <p>{english ? "Plan and settings, separate from daily work." : "Piano e impostazioni, separati dal lavoro quotidiano."}</p>
+      </div>
+      {widgetVisibility.plan && <div className="dashboard-account-widget"><PlanUsageSummary locale={locale} compact onNavigate={navigate} /></div>}
     </div>
     {toast}
   </div>;
@@ -343,15 +638,27 @@ function getObject(value: unknown, key: string): unknown {
 }
 
 function formatDate(value: Date, locale: Locale, timezone: string): string {
-  return new Intl.DateTimeFormat(locale === "it" ? "it-IT" : "en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: timezone }).format(value);
+  return new Intl.DateTimeFormat(locale === "it" ? "it-IT" : "en-GB", {
+    weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: timezone
+  }).format(value);
 }
 
 function getGreeting(timezone: string, locale: Locale): string {
-  const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: timezone }).format(new Date()));
+  const hour = Number(new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit", hourCycle: "h23", timeZone: timezone
+  }).format(new Date()));
   if (locale === "it") return hour < 12 ? "Buongiorno" : hour < 18 ? "Buon pomeriggio" : "Buonasera";
   return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 }
 
-function QuickAction({ label, icon, onClick }: { label: string; icon: "snake" | "feed" | "weight" | "calendar" | "leaf" | "egg"; onClick: () => void }) {
-  return <button className="quick-action" onClick={onClick}><span><Icon name={icon} size={19} /></span><strong>{label}</strong><Icon name="arrow" size={14} /></button>;
+function QuickAction({ label, icon, onClick }: {
+  label: string;
+  icon: "snake" | "feed" | "calendar";
+  onClick: () => void;
+}) {
+  return <button className="quick-action" onClick={onClick}>
+    <span><Icon name={icon} size={20} /></span>
+    <strong>{label}</strong>
+    <Icon name="arrow" size={15} />
+  </button>;
 }

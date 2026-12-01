@@ -61,8 +61,6 @@ export function App() {
   const [authError, setAuthError] = useState("");
   const [online, setOnline] = useState(navigator.onLine);
   const [themePreference, setThemePreference] = useState<"system" | "light" | "dark">("system");
-  const [categoryNavigationRevision, setCategoryNavigationRevision] = useState(0);
-  const notifyCategoryConfigurationSaved = () => setCategoryNavigationRevision((revision) => revision + 1);
   const [displayPreferences, setDisplayPreferencesState] = useState<DisplayPreferences>({
     weightUnit: "g", temperatureUnit: "c", dateFormat: "locale", compactTables: false, timezone: "Europe/Rome"
   });
@@ -288,13 +286,13 @@ export function App() {
   else if (matches("/help")) page = <HelpCenterPage locale={locale} navigate={navigate} />;
   else if (matches("/imports")) page = <DataTransferPage locale={locale} mode="import" />;
   else if (matches("/exports")) page = <DataTransferPage locale={locale} mode="export" />;
-  else if (matches("/settings/categories")) page = <AccountCategoriesPage locale={locale} mode="settings" onSaved={notifyCategoryConfigurationSaved} />;
+  else if (matches("/settings/categories")) page = <AccountCategoriesPage locale={locale} mode="settings" onComplete={() => navigate("/settings")} />;
   else if (matches("/notifications") || matches("/settings") || matches("/billing")) page = <SettingsPage locale={locale} path={path} user={user} onLocaleChange={changeLocale} onUserUpdated={setUser} onThemeChange={setThemePreference}
       onDisplayPreferencesChange={(next) => setDisplayPreferencesState((current) => ({ ...current, ...next, timezone }))}
       navigate={navigate} />;
   else page = <ErrorState message={locale === "it" ? "Pagina non trovata." : "Page not found."} retry={() => navigate("/today")} />;
 
-  return withCookieBanner(<AppShell path={path} user={user} locale={locale} categoryNavigationRevision={categoryNavigationRevision} onNavigate={navigate} onLocaleChange={changeLocale} onSignOut={() => void signOut()} unreadCount={notifications.data?.unreadCount ?? 0}>
+  return withCookieBanner(<AppShell path={path} user={user} locale={locale} onNavigate={navigate} onLocaleChange={changeLocale} onSignOut={() => void signOut()} unreadCount={notifications.data?.unreadCount ?? 0}>
     {!online && <div className="offline-banner" role="status"><Icon name="alert" size={15} /><span><strong>{t("networkOffline")}</strong><small>{t("offlineAppShellOnly")}</small></span></div>}
     {authError && <div className="global-alert"><Alert tone="danger">{authError}</Alert><button onClick={() => setAuthError("")}>{t("close")}</button></div>}
     <RouteErrorBoundary key={route} locale={locale}><Suspense fallback={<div className="app-boot" role="status"><LoadingState /></div>}>{page}</Suspense></RouteErrorBoundary>

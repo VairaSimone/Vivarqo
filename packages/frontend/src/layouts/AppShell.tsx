@@ -64,8 +64,8 @@ const routeTitles: Record<string, string> = {
   "/billing": "navBilling", "/settings/categories": "navCategories", "/settings": "navSettings", "/help": "navHelp"
 };
 
-export function AppShell({ children, path, user, locale, categoryNavigationRevision, onNavigate, onLocaleChange, onSignOut, unreadCount = 0 }: {
-  children: ReactNode; path: string; user: User; locale: Locale; categoryNavigationRevision: number;
+export function AppShell({ children, path, user, locale, onNavigate, onLocaleChange, onSignOut, unreadCount = 0 }: {
+  children: ReactNode; path: string; user: User; locale: Locale;
   onNavigate: (path: string) => void; onLocaleChange: (locale: Locale) => void;
   onSignOut: () => void; unreadCount?: number;
 }) {
@@ -101,7 +101,7 @@ export function AppShell({ children, path, user, locale, categoryNavigationRevis
         setSharedWorkspace(false);
       });
     return () => { active = false; };
-  }, [path, categoryNavigationRevision]);
+  }, [path]);
 
   useEffect(() => {
     const standalone = window.matchMedia("(display-mode: standalone)").matches
