@@ -82,6 +82,17 @@ describe("WCAG AA theme contrast", () => {
     expect(styles).toContain(".modal-actions .btn-primary");
   });
 
+  it("keeps the app brand mark and notification count readable on their fills", () => {
+    for (const tokens of [light, dark]) {
+      check(tokens, "on-forest-fill", "forest-fill");
+      check(tokens, "on-status-fill", "attention-fill");
+    }
+    expect(styles).toContain(".brand-mark {");
+    expect(styles).toContain("background: var(--forest-fill)");
+    expect(styles).toContain("background: var(--attention-fill)");
+    expect(styles).toContain("font-size: 12px");
+  });
+
   it("keeps dashboard status banners readable on their actual semantic fills", () => {
     for (const tokens of [light, dark]) {
       check(tokens, "on-status-fill", "attention-fill");

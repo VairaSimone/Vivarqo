@@ -25,7 +25,7 @@ h1, h2, h3 { font-family: Manrope, "DM Sans", sans-serif; letter-spacing: -.035e
 .nav-item.active { border-color: rgba(255,255,255,.08); background: #37634f; color: white; }
 .nav-item.active::before { position: absolute; top: 10px; bottom: 10px; left: -3px; width: 3px; border-radius: 4px; background: #c77b56; content: ""; }
 .nav-item span { min-width: 0; flex: 1; }
-.nav-count { display: grid; place-items: center; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px; background: #b86f4f; color: white; font-size: 10px; font-style: normal; font-weight: 700; }
+.nav-count { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--attention-fill); color: var(--on-status-fill); font-size: 12px; font-style: normal; font-weight: 700; }
 .sidebar-bottom { padding: 11px 2px 0; border-top: 1px solid rgba(255,255,255,.12); }
 .profile-card { display: flex; align-items: center; gap: 9px; width: 100%; margin-bottom: 9px; padding: 9px; border: 0; border-radius: 9px; background: rgba(255,255,255,.06); color: var(--sidebar-text); text-align: left; cursor: pointer; }
 .avatar, .topbar-avatar { display: grid; place-items: center; width: 32px; height: 32px; flex: 0 0 32px; border: 1px solid rgba(255,255,255,.15); border-radius: 50%; background: #dce8dd; color: #244b3c; font-size: 12px; font-weight: 700; }
@@ -559,7 +559,7 @@ tbody tr:hover { background: var(--surface-soft); }
 }
 
 .badge-primary { background: #e8f0e9; color: #37634f; }
-:root[data-theme="dark"] .badge-primary { background: #49313a; color: #d7b1ba; }
+:root[data-theme="dark"] .badge-primary { background: var(--accent-teal-bg); color: var(--accent-teal); }
 
 
 /* Layout utilities retained here; typography and focus rules live in the
@@ -3049,13 +3049,13 @@ table tbody tr:hover { background: color-mix(in srgb, var(--accent-blue-bg) 48%,
 }
 
 
-/* Brand identity refinement: flat burgundy, restrained dusty-rose states. */
+/* Vivarqo brand refinement: forest, sage and clay states. */
 ::selection { background: color-mix(in srgb, var(--sage) 58%, transparent); color: var(--text); }
 body { background-image: none; background-attachment: initial; }
 .sidebar { background: var(--sidebar); }
 .brand-mark {
-  background: var(--forest-2);
-  color: #fffaf7;
+  background: var(--forest-fill);
+  color: var(--on-forest-fill);
   box-shadow: 0 3px 10px rgba(24, 12, 18, .16);
 }
 .nav-item { color: color-mix(in srgb, var(--sidebar-text) 76%, var(--sidebar)); }
