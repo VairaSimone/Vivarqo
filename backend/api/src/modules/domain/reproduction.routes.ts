@@ -825,6 +825,13 @@ export function createReproductionRouter() {
     const auth = res.locals.auth as AuthContext;
     const input = parseBody(createClutchSchema, req.body);
     await ownedCycle(auth.userId, input.cycleId);
+    if (input.sourceEventId) {
+      const sourceEvent = await prisma.reproductiveEvent.findFirst({
+        where: { id: input.sourceEventId, cycleId: input.cycleId, cycle: { is: { userId: auth.userId } } },
+        select: { id: true },
+      });
+      if (!sourceEvent) throw new AppError(404, "REPRODUCTIVE_EVENT_NOT_FOUND", "Source event not found in this cycle");
+    }
     if (input.incubatorId) {
       const incubator = await prisma.incubator.findFirst({ where: { id: input.incubatorId, userId: auth.userId, isActive: true }, select: { id: true } });
       if (!incubator) throw new AppError(404, "INCUBATOR_NOT_FOUND", "Incubator not found");
@@ -832,7 +839,8 @@ export function createReproductionRouter() {
     const clutch = await prisma.$transaction(async (tx) => {
       const created = await tx.clutch.create({
         data: {
-          cycleId: input.cycleId, laidOn: validDate(input.laidOn), eggCount: input.eggCount, status: input.status,
+          cycleId: input.cycleId, sourceEventId: input.sourceEventId ?? null,
+          laidOn: validDate(input.laidOn), eggCount: input.eggCount, status: input.status,
           incubatorLabel: input.incubatorLabel ?? null, incubatorId: input.incubatorId ?? null, incubationStartedAt: input.incubationStartedAt ? new Date(input.incubationStartedAt) : null,
           targetTemperatureMinC: input.targetTemperatureMinC ?? null, targetTemperatureMaxC: input.targetTemperatureMaxC ?? null,
           targetHumidityMinPct: input.targetHumidityMinPct ?? null, targetHumidityMaxPct: input.targetHumidityMaxPct ?? null,
@@ -908,6 +916,13 @@ export function createReproductionRouter() {
     const clutchId = routeUuid(req.params.id, "clutch id");
     const existingClutch = await ownedClutch(auth.userId, clutchId);
     const input = parseBody(patchClutchSchema, req.body);
+    if (input.sourceEventId) {
+      const sourceEvent = await prisma.reproductiveEvent.findFirst({
+        where: { id: input.sourceEventId, cycleId: existingClutch.cycleId, cycle: { is: { userId: auth.userId } } },
+        select: { id: true },
+      });
+      if (!sourceEvent) throw new AppError(404, "REPRODUCTIVE_EVENT_NOT_FOUND", "Source event not found in this cycle");
+    }
     if (input.incubatorId) {
       const incubator = await prisma.incubator.findFirst({ where: { id: input.incubatorId, userId: auth.userId, isActive: true }, select: { id: true } });
       if (!incubator) throw new AppError(404, "INCUBATOR_NOT_FOUND", "Incubator not found");

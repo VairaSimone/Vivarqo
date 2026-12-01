@@ -604,6 +604,7 @@ model ReproductiveEvent {
   updatedAt    DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   cycle        ReproductionCycle  @relation(fields: [cycleId], references: [id], onDelete: Restrict)
   animal       Animal?            @relation(fields: [animalId], references: [id], onDelete: Restrict)
+  createdClutches Clutch[]
   @@index([cycleId, occurredAt], map: "reproductive_events_cycle_occurred_idx")
   @@index([animalId], map: "reproductive_events_animal_idx")
   @@map("reproductive_events")
@@ -612,6 +613,7 @@ model ReproductiveEvent {
 model Clutch {
   id                  String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   cycleId             String             @map("cycle_id") @db.Uuid
+  sourceEventId       String?            @map("source_event_id") @db.Uuid
   laidOn              DateTime           @map("laid_on") @db.Date
   eggCount            Int                @map("egg_count")
   status              String             @default("active") @db.VarChar(20)
@@ -627,6 +629,7 @@ model Clutch {
   createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   cycle               ReproductionCycle  @relation(fields: [cycleId], references: [id], onDelete: Restrict)
+  sourceEvent         ReproductiveEvent? @relation(fields: [sourceEventId], references: [id], onDelete: SetNull)
   eggs                Egg[]
   incubationLogs      IncubationLog[]
   incubator           Incubator?         @relation(fields: [incubatorId], references: [id], onDelete: SetNull)
@@ -635,6 +638,7 @@ model Clutch {
   originAnimals       Animal[]            @relation("AnimalOriginClutch")
   @@unique([id, cycleId], map: "clutches_id_cycle_id_unique")
   @@index([cycleId, laidOn], map: "clutches_cycle_laid_idx")
+  @@index([sourceEventId], map: "clutches_source_event_id_idx")
   @@index([incubatorId], map: "clutches_incubator_idx")
   @@map("clutches")
 }

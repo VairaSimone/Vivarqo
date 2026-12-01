@@ -65,6 +65,15 @@ describe("reproduction lifecycle contracts", () => {
     expect(patchEggSchema.safeParse({ status: "hatched", hatchedAt: "15/11/2026" }).success).toBe(false);
   });
 
+  it("accepts an optional source event reference on a clutch", () => {
+    const cycleId = "c0a80101-0000-4000-8000-000000000001";
+    const sourceEventId = "c0a80101-0000-4000-8000-000000000002";
+    expect(createClutchSchema.safeParse({ cycleId, sourceEventId, laidOn: "2026-11-15", eggCount: 2 }).success).toBe(true);
+    expect(createClutchSchema.safeParse({ cycleId, sourceEventId: "not-a-uuid", laidOn: "2026-11-15", eggCount: 2 }).success).toBe(false);
+    expect(patchClutchSchema.safeParse({ sourceEventId: null }).success).toBe(true);
+    expect(patchClutchSchema.safeParse({ sourceEventId }).success).toBe(true);
+  });
+
   it("rejects inverted incubation target ranges", () => {
     expect(createClutchSchema.safeParse({
       cycleId: "c0a80101-0000-4000-8000-000000000001",

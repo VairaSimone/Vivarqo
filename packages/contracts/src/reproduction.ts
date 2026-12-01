@@ -61,6 +61,7 @@ export const patchEventSchema = z.object({
 
 export const createClutchSchema = z.object({
   cycleId: z.string().uuid(),
+  sourceEventId: nullableUuid,
   laidOn: dateOnly,
   eggCount: z.coerce.number().int().min(0).max(10_000),
   status: z.string().trim().min(1).max(20).default("active"),
@@ -79,6 +80,7 @@ export const createClutchSchema = z.object({
 });
 
 export const patchClutchSchema = z.object({
+  sourceEventId: nullableUuid,
   laidOn: dateOnly.optional(),
   eggCount: z.coerce.number().int().min(0).max(10_000).optional(),
   status: z.string().trim().min(1).max(20).optional(),
@@ -295,6 +297,7 @@ export interface IncubationLogDto {
 export interface ClutchDto {
   id: string;
   cycleId: string;
+  sourceEventId?: string | null;
   laidOn: string;
   eggCount: number;
   status: string;
