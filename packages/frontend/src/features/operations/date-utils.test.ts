@@ -23,4 +23,13 @@ describe("calendar date helpers", () => {
     expect(eventDayInTimezone("2026-01-02T01:00:00.000Z", "America/Los_Angeles")).toBe("2026-01-01");
     expect(eventDayInTimezone("2026-01-02T01:00:00.000Z", "Asia/Tokyo")).toBe("2026-01-02");
   });
+
+  it("builds inclusive calendar ranges and rejects reversed or oversized ranges", async () => {
+    const { calendarDaysBetween } = await import("./date-utils");
+    const days = calendarDaysBetween(dateFromDateString("2026-12-01"), dateFromDateString("2026-12-03"));
+    expect(days.map(dateString)).toEqual(["2026-12-01", "2026-12-02", "2026-12-03"]);
+    expect(() => calendarDaysBetween(dateFromDateString("2026-12-03"), dateFromDateString("2026-12-01"))).toThrow(/precede/i);
+    expect(() => calendarDaysBetween(dateFromDateString("2026-01-01"), dateFromDateString("2026-04-15"))).toThrow(/too large/i);
+  });
+
 });

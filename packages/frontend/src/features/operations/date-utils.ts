@@ -36,3 +36,14 @@ export function weekStart(date: Date): Date {
   value.setUTCDate(value.getUTCDate() - ((value.getUTCDay() + 6) % 7));
   return value;
 }
+
+
+/** Returns every calendar date in an inclusive, timezone-independent range. */
+export function calendarDaysBetween(start: Date, end: Date): Date[] {
+  const startKey = dateString(start);
+  const endKey = dateString(end);
+  if (endKey < startKey) throw new RangeError("Calendar end date cannot precede start date");
+  const difference = (Date.parse(`${endKey}T00:00:00.000Z`) - Date.parse(`${startKey}T00:00:00.000Z`)) / 86_400_000;
+  if (!Number.isInteger(difference) || difference > 92) throw new RangeError("Calendar range is invalid or too large");
+  return Array.from({ length: difference + 1 }, (_, index) => shiftDate(start, index));
+}
