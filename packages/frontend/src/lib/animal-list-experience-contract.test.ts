@@ -38,6 +38,8 @@ describe("animal list experience contract", () => {
     expect(page).toContain("}, 300);");
     expect(page).toContain('aria-label={locale === "it" ? "Cancella ricerca"');
     expect(page).toContain("activeFilterChips.map");
+    expect(page).toContain('clear: () => { setCategory(""); setPage(1); }');
+    expect(page).toContain('clear: () => { setStatus("active"); setPage(1); }');
     expect(page).toContain("clearAllFilters");
   });
 

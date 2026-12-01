@@ -1080,16 +1080,16 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
   });
 
   const activeFilterChips: Array<{ key: string; label: string; clear: () => void }> = [];
-  if (search.trim()) activeFilterChips.push({ key: "search", label: `${locale === "it" ? "Ricerca" : "Search"}: ${search.trim()}`, clear: () => { setSearch(""); setQ(""); } });
-  if (category) activeFilterChips.push({ key: "category", label: `${locale === "it" ? "Categoria" : "Category"}: ${category === "dogs_cats" ? (locale === "it" ? "Cani e gatti" : "Dogs and cats") : category === "reptiles" ? (locale === "it" ? "Rettili" : "Reptiles") : category === "fish" ? (locale === "it" ? "Pesci" : "Fish") : (locale === "it" ? "Uccelli" : "Birds")}`, clear: () => setCategory("") });
-  if (species) activeFilterChips.push({ key: "species", label: `${t("species")}: ${species}`, clear: () => setSpecies("") });
-  if (sex) activeFilterChips.push({ key: "sex", label: `${t("sex")}: ${t(sex)}`, clear: () => setSex("") });
-  if (location) activeFilterChips.push({ key: "location", label: `${t("location")}: ${location}`, clear: () => setLocation("") });
-  if (morph) activeFilterChips.push({ key: "morph", label: `${t("morph")}: ${morph}`, clear: () => setMorph("") });
-  if (parentFilter) activeFilterChips.push({ key: "parents", label: `${locale === "it" ? "Genitori" : "Parents"}: ${parentFilter}`, clear: () => setParentFilter("") });
-  if (completeness) activeFilterChips.push({ key: "completeness", label: completeness === "complete" ? (locale === "it" ? "Profilo completo" : "Complete profile") : (locale === "it" ? "Profilo da completare" : "Incomplete profile"), clear: () => setCompleteness("") });
-  if (tagFilter) activeFilterChips.push({ key: "tag", label: `${locale === "it" ? "Etichetta" : "Tag"}: ${productivityTags.find((tag) => tag.id === tagFilter)?.name ?? tagFilter}`, clear: () => setTagFilter("") });
-  if (!["active", "all", "archived"].includes(status)) activeFilterChips.push({ key: "status", label: `${locale === "it" ? "Stato" : "Status"}: ${t(`animalStatus_${status}`)}`, clear: () => setStatus("active") });
+  if (search.trim()) activeFilterChips.push({ key: "search", label: `${locale === "it" ? "Ricerca" : "Search"}: ${search.trim()}`, clear: () => { setSearch(""); setQ(""); setPage(1); } });
+  if (category) activeFilterChips.push({ key: "category", label: `${locale === "it" ? "Categoria" : "Category"}: ${category === "dogs_cats" ? (locale === "it" ? "Cani e gatti" : "Dogs and cats") : category === "reptiles" ? (locale === "it" ? "Rettili" : "Reptiles") : category === "fish" ? (locale === "it" ? "Pesci" : "Fish") : (locale === "it" ? "Uccelli" : "Birds")}`, clear: () => { setCategory(""); setPage(1); } });
+  if (species) activeFilterChips.push({ key: "species", label: `${t("species")}: ${species}`, clear: () => { setSpecies(""); setPage(1); } });
+  if (sex) activeFilterChips.push({ key: "sex", label: `${t("sex")}: ${t(sex)}`, clear: () => { setSex(""); setPage(1); } });
+  if (location) activeFilterChips.push({ key: "location", label: `${t("location")}: ${location}`, clear: () => { setLocation(""); setPage(1); } });
+  if (morph) activeFilterChips.push({ key: "morph", label: `${t("morph")}: ${morph}`, clear: () => { setMorph(""); setPage(1); } });
+  if (parentFilter) activeFilterChips.push({ key: "parents", label: `${locale === "it" ? "Genitori" : "Parents"}: ${parentFilter}`, clear: () => { setParentFilter(""); setPage(1); } });
+  if (completeness) activeFilterChips.push({ key: "completeness", label: completeness === "complete" ? (locale === "it" ? "Profilo completo" : "Complete profile") : (locale === "it" ? "Profilo da completare" : "Incomplete profile"), clear: () => { setCompleteness(""); setPage(1); } });
+  if (tagFilter) activeFilterChips.push({ key: "tag", label: `${locale === "it" ? "Etichetta" : "Tag"}: ${productivityTags.find((tag) => tag.id === tagFilter)?.name ?? tagFilter}`, clear: () => { setTagFilter(""); setPage(1); } });
+  if (!["active", "all", "archived"].includes(status)) activeFilterChips.push({ key: "status", label: `${locale === "it" ? "Stato" : "Status"}: ${t(`animalStatus_${status}`)}`, clear: () => { setStatus("active"); setPage(1); } });
   const activeFilterCount = activeFilterChips.length;
   const mobileDraftFilterCount = mobileFilterDraft
     ? [mobileFilterDraft.category, mobileFilterDraft.species, mobileFilterDraft.sex, mobileFilterDraft.location, mobileFilterDraft.morph, mobileFilterDraft.parent, mobileFilterDraft.completeness, mobileFilterDraft.tagId, mobileFilterDraft.status !== "active" ? mobileFilterDraft.status : ""].filter(Boolean).length
