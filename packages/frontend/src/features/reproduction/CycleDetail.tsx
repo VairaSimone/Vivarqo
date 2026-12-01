@@ -359,7 +359,7 @@ export function CycleDetail({ id, locale, navigate }: { id: string; locale: Loca
       <button id="cycle-tab-clutches" type="button" role="tab" aria-selected={tab === "clutches"} aria-controls="cycle-panel-clutches" tabIndex={tab === "clutches" ? 0 : -1} className={tab === "clutches" ? "selected" : ""} onClick={() => setTab("clutches")} onKeyDown={handleCycleTabKeyDown}>{t("clutches")} <span>{clutchCount}</span></button>
       <button id="cycle-tab-offspring" type="button" role="tab" aria-selected={tab === "offspring"} aria-controls="cycle-panel-offspring" tabIndex={tab === "offspring" ? 0 : -1} className={tab === "offspring" ? "selected" : ""} onClick={() => setTab("offspring")} onKeyDown={handleCycleTabKeyDown}>{t("offspring")} <span>{offspringCount}</span></button>
     </div>
-    {tab === "events" && <div id="cycle-panel-events" role="tabpanel" aria-labelledby="cycle-tab-events" tabIndex={0}><Panel>
+    <div id="cycle-panel-events" role="tabpanel" aria-labelledby="cycle-tab-events" tabIndex={0} hidden={tab !== "events"}>{tab === "events" && <Panel>
       <PanelHeader title={t("events")} action={<Button size="sm" onClick={() => openEvent()}><Icon name="plus" />{t("addEvent")}</Button>} />
       {eventsPageResource.loading && !eventsPageResource.data ? <LoadingState /> : events.length ? <div className="timeline">
         {events.map((event) => <div className="timeline-item" key={event.id}>
@@ -375,8 +375,8 @@ export function CycleDetail({ id, locale, navigate }: { id: string; locale: Loca
         </div>)}
       </div> : <EmptyState title={t("noRecords")} description={locale === "it" ? "Registra il primo evento per costruire la cronologia del ciclo." : "Record the first event to build this cycle's timeline."} action={<Button size="sm" onClick={() => openEvent()}><Icon name="plus" />{t("addEvent")}</Button>} />}
       {eventsPageResource.data?.pagination && <Pagination page={eventsPageResource.data.pagination.page} totalPages={eventsPageResource.data.pagination.totalPages} onChange={setEventsPage} label={t("page")} />}
-    </Panel></div>}
-    {tab === "clutches" && <div id="cycle-panel-clutches" role="tabpanel" aria-labelledby="cycle-tab-clutches" tabIndex={0}><Panel>
+    </Panel>}</div>
+    <div id="cycle-panel-clutches" role="tabpanel" aria-labelledby="cycle-tab-clutches" tabIndex={0} hidden={tab !== "clutches"}>{tab === "clutches" && <Panel>
       <PanelHeader title={t("clutches")} action={<Button size="sm" onClick={() => openClutch()}><Icon name="plus" />{t("addClutch")}</Button>} />
       {clutchesPageResource.loading && !clutchesPageResource.data ? <LoadingState /> : clutches.length ? <div className="clutch-grid">
         {clutches.map((clutch) => {
@@ -396,11 +396,12 @@ export function CycleDetail({ id, locale, navigate }: { id: string; locale: Loca
         })}
       </div> : <EmptyState title={t("noRecords")} description={locale === "it" ? "Registra una deposizione per iniziare a seguire uova e incubazione." : "Record a clutch to start tracking eggs and incubation."} action={<Button size="sm" onClick={() => openClutch()}><Icon name="plus" />{t("addClutch")}</Button>} />}
       {clutchesPageResource.data?.pagination && <Pagination page={clutchesPageResource.data.pagination.page} totalPages={clutchesPageResource.data.pagination.totalPages} onChange={setClutchesPage} label={t("page")} />}
-    </Panel></div>}
-    {tab === "offspring" && <div id="cycle-panel-offspring" role="tabpanel" aria-labelledby="cycle-tab-offspring" tabIndex={0}>
+    </Panel>}</div>
+    <div id="cycle-panel-offspring" role="tabpanel" aria-labelledby="cycle-tab-offspring" tabIndex={0} hidden={tab !== "offspring"}>{tab === "offspring" && <>
       <OffspringManagement locale={locale} batches={offspring} clutches={clutches} events={relationEvents} editorOpen={modal === "offspring"} isEditing={Boolean(editing)} form={batchForm} error={error} busy={busy} onAdd={() => openBatch()} onConvert={setConversionBatch} onEdit={openBatch} onDelete={deleteBatch} onChange={setBatchForm} onClose={() => { setEditing(null); setModal(null); }} onSubmit={saveBatch} navigate={navigate} />
       {offspringPageResource.data?.pagination && <Pagination page={offspringPageResource.data.pagination.page} totalPages={offspringPageResource.data.pagination.totalPages} onChange={setOffspringPage} label={t("page")} />}
-    </div>}
+    </>}
+    </div>
     {pairInsights.data?.pair && <Panel>
       <PanelHeader title={locale === "it" ? "Compatibilità e storico della coppia" : "Pair compatibility and history"} action={<Button size="sm" variant="secondary" disabled={!pairInsights.data.pair.compatibleSpecies} onClick={openSpeciesThresholdEditor}>{locale === "it" ? "Soglie specie" : "Species thresholds"}</Button>} />
       <div className="cycle-compatibility-status">
