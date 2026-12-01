@@ -39,6 +39,10 @@ export function EcosystemsPage({ locale, path, navigate }: { locale: Locale; pat
   const [selectedId, setSelectedId] = useState("");
   const [showArchived, setShowArchived] = useState(false);
   const [selectedBirdIds, setSelectedBirdIds] = useState<string[]>([]);
+  const [assignedBirdIds, setAssignedBirdIds] = useState<string[]>([]);
+  const [assignmentsLoaded, setAssignmentsLoaded] = useState(false);
+  const [aviarySection, setAviarySection] = useState<"birds" | "pairs" | "maintenance" | "history">("birds");
+  const [showAviaryModal, setShowAviaryModal] = useState(false);
   const [showAquariumModal, setShowAquariumModal] = useState(false);
   const [showReadingModal, setShowReadingModal] = useState(false);
   const [aquariumSection, setAquariumSection] = useState<"water" | "population" | "maintenance" | "health" | "breeding" | "history">("water");
@@ -133,11 +137,13 @@ export function EcosystemsPage({ locale, path, navigate }: { locale: Locale; pat
   }, [aquariumMode, selectedId, italian]);
 
   useEffect(() => {
-    if (aquariumMode || !selectedId) { setSelectedBirdIds([]); return; }
+    if (aquariumMode || !selectedId) { setSelectedBirdIds([]); setAssignedBirdIds([]); setAssignmentsLoaded(!aquariumMode); return; }
     let active = true;
+    setAssignmentsLoaded(false);
+    setSelectedBirdIds([]);
     api.get<{ birds: Bird[] }>(`/aviaries/${encodeURIComponent(selectedId)}/birds`)
-      .then((result) => { if (active) setSelectedBirdIds(result.birds.map((bird) => bird.id)); })
-      .catch((reason: unknown) => { if (active) setError(reason instanceof ApiError ? reason.message : (italian ? "Impossibile caricare gli uccelli." : "Unable to load birds.")); });
+      .then((result) => { if (active) { const ids = result.birds.map((bird) => bird.id); setSelectedBirdIds(ids); setAssignedBirdIds(ids); setAssignmentsLoaded(true); } })
+      .catch((reason: unknown) => { if (active) { setError(reason instanceof ApiError ? reason.message : (italian ? "Impossibile caricare gli uccelli." : "Unable to load birds.")); } });
     return () => { active = false; };
   }, [aquariumMode, selectedId, italian]);
 
@@ -180,11 +186,12 @@ export function EcosystemsPage({ locale, path, navigate }: { locale: Locale; pat
         const result = await api.patch<{ aviary: Aviary }>(`/aviaries/${encodeURIComponent(selectedId)}`, payload);
         setAviaries((current) => current.map((item) => item.id === selectedId ? result.aviary : item).sort((a, b) => a.name.localeCompare(b.name)));
         setEditingSelected(false);
+        setShowAviaryModal(false);
         setNotice(italian ? "Voliera aggiornata." : "Aviary updated.");
       } else {
         const result = await api.post<{ aviary: Aviary }>("/aviaries", payload);
         setAviaries((current) => [...current, result.aviary].sort((a, b) => a.name.localeCompare(b.name)));
-        setSelectedId(result.aviary.id); setName(""); setCapacity(""); setNotice(italian ? "Voliera creata." : "Aviary created.");
+        setSelectedId(result.aviary.id); setName(""); setCapacity(""); setEditingSelected(false); setShowAviaryModal(false); setAviarySection("birds"); setNotice(italian ? "Voliera creata." : "Aviary created.");
       }
     });
   }
@@ -230,6 +237,8 @@ export function EcosystemsPage({ locale, path, navigate }: { locale: Locale; pat
       await api.put(`/aviaries/${encodeURIComponent(selectedId)}/birds`, { animalIds: selectedBirdIds });
       const result = await api.get<{ aviaries: Aviary[] }>("/aviaries");
       setAviaries(result.aviaries);
+      setAssignedBirdIds(selectedBirdIds);
+      setAssignmentsLoaded(true);
       setNotice(italian ? "Assegnazione degli uccelli aggiornata." : "Bird assignment updated.");
     });
   }
@@ -287,6 +296,7 @@ export function EcosystemsPage({ locale, path, navigate }: { locale: Locale; pat
       setWaterType(selectedAquarium.waterType);
       setVolumeLiters(String(selectedAquarium.volumeLiters));
     } else if (!aquariumMode && selectedAviary) {
+      setShowAviaryModal(true);
       setName(selectedAviary.name);
       setEnvironment(selectedAviary.environment);
       setCapacity(selectedAviary.capacity === null ? "" : String(selectedAviary.capacity));
@@ -546,44 +556,71 @@ export function EcosystemsPage({ locale, path, navigate }: { locale: Locale; pat
         </form>
       </Modal>}
     {!aquariumMode && <>
-    <div className="ecosys-layout">
-      <section className="panel ecosys-form-panel">
-        <div className="panel-header"><div><h2>{editingSelected ? (italian ? "Modifica elemento" : "Edit item") : (aquariumMode ? (italian ? "Nuovo acquario" : "New aquarium") : (italian ? "Nuova voliera" : "New aviary"))}</h2></div></div>
-        <form className="form-grid" onSubmit={aquariumMode ? createAquarium : createAviary}>
-          <label className="field"><span className="field-label">{italian ? "Nome" : "Name"}</span><input className="control" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} /></label>
-          {aquariumMode ? <>
-            <label className="field"><span className="field-label">{italian ? "Tipologia acqua" : "Water type"}</span><select className="control" value={waterType} onChange={(e) => setWaterType(e.target.value)}><option value="freshwater">{italian ? "Dolce" : "Freshwater"}</option><option value="saltwater">{italian ? "Marina" : "Saltwater"}</option><option value="brackish">{italian ? "Salmastra" : "Brackish"}</option></select></label>
-            <label className="field"><span className="field-label">{italian ? "Volume (litri)" : "Volume (litres)"}</span><input className="control" type="number" min="0.01" step="0.01" required value={volumeLiters} onChange={(e) => setVolumeLiters(e.target.value)} /></label>
-          </> : <>
-            <label className="field"><span className="field-label">{italian ? "Ambiente" : "Environment"}</span><select className="control" value={environment} onChange={(e) => setEnvironment(e.target.value)}><option value="indoor">{italian ? "Interno" : "Indoor"}</option><option value="outdoor">{italian ? "Esterno" : "Outdoor"}</option><option value="mixed">{italian ? "Misto" : "Mixed"}</option></select></label>
-            <label className="field"><span className="field-label">{italian ? "Capienza" : "Capacity"}</span><input className="control" type="number" min="1" step="1" value={capacity} onChange={(e) => setCapacity(e.target.value)} /></label>
+      <div className="aviary-workspace">
+        <Panel className="aviary-selector-panel">
+          <PanelHeader title={showArchived ? (italian ? "Voliere archiviate" : "Archived aviaries") : (italian ? "Seleziona voliera" : "Select aviary")}
+            description={showArchived ? (italian ? "Le assegnazioni e lo storico vengono conservati quando una voliera viene archiviata." : "Assignments and history are retained when an aviary is archived.") : (italian ? "Seleziona uno spazio per consultare capienza, uccelli e registri." : "Choose a space to review capacity, birds and records.")}
+            action={<div className="inline-actions"><Button size="sm" variant="secondary" disabled={saving} onClick={() => setShowArchived((value) => !value)}>{showArchived ? (italian ? "Voliere attive" : "Active aviaries") : (italian ? "Archiviate" : "Archived")}</Button>{!showArchived && <Button size="sm" onClick={() => { setEditingSelected(false); setName(""); setEnvironment("indoor"); setCapacity(""); setShowAviaryModal(true); }}>{italian ? "Nuova voliera" : "New aviary"}</Button>}</div>} />
+          {!showArchived ? <Field label={italian ? "Voliera selezionata" : "Selected aviary"}><Select value={selectedId} onChange={(event) => { setSelectedId(event.target.value); setAviarySection("birds"); }}><option value="">{italian ? "Seleziona una voliera" : "Select an aviary"}</option>{aviaries.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</Select></Field>
+            : aviaries.length ? <div className="aviary-archived-list">{aviaries.map((item) => <article className="aviary-archived-card" key={item.id}><div><strong>{item.name}</strong><span>{item.environment} · {item._count?.birds ?? 0} {italian ? "uccelli nello storico" : "birds in history"}</span></div><Button size="sm" variant="secondary" disabled={saving} onClick={async () => {
+              setSaving(true); setError(""); setNotice("");
+              try { await api.post(`/aviaries/${encodeURIComponent(item.id)}/restore`, {}); setAviaries((current) => current.filter((entry) => entry.id !== item.id)); setNotice(italian ? "Voliera ripristinata con le associazioni originali." : "Aviary restored with its original bird assignments."); }
+              catch (reason) { setError(reason instanceof ApiError ? reason.message : (italian ? "Ripristino non riuscito." : "Unable to restore.")); }
+              finally { setSaving(false); }
+            }}>{italian ? "Ripristina" : "Restore"}</Button></article>)}</div>
+            : <p className="ecosys-empty">{italian ? "Nessuna voliera archiviata." : "No archived aviaries."}</p>}
+        </Panel>
+
+        {!showArchived && selectedAviary && <>
+          <Panel className="aviary-overview-panel">
+            <PanelHeader title={selectedAviary.name}
+              description={selectedAviary.environment === "indoor" ? (italian ? "Ambiente interno" : "Indoor environment") : selectedAviary.environment === "outdoor" ? (italian ? "Ambiente esterno" : "Outdoor environment") : (italian ? "Ambiente misto" : "Mixed environment")}
+              action={<details className="aviary-overflow-menu"><summary aria-label={italian ? "Azioni voliera" : "Aviary actions"}>{italian ? "Azioni" : "Actions"} <span aria-hidden="true">▾</span></summary><div role="group" aria-label={italian ? "Azioni voliera" : "Aviary actions"}><Button size="sm" variant="secondary" onClick={editSelected} disabled={saving}>{italian ? "Modifica" : "Edit"}</Button><Button size="sm" variant="danger" onClick={() => void archiveSelected()} disabled={saving}>{italian ? "Archivia" : "Archive"}</Button></div></details>} />
+            <div className="aviary-capacity">
+              <div className="aviary-capacity-heading"><div><span>{italian ? "Capienza occupata" : "Occupied capacity"}</span><strong>{assignedBirdIds.length} / {selectedAviary.capacity ?? "∞"}</strong></div><div className="aviary-capacity-remaining"><span>{italian ? "Posti liberi" : "Available spaces"}</span><strong>{selectedAviary.capacity === null ? "∞" : Math.max(0, selectedAviary.capacity - assignedBirdIds.length)}</strong></div></div>
+              {selectedAviary.capacity !== null && <div className={"aviary-capacity-track" + (assignedBirdIds.length > selectedAviary.capacity ? " is-over" : "")} role="progressbar" aria-label={italian ? "Capienza occupata" : "Occupied capacity"} aria-valuemin={0} aria-valuemax={selectedAviary.capacity} aria-valuenow={Math.min(assignedBirdIds.length, selectedAviary.capacity)}><span style={{ width: `${Math.min(100, assignedBirdIds.length / Math.max(1, selectedAviary.capacity) * 100)}%` }} /></div>}
+              <p className={selectedAviary.capacity !== null && assignedBirdIds.length >= selectedAviary.capacity ? "aviary-capacity-status is-warning" : "aviary-capacity-status"}>{!assignmentsLoaded ? (italian ? "Caricamento assegnazioni…" : "Loading assignments…") : selectedAviary.capacity === null ? (italian ? "Capienza non limitata." : "No capacity limit configured.") : assignedBirdIds.length > selectedAviary.capacity ? (italian ? `Capienza superata di ${assignedBirdIds.length - selectedAviary.capacity} uccelli.` : `Capacity exceeded by ${assignedBirdIds.length - selectedAviary.capacity} birds.`) : assignedBirdIds.length === selectedAviary.capacity ? (italian ? "Capienza esaurita." : "Capacity reached.") : italian ? `Ancora ${selectedAviary.capacity - assignedBirdIds.length} posti disponibili.` : `${selectedAviary.capacity - assignedBirdIds.length} spaces available.`}</p>
+            </div>
+            <div className="aviary-overview-stats"><div><span>{italian ? "Uccelli assegnati" : "Assigned birds"}</span><strong>{assignedBirdIds.length}</strong></div><div><span>{italian ? "Uccelli registrati" : "Registered birds"}</span><strong>{birds.length}</strong></div></div>
+          </Panel>
+
+          <nav className="aviary-section-tabs" role="tablist" aria-label={italian ? "Sezioni voliera" : "Aviary sections"}>
+            {([["birds", italian ? "Uccelli e assegnazioni" : "Birds and assignments"], ["pairs", italian ? "Coppie riproduttive" : "Breeding pairs"], ["maintenance", italian ? "Manutenzione" : "Maintenance"], ["history", italian ? "Note e storico" : "Notes and history"]] as const).map(([key, label]) => <Button key={key} size="sm" variant={aviarySection === key ? "primary" : "secondary"} role="tab" aria-selected={aviarySection === key} onClick={() => setAviarySection(key)}>{label}</Button>)}
+          </nav>
+
+          {aviarySection === "birds" && <>
+            <Panel className="aviary-birds-panel">
+              <PanelHeader title={italian ? "Uccelli assegnati" : "Assigned birds"} description={italian ? "Ogni soggetto mantiene la propria scheda individuale." : "Each bird keeps its own individual record."} />
+              {selectedBirdIds.length === 0 ? <p className="ecosys-empty">{italian ? "Nessun uccello assegnato a questa voliera." : "No birds assigned to this aviary."}</p> : <div className="aviary-bird-grid">{birds.filter((bird) => assignedBirdIds.includes(bird.id)).map((bird) => <article className="aviary-bird-card" key={bird.id}><div className="aviary-bird-card-heading"><strong>{bird.name}</strong><span>{bird.sex === "male" ? (italian ? "Maschio" : "Male") : bird.sex === "female" ? (italian ? "Femmina" : "Female") : (italian ? "Sesso non indicato" : "Sex not recorded")}</span></div><p>{bird.species}</p><small>{bird.identifier ? (italian ? "Identificativo: " : "Identifier: ") + bird.identifier : (italian ? "Identificativo non indicato" : "No identifier recorded")}</small><Button size="sm" variant="secondary" onClick={() => navigate(`/animals/${bird.id}`)}>{italian ? "Apri scheda" : "Open record"}</Button></article>)}</div>}
+              <details className="aviary-form-disclosure"><summary>{italian ? "Assegna uccelli" : "Assign birds"}</summary>
+                <form className="form-grid aviary-assignment-form" onSubmit={(event) => void saveBirds(event)}>
+                  <div className="aviary-assignment-capacity"><div><span>{italian ? "Disponibilità attuale" : "Current availability"}</span><strong>{!assignmentsLoaded ? "—" : selectedAviary.capacity === null ? "∞" : Math.max(0, selectedAviary.capacity - assignedBirdIds.length)}</strong></div><div><span>{italian ? "Nuova occupazione" : "New occupancy"}</span><strong>{selectedBirdIds.length} / {selectedAviary.capacity ?? "∞"}</strong></div><div><span>{italian ? "Posti dopo il salvataggio" : "Spaces after saving"}</span><strong>{selectedAviary.capacity === null ? "∞" : selectedAviary.capacity - selectedBirdIds.length}</strong></div></div>
+                  {selectedAviary.capacity !== null && selectedBirdIds.length > selectedAviary.capacity && <Alert tone="warning">{italian ? "La selezione supera la capienza configurata. Verifica il numero di soggetti prima di salvare." : "The selection exceeds configured capacity. Review the number of birds before saving."}</Alert>}
+                  {birds.length === 0 ? <p className="ecosys-empty">{italian ? "Prima registra gli uccelli nella sezione Animali." : "Add bird records in the Animals section first."}</p> : <div className="aviary-bird-picker">{birds.map((bird) => <label key={bird.id} className="checkbox-field"><input type="checkbox" checked={selectedBirdIds.includes(bird.id)} onChange={(event) => setSelectedBirdIds((current) => event.target.checked ? [...current, bird.id] : current.filter((id) => id !== bird.id))} /><span><strong>{bird.name}</strong><small>{bird.species}{bird.identifier ? ` · ${bird.identifier}` : ""}</small></span></label>)}</div>}
+                  <Button type="submit" disabled={saving || !assignmentsLoaded || birds.length === 0}>{saving ? (italian ? "Salvataggio…" : "Saving…") : (italian ? "Salva assegnazioni" : "Save assignments")}</Button>
+                </form>
+              </details>
+            </Panel>
+            <BirdManagementPanel locale={locale} birds={birds.filter((bird) => assignedBirdIds.includes(bird.id))} assignedBirdIds={assignedBirdIds} aviaryId={selectedAviary.id} section="birds" navigate={navigate} />
           </>}
-          <div className="ecosys-form-actions"><Button type="submit" disabled={saving}>{saving ? (italian ? "Salvataggio…" : "Saving…") : (editingSelected ? (italian ? "Salva modifiche" : "Save changes") : (italian ? "Crea" : "Create"))}</Button>
-            {editingSelected && <Button type="button" variant="secondary" disabled={saving} onClick={() => { setEditingSelected(false); setName(""); setCapacity(""); }}>{italian ? "Annulla" : "Cancel"}</Button>}</div>
-        </form>
-      </section>
-      <section className="panel">
-        <div className="panel-header"><div><h2>{showArchived ? (italian ? "Elementi archiviati" : "Archived items") : (aquariumMode ? (italian ? "Acquari registrati" : "Registered aquariums") : (italian ? "Voliere registrate" : "Registered aviaries"))}</h2></div><Button size="sm" variant="secondary" disabled={saving} onClick={() => setShowArchived((value) => !value)}>{showArchived ? (italian ? "Torna agli attivi" : "Show active") : (italian ? "Mostra archiviati" : "Show archived")}</Button></div>
-        {aquariumMode ? aquariums.length === 0 ? <p className="ecosys-empty">{showArchived ? (italian ? "Nessun acquario archiviato." : "No archived aquariums.") : (italian ? "Non hai ancora creato acquari." : "No aquariums yet.")}</p> :
-          <div className="ecosys-list">{aquariums.map((item) => <div className="ecosys-item" key={item.id}><strong>{item.name}</strong><span>{item.waterType} · {item.volumeLiters} L</span><small>{item._count?.readings ?? 0} {italian ? "misurazioni conservate" : "retained readings"}</small>{showArchived && <Button size="sm" disabled={saving} onClick={async () => { setSaving(true); setError(""); try { await api.post("/aquariums/" + encodeURIComponent(item.id) + "/restore", {}); setAquariums((current) => current.filter((entry) => entry.id !== item.id)); setNotice(italian ? "Acquario ripristinato." : "Aquarium restored."); } catch (reason) { setError(reason instanceof ApiError ? reason.message : (italian ? "Ripristino non riuscito." : "Unable to restore.")); } finally { setSaving(false); } }}>{italian ? "Ripristina" : "Restore"}</Button>}</div>)}</div>
-          : aviaries.length === 0 ? <p className="ecosys-empty">{showArchived ? (italian ? "Nessuna voliera archiviata." : "No archived aviaries.") : (italian ? "Non hai ancora creato voliere." : "No aviaries yet.")}</p> :
-          <div className="ecosys-list">{aviaries.map((item) => <div className="ecosys-item" key={item.id}><strong>{item.name}</strong><span>{item.environment}</span><small>{item._count?.birds ?? 0}/{item.capacity ?? "∞"} {italian ? "uccelli" : "birds"} · {item.capacityRemaining == null || item.capacity === null ? (italian ? "senza limite" : "unlimited") : (italian ? "liberi: " : "free: ") + item.capacityRemaining}</small>{showArchived && <Button size="sm" disabled={saving} onClick={async () => { setSaving(true); setError(""); try { await api.post("/aviaries/" + encodeURIComponent(item.id) + "/restore", {}); setAviaries((current) => current.filter((entry) => entry.id !== item.id)); setNotice(italian ? "Voliera ripristinata con le associazioni originali." : "Aviary restored with its original bird assignments."); } catch (reason) { setError(reason instanceof ApiError ? reason.message : (italian ? "Ripristino non riuscito." : "Unable to restore.")); } finally { setSaving(false); } }}>{italian ? "Ripristina" : "Restore"}</Button>}</div>)}</div>}
-      </section>
-    </div>
-    {!showArchived && !aquariumMode && selectedAviary && <section className="panel ecosys-details">
-      <div className="panel-header"><div><h2>{italian ? "Uccelli nella voliera" : "Birds in this aviary"}</h2><p>{selectedAviary.name} · {selectedAviary._count?.birds ?? 0}/{selectedAviary.capacity ?? "∞"} {italian ? "posti occupati" : "occupied"} · {selectedAviary.capacity === null ? (italian ? "capienza illimitata" : "unlimited capacity") : (italian ? "posti liberi: " : "available: ") + Math.max(0, selectedAviary.capacity - (selectedAviary._count?.birds ?? 0))}</p></div><div className="inline-actions"><Button size="sm" variant="secondary" disabled={saving} onClick={editSelected}>{italian ? "Modifica voliera" : "Edit aviary"}</Button><Button size="sm" variant="secondary" disabled={saving} onClick={() => void archiveSelected()}>{italian ? "Archivia" : "Archive"}</Button></div></div>
-      {birds.length === 0 ? <p className="ecosys-empty">{italian ? "Prima registra gli uccelli nella sezione Animali." : "Add bird records in the Animals section first."}</p> :
-        <form onSubmit={saveBirds} className="ecosys-bird-form">
-          <div className="ecosys-bird-picker">{birds.map((bird) => <label key={bird.id} className="checkbox-field"><input type="checkbox" checked={selectedBirdIds.includes(bird.id)} onChange={(event) => setSelectedBirdIds((current) => event.target.checked ? [...current, bird.id] : current.filter((id) => id !== bird.id))} /><span><strong>{bird.name}</strong><small>{bird.species}</small></span></label>)}</div>
-          <Button type="submit" disabled={saving}>{italian ? "Salva assegnazioni" : "Save assignments"}</Button>
-        </form>}
-      <div className="ecosys-history"><h3>{italian ? "Registro spostamenti e assegnazioni" : "Movement and assignment history"}</h3>
-        {movements.length === 0 ? <p className="ecosys-empty">{italian ? "Nessuno spostamento registrato." : "No movements recorded."}</p> : movements.map((movement) => <div className="ecosys-reading" key={movement.id}><strong>{movement.animal.name} · {movement.fromAviary?.name ?? (italian ? "Esterno" : "Outside")} → {movement.toAviary?.name ?? (italian ? "Uscita" : "Departed")}</strong><span>{new Date(movement.occurredAt).toLocaleString(italian ? "it-IT" : "en-GB")}</span></div>)}
+          {aviarySection === "pairs" && <BirdManagementPanel locale={locale} birds={birds.filter((bird) => assignedBirdIds.includes(bird.id))} assignedBirdIds={assignedBirdIds} aviaryId={selectedAviary.id} section="pairs" navigate={navigate} />}
+          {aviarySection === "maintenance" && <BirdManagementPanel locale={locale} birds={birds.filter((bird) => assignedBirdIds.includes(bird.id))} assignedBirdIds={assignedBirdIds} aviaryId={selectedAviary.id} section="maintenance" navigate={navigate} />}
+          {aviarySection === "history" && <Panel className="aviary-history-panel">
+            <PanelHeader title={italian ? "Note e storico" : "Notes and history"} description={italian ? "Spostamenti e note sono ordinati per data, dal più recente." : "Movements and notes are ordered by date, newest first."} />
+            <details className="aviary-form-disclosure"><summary>{italian ? "Aggiungi nota" : "Add note"}</summary><form className="form-grid aviary-form-grid" onSubmit={(event) => void addAviaryNote(event)}><Field label={italian ? "Titolo" : "Title"}><Input maxLength={160} value={noteTitle} onChange={(event) => setNoteTitle(event.target.value)} /></Field><Field label={italian ? "Descrizione" : "Description"} required><textarea className="control" required maxLength={10000} value={noteBody} onChange={(event) => setNoteBody(event.target.value)} /></Field><Button type="submit" disabled={saving}>{italian ? "Salva nota" : "Save note"}</Button></form></details>
+            {movements.length === 0 && aviaryNotes.length === 0 ? <p className="ecosys-empty">{italian ? "Nessun movimento o nota registrati." : "No movements or notes recorded."}</p> : <ol className="aviary-timeline">{[...movements.map((movement) => ({ id: movement.id, occurredAt: movement.occurredAt, kind: "movement" as const, title: movement.animal.name, detail: `${movement.fromAviary?.name ?? (italian ? "Esterno" : "Outside")} → ${movement.toAviary?.name ?? (italian ? "Uscita" : "Departed")}`, notes: movement.notes, animalId: movement.animal.id })), ...aviaryNotes.map((note) => ({ id: note.id, occurredAt: note.occurredAt, kind: "note" as const, title: note.title || (italian ? "Nota" : "Note"), detail: note.body, notes: null, animalId: null }))].sort((a, b) => new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime()).map((record) => <li key={record.kind + record.id}><time dateTime={record.occurredAt}>{new Date(record.occurredAt).toLocaleString(italian ? "it-IT" : "en-GB")}</time><div><strong>{record.kind === "movement" ? (italian ? "Spostamento · " : "Movement · ") : ""}{record.title}</strong><span>{record.detail}</span>{record.notes && <p>{record.notes}</p>}{record.animalId && <Button size="sm" variant="secondary" onClick={() => navigate(`/animals/${record.animalId}`)}>{italian ? "Apri scheda animale" : "Open animal record"}</Button>}{record.kind === "note" && <Button size="sm" variant="danger" disabled={saving} onClick={() => void deleteAviaryNote(record.id)}>{italian ? "Elimina nota" : "Delete note"}</Button>}</div></li>)}</ol>}
+          </Panel>}
+        </>}
+        {!showArchived && !selectedAviary && aviaries.length === 0 && <Panel><p className="ecosys-empty">{italian ? "Non hai ancora creato voliere. Crea la prima per iniziare ad assegnare uccelli." : "No aviaries yet. Create your first one to start assigning birds."}</p></Panel>}
       </div>
-      <form className="form-grid" onSubmit={addAviaryNote}><h3>{italian ? "Nota o intervento sulla voliera" : "Aviary note or intervention"}</h3><label className="field"><span className="field-label">{italian ? "Titolo" : "Title"}</span><input className="control" maxLength={160} value={noteTitle} onChange={(event) => setNoteTitle(event.target.value)} /></label><label className="field"><span className="field-label">{italian ? "Descrizione" : "Description"}</span><textarea className="control" required maxLength={10000} value={noteBody} onChange={(event) => setNoteBody(event.target.value)} /></label><Button type="submit" disabled={saving}>{italian ? "Aggiungi nota" : "Add note"}</Button></form>
-      <div className="ecosys-history"><h3>{italian ? "Note e interventi" : "Notes and interventions"}</h3>{aviaryNotes.map((note) => <div className="ecosys-reading" key={note.id}><strong>{note.title || (italian ? "Nota" : "Note")}</strong><span>{new Date(note.occurredAt).toLocaleString(italian ? "it-IT" : "en-GB")}</span><p>{note.body}</p><div className="inline-actions"><Button size="sm" variant="danger" disabled={saving} onClick={() => void deleteAviaryNote(note.id)}>{italian ? "Elimina" : "Delete"}</Button></div></div>)}</div>
-    </section>}
-    {!showArchived && !aquariumMode && <BirdManagementPanel locale={locale} birds={birds} aviaryId={selectedAviary?.id ?? null} navigate={navigate} />}
+      {showAviaryModal && <Modal title={editingSelected ? (italian ? "Modifica voliera" : "Edit aviary") : (italian ? "Nuova voliera" : "New aviary")} onClose={() => { setShowAviaryModal(false); setEditingSelected(false); }}>
+        <form className="form-stack aviary-editor-form" onSubmit={(event) => void createAviary(event)}>
+          <Field label={italian ? "Nome" : "Name"} required><Input required maxLength={120} value={name} onChange={(event) => setName(event.target.value)} /></Field>
+          <Field label={italian ? "Ambiente" : "Environment"}><Select value={environment} onChange={(event) => setEnvironment(event.target.value)}><option value="indoor">{italian ? "Interno" : "Indoor"}</option><option value="outdoor">{italian ? "Esterno" : "Outdoor"}</option><option value="mixed">{italian ? "Misto" : "Mixed"}</option></Select></Field>
+          <Field label={italian ? "Capienza (numero di uccelli)" : "Capacity (number of birds)"}><Input type="number" min="1" step="1" value={capacity} onChange={(event) => setCapacity(event.target.value)} /></Field>
+          <div className="modal-actions"><Button type="button" variant="secondary" onClick={() => { setShowAviaryModal(false); setEditingSelected(false); }}>{italian ? "Annulla" : "Cancel"}</Button><Button type="submit" disabled={saving}>{saving ? (italian ? "Salvataggio…" : "Saving…") : (editingSelected ? (italian ? "Salva modifiche" : "Save changes") : (italian ? "Crea voliera" : "Create aviary"))}</Button></div>
+        </form>
+      </Modal>}
     </>}
   </section>;
 }
