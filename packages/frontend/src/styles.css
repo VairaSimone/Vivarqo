@@ -6891,3 +6891,116 @@ label,
   .animal-upcoming-checks li span { text-align: left; }
   .animal-section-tabs button { min-height: 46px; padding-inline: 11px; font-size: 12px; }
 }
+
+
+/* QR resolution: a focused transition state inside the authenticated app shell. */
+.qr-resolution-screen {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: min(68vh, 620px);
+  padding: 24px 12px;
+}
+.qr-resolution-card {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 20px;
+  width: min(100%, 440px);
+  padding: 32px 28px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  text-align: center;
+}
+.qr-resolution-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--forest-2);
+}
+.qr-resolution-brand strong {
+  font-family: Manrope, sans-serif;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -.05em;
+}
+.qr-resolution-brand-mark {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: #37634f;
+  color: #f6f1ea;
+}
+.qr-resolution-loading {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+}
+.qr-resolution-spinner {
+  display: block;
+  width: 34px;
+  height: 34px;
+  border: 3px solid var(--border);
+  border-top-color: var(--forest-2);
+  border-radius: 50%;
+  animation: spin .8s linear infinite;
+}
+.qr-resolution-copy {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  max-width: 370px;
+}
+.qr-resolution-copy h1 {
+  margin: 0;
+  color: var(--text);
+  font-size: clamp(18px, 2.4vw, 22px);
+  font-weight: 700;
+  line-height: 1.25;
+}
+.qr-resolution-copy p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.qr-resolution-error-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.qr-resolution-card > .btn {
+  width: min(100%, 260px);
+  min-height: 46px;
+  font-size: 13px;
+}
+@media (max-width: 760px) {
+  .qr-resolution-screen { min-height: 62vh; }
+}
+@media (max-width: 390px) {
+  .qr-resolution-screen {
+    min-height: 56vh;
+    padding: 14px 0;
+  }
+  .qr-resolution-card {
+    width: 100%;
+    gap: 18px;
+    padding: 24px 16px;
+  }
+  .qr-resolution-copy h1 { font-size: 18px; }
+  .qr-resolution-copy p { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qr-resolution-spinner {
+    animation: none;
+    border-color: var(--forest-2) var(--forest-2) var(--border) var(--border);
+  }
+}
