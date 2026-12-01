@@ -315,6 +315,9 @@ export function CycleDetail({ id, locale, navigate }: { id: string; locale: Loca
     document.getElementById("cycle-tab-" + nextTab)?.focus();
   }
 
+  if (resource.loading && !cycle) return <LoadingState />;
+  if (resource.error && !cycle) return <ErrorState message={resource.error} retry={resource.reload} />;
+
   const parentA = cycle.parentA;
   const parentB = cycle.parentB;
   const parentAId = getString(parentA, "id");
@@ -403,6 +406,7 @@ export function CycleDetail({ id, locale, navigate }: { id: string; locale: Loca
       <div className="cycle-compatibility-status">
         <Badge tone={pairInsights.data.pair.compatibleSpecies ? "success" : "danger"}>{pairInsights.data.pair.compatibleSpecies ? (locale === "it" ? "Specie compatibili" : "Compatible species") : (locale === "it" ? "Specie non compatibili" : "Species mismatch")}</Badge>
         <Badge tone={pairInsights.data.pair.breedingProfile && [pairInsights.data.pair.breedingProfile.femaleMinAgeMonths, pairInsights.data.pair.breedingProfile.maleMinAgeMonths, pairInsights.data.pair.breedingProfile.femaleMinWeightG, pairInsights.data.pair.breedingProfile.maleMinWeightG].some((value) => value != null) ? "success" : "warning"}>{pairInsights.data.pair.breedingProfile && [pairInsights.data.pair.breedingProfile.femaleMinAgeMonths, pairInsights.data.pair.breedingProfile.maleMinAgeMonths, pairInsights.data.pair.breedingProfile.femaleMinWeightG, pairInsights.data.pair.breedingProfile.maleMinWeightG].some((value) => value != null) ? (locale === "it" ? "Soglie configurate" : "Thresholds configured") : (locale === "it" ? "Soglie non configurate" : "Thresholds not configured")}</Badge>
+        {pairInsights.data.pair.warnings.some((warning) => warning.endsWith("_UNKNOWN")) && <Badge tone="warning">{locale === "it" ? "Dati di età/peso incompleti" : "Incomplete age/weight data"}</Badge>}
         {pairInsights.data.pair.warnings.some((warning) => warning.endsWith("_BELOW_MIN_AGE") || warning.endsWith("_BELOW_MIN_WEIGHT")) && <Badge tone="danger">{locale === "it" ? "Soglia non rispettata" : "Threshold not met"}</Badge>}
         {pairInsights.data.pair.geneticDataIsIncomplete && <Badge tone="warning">{locale === "it" ? "Dati genetici incompleti" : "Incomplete genetic data"}</Badge>}
       </div>
@@ -439,7 +443,7 @@ export function CycleDetail({ id, locale, navigate }: { id: string; locale: Loca
         live_birth: locale === "it" ? "Nascita viva" : "Live birth"
       } as Record<string, string>)[outcome.type] ?? outcome.type}{outcome.details ? ` — ${outcome.details}` : ""}</li>)}</ul></div>}
       {pairInsights.data.pair.commonAncestors.length > 0 && <div><strong>{locale === "it" ? "Antenati comuni" : "Common ancestors"}</strong><p>{pairInsights.data.pair.commonAncestors.map((ancestor) => ancestor.name).join(", ")}</p></div>}
-      {pairInsights.data.pair.inbreedingCoefficientEstimate != null && pairInsights.data.pair.inbreedingCoefficientEstimate > 0 && <Alert tone="warning">{locale === "it" ? "Stima preliminare di consanguineità" : "Preliminary inbreeding estimate"}: {(pairInsights.data.pair.inbreedingCoefficientEstimate * 100).toFixed(2)}%. <small>{pairInsights.data.pair.inbreedingCoefficientAssumption}</small></Alert>}
+      {pairInsights.data.pair.inbreedingCoefficientEstimate != null && pairInsights.data.pair.inbreedingCoefficientEstimate > 0 && !pairInsights.data.pair.geneticDataIsIncomplete && <Alert tone="warning">{locale === "it" ? "Stima preliminare di consanguineità" : "Preliminary inbreeding estimate"}: {(pairInsights.data.pair.inbreedingCoefficientEstimate * 100).toFixed(2)}%. <small>{pairInsights.data.pair.inbreedingCoefficientAssumption}</small></Alert>}
       {pairInsights.data.pair.geneticPredictions.length > 0 && <div><strong>{locale === "it" ? "Combinazioni genetiche teoriche" : "Theoretical genetic outcomes"}</strong>{pairInsights.data.pair.geneticDataIsIncomplete
         ? <Alert tone="warning">{locale === "it" ? "I dati genetici dei genitori sono incompleti: le percentuali di probabilità vengono nascoste perché non sarebbero attendibili." : "Parental genetic data is incomplete: probability percentages are hidden because they would not be reliable."}</Alert>
         : pairInsights.data.pair.geneticPredictions.map((prediction) => <div className="record-row" key={prediction.traitName}><strong>{prediction.traitName}</strong><span>{prediction.probabilities.map((item) => item.genotype + ": " + item.probabilityPct + "%" + (item.phenotype ? " · " + item.phenotype : "")).join(" · ")}</span>{prediction.phenotypePredictionStatus !== "not_configured" && <small>{locale === "it" ? "Fenotipi previsti: " + (prediction.phenotypePredictions.map((item) => item.phenotype + " " + item.probabilityPct + "%").join(" · ") || (prediction.phenotypePredictionStatus === "rules_conflict" ? "regole in conflitto" : "regole incomplete")) : "Predicted phenotypes: " + (prediction.phenotypePredictions.map((item) => item.phenotype + " " + item.probabilityPct + "%").join(" · ") || (prediction.phenotypePredictionStatus === "rules_conflict" ? "conflicting rules" : "incomplete rules"))}</small>}</div>)}</div>}
@@ -476,5 +480,5 @@ export function CycleDetail({ id, locale, navigate }: { id: string; locale: Loca
       </div>
     </Modal>}
     {toast}
-  </div>;  </div>;
+  </div>;
 }
