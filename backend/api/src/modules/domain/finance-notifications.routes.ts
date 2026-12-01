@@ -109,6 +109,8 @@ export function createFinanceRouter() {
       from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
       to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
       animalId: z.string().uuid().optional(),
+      currency: z.string().trim().length(3).transform((value) => value.toUpperCase()).optional(),
+      sort: z.enum(["asc", "desc"]).default("desc"),
     }), req.query);
     if (query.from && query.to && query.to < query.from) throw new AppError(400, "VALIDATION_ERROR", "End date cannot precede start date");
     if (query.animalId) {
@@ -140,13 +142,14 @@ export function createFinanceRouter() {
       ...(query.entryType ? { entryType: query.entryType } : {}),
       ...(query.category ? { category: query.category } : {}),
       ...(query.animalId ? { animalId: query.animalId } : {}),
+      ...(query.currency ? { currency: query.currency } : {}),
       ...(query.from || query.to ? { occurredOn: { ...(query.from ? { gte: validDate(query.from) } : {}), ...(query.to ? { lte: validDate(query.to) } : {}) } } : {}),
       ...(searchFilters.length ? { OR: searchFilters } : {}),
     };
     const [total, entries] = await Promise.all([
       prisma.financeEntry.count({ where }),
       prisma.financeEntry.findMany({
-        where, orderBy: [{ occurredOn: "desc" }, { createdAt: "desc" }],
+        where, orderBy: [{ occurredOn: query.sort }, { createdAt: query.sort }],
         skip: (query.page - 1) * query.pageSize, take: query.pageSize,
         include: { animal: { select: { id: true, name: true, identifier: true } }, document: { select: { id: true, originalFilename: true, deletedAt: true } } },
       }),

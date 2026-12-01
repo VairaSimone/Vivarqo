@@ -681,27 +681,35 @@ test("care, tasks, finance and inventory mutations persist through the live API"
   expect((await completedTasksResponse.json()).tasks.some((item) => item.id === task.id && item.status === "completed")).toBe(true);
 
   await page.goto("/finance");
-  await expect(page.locator(".table-wrap thead th").nth(2)).toHaveText("Tipo");
+  await expect(page.getByRole("button", { name: "Movimenti" })).toBeVisible();
+  await expect(page.locator(".finance-kpi-grid")).toBeVisible();
   await page.getByRole("button", { name: "Nuova voce" }).click();
   const financeDialog = page.getByRole("dialog");
   await expect(financeDialog.getByLabel("Tipo")).toBeVisible();
-  await expect(financeDialog.getByLabel("Categoria", { exact: true })).toBeVisible();
-  await financeDialog.getByLabel("Importo (€)").fill("12.50");
-  await financeDialog.getByLabel("Valuta").fill("EUR");
-  await financeDialog.getByLabel("Categoria", { exact: true }).fill("Test E2E");
+  await financeDialog.getByLabel("Tipo").selectOption("expense");
+  await financeDialog.getByLabel("Importo").fill("12,50");
+  await financeDialog.getByLabel("Valuta").selectOption("EUR");
+  await financeDialog.getByLabel("Categoria").fill("Test E2E");
   await financeDialog.getByLabel("Descrizione").fill("E2E veterinary expense");
   await financeDialog.getByRole("combobox", { name: "Scheda animale" }).selectOption(animal.id);
   const financeCreatedResponse = page.waitForResponse((response) =>
     response.request().method() === "POST" &&
     response.url().endsWith("/api/v1/finance/entries")
   );
-  await financeDialog.getByRole("button", { name: "Salva modifiche" }).click();
+  await financeDialog.getByRole("button", { name: "Salva" }).click();
   const financeCreateResult = await financeCreatedResponse;
   expect(financeCreateResult.status()).toBe(201);
-  const financeResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/finance/entries?page=1&pageSize=25");
+  const financeResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/finance/entries?page=1&pageSize=25&currency=EUR&sort=desc");
   expect(financeResponse.status()).toBe(200);
   const financeBody = await financeResponse.json();
   expect(financeBody.entries.some((entry) => entry.description === "E2E veterinary expense" && entry.amountCents === "1250")).toBe(true);
+  expect(financeBody.entries.every((entry) => entry.currency === "EUR")).toBe(true);
+  await page.getByRole("button", { name: "Budget" }).click();
+  await expect(page.getByText("Budget e spesa effettiva")).toBeVisible();
+  await page.getByRole("button", { name: "Ricorrenze" }).click();
+  await expect(page.getByText("Regole di ricorrenza")).toBeVisible();
+  await page.getByRole("button", { name: "Redditività" }).click();
+  await expect(page.getByText("Analisi dei movimenti registrati")).toBeVisible();
 
   await page.goto("/inventory");
   await page.getByRole("button", { name: "Nuovo articolo" }).click();

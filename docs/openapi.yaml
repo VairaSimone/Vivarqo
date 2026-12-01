@@ -3201,6 +3201,30 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
+        - name: entryType
+          in: query
+          schema: { type: string, enum: [income, expense] }
+        - name: category
+          in: query
+          schema: { type: string, maxLength: 80 }
+        - name: q
+          in: query
+          schema: { type: string, maxLength: 160 }
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+        - name: animalId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: currency
+          in: query
+          schema: { type: string, minLength: 3, maxLength: 3 }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [asc, desc], default: desc }
       responses:
         '200':
           description: Risposta JSON specifica dell'operazione.
