@@ -34,3 +34,32 @@ describe("frontend readability baseline", () => {
     expect(baseline).toContain("#main-content");
   });
 });
+
+
+describe("Vivarqo type scale", () => {
+  const css = readFileSync(resolve(process.cwd(), "src/styles.css"), "utf8");
+  const theme = readFileSync(resolve(process.cwd(), "src/theme.css"), "utf8");
+
+  it("defines the approved body, label, help, metadata and control sizes", () => {
+    expect(theme).toContain("--font-body-size: 16px");
+    expect(theme).toContain("--font-label-size: 14px");
+    expect(theme).toContain("--font-secondary-size: 13px");
+    expect(theme).toContain("--font-meta-size: 12px");
+    expect(theme).toContain("--font-control-size: 16px");
+    expect(theme).toContain("--font-action-size: 14px");
+    expect(theme).toContain("--font-section-size: 22px");
+    expect(theme).toContain("--font-h1-size: 32px");
+    expect(theme).toContain("--font-h2-size: 22px");
+    expect(theme).toContain("--font-h3-size: 17px");
+  });
+
+  it("applies the reading scale globally and tabular figures to values", () => {
+    expect(css).toContain("font-family: var(--font-body-family)");
+    expect(css).toContain("font-family: var(--font-heading-family)");
+    expect(css).toContain("font-size: clamp(26px, 2.5vw, 32px) !important");
+    expect(css).toContain("font-size: var(--font-secondary-size) !important");
+    expect(css).toContain("font-size: var(--font-label-size) !important");
+    expect(css).toContain("font-variant-numeric: tabular-nums");
+    expect(css).toContain("font-size: 15px !important");
+  });
+});

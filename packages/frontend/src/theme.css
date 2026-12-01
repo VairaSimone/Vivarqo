@@ -1,11 +1,23 @@
-/* Canonical design tokens. Keep palette and semantic foreground/background pairs here. */
+/* Canonical Vivarqo design tokens. Keep visual roles separate from semantic status colors. */
 :root {
-  font-family: "DM Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color-scheme: light;
+  font-family: var(--font-body-family);
   color: var(--text);
   background: var(--paper);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  /* Naturalistic brand palette */
+  --forest-900: #1e4033;
+  --forest-800: #244b3c;
+  --forest-700: #37634f;
+  --sage-500: #a8bca7;
+  --sage-100: #e6eee5;
+  --clay-700: #8b4b34;
+
+  /* Compatibility aliases used throughout the existing component styles */
   --forest: #244b3c;
   --forest-2: #37634f;
   --sage: #a8bca7;
@@ -16,38 +28,64 @@
   --text: #26352d;
   --muted: #5f6b62;
   --border: #dce4d9;
-  --border-strong: #c5d2c4;
-  --success: #34734f;
-  --success-bg: #edf5ef;
-  --warning: #8f5d22;
-  --warning-bg: #fbf4e9;
-  --danger: #ad463c;
-  --danger-bg: #fbefed;
-  --info: #426e83;
-  --info-bg: #edf4f7;
-  --accent-blue: #527789;
-  --accent-blue-bg: #edf3f5;
-  --accent-clay: #b86f4f;
-  --accent-clay-bg: #f8eee8;
-  --accent-amber: #926b32;
-  --accent-amber-bg: #f7f1e4;
+  --border-strong: #b7c5b7;
+  --control-border: #78887b;
+
+  /* Semantic colors are independent from the brand identity */
+  --success: #246b45;
+  --success-bg: #eaf4ec;
+  --warning: #80500e;
+  --warning-bg: #fff3d9;
+  --danger: #a3332b;
+  --danger-bg: #fbeDEA;
+  --info: #315d70;
+  --info-bg: #eaf2f6;
+
+  /* Category and supporting accents */
+  --accent-blue: #315d70;
+  --accent-blue-bg: #eaf2f6;
+  --accent-clay: #8b4b34;
+  --accent-clay-bg: #f3e8e2;
+  --accent-amber: #80500e;
+  --accent-amber-bg: #fff3d9;
   --accent-plum: #71647a;
   --accent-plum-bg: #f1eef3;
   --accent-teal: #37634f;
-  --accent-teal-bg: #eaf1eb;
-  --sidebar: #203f34;
+  --accent-teal-bg: #e6eee5;
+
+  /* Brand fills and status aliases */
+  --forest-fill: #244b3c;
+  --forest-fill-hover: #1e4033;
+  --on-forest-fill: #fffefa;
+  --attention-fill: #fff3d9;
+  --critical-fill: #fbeDEA;
+  --on-status-fill: #80500e;
+
+  --sidebar: #1e4033;
   --sidebar-text: #f4f6ef;
   --sidebar-muted: #c6d6ca;
+
+  /* Typography */
+  --font-body-family: "DM Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-heading-family: "Manrope", "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-body-size: 16px;
+  --font-label-size: 14px;
+  --font-meta-size: 12px;
+  --font-control-size: 16px;
+  --font-action-size: 14px;
+  --font-secondary-size: 13px;
+  --font-nav-size: 14px;
+  --font-section-size: 22px;
+  --font-h1-size: 32px;
+  --font-h2-size: 22px;
+  --font-h3-size: 17px;
+
+  /* Shape, spacing and elevation */
   --radius: 16px;
   --radius-sm: 7px;
   --radius-md: 12px;
   --radius-lg: 20px;
   --radius-pill: 999px;
-  --font-body-size: 16px;
-  --font-label-size: 14px;
-  --font-meta-size: 13px;
-  --font-control-size: 16px;
-  --font-action-size: 14px;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -60,21 +98,11 @@
   --shadow-card: 0 10px 28px rgba(31, 68, 53, .075);
   --shadow: 0 8px 26px rgba(31, 68, 53, .055);
   --shadow-modal: 0 24px 80px rgba(35, 22, 28, .2);
-  --font-secondary-size: 13px;
-  --font-nav-size: 14px;
-  --font-section-size: 20px;
+  --shadow-raised: 0 12px 30px rgba(31, 48, 41, .09);
   --control-height: 44px;
   --control-radius: var(--radius-sm);
-  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--forest-2) 22%, transparent);
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--forest-700) 22%, transparent);
   --surface-border: 1px solid var(--border);
-  --shadow-raised: 0 12px 30px rgba(31, 48, 41, .09);
-  --forest-fill: #244b3c;
-  --forest-fill-hover: #37634f;
-  --on-forest-fill: #ffffff;
-  --attention-fill: #8b4b34;
-  --critical-fill: #ad463c;
-  --on-status-fill: #ffffff;
-  --control-border: #728472;
 }
 
 :root[data-theme="dark"] {
@@ -86,9 +114,21 @@
   --muted: #b5c3b7;
   --border: #3d5043;
   --border-strong: #536b59;
+  --control-border: #7a8e80;
+
+  /* Dark theme brand map: light sage is text/indicator, never a primary fill */
+  --forest-900: #1e4033;
+  --forest-800: #244b3c;
+  --forest-700: #a8c6ad;
   --forest: #a8c6ad;
-  --forest-2: #bdd5c0;
+  --forest-2: #a8c6ad;
+  --sage-500: #a8c6ad;
+  --sage-100: #2b382f;
+  --sage: #a8c6ad;
   --terracotta: #df9b79;
+  --clay-700: #df9b79;
+
+  /* Semantic status pairs */
   --success: #83c49a;
   --success-bg: #1e3929;
   --warning: #e0b477;
@@ -97,29 +137,32 @@
   --danger-bg: #402725;
   --info: #8db8cf;
   --info-bg: #203541;
-  --accent-blue: #a7c9dc;
-  --accent-blue-bg: #203744;
+
+  --accent-blue: #8db8cf;
+  --accent-blue-bg: #203541;
   --accent-clay: #df9b79;
-  --accent-clay-bg: #3b2b24;
-  --accent-amber: #e7c27d;
-  --accent-amber-bg: #3b321f;
-  --accent-plum: #d0b2d4;
-  --accent-plum-bg: #352a39;
+  --accent-clay-bg: #3d2b23;
+  --accent-amber: #e0b477;
+  --accent-amber-bg: #3a3020;
+  --accent-plum: #c9b6d1;
+  --accent-plum-bg: #372f3b;
   --accent-teal: #a8c6ad;
-  --accent-teal-bg: #263a2d;
-  --sidebar: #17251e;
-  --sidebar-text: #f1f5ef;
-  --sidebar-muted: #b7c9ba;
+  --accent-teal-bg: #2b382f;
+
+  --forest-fill: #244b3c;
+  --forest-fill-hover: #37634f;
+  --on-forest-fill: #f4f6ef;
+  --attention-fill: #3a3020;
+  --critical-fill: #402725;
+  --on-status-fill: #e0b477;
+
+  --sidebar: #171f1a;
+  --sidebar-text: #edf3ec;
+  --sidebar-muted: #b5c3b7;
+
   --shadow-card: 0 3px 14px rgba(0, 0, 0, .2);
   --shadow: var(--shadow-card);
   --shadow-modal: 0 24px 80px rgba(0, 0, 0, .5);
   --shadow-raised: 0 12px 30px rgba(0, 0, 0, .28);
-  --sage: #829e88;
-  --forest-fill: #294733;
-  --forest-fill-hover: #365b40;
-  --on-forest-fill: #ffffff;
-  --attention-fill: #74452e;
-  --critical-fill: #7b3934;
-  --on-status-fill: #ffffff;
-  --control-border: #718b78;
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--forest-700) 25%, transparent);
 }

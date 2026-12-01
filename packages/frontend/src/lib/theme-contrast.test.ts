@@ -93,20 +93,46 @@ describe("WCAG AA theme contrast", () => {
     expect(styles).toContain("font-size: 12px");
   });
 
-  it("keeps dashboard status banners readable on their actual semantic fills", () => {
+  it("keeps semantic dashboard tones independent from the brand palette", () => {
     for (const tokens of [light, dark]) {
-      check(tokens, "on-status-fill", "attention-fill");
-      check(tokens, "on-status-fill", "critical-fill");
+      check(tokens, "warning", "warning-bg");
+      check(tokens, "danger", "danger-bg");
     }
-    expect(styles).toContain("background:var(--attention-fill)");
-    expect(styles).toContain("background:var(--critical-fill)");
+    expect(styles).toContain(".dashboard-intro-attention");
+    expect(styles).toContain("background: var(--warning-bg)");
+    expect(styles).toContain(".dashboard-intro-critical");
+    expect(styles).toContain("background: var(--danger-bg)");
   });
 
   it("uses visible control outlines independently from decorative separators", () => {
-    check(light, "control-border", "surface", 3);
-    check(light, "control-border", "surface-soft", 3);
-    check(dark, "control-border", "surface", 3);
-    check(dark, "control-border", "surface-soft", 3);
+    for (const tokens of [light, dark]) {
+      check(tokens, "control-border", "paper", 3);
+      check(tokens, "control-border", "surface", 3);
+      check(tokens, "control-border", "surface-soft", 3);
+    }
     expect(styles).toContain("border-color: var(--control-border)");
+  });
+
+  it("matches the approved light and dark semantic palette", () => {
+    expect(light["forest-900"]).toBe("#1e4033");
+    expect(light["forest-800"]).toBe("#244b3c");
+    expect(light["forest-700"]).toBe("#37634f");
+    expect(light["sage-500"]).toBe("#a8bca7");
+    expect(light["sage-100"]).toBe("#e6eee5");
+    expect(light["clay-700"]).toBe("#8b4b34");
+    expect(light["success"]).toBe("#246b45");
+    expect(light["warning"]).toBe("#80500e");
+    expect(light["danger"]).toBe("#a3332b");
+    expect(light["info"]).toBe("#315d70");
+    expect(dark["paper"]).toBe("#171f1a");
+    expect(dark["surface"]).toBe("#222d26");
+    expect(dark["surface-soft"]).toBe("#2b382f");
+    expect(dark["forest-fill"]).toBe("#244b3c");
+    expect(dark["forest-fill-hover"]).toBe("#37634f");
+    expect(dark["on-forest-fill"]).toBe("#f4f6ef");
+    expect(dark["success"]).toBe("#83c49a");
+    expect(dark["warning"]).toBe("#e0b477");
+    expect(dark["danger"]).toBe("#e38f85");
+    expect(dark["info"]).toBe("#8db8cf");
   });
 });
