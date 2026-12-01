@@ -521,7 +521,9 @@ export function EcosystemsPage({ locale, path, navigate }: { locale: Locale; pat
           <Field label={italian ? "Tipologia acqua" : "Water type"}>
             <Select value={waterType} onChange={(event) => setWaterType(event.target.value)}><option value="freshwater">{italian ? "Dolce" : "Freshwater"}</option><option value="saltwater">{italian ? "Marina" : "Saltwater"}</option><option value="brackish">{italian ? "Salmastra" : "Brackish"}</option></Select>
           </Field>
-          <Field label={italian ? "Volume (litri)" : "Volume (litres")} required><Input type="number" min="0.01" step="0.01" required value={volumeLiters} onChange={(event) => setVolumeLiters(event.target.value)} /></Field>
+          <Field label="Volume (L)" required>
+            <Input type="number" min="0.01" step="0.01" required value={volumeLiters} onChange={(event) => setVolumeLiters(event.target.value)} />
+          </Field>
           <div className="modal-actions"><Button type="button" variant="secondary" onClick={() => { setShowAquariumModal(false); setEditingSelected(false); }}>{italian ? "Annulla" : "Cancel"}</Button><Button type="submit" disabled={saving}>{saving ? (italian ? "Salvataggio…" : "Saving…") : (italian ? "Salva acquario" : "Save aquarium")}</Button></div>
         </form>
       </Modal>}
