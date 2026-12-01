@@ -11,9 +11,10 @@ import { Badge, Button, ErrorState, Icon, PageHeader, Panel, PanelHeader, Skelet
 
 type TaskFilter = "all" | "overdue" | "today" | "upcoming" | "completed";
 type WidgetKey = "priorities" | "quickActions" | "feedingAlerts" | "reminders" | "recent" | "summary" | "onboarding" | "plan";
+type ReorderableWidgetKey = Exclude<WidgetKey, "plan">;
 
-const widgetKeys: WidgetKey[] = ["priorities", "quickActions", "feedingAlerts", "reminders", "summary", "recent", "onboarding", "plan"];
-const defaultWidgetOrder: WidgetKey[] = ["priorities", "quickActions", "feedingAlerts", "reminders", "summary", "recent", "onboarding", "plan"];
+const reorderableWidgetKeys: ReorderableWidgetKey[] = ["priorities", "quickActions", "feedingAlerts", "reminders", "summary", "recent", "onboarding"];
+const defaultWidgetOrder: ReorderableWidgetKey[] = [...reorderableWidgetKeys];
 const defaultVisibility: Record<WidgetKey, boolean> = {
   priorities: true, quickActions: true, feedingAlerts: true, reminders: true,
   recent: true, summary: true, onboarding: true, plan: false
@@ -71,7 +72,7 @@ export function DashboardPage({ locale, timezone, navigate }: { locale: Locale; 
   const [layoutSaveStatus, setLayoutSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [widgetVisibility, setWidgetVisibility] = useState<Record<WidgetKey, boolean>>(defaultVisibility);
   const [widgetSettingsOpen, setWidgetSettingsOpen] = useState(false);
-  const [widgetOrder, setWidgetOrder] = useState<WidgetKey[]>(defaultWidgetOrder);
+  const [widgetOrder, setWidgetOrder] = useState<ReorderableWidgetKey[]>(defaultWidgetOrder);
   const [completing, setCompleting] = useState<string | null>(null);
   const [taskFilter, setTaskFilter] = useState<TaskFilter>("all");
   const [optimisticallyCompleted, setOptimisticallyCompleted] = useState<string[]>([]);
@@ -98,7 +99,7 @@ export function DashboardPage({ locale, timezone, navigate }: { locale: Locale; 
     const layout = accountPreferences.data?.preferences.dashboardLayout;
     if (!layoutReady && accountPreferences.data) {
       const valid = Array.isArray(layout?.order)
-        ? [...new Set(layout.order.filter((key): key is WidgetKey => widgetKeys.includes(key as WidgetKey)))]
+        ? [...new Set(layout.order.filter((key): key is ReorderableWidgetKey => reorderableWidgetKeys.includes(key as ReorderableWidgetKey)))]
         : [];
       setWidgetOrder([...valid, ...defaultWidgetOrder.filter((key) => !valid.includes(key))]);
       setWidgetVisibility({ ...defaultVisibility, ...(layout?.visibility ?? {}) });
@@ -125,7 +126,7 @@ export function DashboardPage({ locale, timezone, navigate }: { locale: Locale; 
     setWidgetOrder([...defaultWidgetOrder]);
   }
 
-  function moveWidget(key: WidgetKey, direction: -1 | 1) {
+  function moveWidget(key: ReorderableWidgetKey, direction: -1 | 1) {
     setWidgetOrder((current) => {
       const index = current.indexOf(key);
       const target = index + direction;
@@ -331,6 +332,12 @@ export function DashboardPage({ locale, timezone, navigate }: { locale: Locale; 
               <Button size="sm" variant="ghost" disabled={index === widgetOrder.length - 1} onClick={() => moveWidget(key, 1)} aria-label={english ? `Move ${widgetLabels[key]} down` : `Sposta ${widgetLabels[key]} giù`} title={english ? "Move down" : "Sposta giù"}>↓</Button>
             </span>
           </div>)}
+        </div>
+        <div className="dashboard-widget-setting dashboard-widget-setting-fixed">
+          <label>
+            <input type="checkbox" checked={widgetVisibility.plan} onChange={(event) => toggleWidget("plan", event.target.checked)} />
+            <span>{widgetLabels.plan} <small>{english ? "Stays in the Account section" : "Resta nella sezione Account"}</small></span>
+          </label>
         </div>
         <p className="dashboard-layout-status" role="status">
           {layoutSaveStatus === "saving"

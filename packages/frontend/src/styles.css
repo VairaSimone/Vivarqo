@@ -6627,10 +6627,10 @@ label,
   .dashboard-task-row .task-check,
   .dashboard-task-row .task-check-complete,
   .dashboard-row-open {
-    width: 40px;
-    min-width: 40px;
+    width: 44px;
+    min-width: 44px;
     height: 44px;
-    flex-basis: 40px;
+    flex-basis: 44px;
   }
   .dashboard-task-row .task-main strong {
     font-size: 13px;
@@ -6642,4 +6642,23 @@ label,
     align-items: flex-start;
     flex-direction: column;
   }
+}
+
+
+/* Account widgets are shown separately and are not part of the daily reorder sequence. */
+.dashboard-widget-setting-fixed {
+  border-top: 1px solid var(--border);
+}
+.dashboard-widget-setting-fixed label {
+  align-items: flex-start;
+}
+.dashboard-widget-setting-fixed label > span {
+  display: grid;
+  gap: 2px;
+}
+.dashboard-widget-setting-fixed label small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
 }
