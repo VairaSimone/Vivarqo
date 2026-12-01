@@ -10,7 +10,7 @@ const guides: Record<Locale, Guide[]> = {
     { title: "Riproduzioni", description: "Organizza cicli, covate, uova e piccoli in un unico flusso.", path: "/reproduction", steps: ["Crea un ciclo e collega gli animali riproduttori.", "Registra gli eventi riproduttivi e crea una covata quando necessario.", "Aggiorna uova, incubazione e piccoli mantenendo il collegamento con il ciclo."] },
     { title: "Inventario e documenti", description: "Tieni traccia di materiali e documenti associati all'allevamento.", path: "/inventory", steps: ["Inserisci gli articoli che vuoi monitorare nell'inventario.", "Aggiorna quantità e soglie quando cambia la disponibilità.", "Carica i documenti e collegali, se possibile, all'animale o al ciclo corretto."] },
     { title: "Registro economico", description: "Annota entrate e uscite per avere una visione più chiara dei costi.", path: "/finance", steps: ["Apri il registro economico.", "Registra una voce indicando importo, data e categoria.", "Usa i filtri per analizzare il periodo o la tipologia di movimento."] },
-    { title: "Importazione ed esportazione", description: "Sposta i dati da o verso SnakeBee usando gli strumenti dedicati.", path: "/imports", steps: ["Prima di importare, controlla il formato e le colonne richieste.", "Esegui una prova su un file preparato e verifica i risultati.", "Esporta periodicamente una copia dei dati e conservala in un luogo sicuro."] }
+    { title: "Importazione ed esportazione", description: "Sposta i dati da o verso Vivarqo usando gli strumenti dedicati.", path: "/imports", steps: ["Prima di importare, controlla il formato e le colonne richieste.", "Esegui una prova su un file preparato e verifica i risultati.", "Esporta periodicamente una copia dei dati e conservala in un luogo sicuro."] }
   ],
   en: [
     { title: "Animals and profiles", description: "Create animal profiles and keep identity, origin, genetics and status together.", path: "/animals", steps: ["Open Animals and choose Add animal.", "Enter at least a name and species; you can complete the other fields later.", "Open the profile to review its history, weights, sheds and linked documents."] },
@@ -19,7 +19,7 @@ const guides: Record<Locale, Guide[]> = {
     { title: "Reproduction", description: "Organise cycles, clutches, eggs and offspring in one workflow.", path: "/reproduction", steps: ["Create a cycle and link the breeding animals.", "Record reproductive events and create a clutch when needed.", "Update eggs, incubation and offspring while keeping them linked to the cycle."] },
     { title: "Inventory and documents", description: "Track supplies and documents associated with your breeding activity.", path: "/inventory", steps: ["Add the items you want to track to inventory.", "Update quantities and thresholds when stock changes.", "Upload documents and link them to the relevant animal or cycle when possible."] },
     { title: "Financial register", description: "Record income and expenses to get a clearer view of costs.", path: "/finance", steps: ["Open the financial register.", "Add an entry with amount, date and category.", "Use filters to review a period or transaction type."] },
-    { title: "Import and export", description: "Move data into or out of SnakeBee with the dedicated tools.", path: "/imports", steps: ["Before importing, check the required format and columns.", "Test with a prepared file and review the results.", "Export a copy of your data regularly and store it safely."] }
+    { title: "Import and export", description: "Move data into or out of Vivarqo with the dedicated tools.", path: "/imports", steps: ["Before importing, check the required format and columns.", "Test with a prepared file and review the results.", "Export a copy of your data regularly and store it safely."] }
   ]
 };
 const faqs: Record<Locale, Array<{ q: string; a: string }>> = {
@@ -66,19 +66,19 @@ const records: Record<Locale, Array<{ name: string; purpose: string; examples: s
 export function HelpCenterPage({ locale, navigate }: { locale: Locale; navigate: (path: string) => void }) {
   const en = locale === "en";
   const text = en ? {
-    eyebrow: "HELP CENTER", title: "How can we help?", description: "A practical guide to using SnakeBee, understanding your records and finding your way around.",
+    eyebrow: "HELP CENTER", title: "How can we help?", description: "A practical guide to using Vivarqo, understanding your records and finding your way around.",
     guides: "Feature guides", guidesHint: "Choose a topic to see what it does and how to get started.", open: "Open section",
     faq: "Frequently asked questions", faqHint: "Answers to common questions about everyday use.",
     registers: "Understanding your records", registersHint: "Each register has a different purpose. Keeping tasks separate from completed events makes your history more reliable.",
-    purpose: "What it is for", examples: "What to record", contact: "Need more help?", contactHint: "Write to our support team if you need help with your account or a feature. You can also visit the official website.",
-    email: "Email support", website: "Visit SnakeBee website", quick: "Quick tip", quickText: "If you are unsure where to enter something, ask yourself: is it something I need to do, or something that has already happened? Use Tasks for the first and the relevant register for the second."
+    purpose: "What it is for", examples: "What to record", contact: "Need more help?", contactHint: "Email our support team if you need help with your account or a feature.",
+    email: "Email support", quick: "Quick tip", quickText: "If you are unsure where to enter something, ask yourself: is it something I need to do, or something that has already happened? Use Tasks for the first and the relevant register for the second."
   } : {
-    eyebrow: "CENTRO ASSISTENZA", title: "Come possiamo aiutarti?", description: "Una guida pratica per usare SnakeBee, capire i registri e orientarti tra le funzioni.",
+    eyebrow: "CENTRO ASSISTENZA", title: "Come possiamo aiutarti?", description: "Una guida pratica per usare Vivarqo, capire i registri e orientarti tra le funzioni.",
     guides: "Guide alle funzionalità", guidesHint: "Scegli un argomento per capire a cosa serve e come iniziare.", open: "Apri sezione",
     faq: "Domande frequenti", faqHint: "Risposte ai dubbi più comuni nell'utilizzo quotidiano.",
     registers: "Capire i registri", registersHint: "Ogni registro ha uno scopo diverso. Separare le attività da fare dagli eventi già avvenuti rende lo storico più affidabile.",
-    purpose: "A cosa serve", examples: "Cosa registrare", contact: "Ti serve altro aiuto?", contactHint: "Se non trovi qui la risposta, puoi scrivere direttamente al supporto oppure visitare il sito ufficiale.",
-    email: "Scrivi all’assistenza", website: "Visita il sito SnakeBee", quick: "Un consiglio pratico", quickText: "Se non sai dove inserire un'informazione, chiediti: è qualcosa che devo ancora fare o qualcosa che è già successo? Usa Attività nel primo caso e il registro pertinente nel secondo."
+    purpose: "A cosa serve", examples: "Cosa registrare", contact: "Ti serve altro aiuto?", contactHint: "Per assistenza su account o funzionalità, scrivi direttamente al supporto via email.",
+    email: "Scrivi all’assistenza", quick: "Un consiglio pratico", quickText: "Se non sai dove inserire un'informazione, chiediti: è qualcosa che devo ancora fare o qualcosa che è già successo? Usa Attività nel primo caso e il registro pertinente nel secondo."
   };
   return <div className="help-center-page">
     <PageHeader eyebrow={text.eyebrow} title={text.title} description={text.description} />
@@ -108,7 +108,7 @@ export function HelpCenterPage({ locale, navigate }: { locale: Locale; navigate:
     </Panel>
     <Panel className="help-contact-panel">
       <div className="help-contact-icon"><Icon name="message" size={24} /></div>
-      <div><h2>{text.contact}</h2><p>{text.contactHint}</p><div className="inline-actions"><a className="btn btn-primary" href="mailto:support@snakebee.it">{text.email}<Icon name="arrow" size={14} /></a><a className="btn btn-secondary" href="https://snakebee.it/" target="_blank" rel="noreferrer">{text.website}<Icon name="external" size={14} /></a></div></div>
+      <div><h2>{text.contact}</h2><p>{text.contactHint}</p><div className="inline-actions"><a className="btn btn-primary" href="mailto:support@snakebee.it">{text.email}<Icon name="arrow" size={14} /></a></div></div>
     </Panel>
   </div>;
 }

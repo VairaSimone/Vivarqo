@@ -155,6 +155,36 @@ test("WCAG 2.2 AA automated accessibility and keyboard interaction baseline", as
   expect(sizes.filter((item) => item.size < (item.minimum ?? 12))).toEqual([]);
 });
 
+test("primary action contrast follows the effective light and dark theme in normal and hover states", async ({ page }) => {
+  await signIn(page, owner);
+  await page.goto("/animals");
+  const primary = page.locator(".page-header .page-actions .btn-primary").first();
+  await expect(primary).toBeVisible();
+
+  const readContrast = () => primary.evaluate((element) => {
+    const foreground = getComputedStyle(element).color.match(/[\\d.]+/g)?.slice(0, 3).map(Number);
+    const background = getComputedStyle(element).backgroundColor.match(/[\\d.]+/g)?.slice(0, 3).map(Number);
+    if (!foreground || !background || foreground.length !== 3 || background.length !== 3) return 0;
+    const luminance = (channels) => {
+      const [r, g, b] = channels.map((value) => {
+        const channel = value / 255;
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const [lighter, darker] = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
+    return (lighter + 0.05) / (darker + 0.05);
+  });
+
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
+    await page.mouse.move(0, 0);
+    expect(await readContrast(), theme + " primary action default contrast").toBeGreaterThanOrEqual(4.5);
+    await primary.hover();
+    expect(await readContrast(), theme + " primary action hover contrast").toBeGreaterThanOrEqual(4.5);
+  }
+});
+
 test("real API authentication, CSRF, animal persistence, account isolation and responsive smoke", async ({ browser, page }) => {
   const pageErrors = [];
   const unexpectedServerErrors = [];
@@ -1165,6 +1195,14 @@ for (const viewport of responsiveViewports) {
     }
     const routes = ["animals/" + firstAnimal.id, ...responsiveRoutes];
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    if (viewport.width > 760 && viewport.width <= 1024) {
+      const tabletNavigation = await page.evaluate(() => ({
+        sidebarWidth: document.querySelector(".sidebar")?.getBoundingClientRect().width ?? 0,
+        contentMargin: Number.parseFloat(getComputedStyle(document.querySelector(".main-column")).marginLeft)
+      }));
+      expect(tabletNavigation.sidebarWidth, "tablet navigation must remain compact").toBeLessThanOrEqual(80);
+      expect(tabletNavigation.contentMargin, "tablet content must not reserve a full-width sidebar").toBeLessThanOrEqual(80);
+    }
     const failures = [];
     for (const route of routes) {
       try {
