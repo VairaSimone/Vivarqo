@@ -6,12 +6,14 @@ import { dateForInput, formatDate, formatDateTime, formatWeight, getArray, getSt
 import type { Locale } from "../../lib/domain";
 import type { AnimalDto } from "@vivarqo/contracts/animals";
 import { AnimalManagementPanel } from "./AnimalManagementPanel";
+import { AnimalListControls, type AnimalFilterDraft } from "./AnimalListControls";
+import { AnimalListCard } from "./AnimalListCard";
 import { calculateAnimalCompleteness } from "../../lib/animal-completeness";
 
 import { translate } from "../../lib/i18n";
 import { useResource } from "../../hooks/useResource";
 import { RemoteSelect } from "../../components/RemoteSelect";
-import { Alert, Badge, Button, DataTable, EmptyState, ErrorState, Field, Icon, IconButton, Input, LoadingState, Modal, PageHeader, WorkflowGuide, Pagination, Panel, Select, Textarea, ViewSwitcher, useToast } from "../../components/ui";
+import { Alert, Badge, Button, DataTable, EmptyState, ErrorState, Field, Icon, IconButton, Input, LoadingState, Modal, PageHeader, WorkflowGuide, Pagination, Panel, Select, Textarea, useToast } from "../../components/ui";
 type AnimalIdentifierValues = { microchip: string; ring: string; cites: string; individual: string };
 type BirdProfileForm = { ringType: string; ringYear: string; citesAnnex: string; citesAuthority: string; citesIssuedAt: string; citesExpiresAt: string; notes: string };
 type GeneticTraitDraft = { traitName: string; traitValue: string; locusId: string; inheritanceMode: string; genotype: string; theoreticalGenotype: string; observedPhenotype: string; confirmedGenotype: string; certainty: string; sourceAnimalId: string; confidenceNote: string };
@@ -39,10 +41,6 @@ type ProductivityTag = { id: string; name: string; color: string };
 type InitialReminderDraft = { id: string; title: string; category: string; intervalDays: string; nextDueAt: string };
 const newInitialReminderDraft = (): InitialReminderDraft => ({ id: "reminder-" + Math.random().toString(36).slice(2) + Date.now().toString(36), title: "", category: "health", intervalDays: "30", nextDueAt: "" });
 type BulkAnimalRow = { rowId: string; name: string; species: string; speciesId: string; category: string; sex: string; morph: string; locationId: string; templateId: string; feedingIntervalDays: string; domainProfile: Record<string, unknown> };
-type AnimalFilterDraft = {
-  category: string; species: string; sex: string; location: string; morph: string;
-  parent: string; completeness: string; tagId: string; status: string; sort: string;
-};
 type AnimalListCountResponse = { pagination?: { total?: number } };
 const newBulkAnimalRow = (category: string): BulkAnimalRow => ({
   rowId: "row-" + Math.random().toString(36).slice(2) + Date.now().toString(36),
@@ -137,9 +135,6 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
   const [enabledCategories, setEnabledCategories] = useState<string[]>([]);
   const [status, setStatus] = useState("active");
   const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
-  const [advancedFiltersOpen, setAdvancedFiltersOpen] = useState(false);
-  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-  const [mobileFilterDraft, setMobileFilterDraft] = useState<AnimalFilterDraft | null>(null);
   const [sort, setSort] = useState("updatedAt");
   const [page, setPage] = useState(1);
   const [selectedSavedFilterId, setSelectedSavedFilterId] = useState("");
@@ -1091,29 +1086,29 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
   if (tagFilter) activeFilterChips.push({ key: "tag", label: `${locale === "it" ? "Etichetta" : "Tag"}: ${productivityTags.find((tag) => tag.id === tagFilter)?.name ?? tagFilter}`, clear: () => { setTagFilter(""); setPage(1); } });
   if (!["active", "all", "archived"].includes(status)) activeFilterChips.push({ key: "status", label: `${locale === "it" ? "Stato" : "Status"}: ${t(`animalStatus_${status}`)}`, clear: () => { setStatus("active"); setPage(1); } });
   const activeFilterCount = activeFilterChips.length;
-  const mobileDraftFilterCount = mobileFilterDraft
-    ? [mobileFilterDraft.category, mobileFilterDraft.species, mobileFilterDraft.sex, mobileFilterDraft.location, mobileFilterDraft.morph, mobileFilterDraft.parent, mobileFilterDraft.completeness, mobileFilterDraft.tagId, mobileFilterDraft.status !== "active" ? mobileFilterDraft.status : ""].filter(Boolean).length
-    : activeFilterCount;
+  const animalFilters: AnimalFilterDraft = { category, species, sex, location, morph, parent: parentFilter, completeness, tagId: tagFilter, status, sort };
 
   function clearAllFilters() {
     setSearch(""); setQ(""); setCategory(""); setStatus("active"); setSex(""); setSpecies("");
     setMorph(""); setLocation(""); setParentFilter(""); setCompleteness(""); setTagFilter("");
     setSort("updatedAt"); setSelectedSavedFilterId(""); setPage(1);
   }
-  function openMobileFilters() {
-    setMobileFilterDraft({ category, species, sex, location, morph, parent: parentFilter, completeness, tagId: tagFilter, status, sort });
-    setMobileFiltersOpen(true);
-  }
-  function clearMobileFilterDraft() {
-    setMobileFilterDraft({ category: "", species: "", sex: "", location: "", morph: "", parent: "", completeness: "", tagId: "", status: "active", sort: "updatedAt" });
-  }
-  function applyMobileFilterDraft() {
-    if (!mobileFilterDraft) return;
-    setCategory(mobileFilterDraft.category); setSpecies(mobileFilterDraft.species); setSex(mobileFilterDraft.sex);
-    setLocation(mobileFilterDraft.location); setMorph(mobileFilterDraft.morph); setParentFilter(mobileFilterDraft.parent);
-    setCompleteness(mobileFilterDraft.completeness); setTagFilter(mobileFilterDraft.tagId);
-    setStatus(mobileFilterDraft.status); setSort(mobileFilterDraft.sort); setPage(1);
-    setSelectedSavedFilterId(""); setMobileFiltersOpen(false);
+
+  function updateAnimalFilter(key: keyof AnimalFilterDraft, value: string) {
+    switch (key) {
+      case "category": setCategory(value); break;
+      case "species": setSpecies(value); break;
+      case "sex": setSex(value); break;
+      case "location": setLocation(value); break;
+      case "morph": setMorph(value); break;
+      case "parent": setParentFilter(value); break;
+      case "completeness": setCompleteness(value); break;
+      case "tagId": setTagFilter(value); break;
+      case "status": setStatus(value); break;
+      case "sort": setSort(value); break;
+    }
+    setSelectedSavedFilterId("");
+    setPage(1);
   }
 
   return <div className="page-stack animal-list-page">
@@ -1124,132 +1119,34 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
       action={<Button onClick={openCreate} disabled={enabledCategories.length === 0}><Icon name="plus" size={16} />{t("animalNew")}</Button>}
     />
 
-    <section className="animal-list-controls" aria-label={locale === "it" ? "Ricerca e filtri animali" : "Animal search and filters"}>
-      <div className="animal-list-search-row">
-        <label className="animal-list-search">
-          <Icon name="search" size={18} />
-          <input
-            type="search"
-            aria-label={locale === "it" ? "Cerca per nome o codice" : "Search by name or identifier"}
-            placeholder={locale === "it" ? "Cerca per nome, codice o identificativo…" : "Search by name, code or identifier…"}
-            value={search}
-            onChange={(event) => { setSearch(event.target.value); setPage(1); }}
-          />
-          {search && <button type="button" className="animal-search-clear" aria-label={locale === "it" ? "Cancella ricerca" : "Clear search"} onClick={() => { setSearch(""); setQ(""); setPage(1); }}><Icon name="close" size={15} /></button>}
-        </label>
-        <div className="animal-view-switch"><ViewSwitcher value={viewMode} onChange={setViewMode} label={locale === "it" ? "Modalità di visualizzazione" : "Display mode"} cardsLabel={locale === "it" ? "Schede" : "Cards"} tableLabel={locale === "it" ? "Tabella" : "Table"} /></div>
-        <button type="button" className="animal-mobile-filter-trigger" onClick={openMobileFilters}>
-          <Icon name="sliders-horizontal" size={16} />{locale === "it" ? "Filtri" : "Filters"} <span>{activeFilterCount}</span>
-        </button>
-        <Button type="button" variant="secondary" onClick={() => { setBulkError(""); setBulkRows([newBulkAnimalRow(enabledCategories[0] ?? "reptiles")]); setBulkSharedLocationId(""); setBulkModal(true); }} disabled={enabledCategories.length === 0}>
-          <Icon name="plus" size={15} />{locale === "it" ? "Inserimento multiplo" : "Bulk add"}
-        </Button>
-      </div>
-
-      <div className="animal-status-tabs" role="group" aria-label={locale === "it" ? "Filtra per stato" : "Filter by status"}>
-        <button type="button" className={status === "active" ? "is-selected" : ""} aria-pressed={status === "active"} onClick={() => { setStatus("active"); setPage(1); }}>
-          <span>{t("active")}</span><strong>{activeAnimalCount}</strong>
-        </button>
-        <button type="button" className={status === "all" ? "is-selected" : ""} aria-pressed={status === "all"} onClick={() => { setStatus("all"); setPage(1); }}>
-          <span>{locale === "it" ? "Tutti" : "All"}</span><strong>{totalAnimalCount}</strong>
-        </button>
-        <button type="button" className={status === "archived" ? "is-selected" : ""} aria-pressed={status === "archived"} onClick={() => { setStatus("archived"); setPage(1); }}>
-          <span>{t("archived")}</span><strong>{archivedAnimalCount}</strong>
-        </button>
-      </div>
-
-      <div className="animal-common-filters">
-        <Field label={locale === "it" ? "Categoria" : "Category"}>
-          <Select aria-label={locale === "it" ? "Categoria" : "Category"} value={category} onChange={(event) => { setCategory(event.target.value); setPage(1); }}>
-            <option value="">{locale === "it" ? "Tutte le categorie" : "All categories"}</option>
-            {enabledCategories.map((value) => <option key={value} value={value}>{value === "dogs_cats" ? (locale === "it" ? "Cani e gatti" : "Dogs and cats") : value === "reptiles" ? (locale === "it" ? "Rettili" : "Reptiles") : value === "fish" ? (locale === "it" ? "Pesci" : "Fish") : (locale === "it" ? "Uccelli" : "Birds")}</option>)}
-          </Select>
-        </Field>
-        <Field label={t("species")}><Input aria-label={t("species")} placeholder={locale === "it" ? "Specie" : "Species"} value={species} onChange={(event) => { setSpecies(event.target.value); setPage(1); }} /></Field>
-        <Field label={t("sex")}>
-          <Select aria-label={t("sex")} value={sex} onChange={(event) => { setSex(event.target.value); setPage(1); }}>
-            <option value="">{t("allSexes")}</option><option value="male">{t("male")}</option><option value="female">{t("female")}</option><option value="unknown">{t("unknown")}</option>
-          </Select>
-        </Field>
-        <Field label={t("location")}><Input aria-label={t("location")} placeholder={locale === "it" ? "Posizione" : "Location"} value={location} onChange={(event) => { setLocation(event.target.value); setPage(1); }} /></Field>
-      </div>
-
-      <div className="animal-advanced-filter">
-        <button type="button" className="animal-advanced-trigger" aria-expanded={advancedFiltersOpen} aria-controls="animal-advanced-filter-fields" onClick={() => setAdvancedFiltersOpen((open) => !open)}>
-          <Icon name="sliders-horizontal" size={16} />
-          <span>{locale === "it" ? "Altri filtri" : "More filters"}</span>
-          <small>{[morph, parentFilter, completeness, tagFilter, !["active", "all", "archived"].includes(status) ? status : ""].filter(Boolean).length || (locale === "it" ? "Facoltativi" : "Optional")}</small>
-          <Icon name="chevron" size={15} />
-        </button>
-        {advancedFiltersOpen && <div className="animal-advanced-filter-fields" id="animal-advanced-filter-fields">
-          {(!category || category === "reptiles") && <Field label={t("morph")}><Input aria-label={t("morph")} placeholder={t("morph")} value={morph} onChange={(event) => { setMorph(event.target.value); setPage(1); }} /></Field>}
-          <Field label={locale === "it" ? "Genitori" : "Parents"}><Input aria-label={locale === "it" ? "Genitori" : "Parents"} placeholder={locale === "it" ? "Nome di madre o padre" : "Mother or father name"} value={parentFilter} onChange={(event) => { setParentFilter(event.target.value); setPage(1); }} /></Field>
-          <Field label={locale === "it" ? "Completezza scheda" : "Profile completeness"}>
-            <Select aria-label={locale === "it" ? "Completezza scheda" : "Profile completeness"} value={completeness} onChange={(event) => { setCompleteness(event.target.value); setPage(1); }}>
-              <option value="">{locale === "it" ? "Qualsiasi" : "Any"}</option><option value="complete">{locale === "it" ? "Completa" : "Complete"}</option><option value="incomplete">{locale === "it" ? "Da completare" : "Incomplete"}</option>
-            </Select>
-          </Field>
-          <Field label={locale === "it" ? "Etichetta" : "Tag"}>
-            <Select aria-label={locale === "it" ? "Etichetta" : "Tag"} value={tagFilter} onChange={(event) => { setTagFilter(event.target.value); setPage(1); }}>
-              <option value="">{locale === "it" ? "Tutte le etichette" : "All tags"}</option>{productivityTags.map((tag) => <option key={tag.id} value={tag.id}>{tag.name}</option>)}
-            </Select>
-          </Field>
-          <Field label={locale === "it" ? "Stato specifico" : "Specific status"}>
-            <Select aria-label={locale === "it" ? "Stato specifico" : "Specific status"} value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
-              <option value="active">{t("active")}</option><option value="all">{locale === "it" ? "Tutti" : "All"}</option><option value="archived">{t("archived")}</option>
-              <option value="sold">{t("animalStatus_sold")}</option><option value="transferred">{t("animalStatus_transferred")}</option><option value="deceased">{t("animalStatus_deceased")}</option>
-            </Select>
-          </Field>
-          <Field label={t("sort")}>
-            <Select aria-label={t("sort")} value={sort} onChange={(event) => { setSort(event.target.value); setPage(1); }}>
-              <option value="updatedAt">{t("recentlyUpdated")}</option><option value="createdAt">{t("recentlyCreated")}</option><option value="name">{t("name")}</option>
-            </Select>
-          </Field>
-        </div>}
-      </div>
-
-      <div className="animal-saved-filter-tools">
-        <div className="animal-saved-filter-apply">
-          <Field label={locale === "it" ? "Filtri salvati" : "Saved filters"}>
-            <Select aria-label={locale === "it" ? "Scegli un filtro salvato" : "Choose a saved filter"} value={selectedSavedFilterId} onChange={(event) => setSelectedSavedFilterId(event.target.value)}>
-              <option value="">{locale === "it" ? "Scegli filtro…" : "Choose filter…"}</option>
-              {(savedFiltersResource.data?.filters ?? []).map((filter) => <option key={filter.id} value={filter.id}>{filter.name}</option>)}
-            </Select>
-          </Field>
-          <Button size="sm" variant="secondary" disabled={!selectedSavedFilterId} onClick={() => applySavedFilter(selectedSavedFilterId)}>{locale === "it" ? "Applica" : "Apply"}</Button>
-        </div>
-        <Button size="sm" variant="ghost" onClick={() => void saveCurrentFilter()}>{locale === "it" ? "Salva filtro corrente" : "Save current filter"}</Button>
-        <details className="animal-saved-filter-management">
-          <summary>{locale === "it" ? "Gestisci filtri salvati" : "Manage saved filters"}</summary>
-          <div className="animal-saved-filter-list">
-            {(savedFiltersResource.data?.filters ?? []).length === 0
-              ? <p>{locale === "it" ? "Non hai ancora salvato filtri." : "No saved filters yet."}</p>
-              : (savedFiltersResource.data?.filters ?? []).map((filter) => <div key={filter.id}>
-                  <span>{filter.name}</span>
-                  <Button size="sm" variant="ghost" onClick={() => void deleteSavedFilter(filter.id)}>{locale === "it" ? "Elimina" : "Delete"}</Button>
-                </div>)}
-          </div>
-        </details>
-      </div>
-
-      {activeFilterChips.length > 0 && <div className="animal-active-filter-row">
-        <div className="animal-active-filter-chips" aria-label={locale === "it" ? "Filtri attivi" : "Active filters"}>
-          {activeFilterChips.map((filter) => <button key={filter.key} type="button" className="animal-filter-chip" onClick={filter.clear}>
-            <span>{filter.label}</span><Icon name="close" size={13} />
-          </button>)}
-        </div>
-        <Button size="sm" variant="ghost" onClick={clearAllFilters}>{locale === "it" ? "Azzera filtri" : "Clear filters"}</Button>
-      </div>}
-    </section>
-
-    {selectedAnimalIds.length > 0 && <div className="animal-selection-toolbar" role="region" aria-label={locale === "it" ? "Azioni sugli animali selezionati" : "Selected animal actions"}>
-      <div className="animal-selection-summary"><strong>{selectedAnimalIds.length}</strong><span>{locale === "it" ? "animali selezionati" : "animals selected"}</span></div>
-      <div className="animal-selection-actions">
-        <Button size="sm" variant="secondary" onClick={() => { setBulkCareError(""); setBulkCareModal(true); }}>{locale === "it" ? `Registra cura (${selectedAnimalIds.length})` : `Record care (${selectedAnimalIds.length})`}</Button>
-        <Button size="sm" variant="secondary" disabled={productivityTags.length === 0} onClick={() => { setBulkTagError(""); setBulkTagSelection([]); setBulkTagModal(true); }}>{locale === "it" ? `Assegna etichette (${selectedAnimalIds.length})` : `Assign tags (${selectedAnimalIds.length})`}</Button>
-        <Button size="sm" variant="ghost" onClick={() => { setSelectedAnimalIds([]); setSelectedAnimalCategories({}); setSelectedAnimalNames({}); }}>{locale === "it" ? "Deseleziona" : "Clear selection"}</Button>
-      </div>
-    </div>}
+    <AnimalListControls
+      locale={locale}
+      t={t}
+      search={search}
+      onSearchChange={(value) => { setSearch(value); if (!value) setQ(""); setPage(1); }}
+      viewMode={viewMode}
+      onViewModeChange={setViewMode}
+      filters={animalFilters}
+      onFilterChange={updateAnimalFilter}
+      enabledCategories={enabledCategories}
+      tags={productivityTags}
+      counts={{ total: totalAnimalCount, active: activeAnimalCount, archived: archivedAnimalCount }}
+      filterChips={activeFilterChips}
+      onClearAllFilters={clearAllFilters}
+      savedFilters={savedFiltersResource.data?.filters ?? []}
+      selectedSavedFilterId={selectedSavedFilterId}
+      onSavedFilterIdChange={setSelectedSavedFilterId}
+      onApplySavedFilter={() => applySavedFilter(selectedSavedFilterId)}
+      onSaveCurrentFilter={() => void saveCurrentFilter()}
+      onDeleteSavedFilter={(id) => void deleteSavedFilter(id)}
+      onBulkCreate={() => { setBulkError(""); setBulkRows([newBulkAnimalRow(enabledCategories[0] ?? "reptiles")]); setBulkSharedLocationId(""); setBulkModal(true); }}
+      canBulkCreate={enabledCategories.length > 0}
+      selectedAnimalCount={selectedAnimalIds.length}
+      onBulkCare={() => { setBulkCareError(""); setBulkCareModal(true); }}
+      onBulkTags={() => { setBulkTagError(""); setBulkTagSelection([]); setBulkTagModal(true); }}
+      canBulkTags={productivityTags.length > 0}
+      onClearSelection={() => { setSelectedAnimalIds([]); setSelectedAnimalCategories({}); setSelectedAnimalNames({}); }}
+    />
 
     <Panel>
       <div className="animal-results-heading">
@@ -1267,60 +1164,21 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
             : <EmptyState title={locale === "it" ? "Nessun animale trovato" : "No animals found"} description={locale === "it" ? "Prova a modificare i filtri o a cancellare la ricerca." : "Try changing the filters or clearing the search."} action={<Button variant="secondary" onClick={clearAllFilters}>{locale === "it" ? "Azzera filtri" : "Clear filters"}</Button>} />
           : viewMode === "cards" ? <div className="animal-card-grid">{animals.map((animal) => {
             const completion = calculateAnimalCompleteness(animal, locale);
-            const animalStatus = getString(animal, "status");
             const tags = (animal as AnimalDto & { tags?: Array<{ tag?: ProductivityTag }> }).tags
               ?.map((assignment) => assignment.tag).filter((tag): tag is ProductivityTag => Boolean(tag)) ?? [];
-            const profile = (animal.domainProfile ?? {}) as Record<string, unknown>;
-            const domainDetails = animal.category === "reptiles"
-              ? [animal.morph ? `Morph · ${animal.morph}` : "", animal.feedingIntervalDays ? `${animal.feedingIntervalDays} ${locale === "it" ? "giorni" : "days"}` : (typeof profile.subspecies === "string" ? profile.subspecies : "")]
-              : animal.category === "fish"
-                ? [typeof profile.commonName === "string" ? profile.commonName : "", typeof profile.waterType === "string" ? profile.waterType : "", typeof profile.maxSizeCm === "number" ? `${profile.maxSizeCm} cm` : ""]
-                : animal.category === "birds"
-                  ? [typeof profile.diet === "string" ? profile.diet : "", typeof profile.tameness === "string" ? profile.tameness : "", typeof profile.flightStatus === "string" ? profile.flightStatus : ""]
-                  : [typeof profile.breed === "string" ? profile.breed : "", typeof profile.weightKg === "number" ? `${profile.weightKg} kg` : ""];
-            const visibleDomainDetails = domainDetails.filter((value) => typeof value === "string" && value.trim()).slice(0, 2);
-            return <article className="animal-record-card" key={animal.id}>
-              <div className="animal-card-top">
-                <label className="animal-card-select" aria-label={locale === "it" ? `Seleziona ${animal.name}` : `Select ${animal.name}`}>
-                  <input type="checkbox" checked={selectedAnimalIds.includes(animal.id)} disabled={animalStatus !== "active"} onChange={(event) => updateAnimalSelection(animal, event.target.checked)} />
-                </label>
-                <span className="animal-card-avatar">
-                  {animal.photoUrl ? <img src={animal.photoUrl} alt="" loading="lazy" /> : <Icon name="snake" size={22} />}
-                </span>
-                <Badge tone={animalStatus === "active" ? "success" : "neutral"}>{t(`animalStatus_${animalStatus}`)}</Badge>
-              </div>
-              <button className="animal-card-title" onClick={() => navigate(`/animals/${animal.id}`)}>
-                <strong>{animal.name}</strong>
-                <span>{animal.identifier || animal.species}</span>
-              </button>
-              <div className="animal-card-meta">
-                <span><small>{t("species")}</small><strong>{animal.species || "—"}</strong></span>
-                <span><small>{t("sex")}</small><strong>{animal.sex ? t(animal.sex) : "—"}</strong></span>
-                <span><small>{t("location")}</small><strong>{animal.locationLabel || "—"}</strong></span>
-              </div>
-              {visibleDomainDetails.length > 0 && <div className="animal-card-domain-details">
-                {visibleDomainDetails.map((detail, index) => <span key={index}>{detail}</span>)}
-              </div>}
-              <div className="animal-card-completeness">
-                <div><span>{locale === "it" ? "Completezza scheda" : "Profile completeness"}</span><strong>{completion.percentage}%</strong></div>
-                <span className="animal-completeness-track"><span style={{ width: `${completion.percentage}%` }} /></span>
-              </div>
-              {tags.length > 0 && <div className="animal-card-tags">{tags.map((tag) => <span key={tag.id} style={{ borderColor: tag.color, color: tag.color }}>{tag.name}</span>)}</div>}
-              <div className="animal-card-actions">
-                <Button size="sm" variant="secondary" onClick={() => navigate(`/animals/${animal.id}`)}>{t("details")}</Button>
-                <details className="animal-card-menu">
-                  <summary aria-label={locale === "it" ? `Azioni per ${animal.name}` : `Actions for ${animal.name}`}><Icon name="more-horizontal" size={19} /></summary>
-                  <div className="animal-card-menu-items">
-                    <button type="button" onClick={() => openDuplicate(animal)}><Icon name="copy" size={15} />{locale === "it" ? "Duplica" : "Duplicate"}</button>
-                    <button type="button" onClick={() => openEdit(animal)}><Icon name="edit" size={15} />{t("edit")}</button>
-                    {animalStatus === "archived"
-                      ? <button type="button" onClick={() => void updateStatus(animal, "restore")}><Icon name="restore" size={15} />{t("restore")}</button>
-                      : <button type="button" onClick={() => void updateStatus(animal, "archive")}><Icon name="archive" size={15} />{t("archive")}</button>}
-                    <button type="button" className="is-danger" onClick={() => void updateStatus(animal, "delete")}><Icon name="trash" size={15} />{t("delete")}</button>
-                  </div>
-                </details>
-              </div>
-            </article>;
+            return <AnimalListCard
+              key={animal.id}
+              animal={animal}
+              locale={locale}
+              t={t}
+              selected={selectedAnimalIds.includes(animal.id)}
+              completionPercentage={completion.percentage}
+              onSelect={(checked) => updateAnimalSelection(animal, checked)}
+              onOpen={() => navigate("/animals/" + animal.id)}
+              onDuplicate={() => openDuplicate(animal)}
+              onEdit={() => openEdit(animal)}
+              onStatusAction={(action) => void updateStatus(animal, action)}
+            />;
           })}</div> : <DataTable headers={[locale === "it" ? "Seleziona" : "Select", t("name"), t("species"), ...(showMorphColumn ? [t("morph")] : []), t("sex"), t("location"), t("status"), t("actions")]} rows={rows} empty={t("noAnimals")} />}
       {pager && <Pagination page={pager.page} totalPages={pager.totalPages} onChange={setPage} label={t("page")} />}
     </Panel>
@@ -1339,60 +1197,6 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
       </div>
     </details>
 
-    {mobileFiltersOpen && mobileFilterDraft && <Modal
-      title={locale === "it" ? "Filtri animali" : "Animal filters"}
-      onClose={() => setMobileFiltersOpen(false)}
-      wide
-      className="animal-filter-sheet"
-      backdropClassName="animal-filter-backdrop"
-    >
-      <div className="animal-filter-sheet-content">
-        <p>{locale === "it" ? `${mobileDraftFilterCount} filtri attivi nella selezione` : `${mobileDraftFilterCount} filters active in this selection`}</p>
-        <div className="animal-filter-sheet-grid">
-          <Field label={locale === "it" ? "Stato" : "Status"}>
-            <Select value={mobileFilterDraft.status} onChange={(event) => setMobileFilterDraft((draft) => draft ? { ...draft, status: event.target.value } : draft)}>
-              <option value="active">{t("active")}</option><option value="all">{locale === "it" ? "Tutti" : "All"}</option><option value="archived">{t("archived")}</option>
-              <option value="sold">{t("animalStatus_sold")}</option><option value="transferred">{t("animalStatus_transferred")}</option><option value="deceased">{t("animalStatus_deceased")}</option>
-            </Select>
-          </Field>
-          <Field label={locale === "it" ? "Categoria" : "Category"}>
-            <Select value={mobileFilterDraft.category} onChange={(event) => setMobileFilterDraft((draft) => draft ? { ...draft, category: event.target.value } : draft)}>
-              <option value="">{locale === "it" ? "Tutte le categorie" : "All categories"}</option>
-              {enabledCategories.map((value) => <option key={value} value={value}>{value === "dogs_cats" ? (locale === "it" ? "Cani e gatti" : "Dogs and cats") : value === "reptiles" ? (locale === "it" ? "Rettili" : "Reptiles") : value === "fish" ? (locale === "it" ? "Pesci" : "Fish") : (locale === "it" ? "Uccelli" : "Birds")}</option>)}
-            </Select>
-          </Field>
-          <Field label={t("species")}><Input value={mobileFilterDraft.species} onChange={(event) => setMobileFilterDraft((draft) => draft ? { ...draft, species: event.target.value } : draft)} /></Field>
-          <Field label={t("sex")}>
-            <Select value={mobileFilterDraft.sex} onChange={(event) => setMobileFilterDraft((draft) => draft ? { ...draft, sex: event.target.value } : draft)}>
-              <option value="">{t("allSexes")}</option><option value="male">{t("male")}</option><option value="female">{t("female")}</option><option value="unknown">{t("unknown")}</option>
-            </Select>
-          </Field>
-          <Field label={t("location")}><Input value={mobileFilterDraft.location} onChange={(event) => setMobileFilterDraft((draft) => draft ? { ...draft, location: event.target.value } : draft)} /></Field>
-          <Field label={t("morph")}><Input value={mobileFilterDraft.morph} onChange={(event) => setMobileFilterDraft((draft) => draft ? { ...draft, morph: event.target.value } : draft)} /></Field>
-          <Field label={locale === "it" ? "Genitori" : "Parents"}><Input value={mobileFilterDraft.parent} onChange={(event) => setMobileFilterDraft((draft) => draft ? { ...draft, parent: event.target.value } : draft)} /></Field>
-          <Field label={locale === "it" ? "Completezza scheda" : "Profile completeness"}>
-            <Select value={mobileFilterDraft.completeness} onChange={(event) => setMobileFilterDraft((draft) => draft ? { ...draft, completeness: event.target.value } : draft)}>
-              <option value="">{locale === "it" ? "Qualsiasi" : "Any"}</option><option value="complete">{locale === "it" ? "Completa" : "Complete"}</option><option value="incomplete">{locale === "it" ? "Da completare" : "Incomplete"}</option>
-            </Select>
-          </Field>
-          <Field label={locale === "it" ? "Etichetta" : "Tag"}>
-            <Select value={mobileFilterDraft.tagId} onChange={(event) => setMobileFilterDraft((draft) => draft ? { ...draft, tagId: event.target.value } : draft)}>
-              <option value="">{locale === "it" ? "Tutte le etichette" : "All tags"}</option>{productivityTags.map((tag) => <option key={tag.id} value={tag.id}>{tag.name}</option>)}
-            </Select>
-          </Field>
-          <Field label={t("sort")}>
-            <Select value={mobileFilterDraft.sort} onChange={(event) => setMobileFilterDraft((draft) => draft ? { ...draft, sort: event.target.value } : draft)}>
-              <option value="updatedAt">{t("recentlyUpdated")}</option><option value="createdAt">{t("recentlyCreated")}</option><option value="name">{t("name")}</option>
-            </Select>
-          </Field>
-        </div>
-        <div className="modal-actions animal-filter-sheet-actions">
-          <Button type="button" variant="ghost" onClick={clearMobileFilterDraft}>{locale === "it" ? "Azzera" : "Clear"}</Button>
-          <Button type="button" variant="secondary" onClick={() => setMobileFiltersOpen(false)}>{t("cancel")}</Button>
-          <Button type="button" onClick={applyMobileFilterDraft}>{locale === "it" ? "Applica filtri" : "Apply filters"} · {mobileDraftFilterCount}</Button>
-        </div>
-      </div>
-    </Modal>}
     {bulkCareModal && <Modal title={locale === "it" ? "Registrazione multipla" : "Bulk care record"} onClose={() => setBulkCareModal(false)} wide>
       <form className="form-stack" onSubmit={async (event) => {
         event.preventDefault();

@@ -6,41 +6,43 @@ const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8"
 
 describe("animal list experience contract", () => {
   const page = read("src/features/animals/AnimalListPage.tsx");
+  const controls = read("src/features/animals/AnimalListControls.tsx");
+  const card = read("src/features/animals/AnimalListCard.tsx");
   const ui = read("src/components/ui.tsx");
   const styles = read("src/styles.css");
   const routes = read("../../backend/api/src/modules/animals/animals.routes.ts");
 
   it("keeps the page header focused on collection counts and one primary create action", () => {
     const header = page.indexOf('<PageHeader');
-    const status = page.indexOf('className="animal-status-tabs"');
-    expect(page.slice(header, status)).toContain("totalAnimalCount");
-    expect(page.slice(header, status)).toContain("activeAnimalCount");
-    expect(page.slice(header, status)).toContain("onClick={openCreate}");
-    expect(page.slice(header, status)).not.toContain("deleteSavedFilter");
-    expect(page).toContain('className="animal-list-search-row"');
-    expect(page).toContain("<ViewSwitcher");
+    const controlsStart = page.indexOf("<AnimalListControls");
+    expect(page.slice(header, controlsStart)).toContain("totalAnimalCount");
+    expect(page.slice(header, controlsStart)).toContain("activeAnimalCount");
+    expect(page.slice(header, controlsStart)).toContain("onClick={openCreate}");
+    expect(page.slice(header, controlsStart)).not.toContain("deleteSavedFilter");
+    expect(controls).toContain('className="animal-list-search-row"');
+    expect(controls).toContain("<ViewSwitcher");
   });
 
   it("keeps the three main states and common filters distinct from advanced filters", () => {
-    expect(page).toContain('aria-pressed={status === "active"}');
-    expect(page).toContain('aria-pressed={status === "all"}');
-    expect(page).toContain('aria-pressed={status === "archived"}');
-    const common = page.indexOf('className="animal-common-filters"');
-    const advanced = page.indexOf('className="animal-advanced-filter-fields"');
+    expect(controls).toContain('aria-pressed={filters.status === "active"}');
+    expect(controls).toContain('aria-pressed={filters.status === "all"}');
+    expect(controls).toContain('aria-pressed={filters.status === "archived"}');
+    const common = controls.indexOf('className="animal-common-filters"');
+    const advanced = controls.indexOf('className="animal-advanced-filter-fields"');
     expect(common).toBeGreaterThan(-1);
     expect(advanced).toBeGreaterThan(common);
-    expect(page).toContain("parentFilter");
-    expect(page).toContain("completeness");
-    expect(page).toContain("tagFilter");
+    expect(controls).toContain('value={filters.parent}');
+    expect(controls).toContain('value={filters.completeness}');
+    expect(controls).toContain('value={filters.tagId}');
   });
 
   it("debounces searchable identifiers, exposes clear and counts removable filter chips", () => {
     expect(page).toContain("}, 300);");
     expect(page).toContain('aria-label={locale === "it" ? "Cancella ricerca"');
-    expect(page).toContain("activeFilterChips.map");
+    expect(controls).toContain("filterChips.map");
     expect(page).toContain('clear: () => { setCategory(""); setPage(1); }');
     expect(page).toContain('clear: () => { setStatus("active"); setPage(1); }');
-    expect(page).toContain("clearAllFilters");
+    expect(controls).toContain("onClearAllFilters");
   });
 
   it("saves and reapplies category and tag filters, with apply and management separated", () => {
@@ -53,12 +55,10 @@ describe("animal list experience contract", () => {
   });
 
   it("only exposes bulk actions for a non-empty selection and previews the target animals", () => {
-    const toolbar = page.indexOf('className="animal-selection-toolbar"');
-    expect(toolbar).toBeGreaterThan(-1);
-    expect(page.slice(toolbar - 80, toolbar + 900)).toContain("selectedAnimalIds.length > 0");
+    expect(controls).toContain("selectedAnimalCount > 0");
+    expect(controls).toContain("Registra cura (");
+    expect(controls).toContain("Assegna etichette (");
     expect(page).toContain("selectedAnimalNames[id] ?? id");
-    expect(page).toContain("Registra cura (");
-    expect(page).toContain("Assegna etichette (");
   });
 
   it("explains the backend deletion restriction and keeps archive as the history-safe alternative", () => {
@@ -69,13 +69,27 @@ describe("animal list experience contract", () => {
   });
 
   it("provides a full-screen mobile filter sheet and keeps batch-entry columns explicitly scrollable", () => {
-    expect(page).toContain('className="animal-filter-sheet"');
-    expect(page).toContain('backdropClassName="animal-filter-backdrop"');
+    expect(controls).toContain('className="animal-filter-sheet"');
+    expect(controls).toContain('backdropClassName="animal-filter-backdrop"');
     expect(page).toContain("animal-bulk-scroll-hint");
     expect(styles).toContain(".animal-filter-sheet.modal-wide");
     expect(styles).toContain("height: 100dvh");
     expect(styles).toContain("bottom: calc(72px + env(safe-area-inset-bottom))");
     expect(styles).toContain(".animal-bulk-table-scroll .data-table { min-width: 940px; }");
+  });
+
+  it("keeps animal-card identification and CRUD actions in a compact overflow menu", () => {
+    expect(card).toContain("animal-card-domain-details");
+    expect(card).toContain("animal-card-menu-items");
+    expect(card).toContain('onStatusAction("archive")');
+    expect(card).toContain('onStatusAction("delete")');
+    expect(page).toContain("<AnimalListCard");
+  });
+
+  it("keeps filter changes resetting pagination and clearing saved-filter selection", () => {
+    expect(page).toContain("function updateAnimalFilter");
+    expect(page).toContain('setSelectedSavedFilterId("")');
+    expect(page).toContain("setPage(1)");
   });
 
   it("allows modal-specific styling without changing the existing modal focus and dismissal contract", () => {
