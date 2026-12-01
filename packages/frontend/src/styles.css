@@ -4901,3 +4901,51 @@ input[type="number"],
   .page-header h1,
   .dashboard-page > .page-header h1 { font-size: 27px !important; }
 }
+
+
+/* Content hierarchy: titles and selectable rows are content, not metadata. */
+label,
+.field-label,
+.form-field label,
+.checkbox-field,
+.toggle-row,
+.form-label {
+  font-size: var(--font-label-size) !important;
+}
+
+.mobile-bottom-nav button {
+  font-size: var(--font-action-size) !important;
+}
+
+.task-main strong,
+.activity-copy strong,
+.simple-row strong,
+.animal-mini strong,
+.selector-header strong,
+.animal-option strong,
+.record-row strong,
+.profile-copy strong,
+.notification-copy strong {
+  font-size: 14px !important;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.detail-field span {
+  font-size: 13px !important;
+  font-weight: 600;
+}
+
+.detail-field strong {
+  font-size: 15px !important;
+  font-weight: 600;
+}
+
+.empty-state h3 {
+  font-size: 17px !important;
+}
+
+.auth-benefits small,
+.public-fields span {
+  font-size: 13px !important;
+}

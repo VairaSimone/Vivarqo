@@ -60,6 +60,10 @@ describe("Vivarqo type scale", () => {
     expect(css).toContain("font-size: var(--font-secondary-size) !important");
     expect(css).toContain("font-size: var(--font-label-size) !important");
     expect(css).toContain("font-variant-numeric: tabular-nums");
+    expect(css).toContain(".mobile-bottom-nav button {");
+    expect(css).toContain("font-size: var(--font-action-size) !important;");
+    expect(css).toContain(".detail-field strong {");
+    expect(css).toContain("font-size: 15px !important;");
     expect(css).toContain("font-size: 15px !important");
   });
 });
