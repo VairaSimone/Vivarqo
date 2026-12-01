@@ -804,25 +804,64 @@ test("care, tasks, finance and inventory mutations persist through the live API"
   expect(Number(stockAfterDelete.quantityOnHand)).toBe(2);
 
   await page.goto("/inventory");
-  // Select the row by the item we just created. A previous import test leaves
-  // another inventory record in the same account, so a global .last() is unsafe.
-  const stockItemRow = page.getByRole("row").filter({ hasText: "E2E Food Stock" }).filter({ has: page.getByRole("button", { name: "Movimenti" }) });
-  await expect(stockItemRow).toBeVisible();
-  await stockItemRow.getByRole("button", { name: "Movimenti" }).click();
-  await page.getByLabel("Tipo movimento").selectOption("in");
-  await page.getByLabel("Giacenza").fill("1");
-  await page.getByLabel("Costo unitario (€)").fill("5.00");
+  const stockItemCard = page.locator(".inventory-item-card").filter({ hasText: "E2E Food Stock" });
+  await expect(stockItemCard).toBeVisible();
+  await stockItemCard.getByRole("button", { name: "Movimenti" }).click();
+
+  const movementDialog = page.getByRole("dialog");
+  await expect(movementDialog).toBeVisible();
+  await movementDialog.getByLabel("Tipo movimento").selectOption("in");
+  await movementDialog.getByLabel("Quantità del movimento (kg)").fill("1");
+  await expect(movementDialog.getByTestId("inventory-resulting-balance")).toHaveAttribute("data-result-balance", "3");
+  await movementDialog.getByLabel("Costo unitario (€)").fill("5.00");
+
   const movementCreatedResponse = page.waitForResponse((response) =>
     response.request().method() === "POST" &&
     response.url().includes("/api/v1/inventory/items/" + stockItem.id + "/movements")
   );
-  await page.getByRole("button", { name: "Registra movimento" }).click();
+  await movementDialog.getByRole("button", { name: "Registra movimento" }).click();
   const movementCreateResult = await movementCreatedResponse;
   expect(movementCreateResult.status()).toBe(201);
+
+  await movementDialog.getByLabel("Tipo movimento").selectOption("out");
+  await movementDialog.getByLabel("Quantità del movimento (kg)").fill("0.25");
+  await expect(movementDialog.getByTestId("inventory-resulting-balance")).toHaveAttribute("data-result-balance", "2.75");
+  const foodOutConfirmation = movementDialog.getByRole("checkbox", {
+    name: "Confermo che questo scarico non è già registrato in una sessione di alimentazione."
+  });
+  const recordMovement = movementDialog.getByRole("button", { name: "Registra movimento" });
+  await expect(foodOutConfirmation).toBeVisible();
+  await expect(recordMovement).toBeDisabled();
+  await foodOutConfirmation.check();
+  const stockOutResponse = page.waitForResponse((response) =>
+    response.request().method() === "POST" &&
+    response.url().includes("/api/v1/inventory/items/" + stockItem.id + "/movements")
+  );
+  await recordMovement.click();
+  expect((await stockOutResponse).status()).toBe(201);
+
+  await movementDialog.getByLabel("Tipo movimento").selectOption("adjustment");
+  await movementDialog.getByLabel("Nuova giacenza rilevata (kg)").fill("2.5");
+  await expect(movementDialog.getByTestId("inventory-resulting-balance")).toHaveAttribute("data-result-balance", "2.5");
+  await expect(movementDialog.getByText("La rettifica sostituisce la giacenza corrente")).toBeVisible();
+  const adjustmentResponse = page.waitForResponse((response) =>
+    response.request().method() === "POST" &&
+    response.url().includes("/api/v1/inventory/items/" + stockItem.id + "/movements")
+  );
+  await recordMovement.click();
+  expect((await adjustmentResponse).status()).toBe(201);
+
+  await movementDialog.locator(".inventory-movement-history > summary").click();
+  await expect(movementDialog.locator(".inventory-movement-row.is-in")).toContainText("+1 kg");
+  await expect(movementDialog.locator(".inventory-movement-row.is-out")).toContainText("−0,25 kg");
+  await movementDialog.getByRole("button", { name: "Chiudi" }).click();
+
   const movementsResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/inventory/items/" + stockItem.id + "/movements?page=1&pageSize=100");
   expect(movementsResponse.status()).toBe(200);
   const movementsBody = await movementsResponse.json();
   expect(movementsBody.movements.some((movement) => movement.movementType === "in" && Number(movement.quantity) === 1)).toBe(true);
+  expect(movementsBody.movements.some((movement) => movement.movementType === "out" && Number(movement.quantity) === 0.25)).toBe(true);
+  expect(movementsBody.movements.some((movement) => movement.movementType === "adjustment" && Number(movement.quantity) === 2.5)).toBe(true);
 
   page.once("dialog", (dialog) => dialog.accept());
   const itemArchivedResponse = page.waitForResponse((response) =>
