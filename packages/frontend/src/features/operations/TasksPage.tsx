@@ -8,6 +8,7 @@ import { useResource } from "../../hooks/useResource";
 import { RemoteSelect } from "../../components/RemoteSelect";
 import { Alert, Badge, Button, EmptyState, ErrorState, Field, FormSection, Icon, IconButton, Input, ListToolbar, LoadingState, Modal, PageHeader, Pagination, Panel, PanelHeader, Select, Textarea, useToast } from "../../components/ui";
 import { eventDayInTimezone } from "./date-utils";
+import { requestConfirmation } from "../../components/GlobalDialogHost";
 
 const categories = ["feeding", "weighing", "shed_check", "cleaning", "reproduction", "incubation", "document", "inventory", "health", "custom"] as const;
 
@@ -187,29 +188,39 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
     const nextOccurrenceExplanation = locale === "it"
       ? `La regola resterà attiva e verrà creata la prossima attività secondo l'intervallo di ${interval} giorni.`
       : `The reminder rule will stay enabled and its next task will be created using the ${interval}-day interval.`;
-
-    if (action === "complete") {
-      const message = hasNextOccurrence
+    const message = action === "complete"
+      ? (hasNextOccurrence
         ? (locale === "it"
           ? `Completare questa attività? ${nextOccurrenceExplanation}`
           : `Complete this task? ${nextOccurrenceExplanation}`)
-        : (locale === "it" ? "Confermi il completamento di questa attività?" : "Confirm completing this task?");
-      if (!window.confirm(message)) return;
-    } else if (action === "dismiss") {
-      const message = hasNextOccurrence
-        ? (locale === "it"
-          ? `Ignorare questa occorrenza? Non verrà completata, ma ${nextOccurrenceExplanation}`
-          : `Ignore this occurrence? It will not be marked complete, but ${nextOccurrenceExplanation}`)
-        : (locale === "it" ? "Ignorare questa attività? Resterà nello storico con stato Ignorata." : "Ignore this task? It will remain in history with the Ignored status.");
-      if (!window.confirm(message)) return;
-    } else {
-      const message = hasNextOccurrence
-        ? (locale === "it"
-          ? `Eliminare questa occorrenza dallo storico? La regola ricorrente non verrà eliminata. ${nextOccurrenceExplanation}`
-          : `Delete this occurrence from history? The recurring rule will not be deleted. ${nextOccurrenceExplanation}`)
-        : (locale === "it" ? "Eliminare definitivamente questa attività? L'operazione non può essere annullata." : "Permanently delete this task? This cannot be undone.");
-      if (!window.confirm(message)) return;
-    }
+        : (locale === "it" ? "Confermi il completamento di questa attività?" : "Confirm completing this task?"))
+      : action === "dismiss"
+        ? (hasNextOccurrence
+          ? (locale === "it"
+            ? `Ignorare questa occorrenza? Non verrà completata, ma ${nextOccurrenceExplanation}`
+            : `Ignore this occurrence? It will not be marked complete, but ${nextOccurrenceExplanation}`)
+          : (locale === "it" ? "Ignorare questa attività? Resterà nello storico con stato Ignorata." : "Ignore this task? It will remain in history with the Ignored status."))
+        : (hasNextOccurrence
+          ? (locale === "it"
+            ? `Eliminare questa occorrenza dallo storico? La regola ricorrente non verrà eliminata. ${nextOccurrenceExplanation}`
+            : `Delete this occurrence from history? The recurring rule will not be deleted. ${nextOccurrenceExplanation}`)
+          : (locale === "it" ? "Eliminare definitivamente questa attività? L'operazione non può essere annullata." : "Permanently delete this task? This cannot be undone."));
+    const confirmed = await requestConfirmation({
+      title: action === "complete"
+        ? (locale === "it" ? "Completa attività" : "Complete task")
+        : action === "dismiss"
+          ? (locale === "it" ? "Ignora attività" : "Dismiss task")
+          : (locale === "it" ? "Elimina attività" : "Delete task"),
+      description: <><strong>{getString(task, "title")}</strong><p>{message}</p></>,
+      confirmLabel: action === "complete"
+        ? (locale === "it" ? "Completa attività" : "Complete task")
+        : action === "dismiss"
+          ? (locale === "it" ? "Ignora attività" : "Dismiss task")
+          : (locale === "it" ? "Elimina attività" : "Delete task"),
+      cancelLabel: t("cancel"),
+      danger: action === "delete"
+    });
+    if (!confirmed) return;
 
     try {
       if (action === "complete") await api.post(`/tasks/${id}/complete`);
@@ -277,7 +288,13 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
       const message = locale === "it"
         ? "Disattivare questa regola? Le prossime attività non verranno più create e l'eventuale occorrenza ancora aperta verrà contrassegnata come ignorata."
         : "Disable this rule? No further tasks will be created and any open occurrence will be marked as ignored.";
-      if (!window.confirm(message)) return;
+      const confirmed = await requestConfirmation({
+        title: locale === "it" ? "Disattiva regola promemoria" : "Disable reminder rule",
+        description: <><strong>{getString(rule, "title")}</strong><p>{message}</p></>,
+        confirmLabel: locale === "it" ? "Disattiva regola" : "Disable rule",
+        cancelLabel: t("cancel")
+      });
+      if (!confirmed) return;
     }
     try {
       await api.patch(`/tasks/reminder-rules/${getString(rule, "id")}`, { isEnabled: !currentlyEnabled });
@@ -531,7 +548,14 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
           </Field>
         </FormSection>
         <div className="modal-actions task-editor-actions">
-          <Button variant="secondary" type="button" onClick={() => { if (!taskDirty || window.confirm(locale === "en" ? "Discard unsaved task changes?" : "Scartare le modifiche non salvate all'attività?")) { setModal(false); setTaskDirty(false); } }}>{t("cancel")}</Button>
+          <Button variant="secondary" type="button" onClick={async () => {
+            if (!taskDirty || await requestConfirmation({
+              title: locale === "it" ? "Scarta attività" : "Discard task",
+              description: locale === "it" ? "Le modifiche non salvate all'attività andranno perse." : "Unsaved task changes will be lost.",
+              confirmLabel: locale === "it" ? "Scarta modifiche" : "Discard changes",
+              cancelLabel: locale === "it" ? "Continua a modificare" : "Keep editing"
+            })) { setModal(false); setTaskDirty(false); }
+          }}>{t("cancel")}</Button>
           <Button type="submit" disabled={busy}>{busy ? t("loading") : t("save")}</Button>
         </div>
       </form>
@@ -584,7 +608,14 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
           />
         </FormSection>
         <div className="modal-actions task-editor-actions">
-          <Button variant="secondary" type="button" onClick={() => { if (!reminderDirty || window.confirm(locale === "en" ? "Discard unsaved reminder changes?" : "Scartare le modifiche non salvate al promemoria?")) { setReminderModal(false); setReminderDirty(false); } }}>{t("cancel")}</Button>
+          <Button variant="secondary" type="button" onClick={async () => {
+            if (!reminderDirty || await requestConfirmation({
+              title: locale === "it" ? "Scarta promemoria" : "Discard reminder",
+              description: locale === "it" ? "Le modifiche non salvate alla regola verranno perse." : "Unsaved reminder rule changes will be lost.",
+              confirmLabel: locale === "it" ? "Scarta modifiche" : "Discard changes",
+              cancelLabel: locale === "it" ? "Continua a modificare" : "Keep editing"
+            })) { setReminderModal(false); setReminderDirty(false); }
+          }}>{t("cancel")}</Button>
           <Button type="submit" disabled={busy}>{busy ? t("loading") : t("save")}</Button>
         </div>
       </form>
