@@ -12,6 +12,7 @@ import {
   IconButton, Input, LoadingState, Modal, PageHeader, Pagination, Panel,
   PanelHeader, Select, Textarea, useToast
 } from "../components/ui";
+import { requestConfirmation } from "../components/GlobalDialogHost";
 
 type FinanceTab = "movements" | "budgets" | "recurrences" | "profitability";
 type PeriodPreset = "month" | "year" | "last30" | "all" | "custom";
@@ -274,7 +275,18 @@ export function FinancePage({ locale, path }: { locale: Locale; path: string }) 
         : "Check the amount, currency, date, category and description.");
       return;
     }
-    if (editing && !window.confirm(it ? "Confermi le modifiche alla registrazione?" : "Confirm changes to this entry?")) return;
+    if (editing) {
+      const confirmed = await requestConfirmation({
+        title: it ? "Conferma modifica registrazione" : "Confirm entry update",
+        description: it
+          ? <>Vuoi salvare le modifiche alla registrazione <strong>{getString(editing, "description")}</strong>?</>
+          : <>Save changes to <strong>{getString(editing, "description")}</strong>?</>,
+        confirmLabel: it ? "Salva modifiche" : "Save changes",
+        cancelLabel: t("cancel"),
+        danger: false
+      });
+      if (!confirmed) return;
+    }
 
     setBusy(true);
     setError("");
@@ -306,7 +318,15 @@ export function FinancePage({ locale, path }: { locale: Locale; path: string }) 
   }
 
   async function removeEntry(entry: FinanceEntryDto) {
-    if (!window.confirm(it ? "Eliminare definitivamente questa registrazione?" : "Permanently delete this entry?")) return;
+    const confirmed = await requestConfirmation({
+      title: it ? "Elimina registrazione finanziaria" : "Delete finance entry",
+      description: it
+        ? <>Vuoi eliminare la registrazione <strong>{getString(entry, "description")}</strong> del {formatDate(getString(entry, "occurredOn"), locale)}? L'operazione non può essere annullata.</>
+        : <>Delete the entry <strong>{getString(entry, "description")}</strong> dated {formatDate(getString(entry, "occurredOn"), locale)}? This cannot be undone.</>,
+      confirmLabel: it ? "Elimina registrazione" : "Delete entry",
+      cancelLabel: t("cancel")
+    });
+    if (!confirmed) return;
     try {
       await api.delete("/finance/entries/" + getString(entry, "id"));
       await Promise.all([resource.reload(), summary.reload(), profitability.reload(), budgets.reload()]);
@@ -332,7 +352,18 @@ export function FinancePage({ locale, path }: { locale: Locale; path: string }) 
       show(it ? "Inserisci un importo e una categoria validi." : "Enter a valid amount and category.", "error");
       return;
     }
-    if (editingBudget && !window.confirm(it ? "Confermi la modifica del budget?" : "Confirm budget changes?")) return;
+    if (editingBudget) {
+      const confirmed = await requestConfirmation({
+        title: it ? "Conferma modifica budget" : "Confirm budget update",
+        description: it
+          ? <>Vuoi aggiornare il budget <strong>{getString(editingBudget, "category", "Tutte le categorie")}</strong>?</>
+          : <>Update the <strong>{getString(editingBudget, "category", "All categories")}</strong> budget?</>,
+        confirmLabel: it ? "Salva budget" : "Save budget",
+        cancelLabel: t("cancel"),
+        danger: false
+      });
+      if (!confirmed) return;
+    }
     try {
       await api.post("/finance/budgets", {
         period: budgetPeriod,
@@ -351,7 +382,16 @@ export function FinancePage({ locale, path }: { locale: Locale; path: string }) 
   }
 
   async function deleteBudget(id: string) {
-    if (!window.confirm(it ? "Eliminare questo budget?" : "Delete this budget?")) return;
+    const budget = budgets.data?.budgets?.find((item) => item.id === id);
+    const confirmed = await requestConfirmation({
+      title: it ? "Elimina budget" : "Delete budget",
+      description: it
+        ? <>Vuoi eliminare il budget <strong>{getString(budget, "category", "Tutte le categorie")}</strong>? Le registrazioni già presenti nel registro non verranno modificate.</>
+        : <>Delete the <strong>{getString(budget, "category", "All categories")}</strong> budget? Existing ledger entries will not be changed.</>,
+      confirmLabel: it ? "Elimina budget" : "Delete budget",
+      cancelLabel: t("cancel")
+    });
+    if (!confirmed) return;
     try {
       await api.delete("/finance/budgets/" + id);
       await budgets.reload();
@@ -381,7 +421,18 @@ export function FinancePage({ locale, path }: { locale: Locale; path: string }) 
         : "Check the amount, currency, category, description and date range.");
       return;
     }
-    if (editingRecurrence && !window.confirm(it ? "Confermi le modifiche alla ricorrenza?" : "Confirm changes to this recurring rule?")) return;
+    if (editingRecurrence) {
+      const confirmed = await requestConfirmation({
+        title: it ? "Conferma modifica ricorrenza" : "Confirm recurring rule update",
+        description: it
+          ? <>Vuoi aggiornare la regola <strong>{getString(editingRecurrence, "description")}</strong>?</>
+          : <>Update the rule <strong>{getString(editingRecurrence, "description")}</strong>?</>,
+        confirmLabel: it ? "Salva regola" : "Save rule",
+        cancelLabel: t("cancel"),
+        danger: false
+      });
+      if (!confirmed) return;
+    }
 
     setRecurrenceBusy(true);
     setRecurrenceError("");
@@ -422,9 +473,16 @@ export function FinancePage({ locale, path }: { locale: Locale; path: string }) 
   }
 
   async function generateRecurrence(id: string) {
-    if (!window.confirm(it
-      ? "Registrare nel registro tutte le occorrenze già scadute di questa regola?"
-      : "Post all currently due occurrences from this rule to the ledger?")) return;
+    const rule = recurrences.data?.recurrences?.find((item) => getString(item, "id") === id);
+    const confirmed = await requestConfirmation({
+      title: it ? "Contabilizza occorrenze scadute" : "Post overdue occurrences",
+      description: it
+        ? <>Vuoi contabilizzare nel registro tutte le occorrenze scadute della regola <strong>{getString(rule, "description")}</strong>? Verranno create registrazioni finanziarie.</>
+        : <>Post all overdue occurrences from <strong>{getString(rule, "description")}</strong> to the ledger? This will create finance entries.</>,
+      confirmLabel: it ? "Contabilizza occorrenze" : "Post occurrences",
+      cancelLabel: t("cancel")
+    });
+    if (!confirmed) return;
     try {
       const result = await api.post<{ generated: number; nextOccurrenceOn: string; isActive: boolean }>(
         "/finance/recurrences/" + id + "/generate", {}
@@ -440,9 +498,16 @@ export function FinancePage({ locale, path }: { locale: Locale; path: string }) 
 
   async function toggleRecurrence(item: RecurrenceDto) {
     const active = Boolean(item.isActive);
-    if (!window.confirm(it
-      ? (active ? "Sospendere questa regola ricorrente?" : "Riattivare questa regola ricorrente?")
-      : (active ? "Pause this recurring rule?" : "Resume this recurring rule?"))) return;
+    const confirmed = await requestConfirmation({
+      title: it ? (active ? "Sospendi ricorrenza" : "Riattiva ricorrenza") : (active ? "Pause recurring rule" : "Resume recurring rule"),
+      description: it
+        ? <>{active ? "Sospendere" : "Riattivare"} la regola <strong>{getString(item, "description")}</strong>?</>
+        : <>{active ? "Pause" : "Resume"} the rule <strong>{getString(item, "description")}</strong>?</>,
+      confirmLabel: it ? (active ? "Sospendi" : "Riattiva") : (active ? "Pause" : "Resume"),
+      cancelLabel: t("cancel"),
+      danger: false
+    });
+    if (!confirmed) return;
     try {
       await api.patch("/finance/recurrences/" + getString(item, "id"), { isActive: !active });
       await recurrences.reload();
@@ -453,9 +518,15 @@ export function FinancePage({ locale, path }: { locale: Locale; path: string }) 
   }
 
   async function deleteRecurrence(item: RecurrenceDto) {
-    if (!window.confirm(it
-      ? "Eliminare questa regola? Le registrazioni già contabilizzate resteranno nel registro."
-      : "Delete this rule? Entries already posted will remain in the ledger.")) return;
+    const confirmed = await requestConfirmation({
+      title: it ? "Elimina regola ricorrente" : "Delete recurring rule",
+      description: it
+        ? <>Vuoi eliminare la regola <strong>{getString(item, "description")}</strong>? Le registrazioni già contabilizzate resteranno nel registro.</>
+        : <>Delete the <strong>{getString(item, "description")}</strong> rule? Entries already posted will remain in the ledger.</>,
+      confirmLabel: it ? "Elimina regola" : "Delete rule",
+      cancelLabel: t("cancel")
+    });
+    if (!confirmed) return;
     try {
       await api.delete("/finance/recurrences/" + getString(item, "id"));
       await recurrences.reload();
@@ -853,7 +924,12 @@ export function FinancePage({ locale, path }: { locale: Locale; path: string }) 
           ? "Gli importi sono salvati come centesimi interi. Questo registro è gestionale e non sostituisce la contabilità fiscale."
           : "Amounts are stored as integer cents. This management ledger is not a substitute for tax accounting."}</p>
         <div className="modal-actions finance-entry-actions">
-          <Button variant="secondary" type="button" onClick={() => { if (!formDirty || window.confirm(it ? "Scartare le modifiche non salvate?" : "Discard unsaved changes?")) { setEntryModal(false); setFormDirty(false); } }}>{t("cancel")}</Button>
+          <Button variant="secondary" type="button" onClick={() => { if (!formDirty || await requestConfirmation({
+              title: it ? "Scarta registrazione" : "Discard entry",
+              description: it ? "Le modifiche non salvate alla registrazione andranno perse." : "Unsaved changes to this entry will be lost.",
+              confirmLabel: it ? "Scarta modifiche" : "Discard changes",
+              cancelLabel: it ? "Continua a modificare" : "Keep editing"
+            })) { setEntryModal(false); setFormDirty(false); } }}>{t("cancel")}</Button>
           <Button type="submit" disabled={busy}>{busy ? t("loading") : t("save")}</Button>
         </div>
       </form>
