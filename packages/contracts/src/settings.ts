@@ -32,6 +32,7 @@ export interface PushSubscriptionDto {
   endpoint: string;
   userAgent: string | null;
   createdAt: string;
+  lastSuccessAt?: string | null;
 }
 
 export type BillingPlan = "free" | "paid";
