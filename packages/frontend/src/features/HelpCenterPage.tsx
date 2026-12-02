@@ -549,6 +549,7 @@ const copy: Record<Locale, {
   example: string;
   contactTitle: string;
   contactHint: string;
+  contactUnavailable: string;
   contactSafety: string;
 }> = {
   it: {
