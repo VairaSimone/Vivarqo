@@ -11,6 +11,7 @@ export interface AccountPreferencesDto {
 
 export interface NotificationDto {
   id: string;
+  category: string;
   targetPath: string | null;
   title: string;
   body: string;

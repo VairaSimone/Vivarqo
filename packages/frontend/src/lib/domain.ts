@@ -125,6 +125,12 @@ export function formatDateTime(value: string | null | undefined, locale: Locale,
   if (Number.isNaN(date.getTime())) return "—";
   return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(date);
 }
+export function formatTime(value: string | null | undefined, locale: Locale, timezone = activeDisplayPreferences.timezone): string {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", timeZone: timezone }).format(date);
+}
 /** Formats a stored instant for a datetime-local control in the account timezone. */
 export function dateTimeInputValue(value: string | Date | null | undefined, timezone = activeDisplayPreferences.timezone): string {
   if (!value) return "";

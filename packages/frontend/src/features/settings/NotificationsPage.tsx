@@ -1,32 +1,290 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState } from "react";
 import { api, ApiError } from "../../lib/api";
-import { formatDate, formatDateTime, getArray, getString } from "../../lib/domain";
-import type { DateFormat, Locale, TemperatureUnit, WeightUnit } from "../../lib/domain";
-import type { AccountPreferencesDto, BillingEntitlementsDto, BillingSubscriptionDto, NotificationDto, NotificationPreferencesDto, PushSubscriptionDto, SettingsUserDto } from "@vivarqo/contracts/settings";
-
-import { translate } from "../../lib/i18n";
+import { formatDate, formatDateTime, formatTime } from "../../lib/domain";
+import type { Locale } from "../../lib/domain";
+import type { NotificationDto } from "@vivarqo/contracts/settings";
 import { useResource } from "../../hooks/useResource";
-import { Alert, Badge, Button, EmptyState, ErrorState, Field, Icon, IconButton, Input, LoadingState, Modal, PageHeader, Panel, PanelHeader, Select, Textarea, useToast } from "../../components/ui";
+import { EmptyState, ErrorState, Button, Icon, LoadingState, PageHeader, Pagination, Panel, useToast } from "../../components/ui";
+import "./NotificationsPage.css";
+
+type NotificationsResponse = {
+  notifications: NotificationDto[];
+  unreadCount: number;
+  pagination: { page: number; pageSize: number; total: number; totalPages: number };
+};
+
+type NotificationGroup = {
+  key: string;
+  label: string;
+  items: NotificationDto[];
+};
+
+const notificationCategoryLabels: Record<string, Record<Locale, string>> = {
+  task_due: { it: "Attività", en: "Task" },
+  inventory: { it: "Inventario", en: "Inventory" }
+};
+
+function notificationCategoryLabel(category: string, locale: Locale): string {
+  const known = notificationCategoryLabels[category];
+  if (known) return known[locale];
+  return category
+    .replace(/_/g, " ")
+    .trim()
+    .replace(/^\p{L}/u, (character) => character.toLocaleUpperCase(locale));
+}
+
+function safeNotificationTarget(targetPath: string | null): string | null {
+  const target = targetPath?.trim();
+  if (!target || !target.startsWith("/") || target.startsWith("//") || target.includes("\\") || /[\u0000-\u001f]/.test(target)) {
+    return null;
+  }
+  return target;
+}
+
+function groupNotifications(items: NotificationDto[], locale: Locale): NotificationGroup[] {
+  const sorted = [...items].sort((first, second) => {
+    const firstTime = Date.parse(first.createdAt);
+    const secondTime = Date.parse(second.createdAt);
+    return (Number.isFinite(secondTime) ? secondTime : 0) - (Number.isFinite(firstTime) ? firstTime : 0);
+  });
+  const groups = new Map<string, NotificationGroup>();
+  for (const item of sorted) {
+    const date = formatDate(item.createdAt, locale, { year: "numeric", month: "2-digit", day: "2-digit" });
+    const key = date === "—" ? "undated" : date;
+    let group = groups.get(key);
+    if (!group) {
+      group = {
+        key,
+        label: date === "—"
+          ? (locale === "it" ? "Data non disponibile" : "Date unavailable")
+          : formatDate(item.createdAt, locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" }),
+        items: []
+      };
+      groups.set(key, group);
+    }
+    group.items.push(item);
+  }
+  return Array.from(groups.values());
+}
+
+const copy: Record<Locale, {
+  eyebrow: string;
+  title: string;
+  unread: (count: number) => string;
+  markAllRead: string;
+  preferences: string;
+  emptyTitle: string;
+  emptyDescription: string;
+  markRead: string;
+  markedRead: string;
+  markedAllRead: string;
+  read: string;
+  unreadState: string;
+  open: string;
+  operationFailed: string;
+  page: string;
+}> = {
+  it: {
+    eyebrow: "CENTRO NOTIFICHE",
+    title: "Notifiche",
+    unread: (count) => count === 1 ? "1 notifica non letta" : count + " notifiche non lette",
+    markAllRead: "Segna tutte come lette",
+    preferences: "Preferenze notifiche",
+    emptyTitle: "Non ci sono notifiche",
+    emptyDescription: "Quando ci saranno aggiornamenti su attività o scorte, li troverai qui.",
+    markRead: "Segna come letta",
+    markedRead: "Notifica segnata come letta.",
+    markedAllRead: "Tutte le notifiche sono state segnate come lette.",
+    read: "Letta",
+    unreadState: "Non letta",
+    open: "Apri",
+    operationFailed: "Non è stato possibile aggiornare le notifiche. Riprova.",
+    page: "Pagina"
+  },
+  en: {
+    eyebrow: "NOTIFICATION CENTER",
+    title: "Notifications",
+    unread: (count) => count === 1 ? "1 unread notification" : count + " unread notifications",
+    markAllRead: "Mark all as read",
+    preferences: "Notification preferences",
+    emptyTitle: "No notifications",
+    emptyDescription: "Updates about tasks or inventory will appear here.",
+    markRead: "Mark as read",
+    markedRead: "Notification marked as read.",
+    markedAllRead: "All notifications have been marked as read.",
+    read: "Read",
+    unreadState: "Unread",
+    open: "Open",
+    operationFailed: "Notifications could not be updated. Please try again.",
+    page: "Page"
+  }
+};
+
 export function NotificationsPage({ locale, navigate }: { locale: Locale; navigate: (path: string) => void }) {
-  const t = (key: string) => translate(locale, key);
+  const text = copy[locale];
   const [page, setPage] = useState(1);
-  const resource = useResource<{ notifications: NotificationDto[]; unreadCount: number; pagination: { page: number; totalPages: number; total: number } }>(`/notifications?page=${page}&pageSize=25`);
+  const [pendingReadIds, setPendingReadIds] = useState<Set<string>>(() => new Set());
+  const [readingAll, setReadingAll] = useState(false);
+  const resource = useResource<NotificationsResponse>("/notifications?page=" + page + "&pageSize=25");
   const { toast, show } = useToast();
-  async function markRead(item: NotificationDto) {
-    try { await api.patch(`/notifications/${getString(item, "id")}/read`, {}); resource.reload(); }
-    catch (reason) { show(reason instanceof ApiError ? reason.message : t("operationFailed")); }
+
+  const notifications = resource.data?.notifications ?? [];
+  const unreadCount = resource.data?.unreadCount ?? 0;
+  const groups = groupNotifications(notifications, locale);
+
+  async function markRead(item: NotificationDto, showFeedback = true) {
+    if (item.readAt || pendingReadIds.has(item.id)) return;
+    setPendingReadIds((current) => new Set(current).add(item.id));
+    try {
+      await api.patch("/notifications/" + encodeURIComponent(item.id) + "/read", {});
+      resource.reload();
+      if (showFeedback) show(text.markedRead, "success");
+    } catch (reason) {
+      show(reason instanceof ApiError ? reason.message : text.operationFailed, "error");
+    } finally {
+      setPendingReadIds((current) => {
+        const next = new Set(current);
+        next.delete(item.id);
+        return next;
+      });
+    }
   }
-  async function readAll() {
-    try { await api.post("/notifications/read-all"); resource.reload(); show(t("saveSuccess")); }
-    catch (reason) { show(reason instanceof ApiError ? reason.message : t("operationFailed")); }
+
+  async function markAllRead() {
+    if (readingAll || unreadCount === 0) return;
+    setReadingAll(true);
+    try {
+      await api.post("/notifications/read-all");
+      resource.reload();
+      show(text.markedAllRead, "success");
+    } catch (reason) {
+      show(reason instanceof ApiError ? reason.message : text.operationFailed, "error");
+    } finally {
+      setReadingAll(false);
+    }
   }
-  return <div className="page-stack">
-    <PageHeader eyebrow={t("navWorkspace")} title={t("notificationsTitle")} description={`${resource.data?.unreadCount ?? 0} ${t("unread")}`} action={<div className="inline-actions"><Button variant="secondary" onClick={() => navigate("/settings/notifications")}>{t("notificationPreferences")}</Button><Button onClick={() => void readAll()}><Icon name="checkCircle" />{t("markAllRead")}</Button></div>} />
-    <Panel>{resource.loading && !resource.data ? <LoadingState /> : resource.error ? <ErrorState message={resource.error.message} retry={resource.reload} /> : resource.data?.notifications.length ? <div className="notification-list">
-      {resource.data.notifications.map((item) => <div className={`notification-row ${item.readAt ? "is-read" : "is-unread"}`} key={getString(item, "id")}><span className="notification-symbol"><Icon name="bell" /></span><button className="notification-copy" onClick={() => { const target = getString(item, "targetPath"); if (target) navigate(target); if (!item.readAt) void markRead(item); }}><strong>{getString(item, "title")}</strong><p>{getString(item, "body")}</p><small>{formatDateTime(getString(item, "createdAt"), locale)}</small></button>{!item.readAt && <Button variant="ghost" size="sm" onClick={() => void markRead(item)}>{t("markRead")}</Button>}</div>)}
-    </div> : <EmptyState title={t("noNotifications")} />}
-      {resource.data?.pagination && <div className="pagination"><span>{t("page")} {page} / {resource.data.pagination.totalPages}</span><div><Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>←</Button><Button variant="secondary" size="sm" disabled={page >= resource.data!.pagination.totalPages} onClick={() => setPage(page + 1)}>→</Button></div></div>}
-    </Panel>
-    {toast}
-  </div>;
+
+  function openNotification(item: NotificationDto) {
+    const target = safeNotificationTarget(item.targetPath);
+    if (!target) return;
+    if (!item.readAt) void markRead(item, false);
+    navigate(target);
+  }
+
+  return (
+    <div className="page-stack notifications-page">
+      <PageHeader
+        eyebrow={text.eyebrow}
+        title={text.title}
+        description={text.unread(unreadCount)}
+        action={
+          <div className="notifications-header-actions">
+            {unreadCount > 0 && (
+              <Button variant="secondary" onClick={() => void markAllRead()} disabled={readingAll}>
+                <Icon name="checkCircle" size={16} />
+                {text.markAllRead}
+              </Button>
+            )}
+            <a
+              className="notifications-preferences-link"
+              href="/settings/notifications"
+              onClick={(event) => {
+                event.preventDefault();
+                navigate("/settings/notifications");
+              }}
+            >
+              <Icon name="settings" size={16} />
+              {text.preferences}
+            </a>
+          </div>
+        }
+      />
+
+      <Panel className="notifications-panel">
+        {resource.loading && !resource.data ? (
+          <LoadingState />
+        ) : resource.error ? (
+          <ErrorState message={resource.error.message} retry={resource.reload} />
+        ) : groups.length === 0 ? (
+          <EmptyState title={text.emptyTitle} description={text.emptyDescription} />
+        ) : (
+          <div className="notifications-groups">
+            {groups.map((group, groupIndex) => (
+              <section className="notifications-group" key={group.key} aria-labelledby={"notifications-day-" + groupIndex}>
+                <h2 className="notifications-group-title" id={"notifications-day-" + groupIndex}>{group.label}</h2>
+                <div className="notifications-group-list" role="list">
+                  {group.items.map((item) => {
+                    const target = safeNotificationTarget(item.targetPath);
+                    const unread = !item.readAt;
+                    const pending = pendingReadIds.has(item.id);
+                    const content = (
+                      <>
+                        <span className="notifications-open-title">
+                          <strong>{item.title}</strong>
+                          {target && <span className="notifications-open-cue"><span>{text.open}</span><Icon name="arrow" size={14} /></span>}
+                        </span>
+                        <span className="notifications-body">{item.body}</span>
+                      </>
+                    );
+
+                    return (
+                      <article
+                        className={"notifications-item " + (unread ? "is-unread" : "is-read")}
+                        key={item.id}
+                        role="listitem"
+                      >
+                        <span
+                          className={"notifications-state-indicator " + (unread ? "is-unread" : "is-read")}
+                          role="img"
+                          aria-label={unread ? text.unreadState : text.read}
+                          title={unread ? text.unreadState : text.read}
+                        />
+                        <div className="notifications-content">
+                          {target ? (
+                            <button type="button" className="notifications-open" onClick={() => openNotification(item)}>
+                              {content}
+                            </button>
+                          ) : (
+                            <div className="notifications-open is-static">{content}</div>
+                          )}
+                          <div className="notifications-meta">
+                            <span className="notifications-type">{notificationCategoryLabel(item.category, locale)}</span>
+                            <time dateTime={item.createdAt}>{formatTime(item.createdAt, locale)}</time>
+                            <span className="notifications-date-time">{formatDateTime(item.createdAt, locale)}</span>
+                          </div>
+                        </div>
+                        {unread && (
+                          <Button
+                            className="notifications-mark-read"
+                            variant="ghost"
+                            size="sm"
+                            disabled={pending}
+                            aria-label={text.markRead + ": " + item.title}
+                            onClick={() => void markRead(item)}
+                          >
+                            <Icon name="check" size={15} />
+                            {text.markRead}
+                          </Button>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+              </section>
+            ))}
+          </div>
+        )}
+
+        {resource.data?.pagination && resource.data.pagination.totalPages > 1 && (
+          <Pagination
+            page={resource.data.pagination.page}
+            totalPages={resource.data.pagination.totalPages}
+            onChange={setPage}
+            label={text.page}
+          />
+        )}
+      </Panel>
+      {toast}
+    </div>
+  );
 }
