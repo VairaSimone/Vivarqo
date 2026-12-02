@@ -16,8 +16,8 @@ const importEntities = [
 
 const animalPreviewFields = ["name", "identifier", "species", "sex", "morph", "birthDate", "locationLabel"];
 
-export function DataTransferPage({ locale, mode }: { locale: Locale; mode: "import" | "export" }) {
-  return mode === "import" ? <ImportPage locale={locale} /> : <ExportPage locale={locale} />;
+export function DataTransferPage({ locale, mode, account }: { locale: Locale; mode: "import" | "export"; account?: ExportAccount }) {
+  return mode === "import" ? <ImportPage locale={locale} /> : <ExportPage locale={locale} account={account} />;
 }
 
 function ImportPage({ locale }: { locale: Locale }) {
@@ -871,13 +871,303 @@ function ImportPage({ locale }: { locale: Locale }) {
   </div>;
 }
 
-function ExportPage({ locale }: { locale: Locale }) {
+type ExportAccount = { displayName: string; email: string };
+type BackupArchiveEntry = {
+  name: string; compressedSize: number; uncompressedSize: number; localOffset: number;
+  crc32: number; flags: number; method: number;
+};
+type LocalBackupPreview = {
+  formatVersion: number; createdAt: string; sourceAccountId: string; sourceDisplayName: string;
+  sourceEmail: string; modules: string[]; includeDocuments: boolean; csvTableCount: number;
+  documentCount: number; animalPhotoCount: number; eggPhotoCount: number; archiveEntryCount: number;
+  archiveSize: number; restorable: boolean; issues: string[];
+};
+const backupModules = ["animals", "feedings", "reproduction", "finance", "inventory"] as const;
+
+function readZip64Number(view: DataView, offset: number, description: string): number {
+  if (offset < 0 || offset + 8 > view.byteLength) throw new Error("Archivio ZIP64 non valido: " + description + ".");
+  const value = view.getBigUint64(offset, true);
+  if (value > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("Archivio ZIP64 troppo grande o non supportato.");
+  return Number(value);
+}
+function zipCrc32(bytes: Uint8Array): number {
+  let crc = 0xffffffff;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+function readCsvFirstRows(source: string): string[][] {
+  const csv = source.replace(/^\uFEFF/, "");
+  const rows: string[][] = [];
+  let row: string[] = [], value = "", quoted = false;
+  for (let index = 0; index < csv.length; index += 1) {
+    const character = csv[index]!;
+    if (quoted) {
+      if (character === '"') {
+        if (csv[index + 1] === '"') { value += '"'; index += 1; }
+        else quoted = false;
+      } else value += character;
+    } else if (character === '"' && value.length === 0) quoted = true;
+    else if (character === ",") { row.push(value); value = ""; }
+    else if (character === "\n" || character === "\r") {
+      row.push(value); value = "";
+      if (row.some((cell) => cell.length > 0)) rows.push(row);
+      row = [];
+      if (character === "\r" && csv[index + 1] === "\n") index += 1;
+      if (rows.length >= 2) return rows;
+    } else value += character;
+  }
+  if (value.length > 0 || row.length > 0) {
+    row.push(value);
+    if (row.some((cell) => cell.length > 0)) rows.push(row);
+  }
+  return rows;
+}
+async function inspectVivarqoBackup(file: File): Promise<LocalBackupPreview> {
+  if (file.size < 98) throw new Error("Il file è troppo piccolo per essere un backup ZIP64.");
+  const tailBuffer = await file.slice(Math.max(0, file.size - 65_557)).arrayBuffer();
+  const tail = new DataView(tailBuffer);
+  let eocdOffset = -1;
+  for (let offset = tail.byteLength - 22; offset >= 0; offset -= 1) {
+    if (tail.getUint32(offset, true) !== 0x06054b50) continue;
+    if (offset + 22 + tail.getUint16(offset + 20, true) === tail.byteLength) { eocdOffset = offset; break; }
+  }
+  if (eocdOffset < 20 || tail.getUint32(eocdOffset - 20, true) !== 0x07064b50) {
+    throw new Error("Il file non contiene la struttura ZIP64 richiesta da Vivarqo.");
+  }
+  const zip64Offset = readZip64Number(tail, eocdOffset - 12, "posizione ZIP64");
+  if (zip64Offset + 56 > file.size) throw new Error("Indice centrale ZIP64 fuori dai limiti del file.");
+  const zip64 = new DataView(await file.slice(zip64Offset, zip64Offset + 56).arrayBuffer());
+  if (zip64.getUint32(0, true) !== 0x06064b50) throw new Error("Record finale ZIP64 non valido.");
+  const entryCount = readZip64Number(zip64, 32, "numero elementi");
+  const centralSize = readZip64Number(zip64, 40, "dimensione indice centrale");
+  const centralOffset = readZip64Number(zip64, 48, "posizione indice centrale");
+  if (entryCount > 20_000 || centralSize > 16 * 1024 * 1024 ||
+      centralOffset + centralSize !== zip64Offset || centralOffset + centralSize > file.size) {
+    throw new Error("Indice ZIP64 fuori dai limiti supportati.");
+  }
+  const centralBuffer = await file.slice(centralOffset, centralOffset + centralSize).arrayBuffer();
+  const central = new DataView(centralBuffer);
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  const entries = new Map<string, BackupArchiveEntry>();
+  let offset = 0;
+  for (let index = 0; index < entryCount; index += 1) {
+    if (offset + 46 > central.byteLength || central.getUint32(offset, true) !== 0x02014b50) {
+      throw new Error("Indice centrale ZIP64 danneggiato.");
+    }
+    const flags = central.getUint16(offset + 8, true);
+    const method = central.getUint16(offset + 10, true);
+    const crc = central.getUint32(offset + 16, true);
+    const compressed32 = central.getUint32(offset + 20, true);
+    const uncompressed32 = central.getUint32(offset + 24, true);
+    const nameLength = central.getUint16(offset + 28, true);
+    const extraLength = central.getUint16(offset + 30, true);
+    const commentLength = central.getUint16(offset + 32, true);
+    const nameStart = offset + 46, extraStart = nameStart + nameLength;
+    const nextOffset = extraStart + extraLength + commentLength;
+    if (nextOffset > central.byteLength || (flags & 0x0001) !== 0 || (flags & ~0x0808) !== 0 || method !== 0) {
+      throw new Error("Il backup usa una funzione ZIP non supportata.");
+    }
+    const name = decoder.decode(new Uint8Array(centralBuffer, nameStart, nameLength));
+    if (!name || name.startsWith("/") || name.includes("\\") ||
+        name.split("/").some((part) => part === ".." || part === "." || part === "" && !name.endsWith("/"))) {
+      throw new Error("Il backup contiene un percorso non valido.");
+    }
+    if (entries.has(name)) throw new Error("Il backup contiene nomi di file duplicati.");
+    let compressedSize = compressed32, uncompressedSize = uncompressed32;
+    let localOffset = central.getUint32(offset + 42, true);
+    if (compressed32 === 0xffffffff || uncompressed32 === 0xffffffff || localOffset === 0xffffffff) {
+      let extraOffset = extraStart, foundZip64 = false;
+      while (extraOffset + 4 <= extraStart + extraLength) {
+        const tag = central.getUint16(extraOffset, true);
+        const length = central.getUint16(extraOffset + 2, true);
+        const dataOffset = extraOffset + 4;
+        if (dataOffset + length > extraStart + extraLength) break;
+        if (tag === 0x0001) {
+          foundZip64 = true;
+          let cursor = dataOffset;
+          if (uncompressed32 === 0xffffffff) { uncompressedSize = readZip64Number(central, cursor, "dimensione elemento"); cursor += 8; }
+          if (compressed32 === 0xffffffff) { compressedSize = readZip64Number(central, cursor, "dimensione compressa"); cursor += 8; }
+          if (localOffset === 0xffffffff) localOffset = readZip64Number(central, cursor, "offset elemento");
+          break;
+        }
+        extraOffset = dataOffset + length;
+      }
+      if (!foundZip64) throw new Error("Metadati ZIP64 mancanti.");
+    }
+    if (compressedSize !== uncompressedSize || localOffset + 30 > file.size || uncompressedSize > file.size) {
+      throw new Error("Dimensioni o offset ZIP non validi.");
+    }
+    entries.set(name, { name, compressedSize, uncompressedSize, localOffset, crc32: crc, flags, method });
+    offset = nextOffset;
+  }
+  async function readEntry(name: string, maximumBytes: number): Promise<Uint8Array> {
+    const entry = entries.get(name);
+    if (!entry) throw new Error("Nel backup manca " + name + ".");
+    if (entry.uncompressedSize > maximumBytes) throw new Error("Metadati del backup troppo grandi.");
+    const header = new DataView(await file.slice(entry.localOffset, entry.localOffset + 30).arrayBuffer());
+    if (header.getUint32(0, true) !== 0x04034b50) throw new Error("Intestazione ZIP non valida per " + name + ".");
+    const flags = header.getUint16(6, true), method = header.getUint16(8, true);
+    const nameLength = header.getUint16(26, true), extraLength = header.getUint16(28, true);
+    if (flags !== entry.flags || method !== 0) throw new Error("Metadati locali non coerenti per " + name + ".");
+    const localName = await file.slice(entry.localOffset + 30, entry.localOffset + 30 + nameLength).arrayBuffer();
+    if (decoder.decode(localName) !== name) throw new Error("Nome file ZIP non coerente.");
+    const dataStart = entry.localOffset + 30 + nameLength + extraLength;
+    const dataEnd = dataStart + entry.uncompressedSize;
+    if (dataEnd > file.size) throw new Error("Contenuto ZIP fuori dai limiti del file.");
+    const bytes = new Uint8Array(await file.slice(dataStart, dataEnd).arrayBuffer());
+    if (zipCrc32(bytes) !== entry.crc32) throw new Error("Contenuto danneggiato: CRC non valido per " + name + ".");
+    return bytes;
+  }
+
+  const manifestBytes = await readEntry("manifest.json", 1_000_000);
+  let manifest: Record<string, unknown>;
+  try { manifest = JSON.parse(decoder.decode(manifestBytes)) as Record<string, unknown>; }
+  catch { throw new Error("Il manifest del backup non è un JSON valido."); }
+  const sourceAccountBytes = await readEntry("account.csv", 2_000_000);
+  const accountRows = readCsvFirstRows(decoder.decode(sourceAccountBytes));
+  if (accountRows.length < 2) throw new Error("Il file account.csv non contiene i dati dell'account sorgente.");
+  const accountHeaders = accountRows[0]!, sourceValues = accountRows[1]!;
+  const sourceAccount = Object.fromEntries(accountHeaders.map((header, index) => [header, sourceValues[index] ?? ""]));
+  const sourceAccountId = typeof manifest.accountId === "string" ? manifest.accountId : "";
+  const modules = Array.isArray(manifest.modules) ? manifest.modules.filter((value): value is string => typeof value === "string") : [];
+  const checksums = manifest.checksums && typeof manifest.checksums === "object" && !Array.isArray(manifest.checksums)
+    ? manifest.checksums as Record<string, unknown> : {};
+  const checksumKeys = Object.keys(checksums);
+  const checksumValuesValid = checksumKeys.length > 0 &&
+    checksumKeys.every((key) => typeof checksums[key] === "string" && /^[a-f0-9]{64}$/i.test(checksums[key] as string));
+  const allChecksummedEntriesExist = checksumKeys.every((key) => entries.has(key));
+  const allPayloadEntriesHaveChecksums = [...entries.keys()].every((key) =>
+    key === "manifest.json" || key === "README.txt" || typeof checksums[key] === "string");
+  const requiredModulesPresent = backupModules.every((module) => modules.includes(module));
+  const requiredFilesPresent = entries.has("account.csv") && entries.has("subscriptions.csv");
+  const sourceAccountMatches = Boolean(sourceAccountId) && sourceValues[accountHeaders.indexOf("id")] === sourceAccountId;
+  const formatSupported = manifest.format === "vivarqo-account-backup" && manifest.formatVersion === 2;
+  const includeDocuments = manifest.includeDocuments === true;
+  const issues: string[] = [];
+  if (!formatSupported) issues.push("Formato backup non supportato: è richiesto un backup Vivarqo versione 2.");
+  if (!requiredModulesPresent) issues.push("Il backup non contiene tutti i moduli obbligatori.");
+  if (!includeDocuments) issues.push("Il backup non include gli allegati: il restore richiede documenti e immagini.");
+  if (!requiredFilesPresent) issues.push("Mancano i file di metadati account richiesti.");
+  if (!sourceAccountMatches) issues.push("I metadati account non corrispondono al manifest.");
+  if (!checksumValuesValid || !allChecksummedEntriesExist || !allPayloadEntriesHaveChecksums) {
+    issues.push("L'indice dei checksum non copre tutti i file dell'archivio.");
+  }
+  const names = [...entries.keys()];
+  const csvTableCount = names.filter((name) => name.endsWith(".csv") && name !== "account.csv" && name !== "subscriptions.csv").length;
+  const createdAt = typeof manifest.createdAt === "string" && !Number.isNaN(Date.parse(manifest.createdAt)) ? manifest.createdAt : "";
+  return {
+    formatVersion: typeof manifest.formatVersion === "number" ? manifest.formatVersion : 0,
+    createdAt, sourceAccountId,
+    sourceDisplayName: typeof sourceAccount.displayName === "string" ? sourceAccount.displayName : "",
+    sourceEmail: typeof sourceAccount.email === "string" ? sourceAccount.email : "",
+    modules, includeDocuments, csvTableCount,
+    documentCount: names.filter((name) => name.startsWith("documents/")).length,
+    animalPhotoCount: names.filter((name) => name.startsWith("animal-photos/")).length,
+    eggPhotoCount: names.filter((name) => name.startsWith("egg-photos/")).length,
+    archiveEntryCount: entries.size, archiveSize: file.size,
+    restorable: formatSupported && requiredModulesPresent && includeDocuments && requiredFilesPresent &&
+      sourceAccountMatches && checksumValuesValid && allChecksummedEntriesExist && allPayloadEntriesHaveChecksums,
+    issues
+  };
+}
+function formatFileSize(bytes: number, locale: Locale): string {
+  const units = ["B", "KB", "MB", "GB"];
+  let size = bytes, unitIndex = 0;
+  while (size >= 1024 && unitIndex < units.length - 1) { size /= 1024; unitIndex += 1; }
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: unitIndex === 0 ? 0 : 2 }).format(size) + " " + units[unitIndex];
+}
+
+function ExportPage({ locale, account }: { locale: Locale; account?: ExportAccount }) {
   const t = (key: string) => translate(locale, key);
+  const english = locale === "en";
+  const labels: Record<string, string> = english ? {
+    animals: "Animals and profiles", feedings: "Feedings and care records",
+    reproduction: "Reproduction, clutches and offspring", finance: "Finances", inventory: "Inventory, suppliers and lots"
+  } : {
+    animals: "Animali e schede", feedings: "Alimentazioni e registri di cura",
+    reproduction: "Riproduzione, covate e nascite", finance: "Finanze", inventory: "Inventario, fornitori e lotti"
+  };
+  const words = english ? {
+    exportTitle: "Export a copy", exportDescription: "Choose the sections to include in a private ZIP archive.",
+    modules: "Sections to export", documents: "Include documents and attachments",
+    documentsHint: "Adds document files and animal/egg photos where present.", contents: "Archive contents",
+    fullBackup: "Complete, restore-compatible backup", partialExport: "Partial export — not restorable as a complete account backup",
+    fullBackupHint: "Includes all five modules and every attachment required by the restore contract.",
+    partialHint: "You can download this archive for data review, but Vivarqo restore requires all five modules and attachments.",
+    createExport: "Create ZIP archive", queueHint: "You can have at most two exports queued or running at once.",
+    statusTitle: "Archive generation", queued: "Queued", processing: "Processing", ready: "Ready to download",
+    failed: "Failed", expired: "Expired", createdAt: "Requested", expiresAt: "Download available until",
+    attempts: "Attempts", modulesIncluded: "Modules", docIncluded: "Attachments", yes: "Included", no: "Not included",
+    waiting: "The export is waiting for a worker.", running: "Vivarqo is preparing the archive in the background.",
+    finished: "The ZIP is ready. Download it before the expiry time.",
+    failedText: "The archive could not be generated. Check the error code or request a new export.",
+    expiredText: "The download window has expired. Create a new archive.", download: "Download ZIP",
+    advanced: "Advanced · Restore a backup", irreversible: "Restore is not reversible",
+    restoreTitle: "Restore a Vivarqo backup",
+    restoreDescription: "This operation reconstructs managed data in the currently signed-in account. It does not merge or overwrite existing records.",
+    restoreSource: "Backup source account", restoreTarget: "Destination account", environment: "Application environment",
+    file: "ZIP backup file", analyze: "Analyze archive", analyzing: "Analyzing archive…",
+    fileHint: "The file is inspected locally to read its ZIP64 directory and Vivarqo manifest. No data is sent when you select or analyze it.",
+    localCheck: "Local preliminary check",
+    serverCheck: "The server performs the definitive checks when you start restore: SHA-256 for every file, row/relationship validation, schema compatibility, account emptiness and record-ID conflicts. There is no separate server-side preflight endpoint.",
+    restorePolicy: "Restore is accepted only when the destination account has no existing business data. If it is not empty, the server rejects the request; existing records are never merged, replaced or deleted.",
+    accountPolicy: "The backup account identity is used as source metadata only. The restored records are assigned to the destination account. Login email, password, sessions and billing subscription remain those of the destination account.",
+    accountEmpty: "The current account's eligibility is checked by the server during the restore request; this page cannot certify it in advance.",
+    confirmPhrase: "To confirm, type RESTORE", restorePhrasePlaceholder: "Type RESTORE",
+    restoreAction: "Start irreversible restore", restoreBusy: "Restoring…", noFile: "Choose a ZIP archive first.",
+    compatible: "The archive metadata matches the Vivarqo restore requirements. The server will still validate the complete archive.",
+    incompatible: "This archive does not meet the restore contract and cannot be submitted.", noManifest: "The archive could not be inspected.",
+    csvTables: "CSV data tables", documentsCount: "Documents", animalPhotos: "Animal photos", eggPhotos: "Egg photos",
+    totalFiles: "Files in archive", backupDate: "Backup created", sourceIdentity: "Source identity",
+    restoreSuccess: "Restore completed. Records reconstructed:", startOver: "Choose another backup",
+    sourceUnknown: "Not available in account metadata", errorTargetNotEmpty: "The destination account contains managed data. Restore is allowed only on an empty account.",
+    errorIdConflict: "One or more IDs from the backup already exist. Restore was rejected; use a clean destination database.",
+    errorFormat: "This is not a complete supported Vivarqo backup.", errorChecksum: "A file is missing or its checksum does not match the manifest.",
+    errorLimit: "The archive exceeds a server-side file or record limit."
+  } : {
+    exportTitle: "Esporta una copia", exportDescription: "Scegli le sezioni da includere in un archivio ZIP privato.",
+    modules: "Sezioni da esportare", documents: "Includi documenti e allegati",
+    documentsHint: "Aggiunge i documenti e le fotografie di animali/uova quando presenti.", contents: "Contenuto dell'archivio",
+    fullBackup: "Backup completo, compatibile con il ripristino", partialExport: "Esportazione parziale — non ripristinabile come backup completo",
+    fullBackupHint: "Include tutti e cinque i moduli e gli allegati richiesti dal contratto di ripristino.",
+    partialHint: "Puoi scaricare l'archivio per consultare i dati, ma il ripristino Vivarqo richiede tutti e cinque i moduli e gli allegati.",
+    createExport: "Crea archivio ZIP", queueHint: "Puoi avere al massimo due esportazioni in coda o in elaborazione.",
+    statusTitle: "Preparazione archivio", queued: "In coda", processing: "In elaborazione", ready: "Pronto per il download",
+    failed: "Fallito", expired: "Scaduto", createdAt: "Richiesto il", expiresAt: "Download disponibile fino al",
+    attempts: "Tentativi", modulesIncluded: "Moduli", docIncluded: "Allegati", yes: "Inclusi", no: "Non inclusi",
+    waiting: "L'esportazione è in attesa di un worker.", running: "Vivarqo sta preparando l'archivio in background.",
+    finished: "Il file ZIP è pronto. Scaricalo entro la scadenza.",
+    failedText: "Non è stato possibile generare l'archivio. Controlla il codice errore o richiedi una nuova esportazione.",
+    expiredText: "La finestra di download è scaduta. Crea un nuovo archivio.", download: "Scarica ZIP",
+    advanced: "Avanzate · Ripristina un backup", irreversible: "Il ripristino non è reversibile",
+    restoreTitle: "Ripristina un backup Vivarqo",
+    restoreDescription: "Questa operazione ricostruisce i dati gestionali nell'account attualmente autenticato. Non unisce e non sovrascrive i record esistenti.",
+    restoreSource: "Account sorgente del backup", restoreTarget: "Account di destinazione", environment: "Ambiente applicativo",
+    file: "Archivio ZIP", analyze: "Analizza archivio", analyzing: "Analisi archivio…",
+    fileHint: "Il file viene ispezionato localmente per leggere indice ZIP64 e manifest Vivarqo. La selezione e l'analisi non inviano dati al server.",
+    localCheck: "Controllo preliminare locale",
+    serverCheck: "Il server esegue i controlli definitivi quando avvii il ripristino: SHA-256 di ogni file, validazione di righe e relazioni, compatibilità schema, account vuoto e conflitti sugli ID. Non esiste un endpoint separato di preflight server-side.",
+    restorePolicy: "Il ripristino è accettato soltanto se l'account di destinazione non contiene già dati gestionali. In caso contrario il server rifiuta la richiesta: i record esistenti non vengono mai uniti, sostituiti o eliminati.",
+    accountPolicy: "L'identità dell'account nel backup serve solo come metadato sorgente. I record ripristinati vengono associati all'account di destinazione. Email di accesso, password, sessioni e abbonamento restano quelli dell'account di destinazione.",
+    accountEmpty: "L'idoneità dell'account attuale viene verificata dal server durante la richiesta di ripristino; questa pagina non può certificarla in anticipo.",
+    confirmPhrase: "Per confermare, digita RIPRISTINA", restorePhrasePlaceholder: "Digita RIPRISTINA",
+    restoreAction: "Avvia ripristino irreversibile", restoreBusy: "Ripristino in corso…", noFile: "Seleziona prima un archivio ZIP.",
+    compatible: "I metadati dell'archivio corrispondono ai requisiti Vivarqo. Il server dovrà comunque validare l'intero archivio.",
+    incompatible: "Questo archivio non rispetta il contratto di ripristino e non può essere inviato.", noManifest: "Non è stato possibile analizzare l'archivio.",
+    csvTables: "Tabelle dati CSV", documentsCount: "Documenti", animalPhotos: "Foto animali", eggPhotos: "Foto uova",
+    totalFiles: "File nell'archivio", backupDate: "Backup creato il", sourceIdentity: "Identità sorgente",
+    restoreSuccess: "Ripristino completato. Record ricostruiti:", startOver: "Scegli un altro backup",
+    sourceUnknown: "Non disponibile nei metadati account", errorTargetNotEmpty: "L'account di destinazione contiene dati gestionali. Il ripristino è consentito soltanto su un account vuoto.",
+    errorIdConflict: "Uno o più ID del backup esistono già. Ripristino rifiutato: usa un database di destinazione pulito.",
+    errorFormat: "Il file non è un backup Vivarqo completo e supportato.", errorChecksum: "Un file manca oppure il checksum non corrisponde al manifest.",
+    errorLimit: "L'archivio supera un limite server-side di dimensione o numero di record."
+  };
+
   const [includeDocuments, setIncludeDocuments] = useState(true);
-  const [restoreFile, setRestoreFile] = useState<File | null>(null);
-  const [restoreBusy, setRestoreBusy] = useState(false);
-  const [restoreError, setRestoreError] = useState("");
-  const [modules, setModules] = useState<string[]>(["animals", "feedings", "reproduction", "finance", "inventory"]);
+  const [modules, setModules] = useState<string[]>([...backupModules]);
   const [exportId, setExportId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -886,88 +1176,224 @@ function ExportPage({ locale }: { locale: Locale }) {
   const status = getString(job, "status");
   const { toast, show } = useToast();
 
+  const [restoreFile, setRestoreFile] = useState<File | null>(null);
+  const [restorePreview, setRestorePreview] = useState<LocalBackupPreview | null>(null);
+  const [restoreAnalyzing, setRestoreAnalyzing] = useState(false);
+  const [restoreBusy, setRestoreBusy] = useState(false);
+  const [restoreError, setRestoreError] = useState("");
+  const [restoreSuccess, setRestoreSuccess] = useState<number | null>(null);
+  const [restorePhrase, setRestorePhrase] = useState("");
+
   useEffect(() => {
     if (status !== "pending" && status !== "processing") return;
-    const timer = window.setInterval(resource.reload, 15_000);
+    const timer = window.setInterval(resource.reload, 8_000);
     return () => window.clearInterval(timer);
   }, [status, resource.reload]);
 
-  async function restoreBackup() {
-    if (!restoreFile) return;
-    const confirmed = window.confirm(locale === "it"
-      ? "Il ripristino è consentito solo su un account senza dati gestionali. I dati gestionali verranno associati a questo account. Email, password, sessioni e abbonamento Stripe non vengono trasferiti. Il ripristino non può essere annullato. Continuare?"
-      : "Restore is allowed only on an account with no existing business data. Backup business data will be assigned to this account. Email, password, sessions and Stripe subscription are not transferred. Restore cannot be undone. Continue?");
-    if (!confirmed) return;
-    setRestoreBusy(true);
-    setRestoreError("");
-    try {
-      const result = await api.upload<{ restoredRecords: number }>("/exports/restore", restoreFile, { "Content-Type": "application/zip" });
-      show(locale === "it" ? "Ripristino completato: " + result.restoredRecords + " record." : "Restore completed: " + result.restoredRecords + " records.");
-      setRestoreFile(null);
-    } catch (reason) {
-      setRestoreError(reason instanceof ApiError ? reason.message : t("operationFailed"));
-    } finally {
-      setRestoreBusy(false);
-    }
-  }
+  const selectedModules = backupModules.filter((module) => modules.includes(module));
+  const isCompleteBackup = backupModules.every((module) => modules.includes(module)) && includeDocuments;
+  const statusLabels: Record<string, string> = {
+    pending: words.queued, processing: words.processing, completed: words.ready, failed: words.failed, expired: words.expired
+  };
+  const downloadReady = Boolean(resource.data?.ready) && status === "completed";
+  const accountName = account?.displayName || (english ? "Signed-in account" : "Account autenticato");
+  const accountEmail = account?.email || (english ? "Current session" : "Sessione attuale");
 
-  async function start() {
-    setBusy(true);
-    setError("");
+  async function startExport() {
+    setBusy(true); setError("");
     try {
-      const result = await api.post<{ export: Item }>("/exports", { includeDocuments, modules });
+      const result = await api.post<{ export: Item }>("/exports", { includeDocuments, modules: selectedModules });
       setExportId(getString(result.export, "id"));
       show(t("queued"));
     } catch (reason) {
-      setError(reason instanceof ApiError ? reason.message : t("operationFailed"));
-    } finally {
-      setBusy(false);
-    }
+      if (reason instanceof ApiError && reason.code === "EXPORT_QUEUE_LIMIT") {
+        setError(english ? "Two exports are already queued or running for this account." : "Ci sono già due esportazioni in coda o in elaborazione per questo account.");
+      } else setError(reason instanceof ApiError ? reason.message : t("operationFailed"));
+    } finally { setBusy(false); }
   }
+  async function analyzeRestoreFile() {
+    if (!restoreFile) { setRestoreError(words.noFile); return; }
+    setRestoreAnalyzing(true); setRestoreError(""); setRestorePreview(null); setRestoreSuccess(null); setRestorePhrase("");
+    try { setRestorePreview(await inspectVivarqoBackup(restoreFile)); }
+    catch (reason) { setRestoreError(reason instanceof Error ? reason.message : words.noManifest); }
+    finally { setRestoreAnalyzing(false); }
+  }
+  async function restoreBackup() {
+    if (!restoreFile || !restorePreview?.restorable ||
+        restorePhrase.trim().toLocaleUpperCase() !== (english ? "RESTORE" : "RIPRISTINA")) return;
+    setRestoreBusy(true); setRestoreError(""); setRestoreSuccess(null);
+    try {
+      const result = await api.upload<{ restoredRecords: number; sourceAccountId: string }>(
+        "/exports/restore", restoreFile, { "Content-Type": "application/zip" }
+      );
+      setRestoreSuccess(Number(result.restoredRecords ?? 0));
+      setRestoreFile(null); setRestorePreview(null); setRestorePhrase("");
+      show(english ? "Backup restore completed." : "Ripristino del backup completato.");
+    } catch (reason) {
+      if (reason instanceof ApiError) {
+        const localized: Record<string, string> = {
+          BACKUP_TARGET_NOT_EMPTY: words.errorTargetNotEmpty, BACKUP_ID_CONFLICT: words.errorIdConflict,
+          BACKUP_FORMAT_UNSUPPORTED: words.errorFormat, BACKUP_CHECKSUM_MISMATCH: words.errorChecksum,
+          BACKUP_ZIP_UNSUPPORTED: words.errorFormat, BACKUP_ROW_LIMIT: words.errorLimit, BACKUP_SIZE_INVALID: words.errorLimit
+        };
+        setRestoreError(localized[reason.code] || reason.message);
+      } else setRestoreError(reason instanceof Error ? reason.message : t("operationFailed"));
+    } finally { setRestoreBusy(false); }
+  }
+  const moduleLabel = (module: string) => labels[module] || module;
 
-  return <div className="page-stack">
-    <PageHeader eyebrow={t("navAdmin")} title={t("exportTitle")} description={locale === "it" ? "L'archivio viene preparato in background. Puoi continuare a usare Vivarqo." : "The archive is generated in the background, so you can keep using Vivarqo."} />
-    <Panel>
-      <div className="export-intro"><span className="export-symbol"><Icon name="download" size={25} /></span><div><h2>{t("exportTitle")}</h2><p>{locale === "it" ? "Richiedi una copia dei dati associati al tuo account." : "Request a copy of the data associated with your account."}</p></div></div>
-      <fieldset className="form-stack" style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend><strong>{locale === "it" ? "Sezioni da esportare" : "Data sections to export"}</strong></legend>
-        {([
-          ["animals", locale === "it" ? "Animali e schede" : "Animals and profiles"],
-          ["feedings", locale === "it" ? "Alimentazioni e registri di cura" : "Feedings and care records"],
-          ["reproduction", locale === "it" ? "Riproduzione, covate e piccoli" : "Reproduction, clutches and offspring"],
-          ["finance", locale === "it" ? "Finanze" : "Finances"],
-          ["inventory", locale === "it" ? "Inventario, fornitori e lotti" : "Inventory, suppliers and lots"],
-        ] as const).map(([key, label]) => <label className="checkbox-field" key={key}>
-          <input type="checkbox" checked={modules.includes(key)} onChange={(event) => setModules((current) => event.target.checked ? [...current, key] : current.filter((value) => value !== key))} />
-          {label}
-        </label>)}
+  return <div className="page-stack export-wizard">
+    <PageHeader eyebrow={t("navAdmin")} title={t("exportTitle")}
+      description={english
+        ? "Create a private copy of your Vivarqo data. Restoring a backup is a separate advanced operation."
+        : "Crea una copia privata dei tuoi dati Vivarqo. Il ripristino di un backup è un'operazione avanzata e separata."} />
+    <Panel className="export-create-panel">
+      <div className="export-section-heading">
+        <span className="export-section-icon"><Icon name="download" size={22} /></span>
+        <div><h2>{words.exportTitle}</h2><p>{words.exportDescription}</p></div>
+      </div>
+      <fieldset className="export-module-fieldset">
+        <legend>{words.modules}</legend>
+        <div className="export-module-grid">
+          {backupModules.map((module) => <label className="checkbox-field" key={module}>
+            <input type="checkbox" checked={modules.includes(module)}
+              onChange={(event) => setModules((current) => event.target.checked
+                ? [...current, module] : current.filter((value) => value !== module))} />
+            <span>{moduleLabel(module)}</span>
+          </label>)}
+        </div>
       </fieldset>
-      <label className="checkbox-field"><input type="checkbox" checked={includeDocuments} onChange={(event) => setIncludeDocuments(event.target.checked)} />{t("includeDocuments")}</label>
-      <p className="muted-note">{locale === "it" ? "Selezionando tutte le sezioni ottieni un backup completo dei dati CSV. Per poter ripristinare anche documenti e immagini, lascia attiva l'opzione allegati." : "Select every section for a complete CSV data backup. Keep attachments enabled to restore documents and images too."}</p>
+      <label className="checkbox-field export-document-option">
+        <input type="checkbox" checked={includeDocuments}
+          onChange={(event) => setIncludeDocuments(event.target.checked)} />
+        <span><strong>{words.documents}</strong><small>{words.documentsHint}</small></span>
+      </label>
+      <section className="export-content-summary">
+        <div className="export-summary-heading">
+          <h3>{words.contents}</h3>
+          <Badge tone={isCompleteBackup ? "success" : "warning"}>{isCompleteBackup ? words.fullBackup : words.partialExport}</Badge>
+        </div>
+        <ul className="export-selected-modules">
+          {selectedModules.map((module) => <li key={module}><Icon name="checkCircle" size={15} />{moduleLabel(module)}</li>)}
+          {!selectedModules.length && <li><Icon name="alert" size={15} />{english ? "No modules selected" : "Nessun modulo selezionato"}</li>}
+        </ul>
+        <p>{words.docIncluded}: <strong>{includeDocuments ? words.yes : words.no}</strong></p>
+        <p className="muted-note">{isCompleteBackup ? words.fullBackupHint : words.partialHint}</p>
+      </section>
       {error && <Alert tone="danger">{error}</Alert>}
-      <Button onClick={() => void start()} disabled={busy || modules.length === 0}><Icon name="download" />{busy ? t("loading") : t("startExport")}</Button>
+      <div className="export-create-actions">
+        <Button onClick={() => void startExport()} disabled={busy || selectedModules.length === 0}>
+          <Icon name="download" />{busy ? t("loading") : words.createExport}
+        </Button>
+        <p className="muted-note">{words.queueHint}</p>
+      </div>
     </Panel>
-    <Panel>
-      <PanelHeader title={locale === "it" ? "Ripristina da backup ZIP" : "Restore from ZIP backup"} />
-      <p className="muted-note">{locale === "it"
-        ? "Carica un backup Vivarqo completo, con tutte le sezioni e gli allegati. Per sicurezza il ripristino è consentito solo su un account senza dati gestionali: non sovrascrive né unisce dati esistenti. Gli ID devono inoltre essere liberi: se i record originali sono ancora presenti in questo database, usa un database pulito o rimuovi prima quei record. Email, password, sessioni e abbonamento Stripe restano quelli dell’account di destinazione e non vengono ripristinati."
-        : "Upload a complete Vivarqo backup with all sections and attachments. For safety, restore is allowed only on an account with no existing business data; it never overwrites or merges existing records. IDs must also be free: if the original records still exist in this database, use a clean database or remove those records first. The destination account keeps its own email, password, sessions and Stripe subscription; these are not restored."}</p>
-      <Field label={locale === "it" ? "Archivio ZIP" : "ZIP archive"}>
-        <Input type="file" accept=".zip,application/zip" onChange={(event) => { setRestoreFile(event.target.files?.[0] ?? null); setRestoreError(""); }} />
-      </Field>
-      {restoreError && <Alert tone="danger">{restoreError}</Alert>}
-      <Button variant="secondary" onClick={() => void restoreBackup()} disabled={!restoreFile || restoreBusy}>
-        <Icon name="database" />{restoreBusy ? t("loading") : (locale === "it" ? "Verifica e ripristina" : "Verify and restore")}
-      </Button>
-    </Panel>
-    {exportId && <Panel>
-      <PanelHeader title={t("exportTitle")} action={<Button variant="ghost" size="sm" onClick={resource.reload}><Icon name="refresh" />{t("refresh")}</Button>} />
-      {resource.loading && !resource.data ? <LoadingState /> : resource.error ? <Alert tone="danger">{resource.error.message}</Alert> : <>
-        <div className="status-row"><Badge tone={resource.data?.ready ? "success" : status === "failed" ? "danger" : "info"}>{resource.data?.ready ? t("exportReady") : t(status || "queued")}</Badge><small>{formatDateTime(getString(job, "createdAt"), locale)}</small></div>
-        {status === "failed" && <Alert tone="danger">{getString(job, "lastErrorCode") || t("operationFailed")}</Alert>}
-        {resource.data?.ready && <Button onClick={() => void api.download("/exports/" + exportId + "/download", "vivarqo-export-" + exportId + ".zip")}><Icon name="download" />{t("download")}</Button>}
-      </>}
+
+    {exportId && <Panel className="export-job-panel">
+      <PanelHeader title={words.statusTitle} action={<Button variant="ghost" size="sm" onClick={resource.reload} disabled={resource.loading}>
+        <Icon name="refresh" size={15} />{t("refresh")}
+      </Button>} />
+      {resource.loading && !resource.data ? <LoadingState />
+        : resource.error && !resource.data ? <Alert tone="danger">{resource.error.message}</Alert>
+        : <>
+          <div className="export-job-status-row">
+            <Badge tone={status === "completed" ? "success" : status === "failed" ? "danger" : status === "expired" ? "warning" : "info"}>
+              {statusLabels[status] || status}
+            </Badge>
+            <span>{formatDateTime(getString(job, "createdAt"), locale)}</span><small>{words.createdAt}</small>
+          </div>
+          <div className={"export-job-progress " + (status === "pending" || status === "processing" ? "is-running" : "")}
+            role="progressbar" aria-label={words.statusTitle} aria-valuemin={0} aria-valuemax={100}
+            aria-valuenow={status === "completed" ? 100 : status === "failed" || status === "expired" ? 0 : undefined}
+            aria-valuetext={statusLabels[status] || status}>
+            <span className={status === "completed" ? "is-complete" : status === "failed" || status === "expired" ? "is-failed" : ""} />
+          </div>
+          <p className="export-job-message">
+            {status === "pending" ? words.waiting : status === "processing" ? words.running
+              : status === "completed" ? words.finished : status === "failed" ? words.failedText : words.expiredText}
+          </p>
+          <div className="export-job-summary">
+            <div><span>{words.modulesIncluded}</span><strong>{getArray<string>(job, "modules").map(moduleLabel).join(", ") || "—"}</strong></div>
+            <div><span>{words.docIncluded}</span><strong>{job?.includeDocuments === true ? words.yes : words.no}</strong></div>
+            <div><span>{words.attempts}</span><strong>{Number(job?.attempts ?? 0)}</strong></div>
+            <div><span>{words.expiresAt}</span><strong>{formatDateTime(getString(job, "expiresAt"), locale)}</strong></div>
+          </div>
+          {getString(job, "lastErrorCode") && <Alert tone="danger">{getString(job, "lastErrorCode")}</Alert>}
+          {downloadReady && <div className="export-download-action">
+            <Button onClick={() => void api.download("/exports/" + exportId + "/download", "vivarqo-export-" + exportId + ".zip")}>
+              <Icon name="download" />{words.download}
+            </Button>
+          </div>}
+        </>}
     </Panel>}
+
+    <details className="export-restore-advanced">
+      <summary><span><Icon name="shield" size={18} />{words.advanced}</span><Badge tone="warning">{words.irreversible}</Badge></summary>
+      <div className="export-restore-content">
+        <div className="export-section-heading">
+          <span className="export-section-icon export-restore-icon"><Icon name="database" size={22} /></span>
+          <div><h2>{words.restoreTitle}</h2><p>{words.restoreDescription}</p></div>
+        </div>
+        <Alert tone="warning">{words.restorePolicy}</Alert>
+        <p className="muted-note">{words.accountPolicy}</p>
+        <div className="export-restore-target">
+          <div><small>{words.environment}</small><strong>{window.location.host}</strong></div>
+          <div><small>{words.restoreTarget}</small><strong>{accountName}</strong><span>{accountEmail}</span></div>
+        </div>
+        <Field label={words.file} hint={words.fileHint}>
+          <Input type="file" accept=".zip,application/zip,application/x-zip-compressed"
+            disabled={restoreAnalyzing || restoreBusy}
+            onChange={(event) => {
+              setRestoreFile(event.target.files?.[0] ?? null); setRestorePreview(null);
+              setRestoreError(""); setRestoreSuccess(null); setRestorePhrase("");
+            }} />
+        </Field>
+        {restoreFile && <div className="export-selected-file">
+          <Icon name="file" size={18} />
+          <span><strong>{restoreFile.name}</strong><small>{formatFileSize(restoreFile.size, locale)}</small></span>
+          <Button size="sm" variant="secondary" onClick={() => void analyzeRestoreFile()} disabled={restoreAnalyzing || restoreBusy}>
+            <Icon name="scan-search" size={15} />{restoreAnalyzing ? words.analyzing : words.analyze}
+          </Button>
+        </div>}
+        {restoreError && <Alert tone="danger">{restoreError}</Alert>}
+        {restoreSuccess !== null && <Alert tone="success">{words.restoreSuccess} {restoreSuccess}</Alert>}
+        {restorePreview && <section className="export-restore-preflight">
+          <div className="export-summary-heading">
+            <h3>{words.localCheck}</h3>
+            <Badge tone={restorePreview.restorable ? "success" : "danger"}>
+              {restorePreview.restorable ? (english ? "Metadata compatible" : "Metadati compatibili") : (english ? "Not restorable" : "Non ripristinabile")}
+            </Badge>
+          </div>
+          <div className="export-preflight-grid">
+            <div><small>{words.sourceIdentity}</small><strong>{restorePreview.sourceDisplayName || words.sourceUnknown}</strong><span>{restorePreview.sourceEmail}</span></div>
+            <div><small>{words.backupDate}</small><strong>{restorePreview.createdAt ? formatDateTime(restorePreview.createdAt, locale) : "—"}</strong></div>
+            <div><small>{words.totalFiles}</small><strong>{restorePreview.archiveEntryCount}</strong><span>{formatFileSize(restorePreview.archiveSize, locale)}</span></div>
+            <div><small>{words.csvTables}</small><strong>{restorePreview.csvTableCount}</strong></div>
+            <div><small>{words.documentsCount}</small><strong>{restorePreview.documentCount}</strong></div>
+            <div><small>{words.animalPhotos}</small><strong>{restorePreview.animalPhotoCount}</strong></div>
+            <div><small>{words.eggPhotos}</small><strong>{restorePreview.eggPhotoCount}</strong></div>
+          </div>
+          <div className="export-preflight-modules">
+            <strong>{words.modulesIncluded}</strong><ul>{restorePreview.modules.map((module) => <li key={module}>{moduleLabel(module)}</li>)}</ul>
+          </div>
+          {restorePreview.issues.length > 0 && <Alert tone="danger"><ul>{restorePreview.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul></Alert>}
+          {restorePreview.restorable && <Alert tone="success">{words.compatible}</Alert>}
+          <Alert tone="warning">{words.serverCheck}</Alert>
+          <p className="muted-note">{words.accountEmpty}</p>
+          {restorePreview.restorable && <div className="export-restore-confirm">
+            <Field label={words.confirmPhrase}
+              hint={english ? "This action cannot be undone. Existing account data is never deleted by this operation." : "L'operazione non può essere annullata. I dati gestionali esistenti non vengono eliminati."}>
+              <Input value={restorePhrase} onChange={(event) => setRestorePhrase(event.target.value)}
+                placeholder={words.restorePhrasePlaceholder} autoComplete="off" disabled={restoreBusy} />
+            </Field>
+            <Button variant="danger" block onClick={() => void restoreBackup()}
+              disabled={restoreBusy || restorePhrase.trim().toLocaleUpperCase() !== (english ? "RESTORE" : "RIPRISTINA")}>
+              <Icon name="database" />{restoreBusy ? words.restoreBusy : words.restoreAction}
+            </Button>
+          </div>}
+        </section>}
+      </div>
+    </details>
     {toast}
   </div>;
 }
