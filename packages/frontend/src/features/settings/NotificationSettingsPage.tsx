@@ -83,6 +83,7 @@ type Copy = {
   diagnosticsDisclaimer: string;
   filters: string;
   allStatuses: string;
+  httpStatus: string;
   created: string;
   status: string;
   attempt: string;
@@ -152,6 +153,7 @@ const copy: Record<Locale, Copy> = {
     diagnosticsDisclaimer: "“Accettato dal servizio push” indica una risposta positiva del provider. Non equivale alla conferma di visualizzazione sul dispositivo.",
     filters: "Filtra tentativi",
     allStatuses: "Tutti gli stati",
+    httpStatus: "Risposta HTTP",
     created: "Creato",
     status: "Stato",
     attempt: "Tentativo",
@@ -219,6 +221,7 @@ const copy: Record<Locale, Copy> = {
     diagnosticsDisclaimer: "“Accepted by push service” means the provider returned a successful response. It does not confirm that the notification was displayed on the device.",
     filters: "Filter attempts",
     allStatuses: "All statuses",
+    httpStatus: "HTTP response",
     created: "Created",
     status: "Status",
     attempt: "Attempt",
@@ -326,6 +329,18 @@ function errorCodeDescription(code: string | null, locale: Locale): string {
   if (!code) return locale === "it" ? "Nessun codice di errore." : "No error code.";
   return errorCodeLabels[code]?.[locale]
     ?? (locale === "it" ? "Errore tecnico: " : "Technical error: ") + code;
+}
+
+function httpStatusDescription(status: number, locale: Locale): string {
+  if (status >= 200 && status < 300) return locale === "it" ? "Richiesta accettata dal servizio push" : "Request accepted by push service";
+  if (status === 400) return locale === "it" ? "Richiesta non valida" : "Invalid request";
+  if (status === 401 || status === 403) return locale === "it" ? "Autenticazione o autorizzazione rifiutata" : "Authentication or authorisation rejected";
+  if (status === 404 || status === 410) return locale === "it" ? "Sottoscrizione del browser non più valida" : "Browser subscription is no longer valid";
+  if (status === 408) return locale === "it" ? "Tempo di risposta esaurito" : "Request timed out";
+  if (status === 425) return locale === "it" ? "Richiesta temporaneamente non elaborabile" : "Request temporarily unavailable";
+  if (status === 429) return locale === "it" ? "Troppe richieste: limite temporaneo raggiunto" : "Too many requests: temporary rate limit reached";
+  if (status >= 500) return locale === "it" ? "Errore temporaneo del servizio push" : "Temporary push service error";
+  return locale === "it" ? "Risposta del servizio push" : "Push service response";
 }
 
 function readBrowserPermission(): BrowserPermission {
@@ -748,12 +763,12 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
                   <Field label={text.status}>
                     <Select value={attemptStatus} onChange={(event) => { setAttemptStatus(event.target.value); setAttemptPage(1); }}>
                       <option value="">{text.allStatuses}</option>
-                      <option value="queued">In attesa / Queued</option>
-                      <option value="processing">In invio / Sending</option>
-                      <option value="retry_scheduled">Nuovo tentativo / Retry scheduled</option>
-                      <option value="sent">Accettato / Accepted</option>
-                      <option value="failed">Non riuscito / Failed</option>
-                      <option value="subscription_gone">Browser non raggiungibile / Subscription gone</option>
+                      <option value="queued">{locale === "it" ? "In attesa" : "Queued"}</option>
+                      <option value="processing">{locale === "it" ? "Invio in corso" : "Sending"}</option>
+                      <option value="retry_scheduled">{locale === "it" ? "Nuovo tentativo programmato" : "Retry scheduled"}</option>
+                      <option value="sent">{locale === "it" ? "Accettato dal servizio push" : "Accepted by push service"}</option>
+                      <option value="failed">{locale === "it" ? "Invio non riuscito" : "Sending failed"}</option>
+                      <option value="subscription_gone">{locale === "it" ? "Browser non più raggiungibile" : "Browser no longer reachable"}</option>
                     </Select>
                   </Field>
                   <Button size="sm" variant="secondary" onClick={attempts.reload} disabled={attempts.loading}>
@@ -782,7 +797,7 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
                         <details className="notification-attempt-technical">
                           <summary>{text.technicalCodes}</summary>
                           <dl>
-                            <div><dt>HTTP</dt><dd>{item.httpStatus ?? "—"}</dd></div>
+                            <div><dt>{text.httpStatus}</dt><dd>{item.httpStatus === null ? "—" : "HTTP " + item.httpStatus + " · " + httpStatusDescription(item.httpStatus, locale)}</dd></div>
                             <div><dt>{locale === "it" ? "Codice interno" : "Internal code"}</dt><dd><code>{item.errorCode ?? "—"}</code></dd></div>
                             <div><dt>{locale === "it" ? "Significato" : "Meaning"}</dt><dd>{errorCodeDescription(item.errorCode, locale)}</dd></div>
                             <div><dt>{locale === "it" ? "Programmato" : "Scheduled"}</dt><dd>{formatDateTime(item.scheduledAt, locale)}</dd></div>
