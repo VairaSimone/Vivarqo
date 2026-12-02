@@ -45,7 +45,8 @@ describe("Vivarqo component design contract", () => {
 
   it("standardizes icon actions and keeps accessible names and tooltips", () => {
     expect(ui).toContain("export function IconButton");
-    expect(ui).toContain('aria-label={label} title={label}');
+    expect(ui).toContain("aria-label={label}");
+    expect(ui).toContain("title={label}");
     expect(ui).toContain("loading ? <span className=\"button-spinner\"");
     expect(ui).toContain("disabled={disabled || loading}");
     expect(styles).toContain(".button-spinner");
