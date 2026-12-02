@@ -259,6 +259,19 @@ export function AccountSettingsPage({ locale, user, onLocaleChange, onUserUpdate
     }
   }
 
+  function openDeleteConfirmation() {
+    setDeleteForm({ currentPassword: "", confirmation: "" });
+    setDangerError("");
+    setShowDelete(true);
+  }
+
+  function closeDeleteConfirmation() {
+    if (deletingAccount) return;
+    setShowDelete(false);
+    setDeleteForm({ currentPassword: "", confirmation: "" });
+    setDangerError("");
+  }
+
   function jumpToSection(id: string) {
     setActiveSection(id);
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -539,7 +552,7 @@ export function AccountSettingsPage({ locale, user, onLocaleChange, onUserUpdate
                 <strong>{t("deleteAccount")}</strong>
                 <p>{t("deleteAccountHint")}</p>
               </div>
-              <Button variant="danger" onClick={() => { setDangerError(""); setShowDelete(true); }}>
+              <Button variant="danger" onClick={openDeleteConfirmation}>
                 <Icon name="trash" size={16} />{t("deleteAccount")}
               </Button>
             </div>
@@ -577,7 +590,7 @@ export function AccountSettingsPage({ locale, user, onLocaleChange, onUserUpdate
         wide
         className="account-delete-modal"
         backdropClassName="account-delete-backdrop"
-        onClose={() => setShowDelete(false)}
+        onClose={closeDeleteConfirmation}
       >
         <form className="form-stack account-delete-form" onSubmit={deleteAccount}>
           <Alert tone="danger">{t("accountDeleteIntro")}</Alert>
@@ -618,7 +631,7 @@ export function AccountSettingsPage({ locale, user, onLocaleChange, onUserUpdate
             />
           </Field>
           <div className="modal-actions">
-            <Button type="button" variant="secondary" onClick={() => setShowDelete(false)} disabled={deletingAccount}>
+            <Button type="button" variant="secondary" onClick={closeDeleteConfirmation} disabled={deletingAccount}>
               {t("cancel")}
             </Button>
             <Button
