@@ -600,7 +600,7 @@ const copy: Record<Locale, {
     example: "Example information",
     contactTitle: "Still need help?",
     contactHint: "For help with your account or a feature, consult the guides and FAQs. The official Vivarqo support email has not been configured yet.",
-    contactUnavailable: "Support email not configured"
+    contactUnavailable: "Support email not configured",
     contactSafety: "Do not send passwords, verification codes or other sign-in credentials."
   }
 };
