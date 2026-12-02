@@ -21,10 +21,12 @@ export function PrivacyCenterPage({ locale, navigate }: { locale: Locale; naviga
       />
 
       <Alert tone="info">
-        <strong>{it ? "Cosa puoi fare qui" : "What you can do here"}</strong>
-        <p>{it
-          ? "Puoi esportare una copia dei dati disponibili, correggere le informazioni modificabili e raggiungere la procedura di cancellazione dell’account. Questa pagina non invia richieste formali e non apre pratiche."
-          : "You can export a copy of the available data, correct editable information and open the account deletion procedure. This page does not submit formal requests or create cases."}</p>
+        <div className="privacy-center-alert-copy">
+          <strong>{it ? "Cosa puoi fare qui" : "What you can do here"}</strong>
+          <p>{it
+            ? "Puoi esportare una copia dei dati disponibili, correggere le informazioni modificabili e raggiungere la procedura di cancellazione dell’account. Questa pagina non invia richieste formali e non apre pratiche."
+            : "You can export a copy of the available data, correct editable information and open the account deletion procedure. This page does not submit formal requests or create cases."}</p>
+        </div>
       </Alert>
 
       <div className="privacy-center-sections">
@@ -73,7 +75,7 @@ export function PrivacyCenterPage({ locale, navigate }: { locale: Locale; naviga
                 : "In account settings you can update your display name, email, timezone and preferences. Animal profiles, care records and other operational data can be edited in their respective sections."}</p>
               <div className="privacy-center-actions">
                 <Button variant="secondary" onClick={() => navigate("/settings")}>
-                  <Icon name="user" size={16} />
+                  <Icon name="edit" size={16} />
                   {it ? "Apri impostazioni account" : "Open account settings"}
                 </Button>
               </div>
@@ -91,10 +93,12 @@ export function PrivacyCenterPage({ locale, navigate }: { locale: Locale; naviga
             />
             <div className="privacy-center-copy">
               <Alert tone="danger">
-                <strong>{it ? "Operazione irreversibile" : "Irreversible action"}</strong>
-                <p>{it
-                  ? "La cancellazione rimuove i dati gestionali e i file privati, revoca gli accessi e annulla l’eventuale abbonamento attivo. Il sistema conserva un record tecnico dell’account con i dati identificativi anonimizzati."
-                  : "Deletion removes operational data and private files, revokes access and cancels any active subscription. The system retains a technical account record with identifying details anonymised."}</p>
+                <div className="privacy-center-alert-copy">
+                  <strong>{it ? "Operazione irreversibile" : "Irreversible action"}</strong>
+                  <p>{it
+                    ? "La cancellazione rimuove i dati gestionali e i file privati, revoca gli accessi e annulla l’eventuale abbonamento attivo. Il sistema conserva un record tecnico dell’account con i dati identificativi anonimizzati."
+                    : "Deletion removes operational data and private files, revokes access and cancels any active subscription. The system retains a technical account record with identifying details anonymised."}</p>
+                </div>
               </Alert>
               <p>{it
                 ? "Per procedere servono la password attuale e una conferma esplicita. Se la rimozione dei file o l’annullamento dell’abbonamento non riescono, la procedura viene bloccata: non considerare l’account cancellato finché l’operazione non termina correttamente."
@@ -125,19 +129,21 @@ export function PrivacyCenterPage({ locale, navigate }: { locale: Locale; naviga
                 ? "Nei casi previsti dalla normativa puoi chiedere accesso, rettifica, cancellazione, limitazione del trattamento, portabilità e opposizione. Puoi inoltre revocare il consenso quando il trattamento si basa effettivamente sul consenso."
                 : "Where provided by law, you may request access, rectification, erasure, restriction of processing, portability and objection. You may also withdraw consent where processing is actually based on consent."}</p>
               <Alert tone="warning">
-                <strong>{it ? "Canale formale non ancora configurato" : "Formal contact channel not configured"}</strong>
-                <p>{it
-                  ? "Al momento non è disponibile un recapito privacy ufficiale verificato. Questa pagina non invia una richiesta, non apre un ticket e non mostra uno stato pratica. Non usare indirizzi non verificati per trasmettere dati personali."
-                  : "A verified official privacy contact is not currently available. This page does not submit a request, open a ticket or show a case status. Do not send personal data to unverified addresses."}</p>
-                <p>{it
-                  ? "Prima della pubblicazione definitiva devono essere completati i dati del titolare e il canale formale; le informazioni minime da includere in una richiesta vanno definite dopo revisione legale."
-                  : "Before final publication, the controller details and formal contact channel must be completed. The minimum information to include in a request must be defined after legal review."}</p>
+                <div className="privacy-center-alert-copy">
+                  <strong>{it ? "Canale formale non ancora configurato" : "Formal contact channel not configured"}</strong>
+                  <p>{it
+                    ? "Al momento non è disponibile un recapito privacy ufficiale verificato. Questa pagina non invia una richiesta, non apre un ticket e non mostra uno stato pratica. Non usare indirizzi non verificati per trasmettere dati personali."
+                    : "A verified official privacy contact is not currently available. This page does not submit a request, open a ticket or show a case status. Do not send personal data to unverified addresses."}</p>
+                  <p>{it
+                    ? "Prima della pubblicazione definitiva devono essere completati i dati del titolare e il canale formale; le informazioni minime da includere in una richiesta vanno definite dopo revisione legale."
+                    : "Before final publication, the controller details and formal contact channel must be completed. The minimum information to include in a request must be defined after legal review."}</p>
+                </div>
               </Alert>
               <div className="privacy-center-documents">
                 <h3>{it ? "Documenti e informative" : "Legal notices and documents"}</h3>
                 <a href="/legal/privacy" onClick={openDocument("/legal/privacy")}>
                   <span>{it ? "Informativa privacy" : "Privacy notice"}</span>
-                  <Icon name="arrow-up-right" size={16} />
+                  <Icon name="external" size={16} />
                 </a>
                 <a href="/legal/cookies" onClick={openDocument("/legal/cookies")}>
                   <span>{it ? "Informativa cookie" : "Cookie notice"}</span>
