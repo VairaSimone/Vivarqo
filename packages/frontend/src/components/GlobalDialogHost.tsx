@@ -67,7 +67,8 @@ function resolveActive(value: boolean | string | null): void {
   const request = activeRequest;
   if (!request) return;
   activeRequest = queuedRequests.shift() ?? null;
-  request.resolve(value as never);
+  if (request.type === "confirm") request.resolve(value === true);
+  else request.resolve(typeof value === "string" ? value : null);
   notify();
 }
 
@@ -84,6 +85,16 @@ export function requestTextInput(options: TextInputRequestOptions): Promise<stri
 export function DialogHost() {
   const request = useSyncExternalStore(subscribe, getSnapshot, () => null);
   const [inputValue, setInputValue] = useState("");
+  useEffect(() => () => {
+    const pending = [activeRequest, ...queuedRequests].filter((item): item is DialogRequest => item !== null);
+    activeRequest = null;
+    queuedRequests.length = 0;
+    for (const item of pending) {
+      if (item.type === "confirm") item.resolve(false);
+      else item.resolve(null);
+    }
+    notify();
+  }, []);
   useEffect(() => {
     setInputValue(request?.type === "input" ? request.options.initialValue ?? "" : "");
   }, [request?.id]);
@@ -92,7 +103,7 @@ export function DialogHost() {
 
   if (request.type === "confirm") {
     const { title, description, confirmLabel, cancelLabel, danger = true } = request.options;
-    return <Modal title={title} onClose={() => resolveActive(false)}>
+    return <Modal key={request.id} title={title} onClose={() => resolveActive(false)}>
       <div className="confirm-dialog-copy">{description}</div>
       <div className="modal-actions">
         <Button type="button" variant="secondary" onClick={() => resolveActive(false)}>{cancelLabel}</Button>
@@ -108,7 +119,7 @@ export function DialogHost() {
     resolveActive(inputValue);
   }
 
-  return <Modal title={title} onClose={() => resolveActive(null)}>
+  return <Modal key={request.id} title={title} onClose={() => resolveActive(null)}>
     <form className="form-stack" onSubmit={submit}>
       {description && <p className="confirm-dialog-copy">{description}</p>}
       <Field label={label} required={required}>
