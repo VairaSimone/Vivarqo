@@ -9617,3 +9617,7 @@ label,
   .mobile-nav-label-full { display: none !important; }
   .mobile-nav-label-short { display: inline !important; }
 }
+
+@media (min-width: 761px) and (max-width: 900px) {
+  .global-search kbd { display: none; }
+}

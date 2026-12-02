@@ -370,7 +370,7 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
   return <div className={`app-shell ${collapsed ? "sidebar-collapsed" : ""}`}>
     <a className="skip-link" href="#main-content">{locale === "en" ? "Skip to main content" : "Vai al contenuto principale"}</a>
     <aside id="application-sidebar" className={`sidebar ${mobileMenu ? "mobile-open" : ""}`} aria-label={locale === "it" ? "Navigazione principale" : "Main navigation"} role={mobileMenu ? "dialog" : undefined} aria-modal={mobileMenu || undefined} tabIndex={mobileMenu ? -1 : undefined}>
-      <button className="brand-lockup" onClick={() => onNavigate("/today")} aria-label="Vivarqo home">
+      <button className="brand-lockup" onClick={() => { onNavigate("/today"); setMobileMenu(false); }} aria-label="Vivarqo home">
         <span className="brand-mark"><Icon name="brand" size={23} /></span>
         <span className="brand-copy"><strong>Vivarqo</strong><small>{t("brandTagline")}</small></span>
       </button>

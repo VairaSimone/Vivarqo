@@ -89,3 +89,6 @@
   .topbar-workspace-context strong { max-width: 82px; font-size: 11px; }
   .sidebar-workspace-context { margin-top: -6px; margin-bottom: 12px; }
 }
+
+.topbar-workspace-role,
+.sidebar-workspace-role { font-size: 10px !important; opacity: .9; }
