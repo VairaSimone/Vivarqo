@@ -573,7 +573,8 @@ const copy: Record<Locale, {
     purpose: "A cosa serve",
     example: "Esempio di dati",
     contactTitle: "Hai ancora bisogno di aiuto?",
-    contactHint: "Per assistenza su account o funzionalità, contatta il supporto tramite l'indirizzo email attualmente pubblicato.",
+    contactHint: "Per assistenza su account o funzionalità, consulta le guide e le FAQ. Il recapito email ufficiale Vivarqo non è ancora configurato.",
+    contactUnavailable: "Recapito email non configurato",
     contactSafety: "Non inviare password, codici di verifica o altri dati di accesso."
   },
   en: {
@@ -598,7 +599,8 @@ const copy: Record<Locale, {
     purpose: "Purpose",
     example: "Example information",
     contactTitle: "Still need help?",
-    contactHint: "For help with your account or a feature, contact support using the email address currently published.",
+    contactHint: "For help with your account or a feature, consult the guides and FAQs. The official Vivarqo support email has not been configured yet.",
+    contactUnavailable: "Support email not configured"
     contactSafety: "Do not send passwords, verification codes or other sign-in credentials."
   }
 };
@@ -779,12 +781,7 @@ export function HelpCenterPage({ locale, navigate }: { locale: Locale; navigate:
           <p>{text.contactHint}</p>
           <p className="help-v2-contact-safety">{text.contactSafety}</p>
         </div>
-        <a
-          className="help-v2-contact-link"
-          href="mailto:support@snakebee.it?subject=Supporto%20Vivarqo"
-        >
-          support@snakebee.it
-        </a>
+        <span className="help-v2-contact-unavailable">{text.contactUnavailable}</span>
       </section>
     </div>
   );

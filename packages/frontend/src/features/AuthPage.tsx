@@ -216,6 +216,7 @@ export function AuthPage({ mode, locale, onSuccess, navigate, onLocaleChange }: 
           <a href="/legal/privacy">{locale === "it" ? "Privacy" : "Privacy"}</a>
           <a href="/legal/cookies">{locale === "it" ? "Cookie" : "Cookies"}</a>
           <a href="/legal/terms">{locale === "it" ? "Termini" : "Terms"}</a>
+          <a href="/legal/accessibility">{locale === "it" ? "Accessibilità" : "Accessibility"}</a>
         </nav>
       </footer>
     </main>
