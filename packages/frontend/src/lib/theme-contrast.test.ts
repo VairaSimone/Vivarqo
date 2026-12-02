@@ -52,6 +52,23 @@ describe("WCAG AA theme contrast", () => {
     check(light, "terracotta", "paper");
   });
 
+  it("covers every reusable accent and sidebar foreground/background pair", () => {
+    const pairs = [
+      ["accent-blue", "accent-blue-bg"],
+      ["accent-clay", "accent-clay-bg"],
+      ["accent-amber", "accent-amber-bg"],
+      ["accent-plum", "accent-plum-bg"],
+      ["accent-teal", "accent-teal-bg"]
+    ] as const;
+    for (const tokens of [light, dark]) {
+      for (const [foreground, background] of pairs) check(tokens, foreground, background);
+      check(tokens, "sidebar-text", "sidebar");
+      check(tokens, "forest-2", "surface-soft");
+      check(tokens, "terracotta", "surface");
+      check(tokens, "on-status-fill", "attention-fill");
+    }
+  });
+
   it("keeps semantic status text readable on light status backgrounds", () => {
     check(light, "success", "success-bg");
     check(light, "warning", "warning-bg");

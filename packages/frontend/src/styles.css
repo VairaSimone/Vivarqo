@@ -9702,3 +9702,15 @@ label,
   .metric-item:nth-child(2n) { border-inline-end: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .button-spinner { animation: none; border-right-color: currentColor; } }
+
+
+/* Mobile information density: keep navigation and context labels above 12px. */
+.btn-sm { font-size: 14px; }
+@media (max-width: 760px) {
+  .mobile-bottom-nav button { font-size: 12px !important; }
+}
+@media (max-width: 390px) {
+  .mobile-bottom-nav button { font-size: 12px !important; }
+  .topbar-breadcrumb-page { font-size: 12px; }
+  .topbar-workspace-context strong { font-size: 12px; }
+}

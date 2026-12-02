@@ -99,9 +99,9 @@ test("WCAG 2.2 AA automated accessibility and keyboard interaction baseline", as
   await page.keyboard.press("Enter");
   await expect(page.locator("#main-content")).toBeFocused();
 
-  test.setTimeout(180_000);
-  // Audit each principal application route (not just the dashboard) using the
-  // WCAG 2.0/2.1/2.2 A and AA axe rule sets.
+  test.setTimeout(300_000);
+  // Audit each principal application route in both light and dark themes using
+  // the WCAG 2.0/2.1/2.2 A and AA axe rule sets.
   const auditedRoutes = [
     "/today", "/animals", "/feeding", "/tasks", "/calendar",
     "/reproduction", "/clutches", "/inventory", "/documents",
@@ -111,8 +111,23 @@ test("WCAG 2.2 AA automated accessibility and keyboard interaction baseline", as
   for (const route of auditedRoutes) {
     await page.goto(route);
     await expect(page.locator("#main-content")).toBeVisible();
-    await expectNoA11yViolations(page, route);
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
+      await expectNoA11yViolations(page, route + " (" + theme + ")");
+    }
   }
+
+  // The reproduction tablist supports roving focus and the expected arrow/Home keys.
+  await page.goto("/reproduction");
+  const cyclesTab = page.getByRole("tab", { name: "Cicli" });
+  const offspringTab = page.getByRole("tab", { name: "Gruppi di nati" });
+  await cyclesTab.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(offspringTab).toHaveAttribute("aria-selected", "true");
+  await expect(offspringTab).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(cyclesTab).toHaveAttribute("aria-selected", "true");
+  await expect(cyclesTab).toBeFocused();
 
   // The mobile navigation drawer is keyboard-contained and restores focus on close.
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1457,18 +1472,19 @@ for (const viewport of responsiveViewports) {
         }
 
         const dimensions = await page.evaluate(() => {
-          const containers = [...document.querySelectorAll(".page-content, .page-stack, .panel, .page-header, .page-actions, .form-stack, .modal, .modal-content, .main-column")]
+          const containers = [...document.querySelectorAll(".page-content, .page-stack, .panel, .page-header, .page-actions, .form-stack, .modal, .modal-content, .main-column, .table-wrap, .data-table")]
             .filter((element) => element instanceof HTMLElement && element.getClientRects().length > 0)
             .map((element) => {
               const style = getComputedStyle(element);
               const scrollable = style.overflowX === "auto" || style.overflowX === "scroll";
+              const intentionalScroller = element.closest('.table-wrap[data-mobile-layout="scroll"], .import-preview-table-wrap, .feeding-summary-table-wrap');
               return {
                 tag: element.tagName.toLowerCase(),
                 className: typeof element.className === "string" ? element.className : "",
                 scrollWidth: element.scrollWidth,
                 clientWidth: element.clientWidth,
                 overflowX: style.overflowX,
-                permittedScroll: scrollable && element.matches(".table-wrap[data-mobile-layout='scroll']")
+                permittedScroll: Boolean(intentionalScroller)
               };
             })
             .filter((item) => item.scrollWidth > item.clientWidth + 2 && !item.permittedScroll);
