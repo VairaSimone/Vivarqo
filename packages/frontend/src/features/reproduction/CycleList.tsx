@@ -8,7 +8,7 @@ import type { Locale } from "../../lib/domain";
 import { translate } from "../../lib/i18n";
 import { useResource } from "../../hooks/useResource";
 import { RemoteSelect } from "../../components/RemoteSelect";
-import { Alert, Badge, Button, DataTable, EmptyState, ErrorState, Field, FormSection, FormStepper, Icon, IconButton, Input, LoadingState, Modal, PageHeader, WorkflowGuide, Pagination, Panel, PanelHeader, Select, Textarea, useToast } from "../../components/ui";
+import { Alert, Badge, Button, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, FormSection, FormStepper, Icon, IconButton, Input, LoadingState, Modal, PageHeader, Tabs, WorkflowGuide, Pagination, Panel, PanelHeader, Select, Textarea, useToast } from "../../components/ui";
 export function CycleList({ locale, path, navigate }: { locale: Locale; path: string; navigate: (path: string) => void }) {
   const t = (key: string) => translate(locale, key);
   const params = new URLSearchParams(path.includes("?") ? path.slice(path.indexOf("?")) : "");
@@ -26,6 +26,12 @@ export function CycleList({ locale, path, navigate }: { locale: Locale; path: st
   const [offspringModal, setOffspringModal] = useState(false);
   const [conversionBatch, setConversionBatch] = useState<OffspringBatchDto | null>(null);
   const [conversionBusy, setConversionBusy] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<
+    | { kind: "cycle"; id: string; name: string }
+    | { kind: "offspring"; id: string; bornOn: string; count: number }
+    | null
+  >(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const [offspringForm, setOffspringForm] = useState({ cycleId: "", clutchId: "", bornOn: todayDate(), count: "1", notes: "" });
   const cycles = useResource<{ cycles: ReproductionCycleSummaryDto[]; pagination: { page: number; totalPages: number; total: number } }>(
     tab === "cycles" ? `/reproduction-cycles${queryString({ page, pageSize: 25, status, sort: "priority" })}` : null
@@ -118,9 +124,11 @@ export function CycleList({ locale, path, navigate }: { locale: Locale; path: st
     finally { setBusy(false); }
   }
   async function deleteCycle(cycle: ReproductionCycleSummaryDto) {
-    if (!window.confirm(t("confirmDelete"))) return;
-    try { await api.delete(`/reproduction-cycles/${getString(cycle, "id")}`); cycles.reload(); show(t("delete")); }
-    catch (reason) { show(reason instanceof ApiError ? reason.message : t("operationFailed")); }
+    setDeleteTarget({
+      kind: "cycle",
+      id: getString(cycle, "id"),
+      name: getString(cycle, "name") || (locale === "it" ? "Ciclo senza nome" : "Unnamed cycle")
+    });
   }
   async function convertBatchAnimals(drafts: OffspringAnimalDraft[]) {
     if (!conversionBatch) return;
@@ -177,13 +185,31 @@ export function CycleList({ locale, path, navigate }: { locale: Locale; path: st
       show(locale === "it" ? "Il gruppo ha già schede animali collegate e non può essere eliminato." : "This group already has linked animal profiles and cannot be deleted.");
       return;
     }
-    if (!window.confirm(t("confirmDelete"))) return;
+    setDeleteTarget({
+      kind: "offspring",
+      id: getString(batch, "id"),
+      bornOn: batch.bornOn,
+      count: Number(batch.count ?? 0)
+    });
+  }
+
+  async function confirmDeleteTarget() {
+    if (!deleteTarget || deleteBusy) return;
+    setDeleteBusy(true);
     try {
-      await api.delete(`/offspring-batches/${getString(batch, "id")}`);
-      batches.reload();
+      if (deleteTarget.kind === "cycle") {
+        await api.delete(`/reproduction-cycles/${deleteTarget.id}`);
+        cycles.reload();
+      } else {
+        await api.delete(`/offspring-batches/${deleteTarget.id}`);
+        batches.reload();
+      }
+      setDeleteTarget(null);
       show(t("delete"));
     } catch (reason) {
-      show(reason instanceof ApiError ? reason.message : t("operationFailed"));
+      show(reason instanceof ApiError ? reason.message : t("operationFailed"), "error");
+    } finally {
+      setDeleteBusy(false);
     }
   }
 
@@ -195,10 +221,16 @@ export function CycleList({ locale, path, navigate }: { locale: Locale; path: st
       description={locale === "it" ? "Il ciclo raccoglie gli eventi riproduttivi e mantiene collegati riproduttori, deposizioni e prole." : "Keep breeding events connected to the parents, clutches and offspring."}
       steps={locale === "it" ? [{ title: "Apri un ciclo", description: "Crea il ciclo e collega gli animali coinvolti." }, { title: "Registra gli eventi", description: "Aggiungi accoppiamenti, deposizioni e informazioni sulle uova." }, { title: "Gestisci la prole", description: "Segui incubazione e schiusa, poi crea le schede dei nuovi animali." }] : [{ title: "Start a cycle", description: "Create the cycle and link the animals involved." }, { title: "Record events", description: "Add pairings, clutches and egg information." }, { title: "Manage offspring", description: "Track incubation and hatching, then create new animal profiles." }]}
     />
-    <div className="tabs-line reproduction-tabs" role="tablist" aria-label={locale === "it" ? "Sezioni riproduzione" : "Reproduction sections"}>
-      <button type="button" role="tab" id="reproduction-tab-cycles" aria-selected={tab === "cycles"} aria-controls="reproduction-tabpanel" className={tab === "cycles" ? "selected" : ""} onClick={() => navigate("/reproduction")}>{locale === "it" ? "Cicli" : "Cycles"}</button>
-      <button type="button" role="tab" id="reproduction-tab-offspring" aria-selected={tab === "offspring"} aria-controls="reproduction-tabpanel" className={tab === "offspring" ? "selected" : ""} onClick={() => navigate("/reproduction?tab=offspring")}>{locale === "it" ? "Gruppi di nati" : "Offspring groups"}</button>
-    </div>
+    <Tabs
+      className="reproduction-tabs"
+      label={locale === "it" ? "Sezioni riproduzione" : "Reproduction sections"}
+      value={tab}
+      onChange={(value) => navigate(value === "cycles" ? "/reproduction" : "/reproduction?tab=offspring")}
+      tabs={[
+        { value: "cycles", id: "reproduction-tab-cycles", panelId: "reproduction-tabpanel", label: locale === "it" ? "Cicli" : "Cycles" },
+        { value: "offspring", id: "reproduction-tab-offspring", panelId: "reproduction-tabpanel", label: locale === "it" ? "Gruppi di nati" : "Offspring groups" }
+      ]}
+    />
     <div id="reproduction-tabpanel" role="tabpanel" aria-labelledby={tab === "cycles" ? "reproduction-tab-cycles" : "reproduction-tab-offspring"} className="reproduction-tabpanel">
     {tab === "cycles" ? <>
       <Panel>
@@ -318,6 +350,21 @@ export function CycleList({ locale, path, navigate }: { locale: Locale; path: st
     {tab === "offspring" && batches.data?.pagination && <Pagination page={batchPage} totalPages={batches.data.pagination.totalPages} onChange={setBatchPage} label={t("page")} />}
     </div>
     {conversionBatch && <OffspringConversionModal key={getString(conversionBatch, "id")} batch={conversionBatch} locale={locale} busy={conversionBusy} onClose={() => setConversionBatch(null)} onSubmit={convertBatchAnimals} />}
+    {deleteTarget && <ConfirmDialog
+      title={locale === "it" ? (deleteTarget.kind === "cycle" ? "Elimina ciclo riproduttivo" : "Elimina gruppo di nati") : (deleteTarget.kind === "cycle" ? "Delete breeding cycle" : "Delete offspring group")}
+      description={deleteTarget.kind === "cycle"
+        ? (locale === "it"
+          ? <>Vuoi eliminare il ciclo <strong>{deleteTarget.name}</strong>? L'operazione non può essere annullata.</>
+          : <>Delete the cycle <strong>{deleteTarget.name}</strong>? This action cannot be undone.</>)
+        : (locale === "it"
+          ? <>Vuoi eliminare il gruppo di <strong>{deleteTarget.count} esemplari</strong> nato il <strong>{formatDate(deleteTarget.bornOn, locale)}</strong>? L'operazione non può essere annullata.</>
+          : <>Delete the group of <strong>{deleteTarget.count} offspring</strong> born on <strong>{formatDate(deleteTarget.bornOn, locale)}</strong>? This action cannot be undone.</>)}
+      confirmLabel={locale === "it" ? "Elimina record" : "Delete record"}
+      cancelLabel={t("cancel")}
+      busy={deleteBusy}
+      onClose={() => { if (!deleteBusy) setDeleteTarget(null); }}
+      onConfirm={() => void confirmDeleteTarget()}
+    />}
 
     {modal && <Modal className="reproduction-cycle-editor" title={editing ? (locale === "it" ? "Modifica ciclo" : "Edit cycle") : (locale === "it" ? "Nuovo ciclo riproduttivo" : "New breeding cycle")} onClose={() => { setModal(false); setCycleStep(0); setError(""); }} wide>
       <form className="form-stack guided-form" onSubmit={saveCycle}>

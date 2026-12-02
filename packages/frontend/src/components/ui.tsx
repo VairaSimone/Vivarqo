@@ -159,6 +159,24 @@ export function MetricItem({ label, value, description }: { label: string; value
     {description && <small>{description}</small>}
   </div>;
 }
+
+export function ConfirmDialog({ title, description, confirmLabel, cancelLabel, onConfirm, onClose, busy = false }: {
+  title: string;
+  description: ReactNode;
+  confirmLabel: string;
+  cancelLabel: string;
+  onConfirm: () => void;
+  onClose: () => void;
+  busy?: boolean;
+}) {
+  return <Modal title={title} onClose={onClose}>
+    <div className="confirm-dialog-copy">{description}</div>
+    <div className="modal-actions">
+      <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>{cancelLabel}</Button>
+      <Button type="button" variant="danger" loading={busy} onClick={onConfirm}>{confirmLabel}</Button>
+    </div>
+  </Modal>;
+}
 export function PageHeader({ eyebrow, title, description, action, primaryAction, secondaryAction }: {
   eyebrow?: string;
   title: string;
