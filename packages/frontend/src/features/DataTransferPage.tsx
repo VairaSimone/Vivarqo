@@ -1386,7 +1386,7 @@ function ExportPage({ locale, account }: { locale: Locale; account?: ExportAccou
               <Input value={restorePhrase} onChange={(event) => setRestorePhrase(event.target.value)}
                 placeholder={words.restorePhrasePlaceholder} autoComplete="off" disabled={restoreBusy} />
             </Field>
-            <Button variant="danger" block onClick={() => void restoreBackup()}
+            <Button variant="danger" onClick={() => void restoreBackup()}
               disabled={restoreBusy || restorePhrase.trim().toLocaleUpperCase() !== (english ? "RESTORE" : "RIPRISTINA")}>
               <Icon name="database" />{restoreBusy ? words.restoreBusy : words.restoreAction}
             </Button>
