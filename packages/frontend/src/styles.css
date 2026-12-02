@@ -9714,3 +9714,13 @@ label,
   .topbar-breadcrumb-page { font-size: 12px; }
   .topbar-workspace-context strong { font-size: 12px; }
 }
+
+.confirm-dialog-copy {
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.confirm-dialog-copy p { margin: 8px 0 0; color: inherit; }
+.confirm-dialog-copy strong { color: var(--text); font-weight: 700; }
+.confirm-dialog-copy + .modal-actions { margin-top: 14px; }

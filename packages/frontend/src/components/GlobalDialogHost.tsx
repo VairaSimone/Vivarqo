@@ -103,8 +103,9 @@ export function DialogHost() {
 
   if (request.type === "confirm") {
     const { title, description, confirmLabel, cancelLabel, danger = true } = request.options;
-    return <Modal key={request.id} title={title} onClose={() => resolveActive(false)}>
-      <div className="confirm-dialog-copy">{description}</div>
+    const descriptionId = `app-dialog-description-${request.id}`;
+    return <Modal key={request.id} title={title} onClose={() => resolveActive(false)} descriptionId={descriptionId}>
+      <div id={descriptionId} className="confirm-dialog-copy">{description}</div>
       <div className="modal-actions">
         <Button type="button" variant="secondary" onClick={() => resolveActive(false)}>{cancelLabel}</Button>
         <Button type="button" variant={danger ? "danger" : "primary"} onClick={() => resolveActive(true)}>{confirmLabel}</Button>
@@ -119,9 +120,10 @@ export function DialogHost() {
     resolveActive(inputValue);
   }
 
-  return <Modal key={request.id} title={title} onClose={() => resolveActive(null)}>
+  const descriptionId = `app-dialog-description-${request.id}`;
+  return <Modal key={request.id} title={title} onClose={() => resolveActive(null)} descriptionId={description ? descriptionId : undefined}>
     <form className="form-stack" onSubmit={submit}>
-      {description && <p className="confirm-dialog-copy">{description}</p>}
+      {description && <p id={descriptionId} className="confirm-dialog-copy">{description}</p>}
       <Field label={label} required={required}>
         {multiline ? <Textarea
           autoFocus

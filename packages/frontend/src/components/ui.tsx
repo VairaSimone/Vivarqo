@@ -169,8 +169,9 @@ export function ConfirmDialog({ title, description, confirmLabel, cancelLabel, o
   onClose: () => void;
   busy?: boolean;
 }) {
-  return <Modal title={title} onClose={onClose}>
-    <div className="confirm-dialog-copy">{description}</div>
+  const descriptionId = useId();
+  return <Modal title={title} onClose={onClose} descriptionId={descriptionId}>
+    <div id={descriptionId} className="confirm-dialog-copy">{description}</div>
     <div className="modal-actions">
       <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>{cancelLabel}</Button>
       <Button type="button" variant="danger" loading={busy} onClick={onConfirm}>{confirmLabel}</Button>
@@ -488,7 +489,7 @@ export function Pagination({ page, totalPages, onChange, label = "Page" }: { pag
 }
 export function Modal({
   title, onClose, children, wide = false, hasUnsavedChanges = false, discardMessage,
-  className = "", backdropClassName = ""
+  descriptionId, className = "", backdropClassName = ""
 }: {
   title: string;
   onClose: () => void;
@@ -496,6 +497,7 @@ export function Modal({
   wide?: boolean;
   hasUnsavedChanges?: boolean;
   discardMessage?: string;
+  descriptionId?: string;
   className?: string;
   backdropClassName?: string;
 }) {
@@ -598,7 +600,7 @@ export function Modal({
       role={discardOpen ? "alertdialog" : "dialog"}
       aria-modal="true"
       aria-labelledby={discardOpen ? discardTitleId : titleId}
-      aria-describedby={discardOpen ? discardDescriptionId : undefined}
+      aria-describedby={discardOpen ? discardDescriptionId : descriptionId}
     >
       <header className="modal-header">
         <h2 id={discardOpen ? discardTitleId : titleId}>{discardOpen ? discardTitle : title}</h2>
