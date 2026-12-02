@@ -1456,18 +1456,52 @@ for (const viewport of responsiveViewports) {
           expect(bottomPadding, "page content must clear the fixed bottom navigation").toBeGreaterThanOrEqual(navHeight);
         }
 
-        const dimensions = await page.evaluate(() => ({
-          viewport: document.documentElement.clientWidth,
-          document: document.documentElement.scrollWidth
-        }));
+        const dimensions = await page.evaluate(() => {
+          const containers = [...document.querySelectorAll(".page-content, .page-stack, .panel, .page-header, .page-actions, .form-stack, .modal, .modal-content, .main-column")]
+            .filter((element) => element instanceof HTMLElement && element.getClientRects().length > 0)
+            .map((element) => {
+              const style = getComputedStyle(element);
+              const scrollable = style.overflowX === "auto" || style.overflowX === "scroll";
+              return {
+                tag: element.tagName.toLowerCase(),
+                className: typeof element.className === "string" ? element.className : "",
+                scrollWidth: element.scrollWidth,
+                clientWidth: element.clientWidth,
+                overflowX: style.overflowX,
+                permittedScroll: scrollable && element.matches(".table-wrap[data-mobile-layout='scroll']")
+              };
+            })
+            .filter((item) => item.scrollWidth > item.clientWidth + 2 && !item.permittedScroll);
+          const layoutBounds = [...document.querySelectorAll(".page-content, .page-stack, .panel, .page-header, .main-column")]
+            .filter((element) => element instanceof HTMLElement && element.getClientRects().length > 0)
+            .map((element) => {
+              const rect = element.getBoundingClientRect();
+              return {
+                className: typeof element.className === "string" ? element.className : "",
+                left: Math.round(rect.left),
+                right: Math.round(rect.right),
+                position: getComputedStyle(element).position
+              };
+            })
+            .filter((item) => item.position !== "fixed" && item.position !== "absolute" &&
+              (item.left < -1 || item.right > document.documentElement.clientWidth + 1));
+          return {
+            viewport: document.documentElement.clientWidth,
+            document: document.documentElement.scrollWidth,
+            overflowContainers: containers,
+            layoutBounds
+          };
+        });
         const folder = path.join("test-results", "responsive", viewport.name);
         await mkdir(folder, { recursive: true });
         await page.screenshot({
           path: path.join(folder, route.replaceAll("/", "-").replaceAll("?", "-").replaceAll("=", "-") + ".png"),
           fullPage: true
         });
-        expect(dimensions.document, "horizontal overflow on /" + route)
+        expect(dimensions.document, "document horizontal overflow on /" + route)
           .toBeLessThanOrEqual(dimensions.viewport + 1);
+        expect(dimensions.overflowContainers, "uncontained container overflow on /" + route + ": " + JSON.stringify(dimensions.overflowContainers)).toEqual([]);
+        expect(dimensions.layoutBounds, "layout containers outside the viewport on /" + route + ": " + JSON.stringify(dimensions.layoutBounds)).toEqual([]);
       } catch (error) {
         failures.push("/" + route + ": " + (error instanceof Error ? error.message : String(error)));
       }

@@ -7,7 +7,7 @@ import type { Locale } from "../../lib/domain";
 import { translate } from "../../lib/i18n";
 import { useResource } from "../../hooks/useResource";
 import {
-  Alert, Badge, Button, DataTable, EmptyState, ErrorState, Field, FormSection,
+  Alert, Badge, Button, DataTable, EmptyState, ErrorState, Field, FormSection, OptionalFormSection,
   Icon, IconButton, Input, ListToolbar, LoadingState, Modal, PageHeader, Pagination,
   Panel, PanelHeader, Select, Textarea, ViewSwitcher, useToast
 } from "../../components/ui";
@@ -683,10 +683,9 @@ export function InventoryPage({ locale, path }: { locale: Locale; path: string }
             <Input type="number" min="0" max={maximumQuantity} step="0.001" inputMode="decimal" value={form.minimumQuantity} onChange={(event) => setForm({ ...form, minimumQuantity: event.target.value })} />
           </Field>
         </FormSection>
-        <details className="form-optional-details" open={Boolean(form.notes.trim())}>
-          <summary>{it ? "Aggiungi note" : "Add notes"}</summary>
+        <OptionalFormSection title={it ? "Altri dettagli · Note" : "Other details · Notes"} hasValue={Boolean(form.notes.trim())}>
           <Field label={t("notes")}><Textarea rows={3} maxLength={10000} value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} /></Field>
-        </details>
+        </OptionalFormSection>
         <div className="modal-actions">
           <Button variant="secondary" type="button" onClick={() => setItemModal(false)}>{t("cancel")}</Button>
           <Button type="submit" disabled={busy}>{t("save")}</Button>
