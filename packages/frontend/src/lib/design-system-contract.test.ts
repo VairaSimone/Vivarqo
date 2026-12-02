@@ -76,6 +76,48 @@ describe("Vivarqo component design contract", () => {
     expect(ui).not.toContain("window.confirm");
   });
 
+  it("routes confirmation and text input through a queued, application-level dialog host", () => {
+    const host = read("src/components/GlobalDialogHost.tsx");
+    const app = read("src/app/App.tsx");
+    expect(app).toContain("<DialogHost />");
+    expect(host).toContain("export function requestConfirmation");
+    expect(host).toContain("export function requestTextInput");
+    expect(host).toContain("queuedRequests.shift()");
+    expect(host).toContain("request.resolve(value === true)");
+    expect(host).toContain('key={request.id}');
+    expect(host).toContain("item.resolve(false)");
+    expect(host).toContain("item.resolve(null)");
+    expect(host).toContain("multiline = false");
+    expect(host).not.toContain("window.confirm");
+    expect(host).not.toContain("window.prompt");
+  });
+
+  it("keeps the main record-management flows free from native browser dialogs", () => {
+    for (const path of [
+      "src/features/animals/AnimalListPage.tsx",
+      "src/features/animals/AnimalProductivityPanel.tsx",
+      "src/features/animals/ReptileCarePanel.tsx",
+      "src/features/animals/AnimalHealthPanel.tsx",
+      "src/features/animals/AnimalManagementPanel.tsx",
+      "src/features/inventory/InventoryPage.tsx",
+      "src/features/inventory/DocumentsPage.tsx",
+      "src/features/FinancePage.tsx",
+      "src/features/CarePage.tsx",
+      "src/features/operations/TasksPage.tsx",
+      "src/features/GeneticsPage.tsx",
+      "src/features/EcosystemsPage.tsx",
+      "src/features/CompanionCareExtras.tsx",
+      "src/features/CompanionCarePage.tsx",
+      "src/features/CompanionReproductionPage.tsx",
+      "src/features/DataTransferPage.tsx",
+      "src/features/settings/NotificationSettingsPage.tsx"
+    ]) {
+      const source = read(path);
+      expect(source, path).not.toContain("window.confirm");
+      expect(source, path).not.toContain("window.prompt");
+    }
+  });
+
   it("supports recoverable toasts with an optional retry action", () => {
     expect(ui).toContain("export type ToastAction");
     expect(ui).toContain("nextAction?: ToastAction");
