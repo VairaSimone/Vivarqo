@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { api, ApiError } from "../lib/api";
 import type { Locale } from "../lib/domain";
 import { Alert, Badge, Button, Field, LoadingState, PageHeader, Panel, PanelHeader, Input, Select, Textarea } from "../components/ui";
+import { requestConfirmation } from "../components/GlobalDialogHost";
 
 type Allele = { id: string; symbol: string; name: string; isReference: boolean };
 type Locus = { id: string; symbol: string; name: string; inheritanceMode: string; alleles: Allele[] };
@@ -330,7 +331,15 @@ export function GeneticsPage({ locale, navigate }: { locale: Locale; navigate: (
   }
 
   async function deleteTrait(trait: Trait) {
-    if (!window.confirm(en ? "Delete this genetic trait from the animal record?" : "Eliminare questo carattere dalla scheda genetica?")) return;
+    const confirmed = await requestConfirmation({
+      title: en ? "Delete animal genetic trait" : "Elimina carattere genetico",
+      description: en
+        ? <>Delete <strong>{trait.traitName}</strong> from the animal's genetic record?</>
+        : <>Vuoi eliminare <strong>{trait.traitName}</strong> dalla scheda genetica dell'animale?</>,
+      confirmLabel: en ? "Delete trait" : "Elimina carattere",
+      cancelLabel: en ? "Cancel" : "Annulla"
+    });
+    if (!confirmed) return;
     setBusy(true); setError("");
     try { await api.delete("/genetic-traits/" + trait.id); await loadAnimalData(animalId); }
     catch (reason) { setError(reason instanceof ApiError ? reason.message : (en ? "Could not delete the trait." : "Impossibile eliminare il carattere.")); }
@@ -381,7 +390,15 @@ export function GeneticsPage({ locale, navigate }: { locale: Locale; navigate: (
 
   async function deleteCatalogItem(kind: CatalogEdit["kind"], id: string) {
     const label = kind === "gene" ? (en ? "gene and its loci/alleles" : "gene e i relativi loci/alleli") : kind;
-    if (!window.confirm((en ? "Delete this " : "Eliminare ") + label + "?")) return;
+    const confirmed = await requestConfirmation({
+      title: en ? "Delete genetic catalogue item" : "Elimina elemento del catalogo genetico",
+      description: en
+        ? <>Delete this <strong>{label}</strong>? Related genetic references may no longer be available.</>
+        : <>Vuoi eliminare questo elemento <strong>{label}</strong>? I riferimenti genetici collegati potrebbero non essere più disponibili.</>,
+      confirmLabel: en ? "Delete item" : "Elimina elemento",
+      cancelLabel: en ? "Cancel" : "Annulla"
+    });
+    if (!confirmed) return;
     const endpoint = kind === "gene" ? "/genetics/genes/" : kind === "locus" ? "/genetics/loci/" : "/genetics/alleles/";
     await runCatalogAction(() => api.delete(endpoint + id));
   }

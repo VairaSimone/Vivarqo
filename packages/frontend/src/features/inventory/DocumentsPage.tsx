@@ -6,6 +6,7 @@ import type { Locale } from "../../lib/domain";
 import { translate } from "../../lib/i18n";
 import { useResource } from "../../hooks/useResource";
 import { RemoteSelect } from "../../components/RemoteSelect";
+import { requestConfirmation } from "../../components/GlobalDialogHost";
 import {
   Alert, Badge, Button, DataTable, EmptyState, ErrorState, Field, FormSection,
   Icon, IconButton, Input, ListToolbar, LoadingState, Modal, PageHeader, Pagination,
@@ -297,7 +298,15 @@ export function DocumentsPage({ locale, path, navigate }: {
   }
 
   async function remove(document: DocumentRecordDto) {
-    if (!window.confirm(t("confirmDelete"))) return;
+    const confirmed = await requestConfirmation({
+      title: it ? "Elimina documento" : "Delete document",
+      description: it
+        ? <>Vuoi eliminare il documento <strong>{getString(document, "originalFilename")}</strong>? La richiesta verrà accodata e il file sarà rimosso dallo storage in background.</>
+        : <>Delete the document <strong>{getString(document, "originalFilename")}</strong>? The request will be queued and the file removed from storage in the background.</>,
+      confirmLabel: it ? "Elimina documento" : "Delete document",
+      cancelLabel: t("cancel")
+    });
+    if (!confirmed) return;
     try {
       await api.delete("/documents/" + getString(document, "id"));
       await Promise.all([resource.reload(), deletionResource.reload()]);

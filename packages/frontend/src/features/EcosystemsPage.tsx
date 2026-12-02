@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { api, ApiError } from "../lib/api";
 import type { Locale } from "../lib/domain";
 import { Alert, Badge, Button, Field, Input, LoadingState, Modal, Panel, PanelHeader, Select } from "../components/ui";
+import { requestConfirmation } from "../components/GlobalDialogHost";
 import { AquariumManagementPanel } from "./AquariumManagementPanel";
 import { BirdManagementPanel } from "./BirdManagementPanel";
 
@@ -268,7 +269,16 @@ export function EcosystemsPage({ locale, path, navigate }: { locale: Locale; pat
   }
 
   async function deleteAviaryNote(noteId: string) {
-    if (!window.confirm(italian ? "Eliminare questa nota della voliera?" : "Delete this aviary note?")) return;
+    const note = aviaryNotes.find((item) => item.id === noteId);
+    const confirmed = await requestConfirmation({
+      title: italian ? "Elimina nota della voliera" : "Delete aviary note",
+      description: italian
+        ? <>Vuoi eliminare la nota <strong>{note?.title || "senza titolo"}</strong>?</>
+        : <>Delete the note <strong>{note?.title || "untitled"}</strong>?</>,
+      confirmLabel: italian ? "Elimina nota" : "Delete note",
+      cancelLabel: italian ? "Annulla" : "Cancel"
+    });
+    if (!confirmed) return;
     setSaving(true); setError("");
     try {
       await api.delete(`/aviaries/${encodeURIComponent(selectedId)}/notes/${encodeURIComponent(noteId)}`);
@@ -305,7 +315,16 @@ export function EcosystemsPage({ locale, path, navigate }: { locale: Locale; pat
 
   async function archiveSelected() {
     const label = aquariumMode ? selectedAquarium?.name : selectedAviary?.name;
-    if (!selectedId || !label || !window.confirm(italian ? `Archiviare "${label}"? I dati storici saranno conservati.` : `Archive "${label}"? Historical records will be retained.`)) return;
+    if (!selectedId || !label) return;
+    const confirmed = await requestConfirmation({
+      title: italian ? (aquariumMode ? "Archivia acquario" : "Archivia voliera") : (aquariumMode ? "Archive aquarium" : "Archive aviary"),
+      description: italian
+        ? <>Vuoi archiviare <strong>{label}</strong>? I dati storici verranno conservati.</>
+        : <>Archive <strong>{label}</strong>? Historical records will be retained.</>,
+      confirmLabel: italian ? "Archivia" : "Archive",
+      cancelLabel: italian ? "Annulla" : "Cancel"
+    });
+    if (!confirmed) return;
     setSaving(true); setError(""); setNotice("");
     try {
       await api.delete(`${aquariumMode ? "/aquariums" : "/aviaries"}/${encodeURIComponent(selectedId)}`);
@@ -321,7 +340,17 @@ export function EcosystemsPage({ locale, path, navigate }: { locale: Locale; pat
   }
 
   async function deleteReading(readingId: string) {
-    if (!selectedId || !window.confirm(italian ? "Eliminare questa misurazione?" : "Delete this water reading?")) return;
+    if (!selectedId) return;
+    const reading = readings.find((item) => item.id === readingId);
+    const confirmed = await requestConfirmation({
+      title: italian ? "Elimina misurazione acqua" : "Delete water reading",
+      description: italian
+        ? <>Vuoi eliminare la misurazione del <strong>{reading?.measuredAt ? new Date(reading.measuredAt).toLocaleString("it-IT") : "record selezionato"}</strong>? I valori storici dell'acquario verranno aggiornati.</>
+        : <>Delete the reading from <strong>{reading?.measuredAt ? new Date(reading.measuredAt).toLocaleString("en-GB") : "the selected record"}</strong>? The aquarium's historical values will be updated.</>,
+      confirmLabel: italian ? "Elimina misurazione" : "Delete reading",
+      cancelLabel: italian ? "Annulla" : "Cancel"
+    });
+    if (!confirmed) return;
     setSaving(true); setError(""); setNotice("");
     try {
       await api.delete(`/aquariums/${encodeURIComponent(selectedId)}/readings/${encodeURIComponent(readingId)}`);
