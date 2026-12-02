@@ -18,7 +18,7 @@ export function OnboardingTour({ locale, onNavigate, onClose }: {
   const current = steps[step]!;
   const copy = english ? current.en : current.it;
   const finish = () => {
-    try { localStorage.setItem("snakebee:onboarding:v1", "completed"); } catch { /* Tour remains dismissible if storage is unavailable. */ }
+    try { localStorage.setItem("vivarqo:onboarding:v1", "completed"); } catch { /* Tour remains dismissible if storage is unavailable. */ }
     onClose();
   };
   return <div className="onboarding-backdrop" role="presentation">

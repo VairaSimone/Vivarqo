@@ -1,6 +1,6 @@
 # Vivarqo
 
-Vivarqo è un gestionale mobile-first per piccoli e medi allevatori di rettili. Il repository contiene un backend Node.js con PostgreSQL/Prisma e un frontend React/Vite in italiano e inglese, con layout responsive e una PWA installabile. Il client utilizza sessioni cookie, token CSRF e API same-origin.
+Vivarqo è un gestionale mobile-first per piccoli e medi allevatori e custodi di animali, con strumenti specifici per rettili, pesci, uccelli e animali da compagnia. Il repository contiene un backend Node.js con PostgreSQL/Prisma e un frontend React/Vite in italiano e inglese, con layout responsive e una PWA installabile. Il client utilizza sessioni cookie, token CSRF e API same-origin.
 
 ## Stack e prerequisiti
 - Node.js **24.11+** (linea LTS; vedi `.nvmrc`).

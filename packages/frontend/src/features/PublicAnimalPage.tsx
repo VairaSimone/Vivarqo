@@ -48,7 +48,7 @@ export function PublicAnimalPage({ slug, locale }: { slug: string; locale: Local
   };
 
   // Render only fields explicitly returned by the public endpoint's allowlist.
-  const fields: PublicField[] = [
+  const allowedFields: PublicField[] = [
     { key: "morph", label: t("morph"), value: getString(animal, "morph").trim() },
     { key: "sex", label: t("sex"), value: sex ? (sexLabels[sex] ?? sex) : "" },
     {
@@ -56,10 +56,13 @@ export function PublicAnimalPage({ slug, locale }: { slug: string; locale: Local
       label: t("birthDate"),
       value: getString(animal, "birthDate").trim()
     }
-  ].filter((field) => field.value.length > 0).map((field) => ({
-    ...field,
-    value: field.key === "birthDate" ? formatPublicDate(field.value, locale) : field.value
-  }));
+  ];
+  const fields: PublicField[] = allowedFields
+    .filter((field) => field.value.length > 0)
+    .map((field) => ({
+      ...field,
+      value: field.key === "birthDate" ? formatPublicDate(field.value, locale) : field.value
+    }));
 
   return (
     <div className="public-page public-animal-page">
