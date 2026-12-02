@@ -1,114 +1,792 @@
+import { useState } from "react";
 import type { Locale } from "../lib/domain";
-import { Button, Icon, PageHeader, Panel } from "../components/ui";
+import { PageHeader } from "../components/ui";
+import "./HelpCenterPage.css";
 
-type Guide = { title: string; description: string; path: string; steps: string[] };
-const guides: Record<Locale, Guide[]> = {
+type HelpLink = {
+  id: string;
+  title: string;
+  description: string;
+  path: string;
+  keywords: string[];
+};
+
+type HelpGuideGroup = {
+  id: string;
+  title: string;
+  items: HelpLink[];
+};
+
+type HelpFaq = { id: string; question: string; answer: string; keywords: string[] };
+type HelpRecord = { id: string; name: string; purpose: string; example: string; keywords: string[] };
+
+const quickStart: Record<Locale, HelpLink[]> = {
   it: [
-    { title: "Animali e schede", description: "Crea l'anagrafica e tieni a portata di mano identità, provenienza, genetica e stato.", path: "/animals", steps: ["Apri Animali e scegli Aggiungi animale.", "Compila almeno nome e specie; gli altri dati possono essere aggiunti in seguito.", "Apri la scheda per consultare cronologia, pesi, mute e documenti collegati."] },
-    { title: "Alimentazioni e cure", description: "Registra ogni pasto e gli eventi di cura senza perdere lo storico.", path: "/feeding", steps: ["Seleziona uno o più animali.", "Inserisci data, alimento ed esito: mangiato, rifiutato o non offerto.", "Consulta lo storico per ricostruire l'andamento nel tempo."] },
-    { title: "Attività e calendario", description: "Trasforma le cose da ricordare in attività e promemoria.", path: "/tasks", steps: ["Crea un'attività con titolo e scadenza.", "Collega un animale quando l'attività lo riguarda.", "Usa il calendario per controllare le scadenze e segna le attività completate."] },
-    { title: "Riproduzioni", description: "Organizza cicli, covate, uova e piccoli in un unico flusso.", path: "/reproduction", steps: ["Crea un ciclo e collega gli animali riproduttori.", "Registra gli eventi riproduttivi e crea una covata quando necessario.", "Aggiorna uova, incubazione e piccoli mantenendo il collegamento con il ciclo."] },
-    { title: "Inventario e documenti", description: "Tieni traccia di materiali e documenti associati all'allevamento.", path: "/inventory", steps: ["Inserisci gli articoli che vuoi monitorare nell'inventario.", "Aggiorna quantità e soglie quando cambia la disponibilità.", "Carica i documenti e collegali, se possibile, all'animale o al ciclo corretto."] },
-    { title: "Registro economico", description: "Annota entrate e uscite per avere una visione più chiara dei costi.", path: "/finance", steps: ["Apri il registro economico.", "Registra una voce indicando importo, data e categoria.", "Usa i filtri per analizzare il periodo o la tipologia di movimento."] },
-    { title: "Importazione ed esportazione", description: "Sposta i dati da o verso Vivarqo usando gli strumenti dedicati.", path: "/imports", steps: ["Prima di importare, controlla il formato e le colonne richieste.", "Esegui una prova su un file preparato e verifica i risultati.", "Esporta periodicamente una copia dei dati e conservala in un luogo sicuro."] }
+    {
+      id: "first-animal",
+      title: "Aggiungi il primo animale",
+      description: "Crea la scheda iniziale. Puoi completare le informazioni mancanti in un secondo momento.",
+      path: "/animals",
+      keywords: ["animale", "scheda", "anagrafica", "specie", "profilo"]
+    },
+    {
+      id: "first-feeding",
+      title: "Registra un'alimentazione",
+      description: "Seleziona uno o più animali e salva data, alimento ed esito della sessione.",
+      path: "/feeding",
+      keywords: ["pasto", "alimentazione", "mangiato", "rifiutato", "non offerto", "sconosciuto"]
+    },
+    {
+      id: "first-task",
+      title: "Pianifica un'attività",
+      description: "Crea una scadenza per controlli, pulizie, visite o altre attività da ricordare.",
+      path: "/tasks",
+      keywords: ["attività", "promemoria", "scadenza", "calendario", "controlli"]
+    }
   ],
   en: [
-    { title: "Animals and profiles", description: "Create animal profiles and keep identity, origin, genetics and status together.", path: "/animals", steps: ["Open Animals and choose Add animal.", "Enter at least a name and species; you can complete the other fields later.", "Open the profile to review its history, weights, sheds and linked documents."] },
-    { title: "Feedings and care", description: "Record each feeding and care event while keeping its history.", path: "/feeding", steps: ["Select one or more animals.", "Enter the date, food and outcome: ate, refused or not offered.", "Review the history to understand changes over time."] },
-    { title: "Tasks and calendar", description: "Turn things to remember into tasks and reminders.", path: "/tasks", steps: ["Create a task with a title and due date.", "Link an animal when the task concerns one.", "Use the calendar to review due dates and mark tasks complete."] },
-    { title: "Reproduction", description: "Organise cycles, clutches, eggs and offspring in one workflow.", path: "/reproduction", steps: ["Create a cycle and link the breeding animals.", "Record reproductive events and create a clutch when needed.", "Update eggs, incubation and offspring while keeping them linked to the cycle."] },
-    { title: "Inventory and documents", description: "Track supplies and documents associated with your breeding activity.", path: "/inventory", steps: ["Add the items you want to track to inventory.", "Update quantities and thresholds when stock changes.", "Upload documents and link them to the relevant animal or cycle when possible."] },
-    { title: "Financial register", description: "Record income and expenses to get a clearer view of costs.", path: "/finance", steps: ["Open the financial register.", "Add an entry with amount, date and category.", "Use filters to review a period or transaction type."] },
-    { title: "Import and export", description: "Move data into or out of Vivarqo with the dedicated tools.", path: "/imports", steps: ["Before importing, check the required format and columns.", "Test with a prepared file and review the results.", "Export a copy of your data regularly and store it safely."] }
+    {
+      id: "first-animal",
+      title: "Add your first animal",
+      description: "Create the initial profile. You can complete missing information later.",
+      path: "/animals",
+      keywords: ["animal", "profile", "record", "species"]
+    },
+    {
+      id: "first-feeding",
+      title: "Record a feeding",
+      description: "Select one or more animals and save the date, food and session outcome.",
+      path: "/feeding",
+      keywords: ["feeding", "meal", "ate", "refused", "not offered", "unknown"]
+    },
+    {
+      id: "first-task",
+      title: "Plan a task",
+      description: "Create a due date for checks, cleaning, appointments or other work to remember.",
+      path: "/tasks",
+      keywords: ["task", "reminder", "due date", "calendar", "checks"]
+    }
   ]
 };
-const faqs: Record<Locale, Array<{ q: string; a: string }>> = {
+
+const guideGroups: Record<Locale, HelpGuideGroup[]> = {
   it: [
-    { q: "Da dove mi conviene iniziare?", a: "Aggiungi prima gli animali. Poi registra un'alimentazione e crea un'attività o un promemoria: così inizi a costruire uno storico utile senza dover compilare tutto subito." },
-    { q: "Devo compilare tutti i campi di una scheda?", a: "No. Inserisci i dati che conosci e completa la scheda quando necessario. Evita di inventare valori: è meglio un campo vuoto che un dato non attendibile." },
-    { q: "Qual è la differenza tra un'attività e un registro?", a: "Un'attività serve a ricordare qualcosa da fare, spesso con una scadenza. Un registro documenta qualcosa che è già successo, come un pasto, una pesata, una muta o un movimento economico." },
-    { q: "Posso collegare un documento a un animale?", a: "Quando carichi un documento puoi associarlo all'animale o al ciclo pertinente, se il flusso lo prevede. In questo modo lo ritrovi anche dalla relativa scheda." },
-    { q: "Cosa succede se archivio un animale?", a: "L'archiviazione serve a toglierlo dalla gestione ordinaria senza confonderlo con gli animali attivi. Consulta la scheda e lo storico prima di eliminarlo: archiviare ed eliminare non sono la stessa cosa." },
-    { q: "I dati sono disponibili offline?", a: "La PWA può essere installata, ma la gestione dei dati richiede la connessione. Non considerare la cache del browser un backup e non fare affidamento sulla modifica offline o sulla sincronizzazione automatica." },
-    { q: "Come posso spostare i dati da un foglio Excel?", a: "Usa la sezione Importazione e verifica prima il modello e le colonne supportate. Controlla sempre il riepilogo dell'importazione e conserva una copia originale del file." }
+    {
+      id: "animals",
+      title: "Animali",
+      items: [
+        {
+          id: "animal-profiles",
+          title: "Schede e storico degli animali",
+          description: "Consulta anagrafica, stato, pesi, mute, note e cronologia dalla gestione degli animali.",
+          path: "/animals",
+          keywords: ["scheda", "anagrafica", "stato", "peso", "muta", "note", "storico"]
+        },
+        {
+          id: "genetics",
+          title: "Catalogo genetico",
+          description: "Consulta il catalogo dei geni e le informazioni genetiche disponibili.",
+          path: "/genetics",
+          keywords: ["genetica", "geni", "morph", "genotipo"]
+        }
+      ]
+    },
+    {
+      id: "care",
+      title: "Alimentazione e cura",
+      items: [
+        {
+          id: "feeding-register",
+          title: "Registro alimentazioni",
+          description: "Rivedi le sessioni, gli esiti per animale e lo storico delle alimentazioni.",
+          path: "/feeding",
+          keywords: ["alimentazione", "pasto", "esito", "mangiato", "rifiutato", "non offerto", "sconosciuto"]
+        },
+        {
+          id: "companion-care",
+          title: "Cura e salute degli animali da compagnia",
+          description: "Apri gli strumenti dedicati alla gestione della cura degli animali da compagnia.",
+          path: "/companion-care",
+          keywords: ["cane", "gatto", "salute", "cura", "visita", "terapia"]
+        }
+      ]
+    },
+    {
+      id: "reproduction",
+      title: "Riproduzione",
+      items: [
+        {
+          id: "reptile-reproduction",
+          title: "Cicli, covate e uova",
+          description: "Gestisci cicli riproduttivi, eventi, covate, incubazione e piccoli.",
+          path: "/reproduction",
+          keywords: ["riproduzione", "ciclo", "accoppiamento", "covata", "uova", "incubazione", "piccoli"]
+        },
+        {
+          id: "companion-reproduction",
+          title: "Riproduzione degli animali da compagnia",
+          description: "Apri la gestione dei percorsi riproduttivi degli animali da compagnia.",
+          path: "/companion-reproduction",
+          keywords: ["riproduzione", "cane", "gatto", "cuccioli", "gravidanza"]
+        }
+      ]
+    },
+    {
+      id: "resources",
+      title: "Scorte e documenti",
+      items: [
+        {
+          id: "inventory",
+          title: "Inventario e scorte",
+          description: "Monitora articoli, quantità disponibili e soglie di riordino.",
+          path: "/inventory",
+          keywords: ["inventario", "scorte", "articoli", "quantità", "soglia", "alimento"]
+        },
+        {
+          id: "documents",
+          title: "Archivio documenti",
+          description: "Consulta i documenti caricati e i collegamenti ad animali o cicli, quando disponibili.",
+          path: "/documents",
+          keywords: ["documenti", "file", "allegati", "archivio", "CITES"]
+        }
+      ]
+    },
+    {
+      id: "account",
+      title: "Account",
+      items: [
+        {
+          id: "settings",
+          title: "Impostazioni e preferenze",
+          description: "Gestisci le impostazioni del profilo e le preferenze dell'applicazione.",
+          path: "/settings",
+          keywords: ["account", "profilo", "preferenze", "lingua", "impostazioni"]
+        },
+        {
+          id: "imports",
+          title: "Importare dati",
+          description: "Prepara un file, controlla l'anteprima e verifica il report prima di completare l'importazione.",
+          path: "/imports",
+          keywords: ["importazione", "importa", "excel", "csv", "xlsx", "dati"]
+        },
+        {
+          id: "exports",
+          title: "Esportare e ripristinare un backup",
+          description: "Crea un archivio ZIP dei dati oppure avvia il ripristino da un backup Vivarqo completo.",
+          path: "/exports",
+          keywords: ["esportazione", "esporta", "backup", "ripristino", "zip", "trasferimento"]
+        }
+      ]
+    }
   ],
   en: [
-    { q: "Where should I start?", a: "Add your animals first. Then record a feeding and create a task or reminder. This builds a useful history without requiring you to fill in everything at once." },
-    { q: "Do I need to fill in every profile field?", a: "No. Enter the information you know and complete the profile later. Do not make up values: an empty field is better than unreliable data." },
-    { q: "What is the difference between a task and a register?", a: "A task reminds you to do something, often by a due date. A register records something that already happened, such as a feeding, weighing, shed or financial transaction." },
-    { q: "Can I link a document to an animal?", a: "When uploading a document, you can associate it with the relevant animal or cycle where that workflow is available. It can then be found from the related profile." },
-    { q: "What happens when I archive an animal?", a: "Archiving removes it from everyday management without treating it as an active animal. Review its profile and history before deleting it: archiving and deleting are different actions." },
-    { q: "Can I use my data offline?", a: "The PWA can be installed, but managing data requires a connection. Browser cache is not a backup; do not rely on offline editing or automatic synchronisation." },
-    { q: "How can I move data from an Excel spreadsheet?", a: "Use Import and check the supported template and columns first. Always review the import summary and keep an original copy of your file." }
+    {
+      id: "animals",
+      title: "Animals",
+      items: [
+        {
+          id: "animal-profiles",
+          title: "Animal profiles and history",
+          description: "Review profile information, status, weights, sheds, notes and history from animal management.",
+          path: "/animals",
+          keywords: ["animal", "profile", "status", "weight", "shed", "notes", "history"]
+        },
+        {
+          id: "genetics",
+          title: "Genetics catalogue",
+          description: "Browse the available gene catalogue and genetic information.",
+          path: "/genetics",
+          keywords: ["genetics", "genes", "morph", "genotype"]
+        }
+      ]
+    },
+    {
+      id: "care",
+      title: "Feeding and care",
+      items: [
+        {
+          id: "feeding-register",
+          title: "Feeding register",
+          description: "Review feeding sessions, per-animal outcomes and feeding history.",
+          path: "/feeding",
+          keywords: ["feeding", "meal", "outcome", "ate", "refused", "not offered", "unknown"]
+        },
+        {
+          id: "companion-care",
+          title: "Companion animal care and health",
+          description: "Open the care tools dedicated to companion animals.",
+          path: "/companion-care",
+          keywords: ["dog", "cat", "health", "care", "appointment", "treatment"]
+        }
+      ]
+    },
+    {
+      id: "reproduction",
+      title: "Reproduction",
+      items: [
+        {
+          id: "reptile-reproduction",
+          title: "Cycles, clutches and eggs",
+          description: "Manage breeding cycles, events, clutches, incubation and offspring.",
+          path: "/reproduction",
+          keywords: ["reproduction", "cycle", "pairing", "clutch", "eggs", "incubation", "offspring"]
+        },
+        {
+          id: "companion-reproduction",
+          title: "Companion animal reproduction",
+          description: "Open reproductive workflows for companion animals.",
+          path: "/companion-reproduction",
+          keywords: ["reproduction", "dog", "cat", "puppies", "pregnancy"]
+        }
+      ]
+    },
+    {
+      id: "resources",
+      title: "Inventory and documents",
+      items: [
+        {
+          id: "inventory",
+          title: "Inventory and supplies",
+          description: "Track items, available quantities and restock thresholds.",
+          path: "/inventory",
+          keywords: ["inventory", "supplies", "items", "quantity", "threshold", "food"]
+        },
+        {
+          id: "documents",
+          title: "Document archive",
+          description: "Review uploaded documents and links to animals or cycles where available.",
+          path: "/documents",
+          keywords: ["documents", "files", "attachments", "archive", "CITES"]
+        }
+      ]
+    },
+    {
+      id: "account",
+      title: "Account",
+      items: [
+        {
+          id: "settings",
+          title: "Settings and preferences",
+          description: "Manage your profile settings and application preferences.",
+          path: "/settings",
+          keywords: ["account", "profile", "preferences", "language", "settings"]
+        },
+        {
+          id: "imports",
+          title: "Import data",
+          description: "Prepare a file, review the preview and check the report before completing an import.",
+          path: "/imports",
+          keywords: ["import", "excel", "csv", "xlsx", "data"]
+        },
+        {
+          id: "exports",
+          title: "Export and restore a backup",
+          description: "Create a ZIP archive of your data or start a restore from a complete Vivarqo backup.",
+          path: "/exports",
+          keywords: ["export", "backup", "restore", "zip", "transfer"]
+        }
+      ]
+    }
   ]
 };
-const records: Record<Locale, Array<{ name: string; purpose: string; examples: string }>> = {
+
+const faqs: Record<Locale, HelpFaq[]> = {
   it: [
-    { name: "Anagrafica animale", purpose: "Descrive chi è l'animale e raccoglie i suoi dati relativamente stabili.", examples: "Nome, specie, sesso, identificativo, provenienza, genetica e stato." },
-    { name: "Registro alimentazioni", purpose: "Documenta i tentativi di alimentazione e il relativo esito.", examples: "Data, alimento, dimensione o peso e mangiato/rifiutato/non offerto." },
-    { name: "Registro pesi", purpose: "Permette di osservare l'andamento del peso nel tempo.", examples: "Valore misurato e data della pesata. Usa sempre la stessa unità quando confronti i valori." },
-    { name: "Registro mute", purpose: "Tiene traccia degli eventi di muta e delle relative osservazioni.", examples: "Data ed eventuali note sull'esito o su anomalie osservate." },
-    { name: "Attività e promemoria", purpose: "Organizzano il lavoro futuro: non sostituiscono la registrazione dell'evento avvenuto.", examples: "Controlli, pulizie, visite, scadenze e attività ricorrenti." },
-    { name: "Registri riproduttivi", purpose: "Collegano cicli, eventi, covate, uova, incubazione e piccoli.", examples: "Usa il ciclo come contenitore del percorso riproduttivo e aggiorna ogni fase quando avviene." },
-    { name: "Registro economico", purpose: "Raccoglie movimenti economici per consultazioni e analisi.", examples: "Entrate e uscite con data, importo e categoria." }
+    {
+      id: "start",
+      question: "Da dove mi conviene iniziare?",
+      answer: "Aggiungi prima gli animali. Poi registra un'alimentazione e crea un'attività o un promemoria: così inizi a costruire uno storico utile senza dover compilare tutto subito.",
+      keywords: ["iniziare", "primo accesso", "animali", "alimentazione", "attività"]
+    },
+    {
+      id: "required-fields",
+      question: "Devo compilare tutti i campi di una scheda?",
+      answer: "No. Inserisci i dati che conosci e completa la scheda quando necessario. Evita di inventare valori: è meglio un campo vuoto che un dato non attendibile.",
+      keywords: ["campi", "scheda", "obbligatori", "dati"]
+    },
+    {
+      id: "task-register",
+      question: "Qual è la differenza tra un'attività e un registro?",
+      answer: "Un'attività serve a ricordare qualcosa da fare, spesso con una scadenza. Un registro documenta qualcosa che è già successo, come un pasto, una pesata, una muta o un movimento economico.",
+      keywords: ["attività", "registro", "promemoria", "storico"]
+    },
+    {
+      id: "documents",
+      question: "Posso collegare un documento a un animale?",
+      answer: "Quando carichi un documento puoi associarlo all'animale o al ciclo pertinente, se il flusso lo prevede. In questo modo lo ritrovi anche dalla relativa scheda.",
+      keywords: ["documento", "allegato", "animale", "ciclo"]
+    },
+    {
+      id: "archive",
+      question: "Cosa succede se archivio un animale?",
+      answer: "L'archiviazione serve a toglierlo dalla gestione ordinaria senza confonderlo con gli animali attivi. Consulta la scheda e lo storico prima di eliminarlo: archiviare ed eliminare non sono la stessa cosa.",
+      keywords: ["archiviare", "archivio", "eliminare", "animale"]
+    },
+    {
+      id: "offline",
+      question: "I dati sono disponibili offline?",
+      answer: "La PWA può essere installata, ma la gestione dei dati richiede la connessione. Non considerare la cache del browser un backup e non fare affidamento sulla modifica offline o sulla sincronizzazione automatica.",
+      keywords: ["offline", "pwa", "connessione", "sincronizzazione", "backup"]
+    },
+    {
+      id: "excel",
+      question: "Come posso spostare i dati da un foglio Excel?",
+      answer: "Usa la sezione Importazione e verifica prima il modello e le colonne supportate. Controlla sempre il riepilogo dell'importazione e conserva una copia originale del file.",
+      keywords: ["excel", "csv", "importazione", "file", "foglio"]
+    },
+    {
+      id: "restore",
+      question: "Come funziona il ripristino di un backup?",
+      answer: "Il ripristino accetta un backup Vivarqo completo, con tutti i moduli e i documenti inclusi. L'account di destinazione deve essere vuoto: i dati esistenti non vengono uniti o sovrascritti. Il ripristino non è reversibile.",
+      keywords: ["backup", "ripristino", "restore", "zip", "account vuoto", "moduli"]
+    }
   ],
   en: [
-    { name: "Animal profile", purpose: "Describes the animal and stores its relatively stable information.", examples: "Name, species, sex, identifier, origin, genetics and status." },
-    { name: "Feeding register", purpose: "Documents feeding attempts and their outcomes.", examples: "Date, food, size or weight, and ate/refused/not offered." },
-    { name: "Weight register", purpose: "Helps you observe weight changes over time.", examples: "Measured value and weighing date. Use the same unit when comparing values." },
-    { name: "Shedding register", purpose: "Tracks shedding events and related observations.", examples: "Date and optional notes about the result or anything unusual." },
-    { name: "Tasks and reminders", purpose: "Organise future work; they do not replace recording an event that already happened.", examples: "Checks, cleaning, appointments, due dates and recurring tasks." },
-    { name: "Reproduction registers", purpose: "Connect cycles, events, clutches, eggs, incubation and offspring.", examples: "Use the cycle to organise the breeding process and update each stage as it happens." },
-    { name: "Financial register", purpose: "Collects financial movements for review and analysis.", examples: "Income and expenses with date, amount and category." }
+    {
+      id: "start",
+      question: "Where should I start?",
+      answer: "Add your animals first. Then record a feeding and create a task or reminder. This builds a useful history without requiring you to fill in everything at once.",
+      keywords: ["start", "first login", "animals", "feeding", "task"]
+    },
+    {
+      id: "required-fields",
+      question: "Do I need to fill in every profile field?",
+      answer: "No. Enter the information you know and complete the profile later. Do not make up values: an empty field is better than unreliable data.",
+      keywords: ["fields", "profile", "required", "data"]
+    },
+    {
+      id: "task-register",
+      question: "What is the difference between a task and a register?",
+      answer: "A task reminds you to do something, often by a due date. A register records something that already happened, such as a feeding, weighing, shed or financial transaction.",
+      keywords: ["task", "register", "reminder", "history"]
+    },
+    {
+      id: "documents",
+      question: "Can I link a document to an animal?",
+      answer: "When uploading a document, you can associate it with the relevant animal or cycle where that workflow is available. It can then be found from the related profile.",
+      keywords: ["document", "attachment", "animal", "cycle"]
+    },
+    {
+      id: "archive",
+      question: "What happens when I archive an animal?",
+      answer: "Archiving removes it from everyday management without treating it as an active animal. Review its profile and history before deleting it: archiving and deleting are different actions.",
+      keywords: ["archive", "delete", "animal"]
+    },
+    {
+      id: "offline",
+      question: "Can I use my data offline?",
+      answer: "The PWA can be installed, but managing data requires a connection. Browser cache is not a backup; do not rely on offline editing or automatic synchronisation.",
+      keywords: ["offline", "pwa", "connection", "sync", "backup"]
+    },
+    {
+      id: "excel",
+      question: "How can I move data from an Excel spreadsheet?",
+      answer: "Use Import and check the supported template and columns first. Always review the import summary and keep an original copy of your file.",
+      keywords: ["excel", "csv", "import", "file", "spreadsheet"]
+    },
+    {
+      id: "restore",
+      question: "How does backup restoration work?",
+      answer: "Restore accepts a complete Vivarqo backup with all modules and documents included. The destination account must be empty: existing data is not merged or overwritten. A restore cannot be undone.",
+      keywords: ["backup", "restore", "zip", "empty account", "modules"]
+    }
   ]
 };
+
+const records: Record<Locale, HelpRecord[]> = {
+  it: [
+    {
+      id: "animal-profile",
+      name: "Anagrafica animale",
+      purpose: "Descrive chi è l'animale e raccoglie i suoi dati relativamente stabili.",
+      example: "Nome, specie, sesso, identificativo, provenienza e stato.",
+      keywords: ["animale", "scheda", "anagrafica", "profilo"]
+    },
+    {
+      id: "feeding-register",
+      name: "Registro alimentazioni",
+      purpose: "Documenta i tentativi di alimentazione e il relativo esito.",
+      example: "Data e ora, alimento, dimensione o peso ed esito: Mangiato, Rifiutato, Non offerto o Sconosciuto.",
+      keywords: ["alimentazione", "pasto", "mangiato", "rifiutato", "non offerto", "sconosciuto", "esito"]
+    },
+    {
+      id: "weight-register",
+      name: "Registro pesi",
+      purpose: "Permette di osservare l'andamento del peso nel tempo.",
+      example: "Valore misurato e data della pesata. Mantieni la stessa unità quando confronti i valori.",
+      keywords: ["peso", "pesata", "grammi", "kg", "misurazione"]
+    },
+    {
+      id: "shed-register",
+      name: "Registro mute",
+      purpose: "Tiene traccia degli eventi di muta e delle relative osservazioni.",
+      example: "Data ed eventuali note sull'esito o su anomalie osservate.",
+      keywords: ["muta", "shed", "esuvia", "note"]
+    },
+    {
+      id: "tasks",
+      name: "Attività e promemoria",
+      purpose: "Organizzano il lavoro futuro: non sostituiscono la registrazione di un evento già avvenuto.",
+      example: "Titolo, scadenza, stato e animale collegato quando pertinente.",
+      keywords: ["attività", "promemoria", "scadenza", "calendario"]
+    },
+    {
+      id: "reproduction",
+      name: "Ciclo riproduttivo",
+      purpose: "Collega gli animali riproduttori e organizza le fasi del percorso riproduttivo.",
+      example: "Animali coinvolti, eventi del ciclo, covate, uova, incubazione e piccoli.",
+      keywords: ["riproduzione", "ciclo", "covata", "uova", "incubazione"]
+    },
+    {
+      id: "inventory",
+      name: "Inventario",
+      purpose: "Tiene sotto controllo gli articoli e le quantità disponibili.",
+      example: "Articolo, categoria, quantità disponibile e soglia di riordino, quando impostata.",
+      keywords: ["inventario", "scorte", "articolo", "quantità"]
+    },
+    {
+      id: "documents",
+      name: "Archivio documenti",
+      purpose: "Raccoglie i file caricati e i relativi collegamenti, quando previsti.",
+      example: "File, categoria e collegamento all'animale o al ciclo pertinente.",
+      keywords: ["documenti", "file", "allegati", "categoria"]
+    },
+    {
+      id: "finance",
+      name: "Registro economico",
+      purpose: "Raccoglie movimenti economici per consultazioni e analisi.",
+      example: "Entrate e uscite con data, importo e categoria.",
+      keywords: ["finanze", "economia", "entrate", "uscite", "importo", "categoria"]
+    }
+  ],
+  en: [
+    {
+      id: "animal-profile",
+      name: "Animal profile",
+      purpose: "Describes the animal and stores its relatively stable information.",
+      example: "Name, species, sex, identifier, origin and status.",
+      keywords: ["animal", "profile", "record"]
+    },
+    {
+      id: "feeding-register",
+      name: "Feeding register",
+      purpose: "Documents feeding attempts and their outcomes.",
+      example: "Date and time, food, size or weight, and outcome: Ate, Refused, Not offered or Unknown.",
+      keywords: ["feeding", "meal", "ate", "refused", "not offered", "unknown", "outcome"]
+    },
+    {
+      id: "weight-register",
+      name: "Weight register",
+      purpose: "Helps you observe weight changes over time.",
+      example: "Measured value and weighing date. Use the same unit when comparing values.",
+      keywords: ["weight", "weighing", "grams", "kg", "measurement"]
+    },
+    {
+      id: "shed-register",
+      name: "Shedding register",
+      purpose: "Tracks shedding events and related observations.",
+      example: "Date and optional notes about the result or anything unusual.",
+      keywords: ["shed", "shedding", "notes"]
+    },
+    {
+      id: "tasks",
+      name: "Tasks and reminders",
+      purpose: "Organise future work; they do not replace recording an event that already happened.",
+      example: "Title, due date, status and linked animal where relevant.",
+      keywords: ["task", "reminder", "due date", "calendar"]
+    },
+    {
+      id: "reproduction",
+      name: "Reproduction cycle",
+      purpose: "Connects breeding animals and organises the stages of a reproductive process.",
+      example: "Animals involved, cycle events, clutches, eggs, incubation and offspring.",
+      keywords: ["reproduction", "cycle", "clutch", "eggs", "incubation"]
+    },
+    {
+      id: "inventory",
+      name: "Inventory",
+      purpose: "Keeps track of items and available quantities.",
+      example: "Item, category, available quantity and restock threshold where configured.",
+      keywords: ["inventory", "supplies", "item", "quantity"]
+    },
+    {
+      id: "documents",
+      name: "Document archive",
+      purpose: "Collects uploaded files and their links where available.",
+      example: "File, category and link to the relevant animal or cycle.",
+      keywords: ["documents", "files", "attachments", "category"]
+    },
+    {
+      id: "finance",
+      name: "Financial register",
+      purpose: "Collects financial movements for review and analysis.",
+      example: "Income and expenses with date, amount and category.",
+      keywords: ["finance", "income", "expenses", "amount", "category"]
+    }
+  ]
+};
+
+const copy: Record<Locale, {
+  eyebrow: string;
+  title: string;
+  description: string;
+  searchTitle: string;
+  searchPlaceholder: string;
+  searchHint: string;
+  clear: string;
+  results: (count: number) => string;
+  noResults: string;
+  startTitle: string;
+  startHint: string;
+  guidesTitle: string;
+  guidesHint: string;
+  open: string;
+  faqTitle: string;
+  faqHint: string;
+  recordsTitle: string;
+  recordsHint: string;
+  purpose: string;
+  example: string;
+  contactTitle: string;
+  contactHint: string;
+  contactSafety: string;
+}> = {
+  it: {
+    eyebrow: "CENTRO ASSISTENZA",
+    title: "Come possiamo aiutarti?",
+    description: "Trova le istruzioni per usare Vivarqo, consulta le risposte più comuni e chiarisci il significato dei registri.",
+    searchTitle: "Cerca nella guida",
+    searchPlaceholder: "Cerca una funzione, un registro o una domanda…",
+    searchHint: "La ricerca include guide, domande frequenti e glossario.",
+    clear: "Svuota",
+    results: (count) => count + (count === 1 ? " risultato" : " risultati"),
+    noResults: "Nessun risultato. Prova con un termine diverso, ad esempio “alimentazione”, “muta” o “backup”.",
+    startTitle: "Inizia da qui",
+    startHint: "Tre passaggi pratici per iniziare a usare Vivarqo.",
+    guidesTitle: "Guide per argomento",
+    guidesHint: "Ogni voce apre direttamente la funzione corrispondente nell'app.",
+    open: "Apri",
+    faqTitle: "Domande frequenti",
+    faqHint: "Risposte rapide sui flussi e sulle funzioni più comuni.",
+    recordsTitle: "Glossario e registri",
+    recordsHint: "A cosa serve ogni registro e quali informazioni è utile annotare.",
+    purpose: "A cosa serve",
+    example: "Esempio di dati",
+    contactTitle: "Hai ancora bisogno di aiuto?",
+    contactHint: "Per assistenza su account o funzionalità, contatta il supporto tramite l'indirizzo email attualmente pubblicato.",
+    contactSafety: "Non inviare password, codici di verifica o altri dati di accesso."
+  },
+  en: {
+    eyebrow: "HELP CENTER",
+    title: "How can we help?",
+    description: "Find practical guidance for Vivarqo, read answers to common questions and understand your registers.",
+    searchTitle: "Search the guide",
+    searchPlaceholder: "Search for a feature, register or question…",
+    searchHint: "Search covers guides, frequently asked questions and the glossary.",
+    clear: "Clear",
+    results: (count) => count + (count === 1 ? " result" : " results"),
+    noResults: "No results found. Try a different term, such as “feeding”, “shedding” or “backup”.",
+    startTitle: "Start here",
+    startHint: "Three practical steps to get started with Vivarqo.",
+    guidesTitle: "Guides by topic",
+    guidesHint: "Each item opens the corresponding feature in the app.",
+    open: "Open",
+    faqTitle: "Frequently asked questions",
+    faqHint: "Quick answers about common workflows and features.",
+    recordsTitle: "Glossary and registers",
+    recordsHint: "What each register is for and which information is useful to record.",
+    purpose: "Purpose",
+    example: "Example information",
+    contactTitle: "Still need help?",
+    contactHint: "For help with your account or a feature, contact support using the email address currently published.",
+    contactSafety: "Do not send passwords, verification codes or other sign-in credentials."
+  }
+};
+
+function normalizeSearch(value: string): string {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase();
+}
+
+function matchesSearch(query: string, values: string[]): boolean {
+  if (!query) return true;
+  const haystack = normalizeSearch(values.join(" "));
+  return query.split(/\s+/).filter(Boolean).every((term) => haystack.includes(term));
+}
 
 export function HelpCenterPage({ locale, navigate }: { locale: Locale; navigate: (path: string) => void }) {
-  const en = locale === "en";
-  const text = en ? {
-    eyebrow: "HELP CENTER", title: "How can we help?", description: "A practical guide to using Vivarqo, understanding your records and finding your way around.",
-    guides: "Feature guides", guidesHint: "Choose a topic to see what it does and how to get started.", open: "Open section",
-    faq: "Frequently asked questions", faqHint: "Answers to common questions about everyday use.",
-    registers: "Understanding your records", registersHint: "Each register has a different purpose. Keeping tasks separate from completed events makes your history more reliable.",
-    purpose: "What it is for", examples: "What to record", contact: "Need more help?", contactHint: "Email our support team if you need help with your account or a feature.",
-    email: "Email support", quick: "Quick tip", quickText: "If you are unsure where to enter something, ask yourself: is it something I need to do, or something that has already happened? Use Tasks for the first and the relevant register for the second."
-  } : {
-    eyebrow: "CENTRO ASSISTENZA", title: "Come possiamo aiutarti?", description: "Una guida pratica per usare Vivarqo, capire i registri e orientarti tra le funzioni.",
-    guides: "Guide alle funzionalità", guidesHint: "Scegli un argomento per capire a cosa serve e come iniziare.", open: "Apri sezione",
-    faq: "Domande frequenti", faqHint: "Risposte ai dubbi più comuni nell'utilizzo quotidiano.",
-    registers: "Capire i registri", registersHint: "Ogni registro ha uno scopo diverso. Separare le attività da fare dagli eventi già avvenuti rende lo storico più affidabile.",
-    purpose: "A cosa serve", examples: "Cosa registrare", contact: "Ti serve altro aiuto?", contactHint: "Per assistenza su account o funzionalità, scrivi direttamente al supporto via email.",
-    email: "Scrivi all’assistenza", quick: "Un consiglio pratico", quickText: "Se non sai dove inserire un'informazione, chiediti: è qualcosa che devo ancora fare o qualcosa che è già successo? Usa Attività nel primo caso e il registro pertinente nel secondo."
-  };
-  return <div className="help-center-page">
-    <PageHeader eyebrow={text.eyebrow} title={text.title} description={text.description} />
-    <Panel>
-      <div className="help-section-heading"><div><h2>{text.guides}</h2><p>{text.guidesHint}</p></div><Icon name="book" size={22} /></div>
-      <div className="help-guide-grid">
-        {guides[locale].map((guide, index) => <article className="help-guide-card" key={guide.path}>
-          <span className="help-guide-number">{String(index + 1).padStart(2, "0")}</span>
-          <h3>{guide.title}</h3><p>{guide.description}</p>
-          <ol>{guide.steps.map((step) => <li key={step}>{step}</li>)}</ol>
-          <Button variant="secondary" size="sm" onClick={() => navigate(guide.path)}>{text.open}<Icon name="arrow" size={14} /></Button>
-        </article>)}
-      </div>
-    </Panel>
-    <Panel>
-      <div className="help-section-heading"><div><h2>{text.faq}</h2><p>{text.faqHint}</p></div><Icon name="help" size={22} /></div>
-      <div className="help-faq-list">{faqs[locale].map((item) => <details className="help-faq-item" key={item.q}>
-        <summary>{item.q}<Icon name="chevron" size={16} /></summary><p>{item.a}</p>
-      </details>)}</div>
-    </Panel>
-    <Panel>
-      <div className="help-section-heading"><div><h2>{text.registers}</h2><p>{text.registersHint}</p></div><Icon name="file" size={22} /></div>
-      <div className="help-record-list">{records[locale].map((record) => <article className="help-record" key={record.name}>
-        <h3>{record.name}</h3><div><strong>{text.purpose}</strong><p>{record.purpose}</p></div><div><strong>{text.examples}</strong><p>{record.examples}</p></div>
-      </article>)}</div>
-      <div className="help-tip"><Icon name="lightbulb" size={19} /><div><strong>{text.quick}</strong><p>{text.quickText}</p></div></div>
-    </Panel>
-    <Panel className="help-contact-panel">
-      <div className="help-contact-icon"><Icon name="message" size={24} /></div>
-      <div><h2>{text.contact}</h2><p>{text.contactHint}</p><div className="inline-actions"><a className="btn btn-primary" href="mailto:support@snakebee.it">{text.email}<Icon name="arrow" size={14} /></a></div></div>
-    </Panel>
-  </div>;
+  const [search, setSearch] = useState("");
+  const query = normalizeSearch(search.trim());
+  const text = copy[locale];
+
+  const visibleQuickStart = quickStart[locale].filter((item) =>
+    matchesSearch(query, [item.title, item.description, item.path, ...item.keywords])
+  );
+  const visibleGroups = guideGroups[locale]
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) =>
+        matchesSearch(query, [group.title, item.title, item.description, item.path, ...item.keywords])
+      )
+    }))
+    .filter((group) => group.items.length > 0);
+  const visibleFaqs = faqs[locale].filter((item) =>
+    matchesSearch(query, [item.question, item.answer, ...item.keywords])
+  );
+  const visibleRecords = records[locale].filter((record) =>
+    matchesSearch(query, [record.name, record.purpose, record.example, ...record.keywords])
+  );
+  const resultCount = visibleQuickStart.length
+    + visibleGroups.reduce((total, group) => total + group.items.length, 0)
+    + visibleFaqs.length
+    + visibleRecords.length;
+
+  return (
+    <div className="help-v2 page-stack">
+      <PageHeader eyebrow={text.eyebrow} title={text.title} description={text.description} />
+
+      <section className="help-v2-search" aria-labelledby="help-v2-search-title">
+        <label id="help-v2-search-title" htmlFor="help-v2-search-input">{text.searchTitle}</label>
+        <div className="help-v2-search-control">
+          <input
+            id="help-v2-search-input"
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder={text.searchPlaceholder}
+            autoComplete="off"
+            spellCheck={false}
+          />
+          {search && (
+            <button type="button" className="help-v2-clear" onClick={() => setSearch("")}>
+              {text.clear}
+            </button>
+          )}
+        </div>
+        <p className="help-v2-search-feedback" aria-live="polite">
+          {query ? text.results(resultCount) : text.searchHint}
+        </p>
+      </section>
+
+      {query && resultCount === 0 ? (
+        <p className="help-v2-no-results" role="status">{text.noResults}</p>
+      ) : (
+        <>
+          {visibleQuickStart.length > 0 && (
+            <section className="help-v2-section" aria-labelledby="help-v2-start-title">
+              <div className="help-v2-section-heading">
+                <div>
+                  <h2 id="help-v2-start-title">{text.startTitle}</h2>
+                  <p>{text.startHint}</p>
+                </div>
+              </div>
+              <div className="help-v2-quick-list">
+                {visibleQuickStart.map((item) => (
+                  <article className="help-v2-quick-row" key={item.id}>
+                    <div className="help-v2-row-copy">
+                      <h3>{item.title}</h3>
+                      <p>{item.description}</p>
+                    </div>
+                    <button type="button" className="help-v2-open" onClick={() => navigate(item.path)}>
+                      {text.open}
+                    </button>
+                  </article>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {visibleGroups.length > 0 && (
+            <section className="help-v2-section" aria-labelledby="help-v2-guides-title">
+              <div className="help-v2-section-heading">
+                <div>
+                  <h2 id="help-v2-guides-title">{text.guidesTitle}</h2>
+                  <p>{text.guidesHint}</p>
+                </div>
+              </div>
+              <div className="help-v2-guide-groups">
+                {visibleGroups.map((group) => (
+                  <section className="help-v2-guide-group" key={group.id} aria-labelledby={"help-v2-group-" + group.id}>
+                    <h3 id={"help-v2-group-" + group.id}>{group.title}</h3>
+                    <div className="help-v2-guide-list">
+                      {group.items.map((item) => (
+                        <article className="help-v2-guide-row" key={item.id}>
+                          <div className="help-v2-row-copy">
+                            <h4>{item.title}</h4>
+                            <p>{item.description}</p>
+                          </div>
+                          <button type="button" className="help-v2-open" onClick={() => navigate(item.path)}>
+                            {text.open}
+                          </button>
+                        </article>
+                      ))}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {visibleFaqs.length > 0 && (
+            <section className="help-v2-section" aria-labelledby="help-v2-faq-title">
+              <div className="help-v2-section-heading">
+                <div>
+                  <h2 id="help-v2-faq-title">{text.faqTitle}</h2>
+                  <p>{text.faqHint}</p>
+                </div>
+              </div>
+              <div className="help-v2-faq-list">
+                {visibleFaqs.map((item) => (
+                  <details className="help-v2-faq-item" key={item.id} open={Boolean(query)}>
+                    <summary>{item.question}</summary>
+                    <p>{item.answer}</p>
+                  </details>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {visibleRecords.length > 0 && (
+            <section className="help-v2-section" aria-labelledby="help-v2-records-title">
+              <div className="help-v2-section-heading">
+                <div>
+                  <h2 id="help-v2-records-title">{text.recordsTitle}</h2>
+                  <p>{text.recordsHint}</p>
+                </div>
+              </div>
+              <div className="help-v2-record-list">
+                {visibleRecords.map((record) => (
+                  <article className="help-v2-record-row" key={record.id}>
+                    <h3>{record.name}</h3>
+                    <div className="help-v2-record-detail">
+                      <strong>{text.purpose}</strong>
+                      <p>{record.purpose}</p>
+                    </div>
+                    <div className="help-v2-record-detail">
+                      <strong>{text.example}</strong>
+                      <p>{record.example}</p>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </section>
+          )}
+        </>
+      )}
+
+      <section className="help-v2-contact" aria-labelledby="help-v2-contact-title">
+        <div>
+          <h2 id="help-v2-contact-title">{text.contactTitle}</h2>
+          <p>{text.contactHint}</p>
+          <p className="help-v2-contact-safety">{text.contactSafety}</p>
+        </div>
+        <a
+          className="help-v2-contact-link"
+          href="mailto:support@snakebee.it?subject=Supporto%20Vivarqo"
+        >
+          support@snakebee.it
+        </a>
+      </section>
+    </div>
+  );
 }
+
