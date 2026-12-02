@@ -1,0 +1,248 @@
+.public-animal-page {
+  padding: clamp(16px, 3vw, 32px);
+  background: var(--paper);
+}
+
+.public-animal-header {
+  width: min(100%, 920px);
+  min-height: 42px;
+}
+
+.public-animal-header .brand-mark {
+  flex: 0 0 auto;
+}
+
+.public-animal-header > strong {
+  color: var(--forest-900, var(--forest));
+  font-size: 20px;
+}
+
+.public-animal-header .public-badge {
+  min-height: 36px;
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.public-animal-state,
+.public-animal-card {
+  width: min(100%, 760px);
+  margin: clamp(32px, 8vh, 84px) auto 48px;
+}
+
+.public-animal-state {
+  display: grid;
+  min-height: 220px;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 30px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.public-animal-state > .loading-state {
+  width: 100%;
+}
+
+.public-animal-unavailable > svg {
+  color: var(--forest-700);
+}
+
+.public-animal-unavailable h1 {
+  margin: 0;
+  color: var(--text);
+  font-size: clamp(21px, 4vw, 27px);
+}
+
+.public-animal-unavailable p {
+  max-width: 48ch;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.public-animal-card {
+  overflow: hidden;
+  padding: clamp(18px, 4vw, 38px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.public-animal-content {
+  display: grid;
+  gap: 22px;
+}
+
+.public-animal-content .public-animal-photo {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  max-height: 520px;
+  margin: 0;
+  border-radius: 12px;
+  object-fit: contain;
+  background: var(--surface-soft);
+}
+
+.public-animal-intro {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.public-animal-eyebrow {
+  color: var(--forest-700);
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+
+.public-animal-intro h1 {
+  max-width: 100%;
+  margin: 0;
+  color: var(--text);
+  font-size: clamp(27px, 5vw, 38px);
+  line-height: 1.14;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.public-animal-species {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.public-animal-content .public-description {
+  max-width: 72ch;
+  margin: 0;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.public-animal-details {
+  display: grid;
+  gap: 12px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+
+.public-animal-details h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 17px;
+}
+
+.public-animal-content .public-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.public-animal-content .public-fields > div {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  padding: 13px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-soft);
+}
+
+.public-animal-content .public-fields dt {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.public-animal-content .public-fields dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.public-privacy-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 2px 0 0;
+  padding-top: 17px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.public-privacy-note svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--forest-700);
+}
+
+@media (max-width: 560px) {
+  .public-animal-page {
+    padding: 14px;
+  }
+
+  .public-animal-header {
+    gap: 8px;
+  }
+
+  .public-animal-header > strong {
+    font-size: 18px;
+  }
+
+  .public-animal-header .public-badge {
+    gap: 5px;
+    min-height: 34px;
+    padding: 6px 9px;
+    font-size: 11px;
+  }
+
+  .public-animal-state,
+  .public-animal-card {
+    margin: 34px auto 28px;
+  }
+
+  .public-animal-content {
+    gap: 18px;
+  }
+
+  .public-animal-content .public-animal-photo {
+    max-height: 380px;
+  }
+
+  .public-animal-content .public-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .public-animal-content .public-fields > div {
+    padding: 12px 13px;
+  }
+}
+
+@media (max-width: 360px) {
+  .public-animal-page {
+    padding: 10px;
+  }
+
+  .public-animal-header .public-badge {
+    padding-inline: 7px;
+    font-size: 10px;
+  }
+}
