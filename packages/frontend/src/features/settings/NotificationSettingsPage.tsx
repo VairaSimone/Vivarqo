@@ -55,6 +55,8 @@ type Copy = {
   categoriesDescription: string;
   quietHours: string;
   quietHoursDescription: string;
+  quietHoursPairError: string;
+  quietHoursSameError: string;
   from: string;
   to: string;
   save: string;
@@ -121,6 +123,8 @@ const copy: Record<Locale, Copy> = {
     categoriesDescription: "Le categorie disattivate non generano avvisi. Le fasce silenziose riguardano il Web Push, non la inbox interna.",
     quietHours: "Fascia silenziosa Web Push",
     quietHoursDescription: "Durante questa fascia le notifiche push vengono rinviate. Lascia entrambi i campi vuoti per non impostare una fascia silenziosa.",
+    quietHoursPairError: "Per impostare una fascia silenziosa, compila sia l'ora iniziale sia quella finale.",
+    quietHoursSameError: "L'ora iniziale e quella finale devono essere diverse.",
     from: "Dalle",
     to: "Alle",
     save: "Salva preferenze",
@@ -189,6 +193,8 @@ const copy: Record<Locale, Copy> = {
     categoriesDescription: "Disabled categories do not generate alerts. Quiet hours apply to Web Push, not the in-app inbox.",
     quietHours: "Web Push quiet hours",
     quietHoursDescription: "Push notifications are deferred during this period. Leave both fields empty to avoid setting quiet hours.",
+    quietHoursPairError: "Enter both a start time and an end time to set quiet hours.",
+    quietHoursSameError: "The start and end times must be different.",
     from: "From",
     to: "To",
     save: "Save preferences",
@@ -411,8 +417,16 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
 
   async function savePreferences(event: FormEvent) {
     event.preventDefault();
-    setSaving(true);
     setError("");
+    if (Boolean(values.quietHoursStart) !== Boolean(values.quietHoursEnd)) {
+      setError(text.quietHoursPairError);
+      return;
+    }
+    if (values.quietHoursStart && values.quietHoursStart === values.quietHoursEnd) {
+      setError(text.quietHoursSameError);
+      return;
+    }
+    setSaving(true);
     try {
       await api.patch("/notification-preferences", {
         inAppEnabled: values.inAppEnabled,
