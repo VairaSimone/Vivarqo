@@ -17,20 +17,22 @@ type BeforeInstallPromptEvent = Event & {
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
 };
 type User = { displayName: string; email: string; locale: Locale };
-type NavItem = { path: string; label: string; icon: "home" | "calendar" | "check" | "snake" | "feed" | "leaf" | "box" | "file" | "wallet" | "settings" | "bell" | "help" };
+type NavItem = { path: string; label: string; icon: string };
+type NavGroup = { title: string; items: NavItem[]; resourceItems?: NavItem[] };
+type GlobalSearchResult = { id: string; title: string; subtitle: string; group: string; path: string };
 
-function groupsForCategories(categories: string[], sharedWorkspace = false): Array<{ title: string; items: NavItem[] }> {
+function groupsForCategories(categories: string[], sharedWorkspace = false): NavGroup[] {
   const has = (category: string) => categories.includes(category);
   const animalItems: NavItem[] = [
     { path: "/animals", label: "navAnimals", icon: "snake" },
     { path: "/feeding", label: "navFeeding", icon: "feed" },
   ];
-  if (has("reptiles")) animalItems.push({ path: "/reproduction", label: "navBreeding", icon: "leaf" });
-  if (has("reptiles")) animalItems.push({ path: "/genetics", label: "navGenetics", icon: "leaf" });
+  if (has("reptiles")) animalItems.push({ path: "/reproduction", label: "navBreeding", icon: "egg" });
+  if (has("reptiles")) animalItems.push({ path: "/genetics", label: "navGenetics", icon: "grid" });
   if (has("fish")) animalItems.push({ path: "/aquariums", label: "navAquariums", icon: "box" });
   if (has("birds")) animalItems.push({ path: "/aviaries", label: "navAviaries", icon: "leaf" });
-  if (has("dogs_cats")) animalItems.push({ path: "/companion-care", label: "navCompanionCare", icon: "check" });
-  if (has("dogs_cats")) animalItems.push({ path: "/companion-reproduction", label: "navBreeding", icon: "leaf" });
+  if (has("dogs_cats")) animalItems.push({ path: "/companion-care", label: "navCompanionCare", icon: "checkCircle" });
+  if (has("dogs_cats")) animalItems.push({ path: "/companion-reproduction", label: "navBreeding", icon: "repeat" });
   return [
     { title: "navWorkspace", items: [
       { path: "/today", label: "navToday", icon: "home" },
@@ -38,18 +40,19 @@ function groupsForCategories(categories: string[], sharedWorkspace = false): Arr
       { path: "/tasks", label: "navTasks", icon: "check" }
     ] },
     { title: "navAnimals", items: animalItems },
-    { title: "navAdmin", items: [
-      { path: "/inventory", label: "navInventory", icon: "box" },
+    { title: "navManagement", items: [
+      { path: "/inventory", label: "navInventory", icon: "archive" },
       { path: "/documents", label: "navDocuments", icon: "file" },
-      { path: "/finance", label: "navFinance", icon: "wallet" },
-      { path: "/imports", label: "navImports", icon: "file" },
-      { path: "/exports", label: "navExports", icon: "box" }
+      { path: "/finance", label: "navFinance", icon: "wallet" }
+    ], resourceItems: [
+      { path: "/imports", label: "navImports", icon: "upload" },
+      { path: "/exports", label: "navExports", icon: "download" }
     ] },
-    { title: "navPreferences", items: [
+    { title: "navAccount", items: [
       { path: "/help", label: "navHelp", icon: "help" },
       { path: "/notifications", label: "navNotifications", icon: "bell" },
-      { path: "/billing", label: "navBilling", icon: "wallet" },
-      ...(!sharedWorkspace ? [{ path: "/settings/categories", label: "navCategories", icon: "settings" as const }] : []),
+      { path: "/billing", label: "navBilling", icon: "link" },
+      ...(!sharedWorkspace ? [{ path: "/settings/categories", label: "navCategories", icon: "sliders" }] : []),
       { path: "/settings", label: "navSettings", icon: "settings" }
     ] }
   ];
@@ -77,7 +80,8 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
   const [mobileMenu, setMobileMenu] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
-  const [searchResults, setSearchResults] = useState<Array<{ id: string; title: string; subtitle: string; group: string; path: string }>>([]);
+  const [searchResults, setSearchResults] = useState<GlobalSearchResult[]>([]);
+  const [recentSearchResults, setRecentSearchResults] = useState<GlobalSearchResult[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchFailed, setSearchFailed] = useState(false);
   const [searchRetry, setSearchRetry] = useState(0);
@@ -86,7 +90,7 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [appInstalled, setAppInstalled] = useState(false);
   const [iosDevice, setIosDevice] = useState(false);
-  const mobileMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const mobileMenuReturnFocusRef = useRef<HTMLElement | null>(null);
   const t = (key: string) => translate(locale, key);
 
   useEffect(() => {
@@ -160,6 +164,45 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
   }
   const route = path.split("?")[0] || "/today";
   const titleKey = Object.entries(routeTitles).find(([prefix]) => route === prefix || route.startsWith(prefix + "/"))?.[1] ?? "navToday";
+  const routeGroupKey = route === "/today" || route === "/calendar" || route === "/tasks" || route.startsWith("/tasks/")
+    ? "navWorkspace"
+    : ["/animals", "/feeding", "/reproduction", "/reproduction-cycles", "/clutches", "/genetics", "/aquariums", "/aviaries", "/companion-care", "/companion-reproduction"]
+      .some((prefix) => route === prefix || route.startsWith(prefix + "/")) ? "navAnimals"
+    : ["/inventory", "/documents", "/finance", "/imports", "/exports"]
+      .some((prefix) => route === prefix || route.startsWith(prefix + "/")) ? "navManagement"
+    : "navAccount";
+  const isAnimalDetailRoute = /^\/animals\/[^/]+$/.test(route);
+  const [currentAnimalName, setCurrentAnimalName] = useState("");
+
+  useEffect(() => {
+    const match = route.match(/^\/animals\/([^/]+)$/);
+    if (!match) {
+      setCurrentAnimalName("");
+      return;
+    }
+    const controller = new AbortController();
+    api.get<{ animal: AnimalDto }>(`/animals/${encodeURIComponent(match[1]!)}`, { signal: controller.signal })
+      .then((response) => {
+        if (!controller.signal.aborted) setCurrentAnimalName(getString(response.animal, "name"));
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setCurrentAnimalName("");
+      });
+    return () => controller.abort();
+  }, [route]);
+
+  const breadcrumbPageTitle = isAnimalDetailRoute
+    ? currentAnimalName || t("animalDetailTitle")
+    : t(titleKey);
+  const showBreadcrumbSection = routeGroupKey !== titleKey || isAnimalDetailRoute;
+  const workspaceRoleLabel = activeWorkspaceContext?.role
+    ? ({
+      admin: locale === "it" ? "Amministratore" : "Administrator",
+      operator: locale === "it" ? "Operatore" : "Operator",
+      breeding: locale === "it" ? "Riproduzione e genetica" : "Breeding and genetics",
+      viewer: locale === "it" ? "Sola lettura" : "Read only",
+    } as Record<string, string>)[activeWorkspaceContext.role] ?? activeWorkspaceContext.role
+    : "";
 
   useEffect(() => {
     if (!mobileMenu) return;
@@ -202,9 +245,26 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
     return () => {
       document.removeEventListener("focusin", onFocusIn);
       window.removeEventListener("keydown", onKeyDown);
-      mobileMenuTriggerRef.current?.focus();
+      mobileMenuReturnFocusRef.current?.focus();
+      mobileMenuReturnFocusRef.current = null;
     };
   }, [mobileMenu]);
+
+  function openMobileMenu(trigger: HTMLButtonElement) {
+    mobileMenuReturnFocusRef.current = trigger;
+    setMobileMenu(true);
+  }
+
+  useEffect(() => {
+    const onShortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onShortcut);
+    return () => window.removeEventListener("keydown", onShortcut);
+  }, []);
 
   useEffect(() => {
     const query = searchTerm.trim();
@@ -261,7 +321,7 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
           .slice(0, 5).map((gene) => ({
             id: getString(gene, "id"), title: getString(gene, "name"), subtitle: getString(gene, "species") + " · " + getString(gene, "symbol"), group: t("navGenetics"), path: "/genetics"
           })) : []),
-      ].filter((item) => item.id && item.title).slice(0, 30);
+      ].filter((item) => item.id && item.title).slice(0, 8);
       setSearchResults(results);
       setSearchFailed(requests.every((result) => result.status === "rejected"));
       setSearchLoading(false);
@@ -279,10 +339,19 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
     setSearchResults([]);
   }
 
+  function openSearchResult(result: GlobalSearchResult) {
+    setRecentSearchResults((current) => [
+      result,
+      ...current.filter((item) => item.group + item.id !== result.group + result.id),
+    ].slice(0, 4));
+    onNavigate(result.path);
+    closeSearch();
+  }
+
   function renderItem(item: NavItem) {
     const active = route === item.path || (item.path !== "/today" && route.startsWith(item.path + "/"))
       || (item.path === "/reproduction" && (route.startsWith("/reproduction-cycles") || route.startsWith("/clutches")));
-    return <button key={item.path} className={`nav-item ${active ? "active" : ""}`} aria-label={t(item.label)} onClick={() => { onNavigate(item.path); setMobileMenu(false); }} title={collapsed ? t(item.label) : undefined} aria-current={active ? "page" : undefined}>
+    return <button key={item.path} className={`nav-item ${active ? "active" : ""}`} aria-label={t(item.label)} onClick={() => { onNavigate(item.path); setMobileMenu(false); }} title={t(item.label)} aria-current={active ? "page" : undefined}>
       <Icon name={item.icon} size={18} />
       <span>{t(item.label)}</span>
       {item.path === "/notifications" && unreadCount > 0 && <i className="nav-count">{unreadCount > 9 ? "9+" : unreadCount}</i>}
@@ -296,10 +365,22 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
         <span className="brand-mark"><Icon name="brand" size={23} /></span>
         <span className="brand-copy"><strong>Vivarqo</strong><small>{t("brandTagline")}</small></span>
       </button>
+      {activeWorkspaceContext && !activeWorkspaceContext.isPersonalWorkspace && (
+        <div className="sidebar-workspace-context" title={locale === "it" ? `Workspace di ${activeWorkspaceContext.ownerName}` : `${activeWorkspaceContext.ownerName}'s workspace`}>
+          <Icon name="home" size={17} />
+          <span><small>{t("activeWorkspace")}</small><strong>{activeWorkspaceContext.ownerName}</strong></span>
+        </div>
+      )}
       <div className="nav-scroll">
         {groupsForCategories(animalCategories, sharedWorkspace).map((group) => <div className="nav-section" key={group.title}>
-          <span className="nav-caption">{group.title === "navAdmin" ? (locale === "it" ? "GESTIONE" : "MANAGEMENT") : group.title === "navPreferences" ? (locale === "it" ? "ACCOUNT" : "ACCOUNT") : t(group.title)}</span>
+          <span className="nav-caption">{t(group.title)}</span>
           {group.items.map(renderItem)}
+          {group.resourceItems && group.resourceItems.length > 0 && (
+            <div className="nav-subsection">
+              <span>{t("navResources")}</span>
+              {group.resourceItems.map(renderItem)}
+            </div>
+          )}
         </div>)}
       </div>
       <div className="sidebar-bottom">
@@ -318,8 +399,18 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
     {mobileMenu && <button className="mobile-scrim" aria-label={t("close")} tabIndex={-1} onClick={() => setMobileMenu(false)} />}
     <div className="main-column" inert={mobileMenu}>
       <header className="topbar">
-        <button ref={mobileMenuTriggerRef} className="mobile-menu-button" onClick={() => setMobileMenu(true)} aria-label={t("expand")} aria-expanded={mobileMenu} aria-controls="application-sidebar"><Icon name="menu" /></button>
-        <div className="topbar-context"><span className="topbar-dot" />{t(titleKey)}</div>
+        <button className="mobile-menu-button" onClick={(event) => openMobileMenu(event.currentTarget)} aria-label={t("expand")} aria-expanded={mobileMenu} aria-controls="application-sidebar"><Icon name="menu" /></button>
+        <nav className="topbar-context" aria-label={locale === "it" ? "Percorso pagina" : "Page breadcrumb"}>
+          <span className="topbar-dot" />
+          {showBreadcrumbSection && <><span className="topbar-breadcrumb-section">{t(routeGroupKey)}</span><span className="topbar-breadcrumb-separator" aria-hidden="true">/</span></>}
+          <strong className="topbar-breadcrumb-page">{breadcrumbPageTitle}</strong>
+        </nav>
+        {activeWorkspaceContext && !activeWorkspaceContext.isPersonalWorkspace && (
+          <div className="topbar-workspace-context" title={locale === "it" ? `Workspace di ${activeWorkspaceContext.ownerName}` : `${activeWorkspaceContext.ownerName}'s workspace`} aria-label={locale === "it" ? `Workspace condiviso di ${activeWorkspaceContext.ownerName}` : `Shared workspace owned by ${activeWorkspaceContext.ownerName}`}>
+            <Icon name="home" size={15} />
+            <span><small>{t("sharedWorkspaceLabel")}</small><strong>{activeWorkspaceContext.ownerName}</strong></span>
+          </div>
+        )}
         <div className="topbar-actions">
           <button className="global-search" onClick={() => setSearchOpen(true)} aria-label={t("search")} aria-haspopup="dialog"><Icon name="search" size={16} /><span>{t("search")}</span></button>
           <button type="button" className="pwa-install-trigger" onClick={() => setInstallHelpOpen(true)} aria-haspopup="dialog" aria-label={t("pwaInstallTitle")}>
@@ -330,34 +421,15 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
           <button className="topbar-avatar" onClick={() => onNavigate("/settings")} aria-label={t("profile")}>{user.displayName.trim().slice(0, 1).toUpperCase() || "S"}</button>
         </div>
       </header>
-      {activeWorkspaceContext && (
-        <div className="shell-workspace-context" aria-label={locale === "it" ? "Workspace attivo" : "Active workspace"}>
-          <Icon name="home" size={14} />
-          <span>
-            {activeWorkspaceContext.isPersonalWorkspace
-              ? (locale === "it" ? "Workspace personale" : "Personal workspace")
-              : (locale === "it" ? "Workspace condiviso di" : "Shared workspace of")}{" "}
-            <strong>{activeWorkspaceContext.ownerName}</strong>
-          </span>
-          {activeWorkspaceContext.role && (
-            <small>{({
-              admin: locale === "it" ? "Amministratore" : "Administrator",
-              operator: locale === "it" ? "Operatore" : "Operator",
-              breeding: locale === "it" ? "Riproduzione e genetica" : "Breeding and genetics",
-              viewer: locale === "it" ? "Sola lettura" : "Read only",
-            } as Record<string, string>)[activeWorkspaceContext.role] ?? activeWorkspaceContext.role}</small>
-          )}
-        </div>
-      )}
       <main id="main-content" className="page-content" tabIndex={-1}>{children}</main>
       <footer className="app-footer"><span>Vivarqo · {new Date().getFullYear()}</span><nav aria-label={locale === "it" ? "Informazioni legali" : "Legal information"}><button type="button" onClick={() => onNavigate("/settings/privacy")}>{locale === "it" ? "Centro privacy" : "Privacy centre"}</button><button type="button" onClick={() => onNavigate("/legal/privacy")}>Privacy</button><button type="button" onClick={() => onNavigate("/legal/cookies")}>Cookie</button><button type="button" onClick={openCookiePreferences}>{locale === "it" ? "Preferenze cookie" : "Cookie preferences"}</button><button type="button" onClick={() => onNavigate("/legal/terms")}>{locale === "it" ? "Termini" : "Terms"}</button><button type="button" onClick={() => onNavigate("/legal/accessibility")}>{locale === "it" ? "Accessibilità" : "Accessibility"}</button></nav></footer>
     </div>
     <nav className="mobile-bottom-nav" aria-label={t("navWorkspace")} inert={mobileMenu}>
       {[
-        { path: "/today", label: "navToday", icon: "home" as const },
-        { path: "/animals", label: "navAnimals", icon: "snake" as const },
-        { path: "/feeding", label: "navFeeding", icon: "feed" as const },
-        { path: "/tasks", label: "navTasks", icon: "check" as const }
+        { path: "/today", label: "navToday", shortLabel: "navTodayShort", icon: "home" as const },
+        { path: "/animals", label: "navAnimals", shortLabel: "navAnimalsShort", icon: "snake" as const },
+        { path: "/feeding", label: "navFeeding", shortLabel: "navFeedingShort", icon: "feed" as const },
+        { path: "/tasks", label: "navTasks", shortLabel: "navTasksShort", icon: "check" as const }
       ].map((item) => {
         const active = route === item.path || route.startsWith(item.path + "/");
         return <button
@@ -369,12 +441,10 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
           aria-label={t(item.label)}
         >
           <Icon name={item.icon} size={18} />
-          {item.path === "/feeding"
-            ? <span><span className="mobile-nav-label-full">{t(item.label)}</span><span className="mobile-nav-label-short">{t("navFeedingShort")}</span></span>
-            : <span>{t(item.label)}</span>}
+          <span><span className="mobile-nav-label-full">{t(item.label)}</span><span className="mobile-nav-label-short">{t(item.shortLabel)}</span></span>
         </button>;
       })}
-      <button type="button" aria-label={t("more")} onClick={() => setMobileMenu(true)}><Icon name="more" size={18} /><span>{t("more")}</span></button>
+      <button type="button" aria-label={t("more")} onClick={(event) => openMobileMenu(event.currentTarget)}><Icon name="more" size={18} /><span>{t("more")}</span></button>
     </nav>
     {installHelpOpen && <div className="pwa-install-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setInstallHelpOpen(false); }}>
       <section className="pwa-install-dialog" role="dialog" aria-modal="true" aria-labelledby="pwa-install-title">
@@ -402,21 +472,37 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
     </div>}
     {showTour && <OnboardingTour locale={locale} onNavigate={(next) => { onNavigate(next); setShowTour(false); }} onClose={() => setShowTour(false)} />}
     {searchOpen && <Modal title={t("search")} onClose={closeSearch} wide>
-      <div className="global-search-panel">
-        <Input type="search" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder={t("searchPlaceholder")} aria-label={t("searchPlaceholder")} />
-        {searchTerm.trim().length < 2
-          ? <p className="muted-note">{t("searchMinChars")}</p>
-          : searchLoading ? <p className="muted-note" role="status">{t("loading")}</p>
+      <div className="global-search-panel" aria-busy={searchLoading}>
+        <Input autoFocus type="search" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder={t("searchPlaceholder")} aria-label={t("searchPlaceholder")} />
+        <div className="global-search-guidance">
+          <p>{t("searchDomains")}</p>
+          <span>{t("searchKeyboardHint")} <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd></span>
+        </div>
+        {searchTerm.trim().length < 2 ? <>
+          {recentSearchResults.length > 0 && <section className="global-search-recent" aria-label={t("searchRecent")}>
+            <h3>{t("searchRecent")}</h3>
+            {recentSearchResults.map((result) => <button type="button" className="global-search-result global-search-result-recent" key={result.group + result.id} onClick={() => openSearchResult(result)}>
+              <span className="global-search-result-group">{t("searchRecent")} · {result.group}</span>
+              <strong>{result.title}</strong>
+              {result.subtitle && <small>{result.subtitle}</small>}
+            </button>)}
+          </section>}
+          <p className="muted-note" role="status">{t("searchMinChars")}</p>
+        </> : searchLoading ? <p className="muted-note" role="status" aria-live="polite">{t("loading")}</p>
           : searchFailed ? <div className="remote-select-error" role="alert"><p className="muted-note">{t("searchFailed")}</p><button type="button" className="btn btn-secondary btn-sm" onClick={() => setSearchRetry((value) => value + 1)}>{locale === "it" ? "Riprova" : "Retry"}</button></div>
-          : searchResults.length ? <div className="global-search-results" role="list">
-              {searchResults.map((result) => <button type="button" role="listitem" className="global-search-result" key={result.group + result.id}
-                onClick={() => { onNavigate(result.path); closeSearch(); }}>
-                <span className="global-search-result-group">{result.group}</span>
-                <strong>{result.title}</strong>
-                {result.subtitle && <small>{result.subtitle}</small>}
-              </button>)}
+          : searchResults.length ? <div className="global-search-results">
+              {Object.entries(searchResults.reduce<Record<string, GlobalSearchResult[]>>((groups, result) => {
+                (groups[result.group] ??= []).push(result);
+                return groups;
+              }, {})).map(([group, results]) => <section className="global-search-result-grouping" key={group} aria-label={group}>
+                <h3>{group}</h3>
+                {results.map((result) => <button type="button" className="global-search-result" key={result.group + result.id} onClick={() => openSearchResult(result)}>
+                  <strong>{result.title}</strong>
+                  {result.subtitle && <small>{result.subtitle}</small>}
+                </button>)}
+              </section>)}
             </div>
-          : <p className="muted-note">{t("searchNoResults")}</p>}
+          : <p className="muted-note" role="status" aria-live="polite">{t("searchNoResults")}</p>}
       </div>
     </Modal>}
   </div>;

@@ -1,27 +1,91 @@
-.shell-workspace-context {
+
+.topbar-context {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: 1 1 auto;
+  color: var(--muted);
+  font-size: 13px;
+}
+.topbar-breadcrumb-section { color: var(--muted); font-weight: 600; white-space: nowrap; }
+.topbar-breadcrumb-separator { color: var(--border-strong); }
+.topbar-breadcrumb-page {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-weight: 750;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.topbar-workspace-context {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 36px;
-  padding: 6px clamp(20px, 3vw, 46px);
-  border-bottom: 1px solid var(--border);
-  background: color-mix(in srgb, var(--surface-soft) 64%, var(--surface));
-  color: var(--muted);
-  font-size: 12px;
-}
-.shell-workspace-context > svg { flex: 0 0 auto; color: var(--forest-2); }
-.shell-workspace-context > span { min-width: 0; }
-.shell-workspace-context strong { color: var(--text); font-weight: 700; }
-.shell-workspace-context small {
-  margin-left: auto;
-  padding: 3px 8px;
+  min-width: 0;
+  max-width: 230px;
+  padding: 6px 10px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--forest-2);
+}
+.topbar-workspace-context > svg { flex: 0 0 auto; }
+.topbar-workspace-context > span { display: grid; min-width: 0; gap: 1px; }
+.topbar-workspace-context small { color: var(--muted); font-size: 10px; line-height: 1.2; }
+.topbar-workspace-context strong {
+  max-width: 170px;
+  overflow: hidden;
   color: var(--text);
-  font-size: 11px;
+  font-size: 12px;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
+.sidebar-workspace-context {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  margin: -12px 2px 18px;
+  padding: 10px 11px;
+  border: 1px solid rgba(255,255,255,.16);
+  border-radius: 10px;
+  background: rgba(255,255,255,.07);
+  color: var(--sidebar-text);
+}
+.sidebar-workspace-context > svg { flex: 0 0 auto; color: #b7d0bc; }
+.sidebar-workspace-context > span { display: grid; min-width: 0; gap: 2px; }
+.sidebar-workspace-context small {
+  color: var(--sidebar-muted);
+  font-size: 10px;
+  line-height: 1.2;
+}
+.sidebar-workspace-context strong {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nav-subsection {
+  display: grid;
+  gap: 3px;
+  margin: 11px 0 0 10px;
+  padding-left: 9px;
+  border-left: 1px solid rgba(255,255,255,.16);
+}
+.nav-subsection > span {
+  padding: 0 3px 4px;
+  color: var(--sidebar-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.nav-subsection .nav-item { min-height: 40px; font-size: 13px !important; }
 @media (max-width: 760px) {
-  .shell-workspace-context { min-height: 34px; padding: 6px 14px; font-size: 11px; }
-  .shell-workspace-context small { font-size: 10px; }
+  .topbar-context { flex: 1 1 auto; gap: 6px; font-size: 12px; }
+  .topbar-workspace-context { max-width: 125px; padding: 5px 7px; }
+  .topbar-workspace-context small { display: none; }
+  .topbar-workspace-context strong { max-width: 82px; font-size: 11px; }
+  .sidebar-workspace-context { margin-top: -6px; margin-bottom: 12px; }
 }
