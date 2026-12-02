@@ -44,11 +44,11 @@ function notify(): void {
   for (const listener of listeners) listener();
 }
 
-function enqueue<T extends ConfirmRequestOptions | TextInputRequestOptions>(
+function enqueue<T>(
   type: DialogRequest["type"],
-  options: T
-): Promise<type extends "confirm" ? boolean : string | null> {
-  return new Promise((resolve) => {
+  options: ConfirmRequestOptions | TextInputRequestOptions
+): Promise<T> {
+  return new Promise<T>((resolve) => {
     const id = ++sequence;
     const request = {
       id,
@@ -72,12 +72,12 @@ function resolveActive(value: boolean | string | null): void {
 
 /** Request an accessible confirmation from the application-level dialog host. */
 export function requestConfirmation(options: ConfirmRequestOptions): Promise<boolean> {
-  return enqueue("confirm", options);
+  return enqueue<boolean>("confirm", options);
 }
 
 /** Request a single labelled text/number/date/color value without a native browser prompt. */
 export function requestTextInput(options: TextInputRequestOptions): Promise<string | null> {
-  return enqueue("input", options);
+  return enqueue<string | null>("input", options);
 }
 
 export function DialogHost() {
