@@ -4,6 +4,7 @@ import { invalidateAllResourceCache } from "../lib/resourceCache";
 import { AppShell } from "../layouts/AppShell";
 import { RouteErrorBoundary } from "../components/RouteErrorBoundary";
 import { CookieConsentBanner } from "../components/CookieConsentBanner";
+import { DialogHost } from "../components/GlobalDialogHost";
 const AccountCategoriesPage = lazy(() => import("../features/AccountCategoriesPage").then((module) => ({ default: module.AccountCategoriesPage })));
 const EcosystemsPage = lazy(() => import("../features/EcosystemsPage").then((module) => ({ default: module.EcosystemsPage })));
 const CompanionCarePage = lazy(() => import("../features/CompanionCarePage").then((module) => ({ default: module.CompanionCarePage })));
@@ -292,9 +293,12 @@ export function App() {
       navigate={navigate} />;
   else page = <NotFoundState locale={locale} requestedPath={route} onNavigate={navigate} />;
 
-  return withCookieBanner(<AppShell path={path} user={user} locale={locale} onNavigate={navigate} onLocaleChange={changeLocale} onSignOut={() => void signOut()} unreadCount={notifications.data?.unreadCount ?? 0}>
+  return withCookieBanner(<>
+    <AppShell path={path} user={user} locale={locale} onNavigate={navigate} onLocaleChange={changeLocale} onSignOut={() => void signOut()} unreadCount={notifications.data?.unreadCount ?? 0}>
     {!online && <div className="offline-banner" role="status"><Icon name="alert" size={15} /><span><strong>{t("networkOffline")}</strong><small>{t("offlineAppShellOnly")}</small></span></div>}
     {authError && <div className="global-alert"><Alert tone="danger">{authError}</Alert><button onClick={() => setAuthError("")}>{t("close")}</button></div>}
     <RouteErrorBoundary key={route} locale={locale}><Suspense fallback={<div className="app-boot" role="status"><LoadingState /></div>}>{page}</Suspense></RouteErrorBoundary>
-  </AppShell>);
+    </AppShell>
+    <DialogHost />
+  </>);
 }
