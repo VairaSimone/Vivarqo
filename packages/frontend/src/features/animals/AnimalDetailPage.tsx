@@ -344,8 +344,8 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
     const confirmed = await requestConfirmation({
       title: locale === "it" ? "Elimina alimentazione" : "Delete feeding record",
       description: locale === "it"
-        ? <>Vuoi eliminare questa registrazione alimentare di <strong>{getString(animal, "name")}</strong>?</>
-        : <>Delete this feeding record for <strong>{getString(animal, "name")}</strong>?</>,
+        ? <>Vuoi eliminare questa registrazione alimentare di <strong>{animalName}</strong>?</>
+        : <>Delete this feeding record for <strong>{animalName}</strong>?</>,
       confirmLabel: t("delete"),
       cancelLabel: t("cancel")
     });
@@ -469,8 +469,8 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
     const confirmed = await requestConfirmation({
       title: locale === "it" ? "Elimina carattere genetico" : "Delete genetic trait",
       description: locale === "it"
-        ? <>Vuoi rimuovere <strong>{trait.traitName}</strong> dalla scheda di <strong>{getString(animal, "name")}</strong>?</>
-        : <>Remove <strong>{trait.traitName}</strong> from <strong>{getString(animal, "name")}</strong>'s profile?</>,
+        ? <>Vuoi rimuovere <strong>{trait.traitName}</strong> dalla scheda di <strong>{animalName}</strong>?</>
+        : <>Remove <strong>{trait.traitName}</strong> from <strong>{animalName}</strong>'s profile?</>,
       confirmLabel: t("delete"),
       cancelLabel: t("cancel")
     });
@@ -650,8 +650,8 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
     const confirmed = await requestConfirmation({
       title: locale === "it" ? "Ripristina animale" : "Restore animal",
       description: locale === "it"
-        ? <>Vuoi ripristinare la scheda di <strong>{getString(animal, "name")}</strong>? Tornerà nell'elenco degli animali attivi.</>
-        : <>Restore <strong>{getString(animal, "name")}</strong>? It will return to the active animal list.</>,
+        ? <>Vuoi ripristinare la scheda di <strong>{animalName}</strong>? Tornerà nell'elenco degli animali attivi.</>
+        : <>Restore <strong>{animalName}</strong>? It will return to the active animal list.</>,
       confirmLabel: t("restore"),
       cancelLabel: t("cancel"),
       danger: false
@@ -954,7 +954,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
 
     {tab === "share" && <section className="animal-share-section">
       <div className="animal-share-back"><Button size="sm" variant="secondary" onClick={() => setTab("overview")}><Icon name="arrow-left" size={14} />{locale === "it" ? "Torna alla scheda" : "Back to profile"}</Button></div>
-      <PublicSharePanel animalId={id} locale={locale} hasPhoto={Boolean(getString(animal, "photoUrl"))} resource={share.data?.share ?? null} reload={share.reload} show={show} />
+      <PublicSharePanel animalId={id} animalName={animalName} locale={locale} hasPhoto={Boolean(getString(animal, "photoUrl"))} resource={share.data?.share ?? null} reload={share.reload} show={show} />
     </section>}
     {hatchlingCareModal && <Modal title={locale === "it" ? "Prime cure del piccolo" : "Hatchling care milestones"} onClose={() => setHatchlingCareModal(false)}>
       <form className="form-stack" onSubmit={saveHatchlingCare}>
@@ -1065,8 +1065,8 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
             const confirmed = await requestConfirmation({
               title: locale === "it" ? "Rimuovi foto animale" : "Remove animal photo",
               description: locale === "it"
-                ? <>Vuoi rimuovere la foto di <strong>{getString(animal, "name")}</strong>? Gli altri dati resteranno invariati.</>
-                : <>Remove the photo of <strong>{getString(animal, "name")}</strong>? The other profile data will remain unchanged.</>,
+                ? <>Vuoi rimuovere la foto di <strong>{animalName}</strong>? Gli altri dati resteranno invariati.</>
+                : <>Remove the photo of <strong>{animalName}</strong>? The other profile data will remain unchanged.</>,
               confirmLabel: locale === "it" ? "Rimuovi foto" : "Remove photo",
               cancelLabel: t("cancel")
             });
@@ -1211,7 +1211,7 @@ function RecordList({ records, kind, locale, onEdit, onDelete, readOnly = false,
   return <div className="record-list">{records.map((record) => <div className="record-row" key={getString(record, "id")}><div><strong>{kind === "weight" ? formatAnimalWeight(Number(getString(record, "weightG")), locale, category) : kind === "shed" ? getString(record, "outcome") : getString(record, "title") || getString(record, "category")}</strong><small>{formatDate(kind === "weight" ? getString(record, "measuredAt") : getString(record, "occurredAt"), locale)}</small>{kind === "note" && <p>{getString(record, "body")}</p>}</div>{!readOnly && <div className="row-actions"><IconButton label={translate(locale, "edit")} onClick={() => onEdit(record)}><Icon name="edit" size={15} /></IconButton><IconButton label={translate(locale, "delete")} onClick={() => onDelete(record)}><Icon name="trash" size={15} /></IconButton></div>}</div>)}</div>;
 }
 
-function PublicSharePanel({ animalId, locale, hasPhoto, resource, reload, show }: { animalId: string; locale: Locale; hasPhoto: boolean; resource: PublicShareDto | null; reload: () => void; show: (message: string) => void }) {
+function PublicSharePanel({ animalId, animalName, locale, hasPhoto, resource, reload, show }: { animalId: string; animalName: string; locale: Locale; hasPhoto: boolean; resource: PublicShareDto | null; reload: () => void; show: (message: string) => void }) {
   const t = (key: string) => translate(locale, key);
   const share = resource;
   const visible = share?.visibleFields ?? ["name", "species", "morph"];
@@ -1245,8 +1245,8 @@ function PublicSharePanel({ animalId, locale, hasPhoto, resource, reload, show }
     const confirmed = await requestConfirmation({
       title: locale === "it" ? "Revoca link pubblico" : "Revoke public link",
       description: locale === "it"
-        ? <>Vuoi revocare il link pubblico alla scheda di <strong>{getString(animal, "name")}</strong>? Chi lo possiede non potrà più visualizzarla.</>
-        : <>Revoke the public link for <strong>{getString(animal, "name")}</strong>? Anyone with the link will no longer be able to view it.</>,
+        ? <>Vuoi revocare il link pubblico alla scheda di <strong>{animalName}</strong>? Chi lo possiede non potrà più visualizzarla.</>
+        : <>Revoke the public link for <strong>{animalName}</strong>? Anyone with the link will no longer be able to view it.</>,
       confirmLabel: locale === "it" ? "Revoca link" : "Revoke link",
       cancelLabel: t("cancel")
     });

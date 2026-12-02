@@ -924,7 +924,7 @@ export function FinancePage({ locale, path }: { locale: Locale; path: string }) 
           ? "Gli importi sono salvati come centesimi interi. Questo registro è gestionale e non sostituisce la contabilità fiscale."
           : "Amounts are stored as integer cents. This management ledger is not a substitute for tax accounting."}</p>
         <div className="modal-actions finance-entry-actions">
-          <Button variant="secondary" type="button" onClick={() => { if (!formDirty || await requestConfirmation({
+          <Button variant="secondary" type="button" onClick={async () => { if (!formDirty || await requestConfirmation({
               title: it ? "Scarta registrazione" : "Discard entry",
               description: it ? "Le modifiche non salvate alla registrazione andranno perse." : "Unsaved changes to this entry will be lost.",
               confirmLabel: it ? "Scarta modifiche" : "Discard changes",
