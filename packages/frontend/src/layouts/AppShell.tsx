@@ -321,8 +321,17 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
           .slice(0, 5).map((gene) => ({
             id: getString(gene, "id"), title: getString(gene, "name"), subtitle: getString(gene, "species") + " · " + getString(gene, "symbol"), group: t("navGenetics"), path: "/genetics"
           })) : []),
-      ].filter((item) => item.id && item.title).slice(0, 8);
-      setSearchResults(results);
+      ].filter((item) => item.id && item.title);
+      const groupCounts = new Map<string, number>();
+      const visibleResults: GlobalSearchResult[] = [];
+      for (const item of results) {
+        const count = groupCounts.get(item.group) ?? 0;
+        if (count >= 2) continue;
+        visibleResults.push(item);
+        groupCounts.set(item.group, count + 1);
+        if (visibleResults.length >= 8) break;
+      }
+      setSearchResults(visibleResults);
       setSearchFailed(requests.every((result) => result.status === "rejected"));
       setSearchLoading(false);
     }, 250);
@@ -368,7 +377,7 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
       {activeWorkspaceContext && !activeWorkspaceContext.isPersonalWorkspace && (
         <div className="sidebar-workspace-context" title={locale === "it" ? `Workspace di ${activeWorkspaceContext.ownerName}` : `${activeWorkspaceContext.ownerName}'s workspace`}>
           <Icon name="home" size={17} />
-          <span><small>{t("activeWorkspace")}</small><strong>{activeWorkspaceContext.ownerName}</strong></span>
+          <span><small>{t("activeWorkspace")}</small><strong>{activeWorkspaceContext.ownerName}</strong>{workspaceRoleLabel && <small className="sidebar-workspace-role">{workspaceRoleLabel}</small>}</span>
         </div>
       )}
       <div className="nav-scroll">
@@ -408,11 +417,11 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
         {activeWorkspaceContext && !activeWorkspaceContext.isPersonalWorkspace && (
           <div className="topbar-workspace-context" title={locale === "it" ? `Workspace di ${activeWorkspaceContext.ownerName}` : `${activeWorkspaceContext.ownerName}'s workspace`} aria-label={locale === "it" ? `Workspace condiviso di ${activeWorkspaceContext.ownerName}` : `Shared workspace owned by ${activeWorkspaceContext.ownerName}`}>
             <Icon name="home" size={15} />
-            <span><small>{t("sharedWorkspaceLabel")}</small><strong>{activeWorkspaceContext.ownerName}</strong></span>
+            <span><small>{t("sharedWorkspaceLabel")}</small><strong>{activeWorkspaceContext.ownerName}</strong>{workspaceRoleLabel && <small className="topbar-workspace-role">{workspaceRoleLabel}</small>}</span>
           </div>
         )}
         <div className="topbar-actions">
-          <button className="global-search" onClick={() => setSearchOpen(true)} aria-label={t("search")} aria-haspopup="dialog"><Icon name="search" size={16} /><span>{t("search")}</span></button>
+          <button className="global-search" onClick={() => setSearchOpen(true)} aria-label={t("search")} aria-haspopup="dialog"><Icon name="search" size={16} /><span>{t("search")}</span><kbd>Ctrl/⌘ K</kbd></button>
           <button type="button" className="pwa-install-trigger" onClick={() => setInstallHelpOpen(true)} aria-haspopup="dialog" aria-label={t("pwaInstallTitle")}>
             <Icon name="download" size={16} /><span>{appInstalled ? t("pwaInstalled") : t("pwaInstallButton")}</span>
           </button>
