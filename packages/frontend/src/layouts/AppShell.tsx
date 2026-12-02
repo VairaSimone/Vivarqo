@@ -79,28 +79,27 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchFailed, setSearchFailed] = useState(false);
   const [searchRetry, setSearchRetry] = useState(0);
-  const [unreadCountState, setUnreadCountState] = useState(unreadCount);
+  const [showTour, setShowTour] = useState(false);
+  const [installHelpOpen, setInstallHelpOpen] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [appInstalled, setAppInstalled] = useState(false);
   const [iosDevice, setIosDevice] = useState(false);
-  const [installHelpOpen, setInstallHelpOpen] = useState(false);
-  const [showTour, setShowTour] = useState(false);
-  const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    setUnreadCountState(unreadCount);
-  }, [unreadCount]);
+  const mobileMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const t = (key: string) => translate(locale, key);
 
   useEffect(() => {
     let active = true;
-    Promise.all([
-      api.get<{ categories: string[] }>("/onboarding/configuration").catch(() => ({ categories: [] })),
-      api.get<{ currentUserRole?: string }>("/workspaces/current").catch(() => ({}))
-    ]).then(([configuration, workspace]) => {
-      if (!active) return;
-      setAnimalCategories(configuration.categories);
-      setSharedWorkspace(workspace.currentUserRole === "member");
-    });
+    api.get<{ categories: string[]; isPersonalWorkspace: boolean }>("/collaborators/context")
+      .then((configuration) => {
+        if (!active) return;
+        setAnimalCategories(configuration.categories);
+        setSharedWorkspace(!configuration.isPersonalWorkspace);
+      })
+      .catch(() => {
+        if (!active) return;
+        setAnimalCategories([]);
+        setSharedWorkspace(false);
+      });
     return () => { active = false; };
   }, [path]);
 
@@ -275,16 +274,16 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
   function renderItem(item: NavItem) {
     const active = route === item.path || (item.path !== "/today" && route.startsWith(item.path + "/"))
       || (item.path === "/reproduction" && (route.startsWith("/reproduction-cycles") || route.startsWith("/clutches")));
-    return <button key={item.path} className={\`nav-item \${active ? "active" : ""}\`} aria-label={t(item.label)} onClick={() => { onNavigate(item.path); setMobileMenu(false); }} title={collapsed ? t(item.label) : undefined} aria-current={active ? "page" : undefined}>
+    return <button key={item.path} className={`nav-item ${active ? "active" : ""}`} aria-label={t(item.label)} onClick={() => { onNavigate(item.path); setMobileMenu(false); }} title={collapsed ? t(item.label) : undefined} aria-current={active ? "page" : undefined}>
       <Icon name={item.icon} size={18} />
       <span>{t(item.label)}</span>
       {item.path === "/notifications" && unreadCount > 0 && <i className="nav-count">{unreadCount > 9 ? "9+" : unreadCount}</i>}
     </button>;
   }
 
-  return <div className={\`app-shell \${collapsed ? "sidebar-collapsed" : ""}\`}>
+  return <div className={`app-shell ${collapsed ? "sidebar-collapsed" : ""}`}>
     <a className="skip-link" href="#main-content">{locale === "en" ? "Skip to main content" : "Vai al contenuto principale"}</a>
-    <aside id="application-sidebar" className={\`sidebar \${mobileMenu ? "mobile-open" : ""}\`} aria-label={locale === "it" ? "Navigazione principale" : "Main navigation"} role={mobileMenu ? "dialog" : undefined} aria-modal={mobileMenu || undefined} tabIndex={mobileMenu ? -1 : undefined}>
+    <aside id="application-sidebar" className={`sidebar ${mobileMenu ? "mobile-open" : ""}`} aria-label={locale === "it" ? "Navigazione principale" : "Main navigation"} role={mobileMenu ? "dialog" : undefined} aria-modal={mobileMenu || undefined} tabIndex={mobileMenu ? -1 : undefined}>
       <button className="brand-lockup" onClick={() => onNavigate("/today")} aria-label="Vivarqo home">
         <span className="brand-mark"><Icon name="brand" size={23} /></span>
         <span className="brand-copy"><strong>Vivarqo</strong><small>{t("brandTagline")}</small></span>
@@ -318,7 +317,7 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
           <button type="button" className="pwa-install-trigger" onClick={() => setInstallHelpOpen(true)} aria-haspopup="dialog" aria-label={t("pwaInstallTitle")}>
             <Icon name="download" size={16} /><span>{appInstalled ? t("pwaInstalled") : t("pwaInstallButton")}</span>
           </button>
-          <button type="button" className="tour-trigger" aria-label={locale === "it" ? "Apri il tour introduttivo" : "Open the product tour"} onClick={() => setShowTour(true)}><Icon name="alert" size={16} /><span>{locale === "it" ? "Tour" : "Tour"}</span></button>
+          <button type="button" className="tour-trigger" aria-label={locale === "it" ? "Apri il tour introduttivo" : "Open the product tour"} onClick={() => setShowTour(true)}><Icon name="alert" size={16} /><span>Tour</span></button>
           <IconButton label={t("notifications")} onClick={() => onNavigate("/notifications")}><Icon name="bell" />{unreadCount > 0 && <i className="notification-dot" />}</IconButton>
           <button className="topbar-avatar" onClick={() => onNavigate("/settings")} aria-label={t("profile")}>{user.displayName.trim().slice(0, 1).toUpperCase() || "S"}</button>
         </div>
