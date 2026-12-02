@@ -338,13 +338,38 @@ export function createBillingRouter(options: BillingRouterOptions = {}) {
       prisma.subscription.findUnique({
         where: { userId: auth.userId },
         select: {
-          id: true, status: true, stripePriceId: true, currentPeriodStart: true,
-          currentPeriodEnd: true, cancelAtPeriodEnd: true, createdAt: true, updatedAt: true,
+          id: true, status: true, stripePriceId: true, stripeCustomerId: true,
+          currentPeriodStart: true, currentPeriodEnd: true, cancelAtPeriodEnd: true,
+          createdAt: true, updatedAt: true,
         },
       }),
       getUserEntitlements(auth.userId, configuredPriceIds, annualPriceId),
     ]);
-    res.status(200).json({ configured: Boolean(secretKey && monthlyPriceId && annualPriceId && webhookSecret), plans: { monthly: Boolean(monthlyPriceId), annual: Boolean(annualPriceId) }, subscription, entitlements });
+    const portalAvailable = Boolean(subscription?.stripeCustomerId);
+    const publicSubscription = subscription
+      ? {
+          id: subscription.id,
+          status: subscription.status,
+          stripePriceId: subscription.stripePriceId,
+          currentPeriodStart: subscription.currentPeriodStart,
+          currentPeriodEnd: subscription.currentPeriodEnd,
+          cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
+          createdAt: subscription.createdAt,
+          updatedAt: subscription.updatedAt,
+        }
+      : null;
+    const freeLimits = {
+      maxAnimals: env.BILLING_FREE_MAX_ANIMALS > 0 ? env.BILLING_FREE_MAX_ANIMALS : null,
+      maxDocuments: env.BILLING_FREE_MAX_DOCUMENTS > 0 ? env.BILLING_FREE_MAX_DOCUMENTS : null,
+      maxStorageBytes: env.BILLING_FREE_MAX_STORAGE_BYTES > 0 ? env.BILLING_FREE_MAX_STORAGE_BYTES : null,
+    };
+    res.status(200).json({
+      configured: Boolean(secretKey && monthlyPriceId && annualPriceId && webhookSecret),
+      portalAvailable,
+      plans: { monthly: Boolean(monthlyPriceId), annual: Boolean(annualPriceId), freeLimits },
+      subscription: publicSubscription,
+      entitlements,
+    });
   });
 
   router.post("/webhooks/stripe", async (req, res) => {

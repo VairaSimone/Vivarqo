@@ -49,6 +49,12 @@ export interface BillingSubscriptionDto {
   updatedAt: string;
 }
 
+export interface BillingFreeLimitsDto {
+  maxAnimals: number | null;
+  maxDocuments: number | null;
+  maxStorageBytes: number | null;
+}
+
 export interface BillingEntitlementsDto {
   plan: BillingPlan;
   billingInterval?: "monthly" | "annual" | null;

@@ -1,113 +1,369 @@
 import { useState } from "react";
 import { api, ApiError } from "../../lib/api";
-import { formatDate, getString } from "../../lib/domain";
+import { formatDate } from "../../lib/domain";
 import type { Locale } from "../../lib/domain";
-import type { BillingEntitlementsDto, BillingSubscriptionDto } from "@vivarqo/contracts/settings";
+import type { BillingEntitlementsDto, BillingFreeLimitsDto, BillingSubscriptionDto } from "@vivarqo/contracts/settings";
 import { translate } from "../../lib/i18n";
 import { PlanUsageSummary } from "../../components/PlanUsageSummary";
 import { useResource } from "../../hooks/useResource";
-import { Alert, Badge, Button, ErrorState, PageHeader, Panel, PanelHeader } from "../../components/ui";
+import { Alert, Badge, Button, ErrorState, LoadingState, Modal, PageHeader, Panel, PanelHeader } from "../../components/ui";
+import "./BillingPage.css";
+
+type FreeLimits = BillingFreeLimitsDto;
 
 type BillingResponse = {
   configured: boolean;
-  plans?: { monthly: boolean; annual: boolean };
+  portalAvailable: boolean;
+  plans: {
+    monthly: boolean;
+    annual: boolean;
+    freeLimits: FreeLimits;
+  };
   subscription: BillingSubscriptionDto | null;
   entitlements: BillingEntitlementsDto;
 };
+
+type StripeAction =
+  | { type: "checkout"; plan: "monthly" | "annual" }
+  | { type: "portal" };
+
+function quota(value: number | null, locale: Locale): string {
+  return value === null
+    ? (locale === "it" ? "Illimitati" : "Unlimited")
+    : new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(value);
+}
+
+function storage(value: number | null, locale: Locale): string {
+  if (value === null) return locale === "it" ? "Illimitato" : "Unlimited";
+  const amount = value >= 1024 ** 3 ? value / 1024 ** 3 : value / 1024 ** 2;
+  const unit = value >= 1024 ** 3 ? "GB" : "MB";
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(amount) + " " + unit;
+}
+
+function providerMessage(reason: unknown, locale: Locale, fallback: string): string {
+  if (!(reason instanceof ApiError)) return reason instanceof Error && reason.message ? reason.message : fallback;
+  const messages: Record<string, { it: string; en: string }> = {
+    BILLING_NOT_CONFIGURED: {
+      it: "I pagamenti non sono configurati completamente. Non è stato avviato alcun addebito.",
+      en: "Payments are not fully configured. No charge has been started."
+    },
+    BILLING_PROVIDER_UNAVAILABLE: {
+      it: "Stripe non è momentaneamente raggiungibile. Controlla la connessione e riprova.",
+      en: "Stripe is temporarily unavailable. Check your connection and try again."
+    },
+    BILLING_PROVIDER_ERROR: {
+      it: "Stripe non ha completato la richiesta. Riprova oppure apri il portale più tardi.",
+      en: "Stripe could not complete the request. Retry or open the portal later."
+    },
+    SUBSCRIPTION_ALREADY_ACTIVE: {
+      it: "Hai già un abbonamento attivo. Usa il portale pagamenti per verificarne la gestione.",
+      en: "You already have an active subscription. Use the billing portal to manage it."
+    },
+    BILLING_CUSTOMER_MISSING: {
+      it: "Non risulta un profilo cliente Stripe collegato. Il portale non è disponibile per questo account.",
+      en: "No Stripe customer is linked to this account. The portal is unavailable."
+    }
+  };
+  const entry = messages[reason.code];
+  return entry ? entry[locale] : reason.message || fallback;
+}
 
 export function BillingPage({ locale }: { locale: Locale }) {
   const t = (key: string) => translate(locale, key);
   const resource = useResource<BillingResponse>("/billing/subscription");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [lastAction, setLastAction] = useState<StripeAction | null>(null);
+  const [pendingAction, setPendingAction] = useState<StripeAction | null>(null);
   const checkout = new URLSearchParams(window.location.search).get("checkout");
 
-  async function redirect(action: "checkout" | "portal", plan: "monthly" | "annual" = "monthly") {
+  const data = resource.data;
+  const subscription = data?.subscription ?? null;
+  const entitlements = data?.entitlements;
+  const rawStatus = entitlements?.status ?? subscription?.status ?? "none";
+  const hasActiveSubscription = rawStatus === "active" || rawStatus === "trialing";
+  const status = subscription?.cancelAtPeriodEnd ? "pending_cancellation" : rawStatus;
+  const periodStart = subscription?.currentPeriodStart;
+  const periodEnd = subscription?.currentPeriodEnd;
+
+  const statusLabels: Record<string, string> = {
+    active: t("billingStatusActive"),
+    trialing: t("billingStatusTrialing"),
+    incomplete: t("billingStatusIncomplete"),
+    incomplete_expired: t("billingStatusExpired"),
+    pending_cancellation: t("billingStatusPendingCancellation"),
+    canceled: t("billingStatusCanceled"),
+    paused: t("billingStatusPaused"),
+    past_due: t("billingStatusPastDue"),
+    unpaid: t("billingStatusUnpaid"),
+    none: t("billingStatusNone")
+  };
+
+  const currentPlan = entitlements?.plan === "paid"
+    ? entitlements.billingInterval === "annual" ? t("billingPremiumAnnual")
+      : entitlements.billingInterval === "monthly" ? t("billingPremiumMonthly") : "Premium"
+    : t("billingFree");
+
+  const statusTone = status === "active" || status === "trialing"
+    ? "success"
+    : status === "past_due" || status === "unpaid" || status === "incomplete" || status === "incomplete_expired"
+      ? "warning"
+      : "neutral";
+
+  async function redirectToStripe(action: StripeAction) {
     setBusy(true);
     setError("");
+    setLastAction(action);
     try {
-      const result = await api.post<{ url: string }>(`/billing/${action}`, action === "checkout" ? { plan } : {});
+      const result = await api.post<{ url: string }>(
+        action.type === "checkout" ? "/billing/checkout" : "/billing/portal",
+        action.type === "checkout" ? { plan: action.plan } : {}
+      );
+      if (!result.url || !/^https:\/\/([a-z0-9-]+\.)*stripe\.com\//i.test(result.url)) {
+        throw new Error(t("billingInvalidStripeUrl"));
+      }
       window.location.assign(result.url);
     } catch (reason) {
-      setError(reason instanceof ApiError ? reason.message : t("operationFailed"));
+      setError(providerMessage(reason, locale, t("operationFailed")));
       setBusy(false);
+      setPendingAction(null);
     }
   }
 
-  const subscription = resource.data?.subscription;
-  const entitlements = resource.data?.entitlements;
-  const rawStatus = getString(subscription, "status", "none");
-  const status = subscription?.cancelAtPeriodEnd ? "pending_cancellation" : rawStatus;
-  const periodEnd = getString(subscription, "currentPeriodEnd");
-  const hasActiveSubscription = rawStatus === "active" || rawStatus === "trialing";
-  const labels: Record<string, string> = {
-    active: locale === "it" ? "Attivo" : "Active",
-    trialing: locale === "it" ? "Prova" : "Trial",
-    incomplete: locale === "it" ? "Pagamento incompleto" : "Payment incomplete",
-    incomplete_expired: locale === "it" ? "Scaduto" : "Expired",
-    pending_cancellation: locale === "it" ? "Cancellazione programmata" : "Cancellation scheduled",
-    canceled: locale === "it" ? "Annullato" : "Canceled",
-    paused: locale === "it" ? "In pausa" : "Paused",
-    past_due: locale === "it" ? "Pagamento scaduto" : "Past due",
-    unpaid: locale === "it" ? "Non pagato" : "Unpaid",
-    none: locale === "it" ? "Nessun abbonamento" : "No subscription",
-  };
-  const currentPlan = entitlements?.billingInterval === "annual"
-    ? (locale === "it" ? "Premium annuale" : "Annual Premium")
-    : entitlements?.billingInterval === "monthly"
-      ? (locale === "it" ? "Premium mensile" : "Monthly Premium")
-      : (locale === "it" ? "Gratuito" : "Free");
+  function retryLastAction() {
+    if (lastAction) void redirectToStripe(lastAction);
+  }
 
-  return <div className="page-stack">
-    <PageHeader eyebrow={t("navPreferences")} title={t("subscription")} description={locale === "it" ? "Scegli il piano Vivarqo più adatto a te. Pagamenti gestiti in modo sicuro tramite Stripe." : "Choose the Vivarqo plan that suits you. Payments are securely managed by Stripe."} />
-    {checkout === "success" && <Alert tone="info">{locale === "it" ? "Checkout terminato. Il piano Premium si attiva dopo la conferma del webhook Stripe." : "Checkout completed. Premium activates after Stripe webhook confirmation."}</Alert>}
-    {checkout === "cancelled" && <Alert tone="info">{locale === "it" ? "Checkout annullato. Non è stato attivato alcun nuovo abbonamento." : "Checkout canceled. No new subscription was activated."}</Alert>}
-    {error && <Alert tone="danger">{error}</Alert>}
-    <Panel>
-      <PanelHeader title={locale === "it" ? "Piani e prezzi" : "Plans and pricing"} />
-      <div className="billing-plans">
-        <div>
-          <span className="eyebrow">{locale === "it" ? "Gratuito" : "Free"}</span>
-          <h2>0 €</h2>
-          <p>{locale === "it" ? "15 animali, 30 documenti e 512 MB inclusi. Tutte le funzioni essenziali sono disponibili." : "15 animals, 30 documents and 512 MB included. All essential features are available."}</p>
+  const monthlyAvailable = Boolean(data?.configured && data.plans.monthly);
+  const annualAvailable = Boolean(data?.configured && data.plans.annual);
+  const currentFreeLimits = data?.plans.freeLimits;
+  const monthlyActive = entitlements?.plan === "paid" && entitlements.billingInterval === "monthly";
+  const annualActive = entitlements?.plan === "paid" && entitlements.billingInterval === "annual";
+
+  return <div className="page-stack billing-page">
+    <PageHeader
+      eyebrow={t("navBilling")}
+      title={t("subscription")}
+      description={t("billingPageDescription")}
+    />
+
+    {checkout === "success" && (
+      <Alert tone="info">
+        <span>{t("billingCheckoutSuccess")}</span>
+        <Button size="sm" variant="secondary" onClick={resource.reload}>{t("billingRefreshStatus")}</Button>
+      </Alert>
+    )}
+    {checkout === "cancelled" && <Alert tone="info">{t("billingCheckoutCancelled")}</Alert>}
+    {error && (
+      <div className="billing-error">
+        <Alert tone="danger">{error}</Alert>
+        {lastAction && <Button size="sm" variant="secondary" onClick={retryLastAction} disabled={busy}>{t("billingRetry")}</Button>}
+      </div>
+    )}
+
+    {resource.loading && !data && <Panel><LoadingState label={t("billingLoading")} /></Panel>}
+    {resource.error && !data && <Panel><ErrorState message={resource.error.message} retry={resource.reload} /></Panel>}
+
+    {data && entitlements && <>
+      <Panel className="billing-current-panel">
+        <div className="billing-current-heading">
+          <div>
+            <span className="eyebrow">{t("billingCurrentPlan")}</span>
+            <h2>{currentPlan}</h2>
+          </div>
+          <Badge tone={entitlements.plan === "paid" ? "success" : "neutral"}>
+            {entitlements.plan === "paid" ? t("billingPremium") : t("billingFree")}
+          </Badge>
         </div>
-        <div>
-          <span className="eyebrow">Premium</span>
-          <h2>4,99 € <small>/ {locale === "it" ? "mese" : "month"}</small></h2>
-          <p>{locale === "it" ? "Animali, documenti e spazio di archiviazione illimitati." : "Unlimited animals, documents and storage."}</p>
-          <Button onClick={() => void redirect("checkout", "monthly")} disabled={busy || !resource.data?.configured || !resource.data?.plans?.monthly || hasActiveSubscription}>
-            {locale === "it" ? "Scegli mensile" : "Choose monthly"}
+
+        <div className="billing-current-state">
+          <div>
+            <span>{t("billingSubscriptionStatus")}</span>
+            <strong><Badge tone={statusTone}>{statusLabels[status] ?? status}</Badge></strong>
+          </div>
+          {periodStart && (
+            <div>
+              <span>{t("billingPeriodStart")}</span>
+              <strong>{formatDate(periodStart, locale)}</strong>
+            </div>
+          )}
+          {periodEnd && (
+            <div>
+              <span>{subscription?.cancelAtPeriodEnd ? t("billingAccessUntil") : t("billingPeriodEnd")}</span>
+              <strong>{formatDate(periodEnd, locale)}</strong>
+            </div>
+          )}
+          {status === "past_due" && entitlements.gracePeriodEndsAt && (
+            <div>
+              <span>{t("billingGraceUntil")}</span>
+              <strong>{formatDate(entitlements.gracePeriodEndsAt, locale)}</strong>
+            </div>
+          )}
+          {hasActiveSubscription && (
+            <div>
+              <span>{t("billingRenewal")}</span>
+              <strong>{subscription?.cancelAtPeriodEnd ? t("billingRenewalDisabled") : t("billingRenewalExpected")}</strong>
+            </div>
+          )}
+        </div>
+
+        {subscription?.cancelAtPeriodEnd && periodEnd && (
+          <Alert tone="warning">{t("billingCancellationEffect").replace("{date}", formatDate(periodEnd, locale))}</Alert>
+        )}
+        {status === "past_due" && (
+          <Alert tone="warning">{t("billingPastDueHint")}</Alert>
+        )}
+        {!subscription && (
+          <p className="billing-current-note">{t("billingNoSubscriptionHint")}</p>
+        )}
+        {subscription && !hasActiveSubscription && status !== "past_due" && (
+          <p className="billing-current-note">{t("billingInactiveHint")}</p>
+        )}
+      </Panel>
+
+      <PlanUsageSummary locale={locale} />
+
+      <section className="billing-offers">
+        <div className="billing-section-heading">
+          <div>
+            <span className="eyebrow">{t("billingAvailablePlans")}</span>
+            <h2>{t("billingCompareTitle")}</h2>
+            <p>{t("billingCompareDescription")}</p>
+          </div>
+        </div>
+
+        <div className="billing-plans billing-plan-cards">
+          <article className={"billing-plan-card" + (entitlements.plan === "free" ? " is-current" : "")}>
+            <div className="billing-plan-card-top">
+              <span className="eyebrow">{t("billingFree")}</span>
+              {entitlements.plan === "free" && <Badge tone="success">{t("billingCurrent")}</Badge>}
+            </div>
+            <div className="billing-plan-price"><strong>0 €</strong><span>{t("billingNoRecurringCharge")}</span></div>
+            <p>{t("billingFreeDescription")}</p>
+            <ul>
+              <li>{t("billingQuotaAnimals")}: <strong>{quota(currentFreeLimits?.maxAnimals ?? null, locale)}</strong></li>
+              <li>{t("billingQuotaDocuments")}: <strong>{quota(currentFreeLimits?.maxDocuments ?? null, locale)}</strong></li>
+              <li>{t("billingQuotaStorage")}: <strong>{storage(currentFreeLimits?.maxStorageBytes ?? null, locale)}</strong></li>
+              <li>{t("billingCoreFeatures")}</li>
+            </ul>
+            <div className="billing-plan-card-footer">
+              <span>{entitlements.plan === "free" ? t("billingYourCurrentPlan") : t("billingFreeRemainsAvailable")}</span>
+            </div>
+          </article>
+
+          <article className={"billing-plan-card billing-premium-card" + (monthlyActive ? " is-current" : "")}>
+            <div className="billing-plan-card-top">
+              <span className="eyebrow">{t("billingPremiumMonthly")}</span>
+              {monthlyActive && <Badge tone="success">{t("billingCurrent")}</Badge>}
+            </div>
+            <div className="billing-plan-price"><strong>4,99 €</strong><span>{t("billingPerMonth")}</span></div>
+            <p>{t("billingPremiumDescription")}</p>
+            <ul>
+              <li>{t("billingUnlimitedAnimals")}</li>
+              <li>{t("billingUnlimitedDocuments")}</li>
+              <li>{t("billingUnlimitedStorage")}</li>
+              <li>{t("billingRecurringMonthly")}</li>
+            </ul>
+            <div className="billing-plan-card-footer">
+              <Button
+                onClick={() => setPendingAction({ type: "checkout", plan: "monthly" })}
+                disabled={busy || hasActiveSubscription || !monthlyAvailable || monthlyActive}
+              >
+                {monthlyActive ? t("billingPlanActive") : t("billingUpgradeMonthly")}
+              </Button>
+              {!monthlyAvailable && <small>{t("billingPlanNotConfigured")}</small>}
+            </div>
+          </article>
+
+          <article className={"billing-plan-card billing-premium-card" + (annualActive ? " is-current" : "")}>
+            <div className="billing-plan-card-top">
+              <span className="eyebrow">{t("billingPremiumAnnual")}</span>
+              {annualActive && <Badge tone="success">{t("billingCurrent")}</Badge>}
+            </div>
+            <div className="billing-plan-price"><strong>49,99 €</strong><span>{t("billingPerYear")}</span></div>
+            <p>{t("billingPremiumDescription")}</p>
+            <ul>
+              <li>{t("billingUnlimitedAnimals")}</li>
+              <li>{t("billingUnlimitedDocuments")}</li>
+              <li>{t("billingUnlimitedStorage")}</li>
+              <li>{t("billingRecurringAnnual")}</li>
+              <li>{t("billingAnnualSaving")}</li>
+            </ul>
+            <div className="billing-plan-card-footer">
+              <Button
+                onClick={() => setPendingAction({ type: "checkout", plan: "annual" })}
+                disabled={busy || hasActiveSubscription || !annualAvailable || annualActive}
+              >
+                {annualActive ? t("billingPlanActive") : t("billingUpgradeAnnual")}
+              </Button>
+              {!annualAvailable && <small>{t("billingPlanNotConfigured")}</small>}
+            </div>
+          </article>
+        </div>
+
+        {!data.configured && (
+          <Alert tone="warning">{t("billingCheckoutUnavailable")}</Alert>
+        )}
+        <p className="billing-price-disclaimer">{t("billingPriceDisclaimer")}</p>
+      </section>
+
+      <Panel className="billing-downgrade-panel">
+        <PanelHeader title={t("billingDowngradeTitle")} />
+        <p>{t("billingDowngradeDescription")}</p>
+      </Panel>
+
+      {data.portalAvailable && (
+        <Panel className="billing-payments-panel">
+          <PanelHeader
+            title={t("billingPaymentsTitle")}
+            description={t("billingPaymentsDescription")}
+          />
+          <div className="billing-payments-content">
+            <div>
+              <span>{t("billingPaymentStatus")}</span>
+              <strong><Badge tone={statusTone}>{statusLabels[status] ?? status}</Badge></strong>
+              <p>{t("billingPaymentProviderNote")}</p>
+            </div>
+            <Button variant="secondary" block onClick={() => setPendingAction({ type: "portal" })} disabled={busy}>
+              {t("billingOpenPortal")}
+            </Button>
+          </div>
+          <p className="billing-portal-hint">{t("billingPortalScope")}</p>
+        </Panel>
+      )}
+    </>}
+
+    <div className="billing-legal-links">
+      <a href="/legal/terms">{t("billingTermsLink")}</a>
+      <span>{t("billingTermsDraftNotice")}</span>
+    </div>
+
+    {pendingAction && (
+      <Modal
+        title={pendingAction.type === "checkout" ? t("billingStripeCheckoutTitle") : t("billingStripePortalTitle")}
+        onClose={() => setPendingAction(null)}
+      >
+        <div className="billing-stripe-confirmation">
+          {pendingAction.type === "checkout" ? (
+            <>
+              <p>{t("billingStripeCheckoutHint")}</p>
+              <div className="billing-stripe-order">
+                <strong>{pendingAction.plan === "monthly" ? t("billingPremiumMonthly") : t("billingPremiumAnnual")}</strong>
+                <span>{pendingAction.plan === "monthly" ? "4,99 € / " + t("billingPerMonth") : "49,99 € / " + t("billingPerYear")}</span>
+              </div>
+              <p>{t("billingStripePriceCheck")}</p>
+            </>
+          ) : (
+            <p>{t("billingStripePortalHint")}</p>
+          )}
+        </div>
+        <div className="modal-actions">
+          <Button variant="secondary" onClick={() => setPendingAction(null)} disabled={busy}>{t("cancel")}</Button>
+          <Button onClick={() => void redirectToStripe(pendingAction)} disabled={busy}>
+            {busy ? t("billingRedirecting") : pendingAction.type === "checkout" ? t("billingContinueToStripe") : t("billingOpenStripePortal")}
           </Button>
         </div>
-        <div>
-          <span className="eyebrow">Premium annuale</span>
-          <h2>49,99 € <small>/ {locale === "it" ? "anno" : "year"}</small></h2>
-          <p>{locale === "it" ? "Risparmi 9,89 € rispetto a dodici pagamenti mensili." : "Save €9.89 compared with twelve monthly payments."}</p>
-          <Button onClick={() => void redirect("checkout", "annual")} disabled={busy || !resource.data?.configured || !resource.data?.plans?.annual || hasActiveSubscription}>
-            {locale === "it" ? "Scegli annuale" : "Choose annual"}
-          </Button>
-        </div>
-      </div>
-      {!resource.data?.configured && <p className="muted-note">{t("billingUnavailable")}</p>}
-    </Panel>
-    <Panel>
-      <div className="billing-card">
-        <div>
-          <span className="eyebrow">{t("currentPlan")}</span>
-          <h2>{currentPlan}</h2>
-          <p>{t("status")}: <Badge tone={status === "active" || status === "trialing" ? "success" : status === "past_due" || status === "unpaid" ? "warning" : "neutral"}>{labels[status] ?? status}</Badge></p>
-          {periodEnd && <small>{locale === "it" ? "Periodo fino al" : "Period until"} {formatDate(periodEnd, locale)}</small>}
-        </div>
-        {subscription?.stripePriceId && <div className="billing-actions">
-          <Button variant="secondary" onClick={() => void redirect("portal")} disabled={busy}>{t("portal")}</Button>
-        </div>}
-      </div>
-      {resource.error && <ErrorState message={resource.error.message} retry={resource.reload} />}
-    </Panel>
-    <PlanUsageSummary locale={locale} />
-    <Panel>
-      <PanelHeader title={locale === "it" ? "Stato del pagamento" : "Payment status"} />
-      <p className="detail-copy">{locale === "it" ? "Lo stato mostrato proviene dal backend ed è aggiornato dagli eventi Stripe verificati. Vivarqo non raccoglie né memorizza i dati della carta." : "The displayed state comes from the backend and is updated by verified Stripe events. Vivarqo does not collect or store card details."}</p>
-    </Panel>
+      </Modal>
+    )}
   </div>;
 }
