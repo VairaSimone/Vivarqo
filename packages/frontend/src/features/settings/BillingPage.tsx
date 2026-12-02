@@ -324,7 +324,7 @@ export function BillingPage({ locale }: { locale: Locale }) {
               <strong><Badge tone={statusTone}>{statusLabels[status] ?? status}</Badge></strong>
               <p>{t("billingPaymentProviderNote")}</p>
             </div>
-            <Button variant="secondary" block onClick={() => setPendingAction({ type: "portal" })} disabled={busy}>
+            <Button variant="secondary" onClick={() => setPendingAction({ type: "portal" })} disabled={busy}>
               {t("billingOpenPortal")}
             </Button>
           </div>

@@ -83,10 +83,16 @@ const permissionRows: Array<{ title: { it: string; en: string }; rows: (it: bool
   },
   {
     title: { it: "Dati riservati al proprietario", en: "Owner-only data" },
-    rows: (it) => [{
-      area: it ? "Finanze, registri economici ed esportazioni complete" : "Finance, financial records and full data exports",
-      owner: "manage", admin: "none", operator: "none", breeding: "none", viewer: "none"
-    }]
+    rows: (it) => [
+      {
+        area: it ? "Inviti, ruoli, categorie e configurazione del workspace" : "Workspace invitations, roles, categories and configuration",
+        owner: "manage", admin: "none", operator: "none", breeding: "none", viewer: "none"
+      },
+      {
+        area: it ? "Abbonamento del workspace, finanze, registri economici ed esportazioni complete" : "Workspace subscription, finance, financial records and full data exports",
+        owner: "manage", admin: "none", operator: "none", breeding: "none", viewer: "none"
+      }
+    ]
   }
 ];
 
@@ -143,7 +149,7 @@ const copy = {
     manage: "Lettura e modifica",
     read: "Sola lettura",
     none: "Non accessibile",
-    ownerOnlyNote: "Finanze, fatturazione del workspace ed esportazioni complete restano sotto il controllo del proprietario. La pagina Abbonamento che vedi nel tuo account gestisce soltanto il tuo abbonamento personale.",
+    ownerOnlyNote: "Inviti, ruoli, configurazione, abbonamento del workspace, finanze ed esportazioni complete restano sotto il controllo del proprietario. La pagina Abbonamento del tuo account gestisce soltanto il tuo abbonamento personale.",
     premiumStatus: "Premium richiesto",
     roleChangeTitle: "Conferma cambio ruolo",
     roleChangeHint: "Stai per modificare i permessi di {name}.",
@@ -225,7 +231,7 @@ const copy = {
     manage: "Read and edit",
     read: "Read only",
     none: "No access",
-    ownerOnlyNote: "Workspace finances, billing and full exports remain under the owner's control. The Subscription page in your account manages only your own personal subscription.",
+    ownerOnlyNote: "Workspace invitations, roles, configuration, billing, finances and full exports remain under the owner's control. The Subscription page in your account manages only your own personal subscription.",
     premiumStatus: "Premium required",
     roleChangeTitle: "Confirm role change",
     roleChangeHint: "You are about to change permissions for {name}.",
