@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
-import { Button, Field, Input, Modal } from "./ui";
+import { Button, Field, Input, Modal, Textarea } from "./ui";
 
 type ConfirmRequestOptions = {
   title: string;
@@ -18,6 +18,7 @@ type TextInputRequestOptions = {
   initialValue?: string;
   placeholder?: string;
   inputType?: "text" | "number" | "date" | "color";
+  multiline?: boolean;
   maxLength?: number;
   required?: boolean;
 };
@@ -100,7 +101,7 @@ export function DialogHost() {
     </Modal>;
   }
 
-  const { title, description, label, confirmLabel, cancelLabel, placeholder, inputType = "text", maxLength, required = false } = request.options;
+  const { title, description, label, confirmLabel, cancelLabel, placeholder, inputType = "text", multiline = false, maxLength, required = false } = request.options;
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (required && !inputValue.trim()) return;
@@ -111,7 +112,15 @@ export function DialogHost() {
     <form className="form-stack" onSubmit={submit}>
       {description && <p className="confirm-dialog-copy">{description}</p>}
       <Field label={label} required={required}>
-        <Input
+        {multiline ? <Textarea
+          autoFocus
+          required={required}
+          maxLength={maxLength}
+          rows={7}
+          value={inputValue}
+          placeholder={placeholder}
+          onChange={(event) => setInputValue(event.target.value)}
+        /> : <Input
           autoFocus
           required={required}
           type={inputType}
@@ -119,7 +128,7 @@ export function DialogHost() {
           value={inputValue}
           placeholder={placeholder}
           onChange={(event) => setInputValue(event.target.value)}
-        />
+        />}
       </Field>
       <div className="modal-actions">
         <Button type="button" variant="secondary" onClick={() => resolveActive(null)}>{cancelLabel}</Button>

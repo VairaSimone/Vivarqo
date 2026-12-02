@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api, ApiError } from "../../lib/api";
 import type { Locale } from "../../lib/domain";
 import { Alert, Button, Field, Input, Panel, PanelHeader, Select, Textarea, useToast } from "../../components/ui";
+import { requestConfirmation, requestTextInput } from "../../components/GlobalDialogHost";
 
 type Template = { id: string; name: string; category: string; species: string; defaults: Record<string, unknown> };
 type CustomField = { id: string; category: string; speciesTemplateId?: string | null; key: string; label: string; fieldType: string; options?: string[] | null; unit?: string | null };
@@ -109,13 +110,29 @@ export function AnimalProductivityPanel({ locale, onChange }: { locale: Locale; 
     finally { setBusy(false); }
   }
   async function editTemplate(item: Template) {
-    const name = window.prompt(it ? "Nome del modello" : "Template name", item.name);
+    const name = await requestTextInput({
+      title: it ? "Modifica modello specie" : "Edit species template",
+      description: it ? "Il modello è associato a una categoria e a una specie." : "This template is associated with a category and species.",
+      label: it ? "Nome modello" : "Template name",
+      initialValue: item.name,
+      confirmLabel: it ? "Continua" : "Continue",
+      cancelLabel: it ? "Annulla" : "Cancel",
+      maxLength: 120,
+      required: true
+    });
     if (name === null) return;
     let defaults: Record<string, unknown> = item.defaults ?? {};
-    const raw = window.prompt(
-      it ? "Suggerimenti del modello in formato JSON" : "Template suggestions as JSON",
-      JSON.stringify(defaults, null, 2),
-    );
+    const raw = await requestTextInput({
+      title: it ? "Suggerimenti del modello" : "Template suggestions",
+      description: it ? "Inserisci un oggetto JSON valido. Questi valori sono suggerimenti riutilizzabili, non dati certificati dell'animale." : "Enter a valid JSON object. These are reusable suggestions, not verified animal facts.",
+      label: it ? "Contenuto JSON" : "JSON content",
+      initialValue: JSON.stringify(defaults, null, 2),
+      confirmLabel: it ? "Conferma" : "Continue",
+      cancelLabel: it ? "Annulla" : "Cancel",
+      multiline: true,
+      maxLength: 10000,
+      required: true
+    });
     if (raw === null) return;
     try {
       const parsed: unknown = JSON.parse(raw);
@@ -135,16 +152,39 @@ export function AnimalProductivityPanel({ locale, onChange }: { locale: Locale; 
   }
 
   async function editField(item: CustomField) {
-    const label = window.prompt(it ? "Etichetta del campo" : "Field label", item.label);
+    const label = await requestTextInput({
+      title: it ? "Modifica campo personalizzato" : "Edit custom field",
+      label: it ? "Etichetta del campo" : "Field label",
+      initialValue: item.label,
+      confirmLabel: it ? "Continua" : "Continue",
+      cancelLabel: it ? "Annulla" : "Cancel",
+      maxLength: 120,
+      required: true
+    });
     if (label === null) return;
-    const unit = window.prompt(it ? "Unità (lascia vuoto per nessuna)" : "Unit (leave empty for none)", item.unit ?? "");
+    const unit = await requestTextInput({
+      title: it ? "Unità del campo" : "Field unit",
+      description: it ? "Lascia vuoto per non associare un'unità." : "Leave blank when the field has no unit.",
+      label: it ? "Unità" : "Unit",
+      initialValue: item.unit ?? "",
+      confirmLabel: it ? "Continua" : "Continue",
+      cancelLabel: it ? "Annulla" : "Cancel",
+      maxLength: 30
+    });
     if (unit === null) return;
     const payload: Record<string, unknown> = { label: label.trim(), unit: unit.trim() || null };
     if (item.fieldType === "select" || item.fieldType === "multi_select") {
-      const options = window.prompt(
-        it ? "Opzioni, una per riga" : "Options, one per line",
-        (item.options ?? []).join("\n"),
-      );
+      const options = await requestTextInput({
+        title: it ? "Opzioni del campo" : "Field options",
+        description: it ? "Inserisci un'opzione per riga. I valori devono essere univoci e non vuoti." : "Enter one option per line. Values must be unique and non-empty.",
+        label: it ? "Opzioni" : "Options",
+        initialValue: (item.options ?? []).join("\n"),
+        confirmLabel: it ? "Conferma" : "Continue",
+        cancelLabel: it ? "Annulla" : "Cancel",
+        multiline: true,
+        maxLength: 5000,
+        required: true
+      });
       if (options === null) return;
       const values = options.split("\n").map((value) => value.trim()).filter(Boolean);
       if (values.length === 0 || new Set(values).size !== values.length) {
@@ -167,9 +207,26 @@ export function AnimalProductivityPanel({ locale, onChange }: { locale: Locale; 
   }
 
   async function editTag(item: AnimalTag) {
-    const name = window.prompt(it ? "Nome etichetta" : "Tag name", item.name);
+    const name = await requestTextInput({
+      title: it ? "Modifica etichetta" : "Edit tag",
+      label: it ? "Nome etichetta" : "Tag name",
+      initialValue: item.name,
+      confirmLabel: it ? "Continua" : "Continue",
+      cancelLabel: it ? "Annulla" : "Cancel",
+      maxLength: 60,
+      required: true
+    });
     if (name === null) return;
-    const color = window.prompt(it ? "Colore HEX" : "HEX color", item.color);
+    const color = await requestTextInput({
+      title: it ? "Colore etichetta" : "Tag colour",
+      label: it ? "Colore HEX" : "HEX color",
+      initialValue: item.color,
+      confirmLabel: it ? "Conferma" : "Continue",
+      cancelLabel: it ? "Annulla" : "Cancel",
+      inputType: "text",
+      maxLength: 7,
+      required: true
+    });
     if (color === null) return;
     if (!name.trim() || !/^#[0-9a-fA-F]{6}$/.test(color)) {
       setError(it ? "Inserisci un nome e un colore HEX valido, ad esempio #64748b." : "Enter a name and a valid HEX color, e.g. #64748b.");
@@ -185,8 +242,20 @@ export function AnimalProductivityPanel({ locale, onChange }: { locale: Locale; 
   }
 
   async function remove(kind: "templates" | "custom-fields" | "tags", id: string) {
-    const message = it ? "Eliminare questa configurazione? I valori dei campi eliminati verranno rimossi." : "Delete this setting? Values for deleted fields will be removed.";
-    if (!window.confirm(message)) return;
+    const recordName = kind === "templates"
+      ? templates.find((item) => item.id === id)?.name
+      : kind === "custom-fields"
+        ? fields.find((item) => item.id === id)?.label
+        : tags.find((item) => item.id === id)?.name;
+    const confirmed = await requestConfirmation({
+      title: it ? "Elimina configurazione" : "Delete configuration",
+      description: it
+        ? <>Vuoi eliminare <strong>{recordName || "questa configurazione"}</strong>? I valori associati ai campi personalizzati eliminati verranno rimossi.</>
+        : <>Delete <strong>{recordName || "this configuration"}</strong>? Values associated with deleted custom fields will be removed.</>,
+      confirmLabel: it ? "Elimina configurazione" : "Delete configuration",
+      cancelLabel: it ? "Annulla" : "Cancel"
+    });
+    if (!confirmed) return;
     try { await api.delete("/animal-productivity/" + kind + "/" + id); await reload(); onChange?.(); }
     catch (reason) { setError(reason instanceof ApiError ? reason.message : (it ? "Eliminazione non riuscita." : "Unable to delete item.")); }
   }

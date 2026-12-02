@@ -9,6 +9,7 @@ import { AnimalManagementPanel } from "./AnimalManagementPanel";
 import { AnimalListControls, type AnimalFilterDraft } from "./AnimalListControls";
 import { AnimalListCard } from "./AnimalListCard";
 import { calculateAnimalCompleteness } from "../../lib/animal-completeness";
+import { requestConfirmation, requestTextInput } from "../../components/GlobalDialogHost";
 
 import { translate } from "../../lib/i18n";
 import { useResource } from "../../hooks/useResource";
@@ -392,7 +393,15 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
 
 
   async function saveCurrentFilter() {
-    const name = window.prompt(locale === "it" ? "Nome del filtro da salvare" : "Name this saved filter");
+    const name = await requestTextInput({
+      title: locale === "it" ? "Salva filtro" : "Save filter",
+      description: locale === "it" ? "Scegli un nome riconoscibile per le condizioni di ricerca correnti." : "Choose a clear name for the current search conditions.",
+      label: locale === "it" ? "Nome filtro" : "Filter name",
+      confirmLabel: locale === "it" ? "Salva filtro" : "Save filter",
+      cancelLabel: t("cancel"),
+      maxLength: 80,
+      required: true
+    });
     if (!name?.trim()) return;
     try {
       await api.post("/animals/filters", { name: name.trim(), filters: { q, category, species, morph, location, parent: parentFilter, completeness, sex, tagId: tagFilter, status, sort } });
@@ -405,7 +414,17 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
 
   async function deleteSavedFilter(filterId: string) {
     if (!filterId) return;
-    if (!window.confirm(locale === "it" ? "Eliminare questo filtro salvato?" : "Delete this saved filter?")) return;
+    const savedFilterName = savedFiltersResource.data?.filters.find((item) => item.id === filterId)?.name
+      ?? (locale === "it" ? "Filtro salvato" : "Saved filter");
+    const confirmed = await requestConfirmation({
+      title: locale === "it" ? "Elimina filtro salvato" : "Delete saved filter",
+      description: locale === "it"
+        ? <>Vuoi eliminare il filtro <strong>{savedFilterName}</strong>? Le condizioni di ricerca non verranno più salvate.</>
+        : <>Delete the <strong>{savedFilterName}</strong> filter? Its saved search conditions will be removed.</>,
+      confirmLabel: locale === "it" ? "Elimina filtro" : "Delete filter",
+      cancelLabel: t("cancel")
+    });
+    if (!confirmed) return;
     try {
       await api.delete(`/animals/filters/${encodeURIComponent(filterId)}`);
       if (selectedSavedFilterId === filterId) setSelectedSavedFilterId("");
@@ -927,7 +946,15 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
 
   async function removePhoto() {
     if (!editing || !getString(editing, "photoUrl")) return;
-    if (!window.confirm(t("confirmDelete"))) return;
+    const confirmed = await requestConfirmation({
+      title: locale === "it" ? "Rimuovi foto animale" : "Remove animal photo",
+      description: locale === "it"
+        ? <>Vuoi rimuovere la foto dalla scheda di <strong>{getString(editing, "name")}</strong>? La scheda e gli altri dati resteranno invariati.</>
+        : <>Remove the photo from <strong>{getString(editing, "name")}</strong>? The profile and its other data will remain unchanged.</>,
+      confirmLabel: locale === "it" ? "Rimuovi foto" : "Remove photo",
+      cancelLabel: t("cancel")
+    });
+    if (!confirmed) return;
     setBusy(true);
     setError("");
     try {
@@ -1006,7 +1033,22 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
         : (locale === "it"
           ? `Eliminare definitivamente "${animal.name}"? È possibile solo se non esistono record o collegamenti. Se sono presenti alimentazioni, pesi, mute, note, attività, documenti o relazioni, l'eliminazione verrà rifiutata: in quel caso archivia l'animale.`
           : `Permanently delete "${animal.name}"? This is allowed only when no records or links exist. Feedings, weights, sheds, notes, tasks, documents or relationships will block deletion; archive the animal instead.`);
-    if (!window.confirm(label)) return;
+    const confirmed = await requestConfirmation({
+      title: action === "delete"
+        ? (locale === "it" ? "Eliminazione definitiva animale" : "Permanently delete animal")
+        : action === "archive"
+          ? (locale === "it" ? "Archivia animale" : "Archive animal")
+          : (locale === "it" ? "Ripristina animale" : "Restore animal"),
+      description: <><strong>{animal.name}</strong><p>{label}</p></>,
+      confirmLabel: action === "delete"
+        ? (locale === "it" ? "Elimina definitivamente" : "Delete permanently")
+        : action === "archive"
+          ? (locale === "it" ? "Archivia animale" : "Archive animal")
+          : (locale === "it" ? "Ripristina animale" : "Restore animal"),
+      cancelLabel: t("cancel"),
+      danger: action !== "restore"
+    });
+    if (!confirmed) return;
     try {
       if (action === "delete") await api.delete(`/animals/${getString(animal, "id")}`);
       else await api.post(`/animals/${getString(animal, "id")}/${action}`);
