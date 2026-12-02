@@ -11,7 +11,7 @@ type PublicAnimalResponse = {
 };
 
 type PublicField = {
-  key: "species" | "morph" | "sex" | "birthDate";
+  key: "morph" | "sex" | "birthDate";
   label: string;
   value: string;
 };
@@ -49,7 +49,6 @@ export function PublicAnimalPage({ slug, locale }: { slug: string; locale: Local
 
   // Render only fields explicitly returned by the public endpoint's allowlist.
   const fields: PublicField[] = [
-    { key: "species", label: t("species"), value: species },
     { key: "morph", label: t("morph"), value: getString(animal, "morph").trim() },
     { key: "sex", label: t("sex"), value: sex ? (sexLabels[sex] ?? sex) : "" },
     {
