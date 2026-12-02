@@ -1091,7 +1091,7 @@ function ExportPage({ locale, account }: { locale: Locale; account?: ExportAccou
     reproduction: "Riproduzione, covate e nascite", finance: "Finanze", inventory: "Inventario, fornitori e lotti"
   };
   const words = english ? {
-    exportTitle: "Export a copy", exportDescription: "Choose the sections to include in a private ZIP archive.",
+    exportTitle: "Export a copy", exportDescription: "Choose the sections to include in a private ZIP archive.", formats: "Format: ZIP archive. Data tables are CSV; documents and photos are separate files and are included only when selected.",
     modules: "Sections to export", documents: "Include documents and attachments",
     documentsHint: "Adds document files and animal/egg photos where present.", contents: "Archive contents",
     fullBackup: "Complete, restore-compatible backup", partialExport: "Partial export — not restorable as a complete account backup",
@@ -1128,7 +1128,7 @@ function ExportPage({ locale, account }: { locale: Locale; account?: ExportAccou
     errorFormat: "This is not a complete supported Vivarqo backup.", errorChecksum: "A file is missing or its checksum does not match the manifest.",
     errorLimit: "The archive exceeds a server-side file or record limit."
   } : {
-    exportTitle: "Esporta una copia", exportDescription: "Scegli le sezioni da includere in un archivio ZIP privato.",
+    exportTitle: "Esporta una copia", exportDescription: "Scegli le sezioni da includere in un archivio ZIP privato.", formats: "Formato: archivio ZIP. Le tabelle dei dati sono CSV; documenti e fotografie sono file separati, inclusi solo se selezionati.",
     modules: "Sezioni da esportare", documents: "Includi documenti e allegati",
     documentsHint: "Aggiunge i documenti e le fotografie di animali/uova quando presenti.", contents: "Contenuto dell'archivio",
     fullBackup: "Backup completo, compatibile con il ripristino", partialExport: "Esportazione parziale — non ripristinabile come backup completo",
@@ -1273,6 +1273,7 @@ function ExportPage({ locale, account }: { locale: Locale; account?: ExportAccou
           <h3>{words.contents}</h3>
           <Badge tone={isCompleteBackup ? "success" : "warning"}>{isCompleteBackup ? words.fullBackup : words.partialExport}</Badge>
         </div>
+        <p className="muted-note">{words.formats}</p>
         <ul className="export-selected-modules">
           {selectedModules.map((module) => <li key={module}><Icon name="checkCircle" size={15} />{moduleLabel(module)}</li>)}
           {!selectedModules.length && <li><Icon name="alert" size={15} />{english ? "No modules selected" : "Nessun modulo selezionato"}</li>}

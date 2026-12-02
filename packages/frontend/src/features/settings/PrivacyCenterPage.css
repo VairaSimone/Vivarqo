@@ -1,0 +1,120 @@
+.privacy-center {
+  width: min(100%, 900px);
+  margin-inline: auto;
+  gap: 16px;
+}
+
+.privacy-center > .alert {
+  max-width: 82ch;
+}
+
+.privacy-center > .alert p {
+  margin: 6px 0 0;
+  line-height: 1.55;
+}
+
+.privacy-center-sections {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.privacy-center-section,
+.privacy-center-panel {
+  min-width: 0;
+}
+
+.privacy-center-copy {
+  display: grid;
+  gap: 12px;
+  max-width: 78ch;
+  line-height: 1.58;
+}
+
+.privacy-center-copy > p {
+  margin: 0;
+}
+
+.privacy-center-copy .alert p {
+  margin: 6px 0 0;
+}
+
+.privacy-center-muted {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.privacy-center-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 3px;
+}
+
+.privacy-center-documents {
+  display: grid;
+  gap: 3px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.privacy-center-documents h3 {
+  margin: 0 0 5px;
+  font-size: 14px;
+}
+
+.privacy-center-documents a {
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  color: var(--forest);
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.privacy-center-documents a:hover {
+  background: var(--surface-soft);
+}
+
+.privacy-center-documents a:focus-visible {
+  outline: 3px solid var(--forest-700);
+  outline-offset: 2px;
+}
+
+.privacy-center-documents a svg {
+  flex: 0 0 auto;
+}
+
+.privacy-center-danger {
+  border-color: color-mix(in srgb, var(--danger) 30%, var(--border));
+}
+
+@media (max-width: 560px) {
+  .privacy-center {
+    gap: 13px;
+  }
+
+  .privacy-center-sections {
+    gap: 11px;
+  }
+
+  .privacy-center-actions,
+  .privacy-center-actions > .btn {
+    width: 100%;
+  }
+
+  .privacy-center-actions > .btn {
+    justify-content: center;
+  }
+
+  .privacy-center-documents a {
+    min-height: 48px;
+    padding-inline: 8px;
+  }
+}
