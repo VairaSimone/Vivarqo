@@ -46,6 +46,9 @@ describe("Vivarqo component design contract", () => {
   it("standardizes icon actions and keeps accessible names and tooltips", () => {
     expect(ui).toContain("export function IconButton");
     expect(ui).toContain('aria-label={label} title={label}');
+    expect(ui).toContain("loading ? <span className=\"button-spinner\"");
+    expect(ui).toContain("disabled={disabled || loading}");
+    expect(styles).toContain(".button-spinner");
     expect(styles).toContain(".icon-button > svg");
     expect(theme).toContain("--icon-action: 20px");
   });
@@ -57,6 +60,9 @@ describe("Vivarqo component design contract", () => {
     expect(styles).toContain(".table-wrap[data-mobile-layout=\"scroll\"]");
     expect(styles).toContain(".table-wrap[data-mobile-layout=\"scroll\"] .data-table");
     expect(ui).toContain('mobileLayout = "cards"');
+    expect(ui).toContain('mobileLayout === "scroll" ?');
+    expect(ui).toContain('role="status" aria-live="polite"');
+    expect(styles).toContain("min-height: 44px;");
   });
 
   it("caps modals at the specified widths and keeps their action footer sticky", () => {
@@ -65,6 +71,8 @@ describe("Vivarqo component design contract", () => {
     expect(styles).toContain("max-height: min(90dvh, 900px)");
     expect(styles).toContain(".modal-content .modal-actions");
     expect(styles).toContain("env(safe-area-inset-bottom)");
+    expect(ui).toContain('role={discardOpen ? "alertdialog" : "dialog"}');
+    expect(ui).not.toContain("window.confirm");
   });
 
   it("supports recoverable toasts with an optional retry action", () => {
@@ -76,6 +84,13 @@ describe("Vivarqo component design contract", () => {
 
   it("provides flat form sections for independent sub-flows", () => {
     expect(ui).toContain("export function FormSection");
+    expect(ui).toContain("export function OptionalFormSection");
+    expect(ui).toContain("export function Tabs");
+    expect(ui).toContain('role="tablist" aria-label={label}');
+    expect(ui).toContain('event.key === "ArrowRight"');
+    expect(ui).toContain("primaryAction");
+    expect(ui).toContain("export function MetricStrip");
+    expect(styles).toContain(".metric-strip");
     expect(styles).toContain(".form-section");
     expect(styles).toContain("border-bottom: 1px solid var(--border)");
   });

@@ -1,4 +1,4 @@
-import { cloneElement, isValidElement, useEffect, useId, useState, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { cloneElement, isValidElement, useEffect, useId, useState, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 
 type Tone = "success" | "warning" | "danger" | "info" | "primary" | "neutral";
 export function Icon({ name, size = 18, className }: { name: string; size?: number; className?: string }) {
@@ -37,6 +37,7 @@ export function Icon({ name, size = 18, className }: { name: string; size?: numb
     refresh: <><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5 9a7 7 0 0 1 12-3l3 3M4 12l3 3a7 7 0 0 0 12-3"/></>,
     close: <path d="m6 6 12 12M18 6 6 18"/>,
     alert: <><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.8 3h15.6a2 2 0 0 0 1.8-3l-7.9-14.1a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></>,
+    info: <><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></>,
     weight: <><path d="M5 7h14l2 14H3z"/><path d="M12 11l2-2M12 11l-2-2"/></>,
     clock: <><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>,
     shield: <><path d="M12 3 20 6v5c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V6z"/><path d="m9 12 2 2 4-4"/></>,
@@ -53,17 +54,46 @@ export function Icon({ name, size = 18, className }: { name: string; size?: numb
   return <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name] ?? <circle cx="12" cy="12" r="8" />}</svg>;
 }
 
-export function Button({ children, variant = "primary", size = "md", className = "", type = "button", ...props }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "size"> & { variant?: "primary" | "secondary" | "ghost" | "danger"; size?: "sm" | "md" | "lg" }) {
-  return <button type={type} className={["btn", variant === "primary" ? "btn-primary" : variant === "secondary" ? "btn-secondary" : variant === "danger" ? "btn-danger" : "btn-ghost", size === "sm" ? "btn-sm" : size === "lg" ? "btn-lg" : "", className].filter(Boolean).join(" ")} {...props}>{children}</button>;
+export function Button({
+  children, variant = "primary", size = "md", className = "", type = "button",
+  loading = false, disabled = false, "aria-busy": ariaBusy, ...props
+}: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "size"> & {
+  variant?: "primary" | "secondary" | "ghost" | "danger";
+  size?: "sm" | "md" | "lg";
+  loading?: boolean;
+}) {
+  return <button
+    type={type}
+    className={["btn", variant === "primary" ? "btn-primary" : variant === "secondary" ? "btn-secondary" : variant === "danger" ? "btn-danger" : "btn-ghost", size === "sm" ? "btn-sm" : size === "lg" ? "btn-lg" : "", className].filter(Boolean).join(" ")}
+    disabled={disabled || loading}
+    aria-busy={loading || ariaBusy}
+    {...props}
+  >
+    {loading && <span className="button-spinner" aria-hidden="true" />}
+    {children}
+  </button>;
 }
-export function IconButton({ children, label, className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
-  return <button type="button" className={["icon-button", className].filter(Boolean).join(" ")} aria-label={label} title={label} {...props}>{children}</button>;
+export function IconButton({
+  children, label, className = "", loading = false, disabled = false, "aria-busy": ariaBusy, ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { label: string; loading?: boolean }) {
+  return <button
+    type="button"
+    className={["icon-button", className].filter(Boolean).join(" ")}
+    aria-label={label}
+    title={label}
+    disabled={disabled || loading}
+    aria-busy={loading || ariaBusy}
+    {...props}
+  >
+    {loading ? <span className="button-spinner" aria-hidden="true" /> : children}
+  </button>;
 }
 export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: Tone }) {
   return <span className={"badge " + (tone === "neutral" ? "" : "badge-" + tone)}>{children}</span>;
 }
 export function Alert({ children, tone = "info" }: { children: ReactNode; tone?: "success" | "warning" | "danger" | "info" }) {
-  return <div className={"alert " + (tone === "info" ? "" : "alert-" + tone)} role={tone === "danger" ? "alert" : "status"}><Icon name={tone === "success" ? "checkCircle" : "alert"} size={15} />{children}</div>;
+  const icon = tone === "success" ? "checkCircle" : tone === "info" ? "info" : "alert";
+  return <div className={"alert " + (tone === "info" ? "" : "alert-" + tone)} role={tone === "danger" ? "alert" : "status"}><Icon name={icon} size={16} />{children}</div>;
 }
 type AccessibleControlProps = {
   id?: string;
@@ -112,20 +142,41 @@ export function Select(props: SelectHTMLAttributes<HTMLSelectElement>) {
 export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return <textarea {...props} className={["control", "textarea", props.className].filter(Boolean).join(" ")} />;
 }
-export function Panel({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <section className={["panel", className].filter(Boolean).join(" ")}>{children}</section>;
+export type PanelVariant = "default" | "section" | "metric" | "warning";
+export function Panel({ children, className = "", variant = "default" }: { children: ReactNode; className?: string; variant?: PanelVariant }) {
+  return <section className={["panel", variant !== "default" ? "panel-" + variant : "", className].filter(Boolean).join(" ")}>{children}</section>;
 }
 export function PanelHeader({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
   return <div className="panel-header"><div><h2>{title}</h2>{description && <p>{description}</p>}</div>{action && <div className="inline-actions">{action}</div>}</div>;
 }
-export function PageHeader({ eyebrow, title, description, action }: { eyebrow?: string; title: string; description?: string; action?: ReactNode }) {
+export function MetricStrip({ children, label }: { children: ReactNode; label?: string }) {
+  return <dl className="metric-strip" aria-label={label}>{children}</dl>;
+}
+export function MetricItem({ label, value, description }: { label: string; value: ReactNode; description?: string }) {
+  return <div className="metric-item">
+    <dt>{label}</dt>
+    <dd>{value}</dd>
+    {description && <small>{description}</small>}
+  </div>;
+}
+export function PageHeader({ eyebrow, title, description, action, primaryAction, secondaryAction }: {
+  eyebrow?: string;
+  title: string;
+  description?: string;
+  action?: ReactNode;
+  primaryAction?: ReactNode;
+  secondaryAction?: ReactNode;
+}) {
+  const hasStructuredActions = primaryAction !== undefined || secondaryAction !== undefined;
   return <header className="page-header">
     <div className="page-header-copy">
       {eyebrow && <span className="eyebrow"><span className="page-header-eyebrow-dot" aria-hidden="true" />{eyebrow}</span>}
       <h1>{title}</h1>
       {description && <p>{description}</p>}
     </div>
-    {action && <div className="page-actions">{action}</div>}
+    {(hasStructuredActions || action) && <div className="page-actions">
+      {hasStructuredActions ? <>{primaryAction}{secondaryAction}</> : action}
+    </div>}
   </header>;
 }
 
@@ -187,6 +238,63 @@ export function FormSection({ title, description, children }: { title: string; d
     <header><h3>{title}</h3>{description && <p>{description}</p>}</header>
     <div className="form-section-content">{children}</div>
   </section>;
+}
+
+export function OptionalFormSection({ title, description, hasValue = false, children }: {
+  title: string;
+  description?: string;
+  hasValue?: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(hasValue);
+  useEffect(() => {
+    if (hasValue) setOpen(true);
+  }, [hasValue]);
+  return <details className="form-optional-details" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <summary>{title}</summary>
+    {description && <p className="form-optional-description">{description}</p>}
+    {children}
+  </details>;
+}
+
+export type TabDefinition = { value: string; id: string; panelId: string; label: ReactNode };
+export function Tabs({ label, tabs, value, onChange, className = "" }: {
+  label: string;
+  tabs: TabDefinition[];
+  value: string;
+  onChange: (value: string) => void;
+  className?: string;
+}) {
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  function handleKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>, index: number) {
+    const rtl = event.currentTarget.closest("[dir='rtl']") !== null;
+    let nextIndex = index;
+    if (event.key === "ArrowRight") nextIndex = (index + (rtl ? -1 : 1) + tabs.length) % tabs.length;
+    else if (event.key === "ArrowLeft") nextIndex = (index + (rtl ? 1 : -1) + tabs.length) % tabs.length;
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = tabs.length - 1;
+    else return;
+    event.preventDefault();
+    const nextTab = tabs[nextIndex];
+    if (!nextTab) return;
+    onChange(nextTab.value);
+    tabRefs.current[nextIndex]?.focus();
+  }
+  return <div className={["tabs-line", className].filter(Boolean).join(" ")} role="tablist" aria-label={label}>
+    {tabs.map((tab, index) => <button
+      key={tab.value}
+      ref={(element) => { tabRefs.current[index] = element; }}
+      type="button"
+      role="tab"
+      id={tab.id}
+      aria-controls={tab.panelId}
+      aria-selected={value === tab.value}
+      tabIndex={value === tab.value ? 0 : -1}
+      className={value === tab.value ? "selected" : ""}
+      onClick={() => onChange(tab.value)}
+      onKeyDown={(event) => handleKeyDown(event, index)}
+    >{tab.label}</button>)}
+  </div>;
 }
 export function ListToolbar({ searchValue, onSearchChange, searchPlaceholder, filters, activeFilterCount = 0, onClearFilters, resultCount, onRefresh, loading = false }: {
   searchValue?: string;
@@ -333,7 +441,7 @@ export function DataTable({ headers, rows, empty = "No records", mobileLayout = 
       aria-describedby={hasOverflow ? scrollHintId : undefined}
       tabIndex={hasOverflow ? 0 : -1}
     >
-      <table ref={tableRef} className="data-table" style={{ minWidth: `${Math.max(760, headers.length * 126)}px` }}>
+      <table ref={tableRef} className="data-table" style={mobileLayout === "scroll" ? { minWidth: `${Math.max(760, headers.length * 126)}px` } : undefined}>
         <thead><tr>{headers.map((header, index) => <th key={header + index} scope="col">{header}</th>)}</tr></thead>
         <tbody>
           {rows.length
@@ -349,7 +457,7 @@ export function DataTable({ headers, rows, empty = "No records", mobileLayout = 
         </tbody>
       </table>
     </div>
-    <p className="table-scroll-hint" id={scrollHintId} hidden={!hasOverflow}>
+    <p className="table-scroll-hint" id={scrollHintId} hidden={!hasOverflow} role="status" aria-live="polite">
       <Icon name="arrow" size={14} />
       {isEnglish ? "Scroll horizontally to see all columns" : "Scorri orizzontalmente per visualizzare tutte le colonne"}
     </p>
@@ -360,20 +468,63 @@ export function Pagination({ page, totalPages, onChange, label = "Page" }: { pag
   const english = typeof document !== "undefined" && document.documentElement.lang === "en";
   return <div className="pagination"><span>{label} {page} / {totalPages}</span><div><Button size="sm" variant="secondary" disabled={page <= 1} onClick={() => onChange(page - 1)}><Icon name="chevron" size={13} />{english ? "Previous" : "Precedente"}</Button><Button size="sm" variant="secondary" disabled={page >= totalPages} onClick={() => onChange(page + 1)}>{english ? "Next" : "Successivo"}<Icon name="chevron" size={13} /></Button></div></div>;
 }
-export function Modal({ title, onClose, children, wide = false, hasUnsavedChanges = false, discardMessage, className = "", backdropClassName = "" }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; hasUnsavedChanges?: boolean; discardMessage?: string; className?: string; backdropClassName?: string }) {
-  const closeLabel = typeof document !== "undefined" && document.documentElement.lang === "en" ? "Close" : "Chiudi";
+export function Modal({
+  title, onClose, children, wide = false, hasUnsavedChanges = false, discardMessage,
+  className = "", backdropClassName = ""
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  wide?: boolean;
+  hasUnsavedChanges?: boolean;
+  discardMessage?: string;
+  className?: string;
+  backdropClassName?: string;
+}) {
+  const english = typeof document !== "undefined" && document.documentElement.lang === "en";
+  const closeLabel = english ? "Close" : "Chiudi";
+  const discardTitle = english ? "Discard unsaved changes?" : "Scartare le modifiche non salvate?";
+  const discardCopy = discardMessage ?? (english
+    ? "You have unsaved changes. Choose whether to keep editing or discard them."
+    : "Ci sono modifiche non salvate. Scegli se continuare a modificare o scartarle.");
+  const keepEditingLabel = english ? "Keep editing" : "Continua a modificare";
+  const discardActionLabel = english ? "Discard changes" : "Scarta modifiche";
   const dialogRef = useRef<HTMLElement | null>(null);
+  const discardCancelRef = useRef<HTMLButtonElement | null>(null);
+  const discardReturnFocusRef = useRef<HTMLElement | null>(null);
   const titleId = useId();
+  const discardTitleId = useId();
+  const discardDescriptionId = useId();
   const closeRef = useRef(onClose);
   const dirtyRef = useRef(hasUnsavedChanges);
-  const discardMessageRef = useRef(discardMessage);
+  const discardOpenRef = useRef(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
   closeRef.current = onClose;
   dirtyRef.current = hasUnsavedChanges;
-  discardMessageRef.current = discardMessage;
+  discardOpenRef.current = discardOpen;
+
   const requestClose = () => {
-    if (dirtyRef.current && !window.confirm(discardMessageRef.current ?? (document.documentElement.lang === "en" ? "Discard unsaved changes?" : "Vuoi scartare le modifiche non salvate?"))) return;
+    if (discardOpenRef.current) {
+      setDiscardOpen(false);
+      return;
+    }
+    if (dirtyRef.current) {
+      discardReturnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setDiscardOpen(true);
+      return;
+    }
     closeRef.current();
   };
+  const discardChanges = () => {
+    setDiscardOpen(false);
+    closeRef.current();
+  };
+
+  useEffect(() => {
+    if (discardOpen) discardCancelRef.current?.focus();
+    else if (discardReturnFocusRef.current?.isConnected) discardReturnFocusRef.current.focus();
+    else dialogRef.current?.focus();
+  }, [discardOpen]);
 
   useEffect(() => {
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -382,13 +533,9 @@ export function Modal({ title, onClose, children, wide = false, hasUnsavedChange
     const dialog = dialogRef.current;
     const focusableSelector = 'a[href], area[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
     const focusable = () => Array.from(dialog?.querySelectorAll<HTMLElement>(focusableSelector) ?? [])
-      .filter((element) =>
-        !element.closest('[hidden], [inert], [aria-hidden="true"]') &&
-        element.getClientRects().length > 0
-      );
+      .filter((element) => !element.closest('[hidden], [inert], [aria-hidden="true"]') && element.getClientRects().length > 0);
     const first = () => focusable()[0] ?? dialog;
     first()?.focus();
-
     const onFocusIn = (event: FocusEvent) => {
       if (dialog && event.target instanceof Node && !dialog.contains(event.target)) first()?.focus();
     };
@@ -415,7 +562,6 @@ export function Modal({ title, onClose, children, wide = false, hasUnsavedChange
         firstElement.focus();
       }
     };
-
     document.addEventListener("focusin", onFocusIn);
     window.addEventListener("keydown", onKey);
     return () => {
@@ -426,7 +572,31 @@ export function Modal({ title, onClose, children, wide = false, hasUnsavedChange
     };
   }, []);
 
-  return <div className={["modal-backdrop", backdropClassName].filter(Boolean).join(" ")} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) requestClose(); }}><section ref={dialogRef} tabIndex={-1} className={["modal", wide ? "modal-wide" : "", className].filter(Boolean).join(" ")} role="dialog" aria-modal="true" aria-labelledby={titleId}><header className="modal-header"><h2 id={titleId}>{title}</h2><IconButton label={closeLabel} onClick={requestClose}><Icon name="close" size={16} /></IconButton></header><div className="modal-content">{children}</div></section></div>;
+  return <div className={["modal-backdrop", backdropClassName].filter(Boolean).join(" ")} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) requestClose(); }}>
+    <section
+      ref={dialogRef}
+      tabIndex={-1}
+      className={["modal", wide ? "modal-wide" : "", className].filter(Boolean).join(" ")}
+      role={discardOpen ? "alertdialog" : "dialog"}
+      aria-modal="true"
+      aria-labelledby={discardOpen ? discardTitleId : titleId}
+      aria-describedby={discardOpen ? discardDescriptionId : undefined}
+    >
+      <header className="modal-header">
+        <h2 id={discardOpen ? discardTitleId : titleId}>{discardOpen ? discardTitle : title}</h2>
+        {!discardOpen && <IconButton label={closeLabel} onClick={requestClose}><Icon name="close" size={16} /></IconButton>}
+      </header>
+      <div className="modal-content">
+        {discardOpen ? <div className="modal-discard-confirm">
+          <p id={discardDescriptionId}>{discardCopy}</p>
+          <div className="modal-actions">
+            <button ref={discardCancelRef} type="button" className="btn btn-secondary" onClick={() => setDiscardOpen(false)}>{keepEditingLabel}</button>
+            <button type="button" className="btn btn-danger" onClick={discardChanges}>{discardActionLabel}</button>
+          </div>
+        </div> : children}
+      </div>
+    </section>
+  </div>;
 }
 export type ToastAction = { label: string; onClick: () => void };
 
@@ -441,7 +611,7 @@ export function useToast() {
     const timer = window.setTimeout(() => {
       setMessage("");
       setAction(null);
-    }, action ? 6000 : 3200);
+    }, action ? 8000 : tone === "error" ? 7500 : 5500);
     return () => window.clearTimeout(timer);
   }, [message, version, action]);
 
