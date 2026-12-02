@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api, ApiError } from "../../lib/api";
-import { formatDate, formatDateTime, formatTime } from "../../lib/domain";
+import { formatDate, formatTime } from "../../lib/domain";
 import type { Locale } from "../../lib/domain";
 import type { NotificationDto } from "@vivarqo/contracts/settings";
 import { useResource } from "../../hooks/useResource";
@@ -250,7 +250,6 @@ export function NotificationsPage({ locale, navigate }: { locale: Locale; naviga
                           <div className="notifications-meta">
                             <span className="notifications-type">{notificationCategoryLabel(item.category, locale)}</span>
                             <time dateTime={item.createdAt}>{formatTime(item.createdAt, locale)}</time>
-                            <span className="notifications-date-time">{formatDateTime(item.createdAt, locale)}</span>
                           </div>
                         </div>
                         {unread && (

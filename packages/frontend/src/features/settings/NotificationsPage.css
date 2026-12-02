@@ -204,11 +204,6 @@
   font-weight: 650;
 }
 
-.notifications-date-time {
-  color: var(--muted);
-  font-size: 12px;
-}
-
 .notifications-mark-read {
   align-self: center;
   min-width: 44px;
@@ -278,10 +273,6 @@
     min-width: 0;
     width: 100%;
     opacity: 1;
-  }
-
-  .notifications-date-time {
-    display: none;
   }
 
   .notifications-panel .pagination {
