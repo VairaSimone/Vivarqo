@@ -19,6 +19,7 @@ import { getLocationPath } from "./location-tree";
 import { calculateAnimalCompleteness } from "../../lib/animal-completeness";
 import { RemoteSelect } from "../../components/RemoteSelect";
 import { Alert, Badge, Button, DataTable, EmptyState, ErrorState, Field, Icon, IconButton, Input, LoadingState, Modal, Pagination, Panel, PanelHeader, Select, Textarea, useToast } from "../../components/ui";
+import { requestConfirmation } from "../../components/GlobalDialogHost";
 
 const sourceAnimalDetailEndpoint = (sourceId: string) => "/animals/" + encodeURIComponent(sourceId);
 
@@ -274,7 +275,20 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
   }
 
   async function deleteRecord(kind: "weight" | "shed" | "note", record: CareRecordDto) {
-    if (!window.confirm(t("confirmDelete"))) return;
+    const label = kind === "weight"
+      ? (locale === "it" ? "pesata del " : "weight entry from ") + formatDate(getString(record, "measuredAt") || getString(record, "occurredAt"), locale)
+      : kind === "shed"
+        ? (locale === "it" ? "registrazione muta del " : "shed record from ") + formatDate(getString(record, "occurredAt"), locale)
+        : getString(record, "title") || (locale === "it" ? "nota animale" : "animal note");
+    const confirmed = await requestConfirmation({
+      title: locale === "it" ? "Elimina registrazione animale" : "Delete animal record",
+      description: locale === "it"
+        ? <>Vuoi eliminare <strong>{label}</strong>? Lo storico dell'animale verrà aggiornato.</>
+        : <>Delete <strong>{label}</strong>? The animal's history will be updated.</>,
+      confirmLabel: t("delete"),
+      cancelLabel: t("cancel")
+    });
+    if (!confirmed) return;
     const idValue = getString(record, "id");
     const path = kind === "weight" ? `/weights/${idValue}` : kind === "shed" ? `/sheds/${idValue}` : `/animal-notes/${idValue}`;
     try { await api.delete(path); weights.reload(); sheds.reload(); notes.reload(); show(t("delete")); }
@@ -327,7 +341,15 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
   }
 
   async function deleteFeedingEntry(entry: FeedingEntryDto) {
-    if (!window.confirm(t("confirmDelete"))) return;
+    const confirmed = await requestConfirmation({
+      title: locale === "it" ? "Elimina alimentazione" : "Delete feeding record",
+      description: locale === "it"
+        ? <>Vuoi eliminare questa registrazione alimentare di <strong>{getString(animal, "name")}</strong>?</>
+        : <>Delete this feeding record for <strong>{getString(animal, "name")}</strong>?</>,
+      confirmLabel: t("delete"),
+      cancelLabel: t("cancel")
+    });
+    if (!confirmed) return;
     try {
       await api.delete("/feeding-entries/" + getString(entry, "id"));
       feedings.reload();
@@ -444,7 +466,15 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
   }
 
   async function deleteGeneticTrait(trait: GeneticTraitDto) {
-    if (!window.confirm(t("confirmDelete"))) return;
+    const confirmed = await requestConfirmation({
+      title: locale === "it" ? "Elimina carattere genetico" : "Delete genetic trait",
+      description: locale === "it"
+        ? <>Vuoi rimuovere <strong>{trait.traitName}</strong> dalla scheda di <strong>{getString(animal, "name")}</strong>?</>
+        : <>Remove <strong>{trait.traitName}</strong> from <strong>{getString(animal, "name")}</strong>'s profile?</>,
+      confirmLabel: t("delete"),
+      cancelLabel: t("cancel")
+    });
+    if (!confirmed) return;
     try {
       await api.delete("/genetic-traits/" + trait.id);
       traits.reload();
@@ -617,7 +647,16 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
   }
 
   async function restoreAnimal() {
-    if (!window.confirm(t("confirmRestoreAnimal"))) return;
+    const confirmed = await requestConfirmation({
+      title: locale === "it" ? "Ripristina animale" : "Restore animal",
+      description: locale === "it"
+        ? <>Vuoi ripristinare la scheda di <strong>{getString(animal, "name")}</strong>? Tornerà nell'elenco degli animali attivi.</>
+        : <>Restore <strong>{getString(animal, "name")}</strong>? It will return to the active animal list.</>,
+      confirmLabel: t("restore"),
+      cancelLabel: t("cancel"),
+      danger: false
+    });
+    if (!confirmed) return;
     try {
       await api.post(`/animals/${encodeURIComponent(id)}/restore`);
       animalResource.reload();
@@ -1023,7 +1062,15 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
         {getString(animal, "photoUrl") && <div className="animal-photo-editor">
           <img src={getString(animal, "photoUrl")} alt={t("animalPhoto")} />
           <Button type="button" size="sm" variant="danger" disabled={animalEditBusy} onClick={async () => {
-            if (!window.confirm(t("confirmDelete"))) return;
+            const confirmed = await requestConfirmation({
+              title: locale === "it" ? "Rimuovi foto animale" : "Remove animal photo",
+              description: locale === "it"
+                ? <>Vuoi rimuovere la foto di <strong>{getString(animal, "name")}</strong>? Gli altri dati resteranno invariati.</>
+                : <>Remove the photo of <strong>{getString(animal, "name")}</strong>? The other profile data will remain unchanged.</>,
+              confirmLabel: locale === "it" ? "Rimuovi foto" : "Remove photo",
+              cancelLabel: t("cancel")
+            });
+            if (!confirmed) return;
             setAnimalEditBusy(true);
             try {
               await api.delete("/animals/" + id + "/photo");
@@ -1195,7 +1242,15 @@ function PublicSharePanel({ animalId, locale, hasPhoto, resource, reload, show }
   }
   async function revoke() {
     if (!share) return;
-    if (!window.confirm(t("confirmDelete"))) return;
+    const confirmed = await requestConfirmation({
+      title: locale === "it" ? "Revoca link pubblico" : "Revoke public link",
+      description: locale === "it"
+        ? <>Vuoi revocare il link pubblico alla scheda di <strong>{getString(animal, "name")}</strong>? Chi lo possiede non potrà più visualizzarla.</>
+        : <>Revoke the public link for <strong>{getString(animal, "name")}</strong>? Anyone with the link will no longer be able to view it.</>,
+      confirmLabel: locale === "it" ? "Revoca link" : "Revoke link",
+      cancelLabel: t("cancel")
+    });
+    if (!confirmed) return;
     try { await api.patch(`/public-shares/${getString(share, "id")}`, { revoke: true }); reload(); show(t("saveSuccess")); }
     catch (reason) { setError(reason instanceof ApiError ? reason.message : t("operationFailed")); }
   }

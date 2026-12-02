@@ -7,6 +7,7 @@ import {
   Alert, Badge, Button, EmptyState, ErrorState, Field, FormSection, Icon,
   Input, LoadingState, Modal, PageHeader, Panel, PanelHeader, Select, Textarea, useToast
 } from "../components/ui";
+import { requestConfirmation } from "../components/GlobalDialogHost";
 
 type AnimalOption = { id: string; name: string; species: string; sex: string };
 type ReproductionStatus = "mated" | "pregnant" | "delivered" | "unsuccessful" | "cancelled";
@@ -255,9 +256,14 @@ export function CompanionReproductionPage({ locale }: { locale: Locale }) {
   }
 
   async function removeRecord(record: ReproductionRecord) {
-    const confirmed = window.confirm(it
-      ? "Eliminare il registro di " + record.female.name + " × " + record.male.name + "?"
-      : "Delete the record for " + record.female.name + " × " + record.male.name + "?");
+    const confirmed = await requestConfirmation({
+      title: it ? "Elimina registro riproduttivo" : "Delete reproduction record",
+      description: it
+        ? <>Vuoi eliminare il registro riproduttivo di <strong>{record.female.name} × {record.male.name}</strong>?</>
+        : <>Delete the reproduction record for <strong>{record.female.name} × {record.male.name}</strong>?</>,
+      confirmLabel: it ? "Elimina registro" : "Delete record",
+      cancelLabel: it ? "Annulla" : "Cancel"
+    });
     if (!confirmed) return;
 
     try {

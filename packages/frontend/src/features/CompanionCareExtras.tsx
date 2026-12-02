@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { api, ApiError } from "../lib/api";
 import type { Locale } from "../lib/domain";
 import { Alert, Badge, Button, Field, Input, Panel, Select, Textarea } from "../components/ui";
+import { requestConfirmation } from "../components/GlobalDialogHost";
 
 type Log = { id: string; kind: "feeding" | "behavior" | "walk"; occurredAt: string; title: string; foodType: string | null; quantity: string | number | null; quantityUnit: string | null; durationMinutes: number | null; distanceKm: string | number | null; mood: string | null; notes: string | null };
 type Policy = { id: string; kind: "insurance" | "document"; title: string; provider: string | null; reference: string | null; expiresAt: string; reminderDays: number; notes: string | null };
@@ -94,14 +95,32 @@ export function CompanionCareExtras({ animalId, locale, section }: { animalId: s
     } finally { setSaving(false); }
   }
   async function deleteLog(id: string) {
-    if (!window.confirm(it ? "Eliminare la registrazione?" : "Delete this entry?")) return;
+    const entry = logs.find((item) => item.id === id);
+    const confirmed = await requestConfirmation({
+      title: it ? "Elimina voce del diario" : "Delete journal entry",
+      description: it
+        ? <>Vuoi eliminare la voce <strong>{entry?.title || entry?.kind || "diario"}</strong> del {entry ? dateLabel(entry.occurredAt, locale) : ""}?</>
+        : <>Delete the <strong>{entry?.title || entry?.kind || "journal"}</strong> entry from {entry ? dateLabel(entry.occurredAt, locale) : "the selected date"}?</>,
+      confirmLabel: it ? "Elimina voce" : "Delete entry",
+      cancelLabel: it ? "Annulla" : "Cancel"
+    });
+    if (!confirmed) return;
     setSaving(true); setError(""); setNotice("");
     try { await api.delete(`/companion-care/logs/${encodeURIComponent(id)}`); await reload(); }
     catch (reason) { setError(reason instanceof ApiError ? reason.message : (it ? "Eliminazione non riuscita." : "Delete failed.")); }
     finally { setSaving(false); }
   }
   async function deletePolicy(id: string) {
-    if (!window.confirm(it ? "Eliminare la scadenza e il relativo promemoria?" : "Delete expiry and its reminder?")) return;
+    const policy = policies.find((item) => item.id === id);
+    const confirmed = await requestConfirmation({
+      title: it ? "Elimina scadenza e promemoria" : "Delete expiry and reminder",
+      description: it
+        ? <>Vuoi eliminare <strong>{policy?.title || "questa scadenza"}</strong>? Verrà rimosso anche il promemoria collegato.</>
+        : <>Delete <strong>{policy?.title || "this expiry"}</strong>? Its linked reminder will also be removed.</>,
+      confirmLabel: it ? "Elimina scadenza" : "Delete expiry",
+      cancelLabel: it ? "Annulla" : "Cancel"
+    });
+    if (!confirmed) return;
     setSaving(true); setError(""); setNotice("");
     try { await api.delete(`/companion-care/policies/${encodeURIComponent(id)}`); await reload(); }
     catch (reason) { setError(reason instanceof ApiError ? reason.message : (it ? "Eliminazione non riuscita." : "Delete failed.")); }

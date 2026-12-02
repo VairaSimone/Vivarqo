@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { api, ApiError } from "../lib/api";
 import type { Locale } from "../lib/domain";
 import { Alert, Badge, Button, Field, Input, LoadingState, PageHeader, Panel, Select, Textarea } from "../components/ui";
+import { requestConfirmation } from "../components/GlobalDialogHost";
 import { CompanionCareExtras } from "./CompanionCareExtras";
 
 type CompanionAnimal = { id: string; name: string; species: string };
@@ -233,7 +234,15 @@ export function CompanionCarePage({ locale }: { locale: Locale }) {
   }
 
   async function deleteDocument(document: CompanionDocument) {
-    if (!window.confirm(it ? "Eliminare il documento selezionato?" : "Delete this document?")) return;
+    const confirmed = await requestConfirmation({
+      title: it ? "Elimina documento animale" : "Delete animal document",
+      description: it
+        ? <>Vuoi eliminare il documento <strong>{document.originalFilename}</strong>?</>
+        : <>Delete <strong>{document.originalFilename}</strong>?</>,
+      confirmLabel: it ? "Elimina documento" : "Delete document",
+      cancelLabel: it ? "Annulla" : "Cancel"
+    });
+    if (!confirmed) return;
     setSaving(true); setError(""); setNotice("");
     try {
       await api.delete(`/documents/${encodeURIComponent(document.id)}`);
@@ -308,7 +317,15 @@ export function CompanionCarePage({ locale }: { locale: Locale }) {
   }
 
   async function deleteRecord(record: CareRecord) {
-    if (!window.confirm(it ? `Eliminare l'evento "${record.title}"?` : `Delete care event "${record.title}"?`)) return;
+    const confirmed = await requestConfirmation({
+      title: it ? "Elimina evento sanitario" : "Delete care event",
+      description: it
+        ? <>Vuoi eliminare l'evento <strong>{record.title}</strong>? Lo storico sanitario verrà aggiornato.</>
+        : <>Delete the care event <strong>{record.title}</strong>? The health history will be updated.</>,
+      confirmLabel: it ? "Elimina evento" : "Delete event",
+      cancelLabel: it ? "Annulla" : "Cancel"
+    });
+    if (!confirmed) return;
     setSaving(true); setError(""); setNotice("");
     try {
       await api.delete(`/companion-care/${encodeURIComponent(record.id)}`);
@@ -321,7 +338,16 @@ export function CompanionCarePage({ locale }: { locale: Locale }) {
   }
 
   async function finishTherapy(record: CareRecord) {
-    if (!window.confirm(it ? "Segnare questa terapia come terminata?" : "Mark this therapy as ended?")) return;
+    const confirmed = await requestConfirmation({
+      title: it ? "Concludi terapia" : "Finish treatment",
+      description: it
+        ? <>Segnare la terapia <strong>{record.title}</strong> come terminata?</>
+        : <>Mark the treatment <strong>{record.title}</strong> as ended?</>,
+      confirmLabel: it ? "Concludi terapia" : "Finish treatment",
+      cancelLabel: it ? "Annulla" : "Cancel",
+      danger: false
+    });
+    if (!confirmed) return;
     setSaving(true); setError(""); setNotice("");
     try {
       await api.patch(`/companion-care/${encodeURIComponent(record.id)}`, { isOngoing: false, treatmentEndAt: new Date().toISOString() });

@@ -5,6 +5,7 @@ import type { Locale } from "../lib/domain";
 import { translate } from "../lib/i18n";
 import { useResource } from "../hooks/useResource";
 import { Alert, Badge, Button, Field, Icon, Input, LoadingState, PageHeader, Panel, PanelHeader, Select, useToast } from "../components/ui";
+import { requestConfirmation } from "../components/GlobalDialogHost";
 import "./DataTransferPage.css";
 
 type Item = Record<string, unknown>;
@@ -472,7 +473,17 @@ function ImportPage({ locale }: { locale: Locale }) {
         ? "L'undo eliminerà soltanto i record creati da questa importazione e presenti nel manifest. Non è un ripristino generale; l'operazione può essere rifiutata se i dati sono stati usati o hanno relazioni non eliminabili. Scadenza del job: " + (expiryText || "non disponibile") + ". Continuare?"
         : "Undo deletes only records created by this import and listed in its manifest. It is not a general restore; the operation can be rejected if data has been used or has protected relations. Job expiry: " + (expiryText || "unavailable") + ". Continue?")
       : (locale === "it" ? "Annullare il job prima che inizi l'elaborazione? Se il worker lo ha già preso in carico, l'API rifiuterà la richiesta." : "Cancel the job before processing starts? If a worker has already claimed it, the API will reject the request.");
-    if (!window.confirm(message)) return;
+    const confirmed = await requestConfirmation({
+      title: wasCompleted
+        ? (locale === "it" ? "Annulla importazione completata" : "Undo completed import")
+        : (locale === "it" ? "Annulla importazione" : "Cancel import"),
+      description: message,
+      confirmLabel: wasCompleted
+        ? (locale === "it" ? "Avvia undo" : "Start undo")
+        : (locale === "it" ? "Annulla job" : "Cancel job"),
+      cancelLabel: locale === "it" ? "Indietro" : "Go back"
+    });
+    if (!confirmed) return;
     setBusy(true);
     setError("");
     try {
