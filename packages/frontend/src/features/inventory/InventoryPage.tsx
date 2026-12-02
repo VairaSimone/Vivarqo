@@ -7,7 +7,7 @@ import type { Locale } from "../../lib/domain";
 import { translate } from "../../lib/i18n";
 import { useResource } from "../../hooks/useResource";
 import {
-  Alert, Badge, Button, DataTable, EmptyState, ErrorState, Field, FormSection, OptionalFormSection,
+  Alert, Badge, Button, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, FormSection, OptionalFormSection,
   Icon, IconButton, Input, ListToolbar, LoadingState, Modal, PageHeader, Pagination,
   Panel, PanelHeader, Select, Textarea, ViewSwitcher, useToast
 } from "../../components/ui";
@@ -95,6 +95,16 @@ export function InventoryPage({ locale, path }: { locale: Locale; path: string }
   const [supplierSearch, setSupplierSearch] = useState("");
   const [lotForm, setLotForm] = useState({ supplierId: "", lotCode: "", quantity: "", unitCost: "", purchasedAt: localDateTimeValue(), expiresAt: "", notes: "" });
   const [newSupplierName, setNewSupplierName] = useState("");
+  const [supplierEditTarget, setSupplierEditTarget] = useState<InventorySupplier | null>(null);
+  const [supplierNameDraft, setSupplierNameDraft] = useState("");
+  const [supplierDeleteTarget, setSupplierDeleteTarget] = useState<InventorySupplier | null>(null);
+  const [lotEditTarget, setLotEditTarget] = useState<InventoryLot | null>(null);
+  const [lotEditDraft, setLotEditDraft] = useState({ lotCode: "", expiresAt: "" });
+  const [lotCountTarget, setLotCountTarget] = useState<InventoryLot | null>(null);
+  const [lotCountDraft, setLotCountDraft] = useState("");
+  const [lotDeleteTarget, setLotDeleteTarget] = useState<InventoryLot | null>(null);
+  const [archiveTarget, setArchiveTarget] = useState<InventoryItemDto | null>(null);
+  const [dialogBusy, setDialogBusy] = useState(false);
 
   const [movementItem, setMovementItem] = useState<InventoryItemDto | null>(null);
   const [movementForm, setMovementForm] = useState<MovementForm>({
@@ -291,94 +301,128 @@ export function InventoryPage({ locale, path }: { locale: Locale; path: string }
     }
   }
 
-  async function editSupplier(supplier: InventorySupplier) {
-    const name = window.prompt(it ? "Nome fornitore" : "Supplier name", supplier.name);
-    if (name === null || !name.trim()) return;
+  function editSupplier(supplier: InventorySupplier) {
+    setSupplierEditTarget(supplier);
+    setSupplierNameDraft(supplier.name);
+  }
+
+  async function saveSupplierEdit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supplierEditTarget || !supplierNameDraft.trim()) return;
+    setDialogBusy(true);
     try {
-      await api.patch("/inventory/suppliers/" + supplier.id, { name: name.trim() });
-      setSuppliers((current) => current.map((entry) => entry.id === supplier.id ? { ...entry, name: name.trim() } : entry));
+      const name = supplierNameDraft.trim();
+      await api.patch("/inventory/suppliers/" + supplierEditTarget.id, { name });
+      setSuppliers((current) => current.map((entry) => entry.id === supplierEditTarget.id ? { ...entry, name } : entry));
+      setSupplierEditTarget(null);
       show(t("saveSuccess"));
     } catch (reason) {
-      show(reason instanceof ApiError ? reason.message : t("operationFailed"), "error");
+      setError(reason instanceof ApiError ? reason.message : t("operationFailed"));
+    } finally {
+      setDialogBusy(false);
     }
   }
 
-  async function deleteSupplier(supplier: InventorySupplier) {
-    if (!window.confirm(it
-      ? "Eliminare il fornitore " + supplier.name + "? I lotti esistenti resteranno senza fornitore."
-      : "Delete supplier " + supplier.name + "? Existing lots will be kept without a supplier.")) return;
+  function deleteSupplier(supplier: InventorySupplier) {
+    setSupplierDeleteTarget(supplier);
+  }
+
+  async function confirmDeleteSupplier() {
+    if (!supplierDeleteTarget || dialogBusy) return;
+    setDialogBusy(true);
     try {
-      await api.delete("/inventory/suppliers/" + supplier.id);
-      setSuppliers((current) => current.filter((entry) => entry.id !== supplier.id));
-      setLotForm((current) => ({ ...current, supplierId: current.supplierId === supplier.id ? "" : current.supplierId }));
+      await api.delete("/inventory/suppliers/" + supplierDeleteTarget.id);
+      setSuppliers((current) => current.filter((entry) => entry.id !== supplierDeleteTarget.id));
+      setLotForm((current) => ({ ...current, supplierId: current.supplierId === supplierDeleteTarget.id ? "" : current.supplierId }));
+      setSupplierDeleteTarget(null);
       await reloadLots();
       show(t("saveSuccess"));
     } catch (reason) {
-      show(reason instanceof ApiError ? reason.message : t("operationFailed"), "error");
+      setError(reason instanceof ApiError ? reason.message : t("operationFailed"));
+    } finally {
+      setDialogBusy(false);
     }
   }
 
-  async function editLot(lot: InventoryLot) {
-    const lotCode = window.prompt(it ? "Codice lotto" : "Lot code", lot.lotCode ?? "");
-    if (lotCode === null) return;
-    const expiry = window.prompt(
-      it ? "Scadenza (AAAA-MM-GG, vuoto = nessuna)" : "Expiry (YYYY-MM-DD, blank = none)",
-      dateOnly(lot.expiresAt)
-    );
-    if (expiry === null) return;
-    if (expiry && !isDateOnly(expiry)) {
-      show(it ? "Data di scadenza non valida." : "Invalid expiry date.", "error");
+  function editLot(lot: InventoryLot) {
+    setLotEditTarget(lot);
+    setLotEditDraft({ lotCode: lot.lotCode ?? "", expiresAt: dateOnly(lot.expiresAt) });
+  }
+
+  async function saveLotEdit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!lotItem || !lotEditTarget || dialogBusy) return;
+    if (lotEditDraft.expiresAt && !isDateOnly(lotEditDraft.expiresAt)) {
+      setError(it ? "Inserisci una data di scadenza valida (AAAA-MM-GG)." : "Enter a valid expiry date (YYYY-MM-DD).");
       return;
     }
+    setDialogBusy(true);
+    setError("");
     try {
-      await api.patch("/inventory/items/" + getString(lotItem, "id") + "/lots/" + lot.id, {
-        lotCode: lotCode.trim() || null,
-        expiresAt: expiry || null
+      await api.patch("/inventory/items/" + getString(lotItem, "id") + "/lots/" + lotEditTarget.id, {
+        lotCode: lotEditDraft.lotCode.trim() || null,
+        expiresAt: lotEditDraft.expiresAt || null
       });
+      setLotEditTarget(null);
       await reloadLots();
       await summary.reload();
       show(t("saveSuccess"));
     } catch (reason) {
-      show(reason instanceof ApiError ? reason.message : t("operationFailed"), "error");
+      setError(reason instanceof ApiError ? reason.message : t("operationFailed"));
+    } finally {
+      setDialogBusy(false);
     }
   }
 
-  async function countLot(lot: InventoryLot) {
-    const counted = window.prompt(
-      it ? "Quantità fisica rilevata (" + getString(lotItem, "unit") + ")" : "Counted physical quantity (" + getString(lotItem, "unit") + ")",
-      String(lot.quantityRemaining)
-    );
-    if (counted === null) return;
-    const value = parseDecimalInput(counted, 3);
+  function countLot(lot: InventoryLot) {
+    setLotCountTarget(lot);
+    setLotCountDraft(String(lot.quantityRemaining));
+  }
+
+  async function saveLotCount(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!lotItem || !lotCountTarget || dialogBusy) return;
+    const value = parseDecimalInput(lotCountDraft, 3);
     if (value === null || value < 0 || value > maximumQuantity) {
-      show(it ? "Inserisci una quantità valida (max 3 decimali)." : "Enter a valid quantity (max 3 decimals).", "error");
+      setError(it ? "Inserisci una quantità valida (max 3 decimali)." : "Enter a valid quantity (max 3 decimals).");
       return;
     }
+    setDialogBusy(true);
+    setError("");
     try {
-      await api.post("/inventory/items/" + getString(lotItem, "id") + "/lots/" + lot.id + "/count", {
+      await api.post("/inventory/items/" + getString(lotItem, "id") + "/lots/" + lotCountTarget.id + "/count", {
         countedQuantity: value,
         occurredAt: new Date().toISOString(),
         notes: it ? "Rettifica da inventario fisico" : "Physical inventory count"
       });
+      setLotCountTarget(null);
       await reloadLots();
       await Promise.all([resource.reload(), itemCount.reload(), summary.reload()]);
       show(t("saveSuccess"));
     } catch (reason) {
-      show(reason instanceof ApiError ? reason.message : t("operationFailed"), "error");
+      setError(reason instanceof ApiError ? reason.message : t("operationFailed"));
+    } finally {
+      setDialogBusy(false);
     }
   }
 
-  async function deleteLot(lot: InventoryLot) {
-    if (!window.confirm(it
-      ? "Eliminare questo lotto? È possibile solo se non ha consumi o rettifiche."
-      : "Delete this lot? Only unused lots without consumption or adjustments can be deleted.")) return;
+  function deleteLot(lot: InventoryLot) {
+    setLotDeleteTarget(lot);
+  }
+
+  async function confirmDeleteLot() {
+    if (!lotItem || !lotDeleteTarget || dialogBusy) return;
+    setDialogBusy(true);
     try {
-      await api.delete("/inventory/items/" + getString(lotItem, "id") + "/lots/" + lot.id);
+      await api.delete("/inventory/items/" + getString(lotItem, "id") + "/lots/" + lotDeleteTarget.id);
+      setLotDeleteTarget(null);
       await reloadLots();
       await Promise.all([resource.reload(), itemCount.reload(), summary.reload()]);
       show(t("saveSuccess"));
     } catch (reason) {
-      show(reason instanceof ApiError ? reason.message : t("operationFailed"), "error");
+      setError(reason instanceof ApiError ? reason.message : t("operationFailed"));
+    } finally {
+      setDialogBusy(false);
     }
   }
 
@@ -424,14 +468,22 @@ export function InventoryPage({ locale, path }: { locale: Locale; path: string }
     }
   }
 
-  async function archiveItem(item: InventoryItemDto) {
-    if (!window.confirm(t("confirmArchive"))) return;
+  function archiveItem(item: InventoryItemDto) {
+    setArchiveTarget(item);
+  }
+
+  async function confirmArchiveItem() {
+    if (!archiveTarget || dialogBusy) return;
+    setDialogBusy(true);
     try {
-      await api.post("/inventory/items/" + getString(item, "id") + "/archive");
+      await api.post("/inventory/items/" + getString(archiveTarget, "id") + "/archive");
+      setArchiveTarget(null);
       await Promise.all([resource.reload(), itemCount.reload(), summary.reload()]);
       show(it ? "Articolo archiviato." : "Item archived.");
     } catch (reason) {
       show(reason instanceof ApiError ? reason.message : t("operationFailed"), "error");
+    } finally {
+      setDialogBusy(false);
     }
   }
 
@@ -694,11 +746,82 @@ export function InventoryPage({ locale, path }: { locale: Locale; path: string }
     </Modal>}
 
     {lotItem && <Modal
-      title={(it ? "Lotti e fornitori" : "Lots and suppliers") + " · " + getString(lotItem, "name")}
-      onClose={() => setLotItem(null)}
+      title={supplierEditTarget
+        ? (it ? "Modifica fornitore" : "Edit supplier") + " · " + supplierEditTarget.name
+        : lotEditTarget
+          ? (it ? "Modifica lotto" : "Edit lot") + " · " + (lotEditTarget.lotCode || (it ? "Senza codice" : "Uncoded"))
+          : lotCountTarget
+            ? (it ? "Conteggio fisico" : "Physical count") + " · " + (lotCountTarget.lotCode || (it ? "Lotto senza codice" : "Uncoded lot"))
+            : supplierDeleteTarget
+              ? (it ? "Elimina fornitore" : "Delete supplier")
+              : lotDeleteTarget
+                ? (it ? "Elimina lotto" : "Delete lot")
+                : (it ? "Lotti e fornitori" : "Lots and suppliers") + " · " + getString(lotItem, "name")}
+      onClose={() => {
+        if (dialogBusy) return;
+        if (supplierEditTarget) setSupplierEditTarget(null);
+        else if (lotEditTarget) setLotEditTarget(null);
+        else if (lotCountTarget) setLotCountTarget(null);
+        else if (supplierDeleteTarget) setSupplierDeleteTarget(null);
+        else if (lotDeleteTarget) setLotDeleteTarget(null);
+        else setLotItem(null);
+      }}
       wide
       className="inventory-lots-modal"
     >
+      {supplierEditTarget ? <form className="form-stack" onSubmit={(event) => void saveSupplierEdit(event)}>
+        <p>{it ? "Aggiorna il nome del fornitore collegato ai lotti esistenti." : "Update the supplier name linked to existing lots."}</p>
+        <Field label={it ? "Nome fornitore" : "Supplier name"}>
+          <Input required maxLength={160} value={supplierNameDraft} onChange={(event) => setSupplierNameDraft(event.target.value)} />
+        </Field>
+        <div className="modal-actions">
+          <Button type="button" variant="secondary" disabled={dialogBusy} onClick={() => setSupplierEditTarget(null)}>{t("cancel")}</Button>
+          <Button type="submit" loading={dialogBusy} disabled={!supplierNameDraft.trim()}>{t("save")}</Button>
+        </div>
+      </form> : lotEditTarget ? <form className="form-stack" onSubmit={(event) => void saveLotEdit(event)}>
+        <p>{it ? "Modifica il codice e la scadenza del lotto selezionato." : "Update the code and expiry date for the selected lot."}</p>
+        <Field label={it ? "Codice lotto" : "Lot code"}>
+          <Input maxLength={120} value={lotEditDraft.lotCode} onChange={(event) => setLotEditDraft((current) => ({ ...current, lotCode: event.target.value }))} />
+        </Field>
+        <Field label={it ? "Scadenza" : "Expiry date"} hint={it ? "Lascia vuoto se il lotto non ha una scadenza." : "Leave blank when the lot has no expiry date."}>
+          <Input type="date" value={lotEditDraft.expiresAt} onChange={(event) => setLotEditDraft((current) => ({ ...current, expiresAt: event.target.value }))} />
+        </Field>
+        {error && <Alert tone="danger">{error}</Alert>}
+        <div className="modal-actions">
+          <Button type="button" variant="secondary" disabled={dialogBusy} onClick={() => setLotEditTarget(null)}>{t("cancel")}</Button>
+          <Button type="submit" loading={dialogBusy}>{t("save")}</Button>
+        </div>
+      </form> : lotCountTarget ? <form className="form-stack" onSubmit={(event) => void saveLotCount(event)}>
+        <p>{it
+          ? "Registra la quantità fisicamente presente per questo lotto. La differenza aggiornerà le giacenze."
+          : "Record the quantity physically present in this lot. The difference updates stock balances."}</p>
+        <Field label={(it ? "Quantità rilevata" : "Counted quantity") + " (" + getString(lotItem, "unit") + ")"} hint={it ? "Massimo 3 cifre decimali." : "Up to 3 decimal places."}>
+          <Input required type="number" min="0" max={maximumQuantity} step="0.001" inputMode="decimal" value={lotCountDraft} onChange={(event) => setLotCountDraft(event.target.value)} />
+        </Field>
+        {error && <Alert tone="danger">{error}</Alert>}
+        <div className="modal-actions">
+          <Button type="button" variant="secondary" disabled={dialogBusy} onClick={() => setLotCountTarget(null)}>{t("cancel")}</Button>
+          <Button type="submit" loading={dialogBusy}>{it ? "Registra conteggio" : "Save count"}</Button>
+        </div>
+      </form> : supplierDeleteTarget ? <section className="confirm-dialog-copy" role="alertdialog" aria-labelledby="inventory-supplier-delete-title">
+        <h3 id="inventory-supplier-delete-title">{it ? "Conferma eliminazione fornitore" : "Confirm supplier deletion"}</h3>
+        <p>{it
+          ? <>Vuoi eliminare il fornitore <strong>{supplierDeleteTarget.name}</strong>? I lotti esistenti resteranno registrati senza fornitore.</>
+          : <>Delete supplier <strong>{supplierDeleteTarget.name}</strong>? Existing lots will remain recorded without a supplier.</>}</p>
+        <div className="modal-actions">
+          <Button type="button" variant="secondary" disabled={dialogBusy} onClick={() => setSupplierDeleteTarget(null)}>{t("cancel")}</Button>
+          <Button type="button" variant="danger" loading={dialogBusy} onClick={() => void confirmDeleteSupplier()}>{it ? "Elimina fornitore" : "Delete supplier"}</Button>
+        </div>
+      </section> : lotDeleteTarget ? <section className="confirm-dialog-copy" role="alertdialog" aria-labelledby="inventory-lot-delete-title">
+        <h3 id="inventory-lot-delete-title">{it ? "Conferma eliminazione lotto" : "Confirm lot deletion"}</h3>
+        <p>{it
+          ? <>Vuoi eliminare il lotto <strong>{lotDeleteTarget.lotCode || "senza codice"}</strong>? È consentito solo se non ha consumi o rettifiche.</>
+          : <>Delete lot <strong>{lotDeleteTarget.lotCode || "uncoded"}</strong>? This is allowed only when it has no consumption or adjustments.</>}</p>
+        <div className="modal-actions">
+          <Button type="button" variant="secondary" disabled={dialogBusy} onClick={() => setLotDeleteTarget(null)}>{t("cancel")}</Button>
+          <Button type="button" variant="danger" loading={dialogBusy} onClick={() => void confirmDeleteLot()}>{it ? "Elimina lotto" : "Delete lot"}</Button>
+        </div>
+      </section> : <>
       {error && <Alert tone="danger">{error}</Alert>}
       <div className="inventory-detail-stock">
         <div><span>{it ? "Giacenza corrente" : "Current stock"}</span><strong>{formatNumber(getString(lotItem, "quantityOnHand"), locale, 3)} {getString(lotItem, "unit")}</strong></div>
@@ -807,6 +930,7 @@ export function InventoryPage({ locale, path }: { locale: Locale; path: string }
           </form>
         </div>
       </details>
+      </>}
     </Modal>}
 
     {movementItem && <Modal
@@ -950,6 +1074,17 @@ export function InventoryPage({ locale, path }: { locale: Locale; path: string }
         </div>
       </div>
     </Modal>}
+    {archiveTarget && <ConfirmDialog
+      title={it ? "Archivia articolo" : "Archive item"}
+      description={it
+        ? <>Vuoi archiviare l'articolo <strong>{getString(archiveTarget, "name")}</strong>? Non verrà più incluso tra gli articoli attivi, ma lo storico resta conservato.</>
+        : <>Archive <strong>{getString(archiveTarget, "name")}</strong>? It will leave the active list, but its history will be retained.</>}
+      confirmLabel={it ? "Archivia articolo" : "Archive item"}
+      cancelLabel={t("cancel")}
+      busy={dialogBusy}
+      onClose={() => { if (!dialogBusy) setArchiveTarget(null); }}
+      onConfirm={() => void confirmArchiveItem()}
+    />}
     {toast}
   </div>;
 }
