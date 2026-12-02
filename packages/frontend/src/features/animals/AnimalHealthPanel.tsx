@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, ApiError } from "../../lib/api";
 import { Button, Panel, PanelHeader } from "../../components/ui";
+import { requestConfirmation } from "../../components/GlobalDialogHost";
 import type { Locale } from "../../lib/domain";
 
 type HealthRecord = {
@@ -75,7 +76,16 @@ export function AnimalHealthPanel({ animalId, locale, archived, onDocuments }: {
     finally { setSaving(false); }
   }
   async function remove(id: string) {
-    if (!window.confirm(it ? "Eliminare questa registrazione sanitaria?" : "Delete this health record?")) return;
+    const record = records.find((item) => item.id === id);
+    const confirmed = await requestConfirmation({
+      title: it ? "Elimina registrazione sanitaria" : "Delete health record",
+      description: it
+        ? <>Vuoi eliminare <strong>{record?.title || "questa registrazione"}</strong>? Lo storico sanitario dell'animale verrà aggiornato.</>
+        : <>Delete <strong>{record?.title || "this record"}</strong>? The animal's health history will be updated.</>,
+      confirmLabel: it ? "Elimina registrazione" : "Delete record",
+      cancelLabel: it ? "Annulla" : "Cancel"
+    });
+    if (!confirmed) return;
     try { await api.delete(`/health-records/${id}`); await load(); }
     catch (reason) { setError(reason instanceof ApiError ? reason.message : (it ? "Eliminazione non riuscita." : "Could not delete record.")); }
   }

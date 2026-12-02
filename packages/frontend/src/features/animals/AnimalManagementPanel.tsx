@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, ApiError } from "../../lib/api";
 import { Alert, Button, Field, Input, Panel, PanelHeader, Select, Textarea, useToast } from "../../components/ui";
+import { requestConfirmation } from "../../components/GlobalDialogHost";
 import type { Locale } from "../../lib/domain";
 import { getLocationDescendantIds, getLocationPath } from "./location-tree";
 
@@ -84,7 +85,15 @@ export function AnimalManagementPanel({ locale }: { locale: Locale }) {
     finally { setBusy(false); }
   }
   async function deleteLocation(location: Location) {
-    if (!window.confirm(it ? "Eliminare questa posizione? Deve essere vuota e senza sottoposizioni." : "Delete this location? It must be empty.")) return;
+    const confirmed = await requestConfirmation({
+      title: it ? "Elimina posizione" : "Delete location",
+      description: it
+        ? <>Vuoi eliminare la posizione <strong>{getLocationPath(locations, location.id, location.name)}</strong>? Deve essere vuota e senza sottoposizioni.</>
+        : <>Delete location <strong>{getLocationPath(locations, location.id, location.name)}</strong>? It must be empty and have no child locations.</>,
+      confirmLabel: it ? "Elimina posizione" : "Delete location",
+      cancelLabel: it ? "Annulla" : "Cancel"
+    });
+    if (!confirmed) return;
     try { await api.delete("/animals/locations/" + location.id); await reload(); }
     catch (e) { setError(e instanceof ApiError ? e.message : "Delete failed"); }
   }
