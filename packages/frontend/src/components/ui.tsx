@@ -231,6 +231,67 @@ export function ErrorState({ message, retry }: { message: string; retry?: () => 
   const retryLabel = typeof document !== "undefined" && document.documentElement.lang === "en" ? "Retry" : "Riprova";
   return <div className="error-state" role="alert"><Icon name="alert" size={19} /><span>{message}</span>{retry && <Button size="sm" variant="secondary" onClick={retry}>{retryLabel}</Button>}</div>;
 }
+
+function safeDiagnosticPath(path: string): string {
+  const pathname = path.split(/[?#]/, 1)[0] || "/";
+  return pathname.split("/").map((segment) => {
+    if (!segment) return "";
+    if (
+      segment.length > 48 ||
+      /^[a-f\d]{8}-[a-f\d-]{20,}$/i.test(segment) ||
+      /^[a-z\d_-]{24,}$/i.test(segment) ||
+      segment.includes("@")
+    ) return "[parametro]";
+    return segment;
+  }).join("/") || "/";
+}
+
+/** A route-level 404, intentionally separate from API and render failures. */
+export function NotFoundState({ locale, requestedPath, onNavigate }: {
+  locale: "it" | "en";
+  requestedPath: string;
+  onNavigate: (path: string) => void;
+}) {
+  const english = locale === "en";
+  const titleRef = useRef<HTMLHeadingElement | null>(null);
+  const diagnosticPath = safeDiagnosticPath(requestedPath);
+
+  useEffect(() => {
+    titleRef.current?.focus();
+  }, [requestedPath]);
+
+  return (
+    <section className="not-found-state" aria-labelledby="not-found-title">
+      <div className="not-found-mark" aria-hidden="true">
+        <Icon name="file" size={22} />
+        <span>404</span>
+      </div>
+      <p className="not-found-eyebrow">VIVARQO · 404</p>
+      <h1 id="not-found-title" ref={titleRef} tabIndex={-1}>
+        {english ? "We couldn't find this page" : "Non troviamo questa pagina"}
+      </h1>
+      <p className="not-found-description">
+        {english
+          ? "The address may be incorrect, or the page may have moved. Your account and data have not been changed."
+          : "L’indirizzo potrebbe essere errato oppure la pagina è stata spostata. Il tuo account e i tuoi dati non sono stati modificati."}
+      </p>
+      <div className="not-found-actions">
+        <Button size="lg" onClick={() => onNavigate("/today")}>
+          <Icon name="home" size={17} />
+          {english ? "Back to Today" : "Torna a Oggi"}
+        </Button>
+        <Button size="lg" variant="secondary" onClick={() => onNavigate("/animals")}>
+          <Icon name="snake" size={17} />
+          {english ? "Go to Animals" : "Vai ad Animali"}
+        </Button>
+      </div>
+      <p className="not-found-diagnostic">
+        <span>{english ? "Requested route" : "Route richiesta"}</span>
+        <code>{diagnosticPath}</code>
+      </p>
+    </section>
+  );
+}
 export function DataTable({ headers, rows, empty = "No records", mobileLayout = "cards" }: { headers: string[]; rows: ReactNode[][]; empty?: string; mobileLayout?: "cards" | "scroll" }) {
   const regionLabel = typeof document !== "undefined" && document.documentElement.lang === "en" ? "Records table" : "Tabella dei record";
   const scrollHintId = useId();

@@ -27,7 +27,7 @@ import { setDisplayPreferences as applyDisplayPreferences } from "../lib/domain"
 import { browserLocale, translate } from "../lib/i18n";
 import { getString } from "../lib/domain";
 import { useResource } from "../hooks/useResource";
-import { Alert, Button, ErrorState, Icon, LoadingState } from "../components/ui";
+import { Alert, Button, Icon, LoadingState, NotFoundState } from "../components/ui";
 
 type User = { id: string; displayName: string; email: string; locale: Locale; timezone: string; emailVerifiedAt?: string | null };
 type AccountPreferences = { preferences: Record<string, unknown> };
@@ -290,7 +290,7 @@ export function App() {
   else if (matches("/notifications") || matches("/settings") || matches("/billing")) page = <SettingsPage locale={locale} path={path} user={user} onLocaleChange={changeLocale} onUserUpdated={setUser} onThemeChange={setThemePreference}
       onDisplayPreferencesChange={(next) => setDisplayPreferencesState((current) => ({ ...current, ...next, timezone: next.timezone ?? timezone }))}
       navigate={navigate} />;
-  else page = <ErrorState message={locale === "it" ? "Pagina non trovata." : "Page not found."} retry={() => navigate("/today")} />;
+  else page = <NotFoundState locale={locale} requestedPath={route} onNavigate={navigate} />;
 
   return withCookieBanner(<AppShell path={path} user={user} locale={locale} onNavigate={navigate} onLocaleChange={changeLocale} onSignOut={() => void signOut()} unreadCount={notifications.data?.unreadCount ?? 0}>
     {!online && <div className="offline-banner" role="status"><Icon name="alert" size={15} /><span><strong>{t("networkOffline")}</strong><small>{t("offlineAppShellOnly")}</small></span></div>}
