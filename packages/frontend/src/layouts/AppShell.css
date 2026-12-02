@@ -1,0 +1,27 @@
+.shell-workspace-context {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px clamp(20px, 3vw, 46px);
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface-soft) 64%, var(--surface));
+  color: var(--muted);
+  font-size: 12px;
+}
+.shell-workspace-context > svg { flex: 0 0 auto; color: var(--forest-2); }
+.shell-workspace-context > span { min-width: 0; }
+.shell-workspace-context strong { color: var(--text); font-weight: 700; }
+.shell-workspace-context small {
+  margin-left: auto;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 11px;
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .shell-workspace-context { min-height: 34px; padding: 6px 14px; font-size: 11px; }
+  .shell-workspace-context small { font-size: 10px; }
+}

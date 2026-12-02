@@ -76,10 +76,14 @@ export function createCollaboratorRouter(sender?: EmailSender, hasPremium: (owne
         });
         throw new AppError(403, "WORKSPACE_ACCESS_REVOKED", "Access to this workspace is no longer available");
       }
-      await assertPremium(ownerUserId, hasPremium);
       role = membership.role;
       ownerName = membership.owner.displayName;
     }
+    // Keep this context endpoint available when the workspace owner's Premium
+    // expires so a collaborator can still identify the selected workspace and
+    // switch back to their personal one. Workspace data remains protected by
+    // workspaceAccessGuard, which enforces the owner's active Premium entitlement.
+    const workspacePremiumEnabled = ownerUserId === auth.userId ? null : await hasPremium(ownerUserId);
     const configuration = await prisma.accountConfiguration.findUnique({
       where: { userId: ownerUserId },
       select: { animalCategories: true },
@@ -91,6 +95,7 @@ export function createCollaboratorRouter(sender?: EmailSender, hasPremium: (owne
       role,
       ownerName,
       isPersonalWorkspace: ownerUserId === auth.userId,
+      workspacePremiumEnabled,
     });
   });
 

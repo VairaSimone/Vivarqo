@@ -10,6 +10,7 @@ import type { Locale } from "../lib/domain";
 import { translate } from "../lib/i18n";
 import { OnboardingTour } from "../components/OnboardingTour";
 import { openCookiePreferences } from "../lib/cookieConsent";
+import "./AppShell.css";
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -71,6 +72,7 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
 }) {
   const [animalCategories, setAnimalCategories] = useState<string[]>([]);
   const [sharedWorkspace, setSharedWorkspace] = useState(false);
+  const [activeWorkspaceContext, setActiveWorkspaceContext] = useState<{ isPersonalWorkspace: boolean; ownerName: string; role: string | null } | null>(null);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -89,16 +91,22 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
 
   useEffect(() => {
     let active = true;
-    api.get<{ categories: string[]; isPersonalWorkspace: boolean }>("/collaborators/context")
+    api.get<{ categories: string[]; isPersonalWorkspace: boolean; ownerName: string; role: string | null }>("/collaborators/context")
       .then((configuration) => {
         if (!active) return;
         setAnimalCategories(configuration.categories);
         setSharedWorkspace(!configuration.isPersonalWorkspace);
+        setActiveWorkspaceContext({
+          isPersonalWorkspace: configuration.isPersonalWorkspace,
+          ownerName: configuration.ownerName,
+          role: configuration.role,
+        });
       })
       .catch(() => {
         if (!active) return;
         setAnimalCategories([]);
         setSharedWorkspace(false);
+        setActiveWorkspaceContext(null);
       });
     return () => { active = false; };
   }, [path]);
@@ -322,6 +330,25 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
           <button className="topbar-avatar" onClick={() => onNavigate("/settings")} aria-label={t("profile")}>{user.displayName.trim().slice(0, 1).toUpperCase() || "S"}</button>
         </div>
       </header>
+      {activeWorkspaceContext && (
+        <div className="shell-workspace-context" aria-label={locale === "it" ? "Workspace attivo" : "Active workspace"}>
+          <Icon name="home" size={14} />
+          <span>
+            {activeWorkspaceContext.isPersonalWorkspace
+              ? (locale === "it" ? "Workspace personale" : "Personal workspace")
+              : (locale === "it" ? "Workspace condiviso di" : "Shared workspace of")}{" "}
+            <strong>{activeWorkspaceContext.ownerName}</strong>
+          </span>
+          {activeWorkspaceContext.role && (
+            <small>{({
+              admin: locale === "it" ? "Amministratore" : "Administrator",
+              operator: locale === "it" ? "Operatore" : "Operator",
+              breeding: locale === "it" ? "Riproduzione e genetica" : "Breeding and genetics",
+              viewer: locale === "it" ? "Sola lettura" : "Read only",
+            } as Record<string, string>)[activeWorkspaceContext.role] ?? activeWorkspaceContext.role}</small>
+          )}
+        </div>
+      )}
       <main id="main-content" className="page-content" tabIndex={-1}>{children}</main>
       <footer className="app-footer"><span>Vivarqo · {new Date().getFullYear()}</span><nav aria-label={locale === "it" ? "Informazioni legali" : "Legal information"}><button type="button" onClick={() => onNavigate("/settings/privacy")}>{locale === "it" ? "Centro privacy" : "Privacy centre"}</button><button type="button" onClick={() => onNavigate("/legal/privacy")}>Privacy</button><button type="button" onClick={() => onNavigate("/legal/cookies")}>Cookie</button><button type="button" onClick={openCookiePreferences}>{locale === "it" ? "Preferenze cookie" : "Cookie preferences"}</button><button type="button" onClick={() => onNavigate("/legal/terms")}>{locale === "it" ? "Termini" : "Terms"}</button><button type="button" onClick={() => onNavigate("/legal/accessibility")}>{locale === "it" ? "Accessibilità" : "Accessibility"}</button></nav></footer>
     </div>

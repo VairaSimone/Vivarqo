@@ -182,5 +182,23 @@ describe.skipIf(!enabled)("Premium workspace collaboration PostgreSQL integratio
     premiumOwners.delete(owner.id);
     const response = await collaborator.agent.get("/api/v1/animals").expect(403);
     expect(response.body.code).toBe("PREMIUM_REQUIRED");
+
+    // The context endpoint must still let the collaborator identify the
+    // selected workspace and return to their personal workspace after expiry.
+    const unavailableContext = await collaborator.agent.get("/api/v1/collaborators/context").expect(200);
+    expect(unavailableContext.body).toMatchObject({
+      ownerName: "downgraded-owner",
+      isPersonalWorkspace: false,
+      activeWorkspaceOwnerId: owner.id,
+      workspacePremiumEnabled: false,
+    });
+    await collaborator.agent.post("/api/v1/collaborators/active-workspace")
+      .set("Origin", origin).set("X-CSRF-Token", collaborator.csrf)
+      .send({ ownerUserId: null }).expect(200);
+    const personalContext = await collaborator.agent.get("/api/v1/collaborators/context").expect(200);
+    expect(personalContext.body).toMatchObject({
+      isPersonalWorkspace: true,
+      activeWorkspaceOwnerId: null,
+    });
   });
 });

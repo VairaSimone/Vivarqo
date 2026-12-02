@@ -1,14 +1,54 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, ApiError } from "../../lib/api";
 import type { Locale } from "../../lib/domain";
-import { Alert, Badge, Button, EmptyState, Field, LoadingState, PageHeader, Panel, PanelHeader, Select } from "../../components/ui";
+import {
+  Alert, Badge, Button, EmptyState, Field, LoadingState, Modal, PageHeader, Panel, PanelHeader, Select
+} from "../../components/ui";
+import "./CollaboratorsPage.css";
 
 type Role = "admin" | "operator" | "breeding" | "viewer";
-type Collaborator = { id: string; role: Role; createdAt: string; user: { id: string; email: string; displayName: string } };
+type Collaborator = {
+  id: string;
+  role: Role;
+  createdAt: string;
+  user: { id: string; email: string; displayName: string };
+};
 type Invitation = { id: string; email: string; role: Role; expiresAt: string; createdAt: string };
-type Workspace = { ownerUserId: string; role: Role; owner: { id: string; displayName: string; email: string }; active: boolean };
-type Data = { collaborators: Collaborator[]; invitations: Invitation[]; workspaces: Workspace[]; activeWorkspaceOwnerId: string | null };
-type WorkspaceContext = { categories: string[]; isPersonalWorkspace: boolean; ownerName: string; role: Role | null };
+type Workspace = {
+  ownerUserId: string;
+  role: Role;
+  owner: { id: string; displayName: string; email: string };
+  active: boolean;
+};
+type Data = {
+  collaborators: Collaborator[];
+  invitations: Invitation[];
+  workspaces: Workspace[];
+  activeWorkspaceOwnerId: string | null;
+  premiumEnabled: boolean;
+};
+type WorkspaceContext = {
+  categories: string[];
+  isPersonalWorkspace: boolean;
+  ownerName: string;
+  role: Role | null;
+  workspacePremiumEnabled: boolean | null;
+};
+type PendingAction =
+  | { type: "role"; collaborator: Collaborator; nextRole: Role }
+  | { type: "revoke"; collaborator: Collaborator }
+  | { type: "revokeInvitation"; invitation: Invitation }
+  | { type: "leave"; workspace: Workspace };
+
+type Permission = "manage" | "read" | "none";
+type PermissionRow = {
+  area: string;
+  owner: Permission;
+  admin: Permission;
+  operator: Permission;
+  breeding: Permission;
+  viewer: Permission;
+};
 
 const roleNames: Record<Role, { it: string; en: string }> = {
   admin: { it: "Amministratore", en: "Administrator" },
@@ -16,33 +56,228 @@ const roleNames: Record<Role, { it: string; en: string }> = {
   breeding: { it: "Riproduzione e genetica", en: "Breeding and genetics" },
   viewer: { it: "Sola lettura", en: "Read only" },
 };
-const roleDescriptions: Record<Role, { it: string; en: string }> = {
-  admin: { it: "Gestisce tutte le aree operative. Non gestisce l’abbonamento del workspace e non accede a finanze o esportazioni complete.", en: "Manages operational areas. Cannot manage workspace billing or access finances and full exports." },
-  operator: { it: "Gestisce anagrafiche, alimentazioni, pesi, mute, salute e attività.", en: "Manages animals, feeding, weights, sheds, health and tasks." },
-  breeding: { it: "Consulta gli animali e modifica riproduzioni, covate, incubazione e genetica.", en: "Views animals and edits reproduction, clutches, incubation and genetics." },
-  viewer: { it: "Può consultare i dati, senza modificarli.", en: "Can view data but cannot make changes." },
-};
 const roleOptions: Role[] = ["admin", "operator", "breeding", "viewer"];
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const permissionRows: Array<{ title: { it: string; en: string }; rows: (it: boolean) => PermissionRow[] }> = [
+  {
+    title: { it: "Animali, cura e attività", en: "Animals, care and tasks" },
+    rows: (it) => [{
+      area: it ? "Anagrafiche, alimentazioni, pesi, mute, salute, attività e promemoria" : "Animal records, feeding, weights, sheds, health, tasks and reminders",
+      owner: "manage", admin: "manage", operator: "manage", breeding: "read", viewer: "read"
+    }]
+  },
+  {
+    title: { it: "Riproduzione e genetica", en: "Breeding and genetics" },
+    rows: (it) => [{
+      area: it ? "Cicli, covate, uova, incubazione, riproduzione e genetica" : "Cycles, clutches, eggs, incubation, reproduction and genetics",
+      owner: "manage", admin: "manage", operator: "read", breeding: "manage", viewer: "read"
+    }]
+  },
+  {
+    title: { it: "Gestione e archivi", en: "Management and records" },
+    rows: (it) => [{
+      area: it ? "Inventario, documenti e importazione dati" : "Inventory, documents and data import",
+      owner: "manage", admin: "manage", operator: "read", breeding: "read", viewer: "read"
+    }]
+  },
+  {
+    title: { it: "Dati riservati al proprietario", en: "Owner-only data" },
+    rows: (it) => [{
+      area: it ? "Finanze, registri economici ed esportazioni complete" : "Finance, financial records and full data exports",
+      owner: "manage", admin: "none", operator: "none", breeding: "none", viewer: "none"
+    }]
+  }
+];
+
+const copy = {
+  it: {
+    title: "Collaboratori e workspace",
+    description: "Seleziona il workspace su cui stai lavorando. Inviti e membri del tuo account restano separati dal workspace condiviso.",
+    activeTitle: "Workspace attivo",
+    activeDescription: "Questo è il contesto dei dati che stai consultando e modificando in questo momento.",
+    workingPersonal: "Stai lavorando nel tuo workspace personale",
+    workingShared: "Stai lavorando nel workspace di",
+    personalWorkspace: "Workspace personale",
+    personalData: "I tuoi dati e le impostazioni del tuo account.",
+    selectedWorkspace: "Seleziona workspace",
+    switchWorkspace: "Passa al workspace selezionato",
+    switching: "Cambio workspace…",
+    currentWorkspace: "Workspace corrente",
+    activeRole: "Il tuo ruolo",
+    workspaceOwnerPremiumRequired: "Il Premium del proprietario non è attivo. I dati condivisi restano bloccati; puoi tornare al tuo workspace personale dallo switcher sopra oppure chiedere al proprietario di riattivare il piano.",
+    sharedWorkspaces: "Workspace a cui partecipi",
+    noSharedWorkspaces: "Non hai ancora aderito a workspace condivisi. Puoi accettare un invito ricevuto via email.",
+    leaveWorkspace: "Esci dal workspace",
+    categoryTitle: "Categorie attive",
+    categoryHint: "I moduli disponibili dipendono dalle categorie configurate dal proprietario.",
+    noCategories: "Nessuna categoria configurata",
+    managePersonalTitle: "Gestisci il tuo workspace personale",
+    managePersonalDescription: "Questa sezione riguarda sempre il tuo workspace personale, anche quando sopra hai selezionato i dati di un altro proprietario.",
+    personalScopeNotice: "Stai gestendo inviti e membri del tuo workspace personale. Non stai amministrando i membri del workspace condiviso selezionato sopra.",
+    premiumRequired: "Inviti e condivisione richiedono Premium attivo sul tuo account personale. Il piano del workspace di un altro proprietario non abilita gli inviti dal tuo account.",
+    billingCta: "Vai a Abbonamento",
+    inviteTitle: "Invita una persona",
+    inviteDescription: "L'invito viene inviato via email, vale 7 giorni e assegna l'accesso al tuo workspace personale.",
+    email: "Indirizzo email",
+    role: "Ruolo iniziale",
+    inviteSubmit: "Invia invito",
+    inviting: "Invio…",
+    inviteValidation: "Inserisci un indirizzo email valido e seleziona un ruolo disponibile.",
+    activeMembers: "Collaboratori attivi",
+    activeMembersDescription: "Puoi cambiare il livello di accesso o revocarlo. Le modifiche vengono applicate alle richieste successive.",
+    noMembers: "Nessun collaboratore attivo",
+    noMembersHint: "Quando qualcuno accetta un tuo invito comparirà qui.",
+    roleLabel: "Ruolo",
+    joinedOn: "Accesso dal",
+    changeRole: "Modifica ruolo",
+    revoke: "Revoca accesso",
+    pendingInvitations: "Inviti in attesa",
+    noPending: "Non ci sono inviti in attesa.",
+    pending: "In attesa",
+    expires: "Scade il",
+    revokeInvitation: "Revoca invito",
+    permissions: "Matrice dei permessi",
+    permissionsDescription: "Riepilogo delle autorizzazioni applicate dal backend ai collaboratori del workspace.",
+    owner: "Proprietario",
+    manage: "Lettura e modifica",
+    read: "Sola lettura",
+    none: "Non accessibile",
+    ownerOnlyNote: "Finanze, fatturazione del workspace ed esportazioni complete restano sotto il controllo del proprietario. La pagina Abbonamento che vedi nel tuo account gestisce soltanto il tuo abbonamento personale.",
+    premiumStatus: "Premium richiesto",
+    roleChangeTitle: "Conferma cambio ruolo",
+    roleChangeHint: "Stai per modificare i permessi di {name}.",
+    fromRole: "Ruolo attuale",
+    toRole: "Nuovo ruolo",
+    roleChangeImpact: "Le nuove autorizzazioni si applicheranno alle richieste successive. L'accesso a finanze ed esportazioni complete resterà comunque riservato al proprietario.",
+    revokeTitle: "Conferma revoca accesso",
+    revokeHint: "Stai per revocare l'accesso di {name} ({email}) al tuo workspace personale.",
+    revokeImpact: "La persona non potrà più consultare o modificare i dati del tuo workspace. Le sue sessioni attive verranno scollegate da questo workspace; il suo account personale non verrà eliminato.",
+    invitationRevokeTitle: "Conferma revoca invito",
+    invitationRevokeHint: "Stai per revocare l'invito inviato a {email}.",
+    invitationRevokeImpact: "Il link non potrà più essere utilizzato per aderire al tuo workspace.",
+    leaveTitle: "Conferma uscita dal workspace",
+    leaveHint: "Stai per uscire dal workspace di {name}.",
+    leaveImpact: "Perderai l'accesso ai suoi dati condivisi. Il tuo account e il tuo workspace personale resteranno invariati.",
+    confirm: "Conferma",
+    cancel: "Annulla",
+    actionSuccess: "Modifica completata.",
+    inviteSuccess: "Invito inviato. Il link è valido per 7 giorni.",
+    inviteAccepted: "Invito accettato. Puoi passare al workspace condiviso dalla sezione in alto.",
+    roleUpdated: "Ruolo aggiornato.",
+    accessRevoked: "Accesso revocato.",
+    invitationRevoked: "Invito revocato.",
+    workspaceLeft: "Hai lasciato il workspace.",
+    loadFailed: "Impossibile caricare collaboratori e workspace.",
+    retry: "Riprova",
+    invitationPendingHint: "L'invito non è ancora stato accettato.",
+    ownerBilling: "Abbonamento e dati economici del workspace"
+  },
+  en: {
+    title: "Collaborators and workspaces",
+    description: "Choose the workspace you are working in. Your account's invitations and members remain separate from any shared workspace.",
+    activeTitle: "Active workspace",
+    activeDescription: "This is the data context you are currently viewing and editing.",
+    workingPersonal: "You are working in your personal workspace",
+    workingShared: "You are working in",
+    personalWorkspace: "Personal workspace",
+    personalData: "Your own data and account settings.",
+    selectedWorkspace: "Select workspace",
+    switchWorkspace: "Switch to selected workspace",
+    switching: "Switching workspace…",
+    currentWorkspace: "Current workspace",
+    activeRole: "Your role",
+    workspaceOwnerPremiumRequired: "The workspace owner does not have active Premium. Shared data remains blocked; switch back to your personal workspace above or ask the owner to reactivate the plan.",
+    sharedWorkspaces: "Workspaces you joined",
+    noSharedWorkspaces: "You have not joined a shared workspace yet. You can accept an invitation received by email.",
+    leaveWorkspace: "Leave workspace",
+    categoryTitle: "Active categories",
+    categoryHint: "Available modules depend on the categories configured by the workspace owner.",
+    noCategories: "No categories configured",
+    managePersonalTitle: "Manage your personal workspace",
+    managePersonalDescription: "This section always concerns your personal workspace, even when you selected another owner's data above.",
+    personalScopeNotice: "You are managing invitations and members for your personal workspace. You are not administering members of the shared workspace selected above.",
+    premiumRequired: "Invitations and sharing require Premium on your personal account. Another owner's workspace plan does not enable invitations from your account.",
+    billingCta: "Go to subscription",
+    inviteTitle: "Invite someone",
+    inviteDescription: "The invitation is emailed, remains valid for 7 days and grants access to your personal workspace.",
+    email: "Email address",
+    role: "Initial role",
+    inviteSubmit: "Send invitation",
+    inviting: "Sending…",
+    inviteValidation: "Enter a valid email address and select an available role.",
+    activeMembers: "Active collaborators",
+    activeMembersDescription: "Change access levels or revoke access. Changes apply to subsequent requests.",
+    noMembers: "No active collaborators",
+    noMembersHint: "Accepted invitations will appear here.",
+    roleLabel: "Role",
+    joinedOn: "Access since",
+    changeRole: "Change role",
+    revoke: "Revoke access",
+    pendingInvitations: "Pending invitations",
+    noPending: "There are no pending invitations.",
+    pending: "Pending",
+    expires: "Expires",
+    revokeInvitation: "Revoke invitation",
+    permissions: "Permission matrix",
+    permissionsDescription: "Summary of permissions enforced by the backend for workspace collaborators.",
+    owner: "Owner",
+    manage: "Read and edit",
+    read: "Read only",
+    none: "No access",
+    ownerOnlyNote: "Workspace finances, billing and full exports remain under the owner's control. The Subscription page in your account manages only your own personal subscription.",
+    premiumStatus: "Premium required",
+    roleChangeTitle: "Confirm role change",
+    roleChangeHint: "You are about to change permissions for {name}.",
+    fromRole: "Current role",
+    toRole: "New role",
+    roleChangeImpact: "The new permissions apply to subsequent requests. Financial records and full exports remain owner-only.",
+    revokeTitle: "Confirm access revocation",
+    revokeHint: "You are about to revoke {name} ({email}) from your personal workspace.",
+    revokeImpact: "This person will no longer be able to view or edit your workspace data. Their active sessions will be detached from this workspace; their personal account will not be deleted.",
+    invitationRevokeTitle: "Confirm invitation revocation",
+    invitationRevokeHint: "You are about to revoke the invitation sent to {email}.",
+    invitationRevokeImpact: "The link can no longer be used to join your workspace.",
+    leaveTitle: "Confirm leaving workspace",
+    leaveHint: "You are about to leave {name}'s workspace.",
+    leaveImpact: "You will lose access to its shared data. Your account and personal workspace remain unchanged.",
+    confirm: "Confirm",
+    cancel: "Cancel",
+    actionSuccess: "Changes saved.",
+    inviteSuccess: "Invitation sent. The link is valid for 7 days.",
+    inviteAccepted: "Invitation accepted. You can switch to the shared workspace in the section above.",
+    roleUpdated: "Role updated.",
+    accessRevoked: "Access revoked.",
+    invitationRevoked: "Invitation revoked.",
+    workspaceLeft: "You left the workspace.",
+    loadFailed: "Could not load collaborators and workspaces.",
+    retry: "Retry",
+    invitationPendingHint: "The invitation has not been accepted yet.",
+    ownerBilling: "Workspace subscription and financial records"
+  }
+} as const;
 
 export function CollaboratorsPage({ locale, navigate }: { locale: Locale; navigate: (path: string) => void }) {
   const en = locale === "en";
+  const c = copy[locale];
   const [data, setData] = useState<Data | null>(null);
-  const [premium, setPremium] = useState(false);
   const [workspaceContext, setWorkspaceContext] = useState<WorkspaceContext | null>(null);
+  const [selectedWorkspaceOwnerId, setSelectedWorkspaceOwnerId] = useState("personal");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>("operator");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
 
   const load = useCallback(async () => {
     const [result, context] = await Promise.all([
-      api.get<Data & { premiumEnabled: boolean }>("/collaborators"),
+      api.get<Data>("/collaborators"),
       api.get<WorkspaceContext>("/collaborators/context"),
     ]);
     setData(result);
-    setPremium(result.premiumEnabled);
     setWorkspaceContext(context);
+    setSelectedWorkspaceOwnerId(result.activeWorkspaceOwnerId ?? "personal");
   }, []);
 
   useEffect(() => {
@@ -54,127 +289,439 @@ export function CollaboratorsPage({ locale, navigate }: { locale: Locale; naviga
       api.post("/collaborators/accept", { token })
         .then(async () => {
           if (!active) return;
-          setMessage(en ? "Invitation accepted. You can now switch to the shared workspace." : "Invito accettato. Ora puoi passare al workspace condiviso.");
+          setMessage(c.inviteAccepted);
           await load();
         })
-        .catch(async (reason) => { if (active) setError(reason instanceof ApiError ? reason.message : (en ? "Invitation could not be accepted." : "Impossibile accettare l'invito.")); if (active) await load().catch(() => undefined); })
+        .catch(async (reason) => {
+          if (!active) return;
+          setError(errorMessage(reason, locale, c.loadFailed));
+          await load().catch(() => undefined);
+        })
         .finally(() => { if (active) setBusy(false); });
     } else {
-      load().catch((reason) => { if (active) setError(reason instanceof ApiError ? reason.message : (en ? "Could not load collaborators." : "Impossibile caricare i collaboratori.")); });
+      load().catch((reason) => {
+        if (active) setError(errorMessage(reason, locale, c.loadFailed));
+      });
     }
     return () => { active = false; };
-  }, [load, en]);
+  }, [load, locale, c.inviteAccepted, c.loadFailed]);
 
-  async function invite(event: FormEvent) {
-    event.preventDefault(); setBusy(true); setError(""); setMessage("");
+  async function invite(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setMessage("");
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!emailPattern.test(normalizedEmail) || !roleOptions.includes(role) || !data?.premiumEnabled) {
+      setError(c.inviteValidation);
+      return;
+    }
+    setBusy(true);
     try {
-      await api.post("/collaborators/invitations", { email, role });
+      await api.post("/collaborators/invitations", { email: normalizedEmail, role });
       setEmail("");
-      setMessage(en ? "Invitation sent. The link is valid for 7 days." : "Invito inviato. Il link è valido per 7 giorni.");
+      setMessage(c.inviteSuccess);
       await load();
-    } catch (reason) { setError(reason instanceof ApiError ? reason.message : (en ? "Invitation failed." : "Invio dell'invito non riuscito.")); }
-    finally { setBusy(false); }
+    } catch (reason) {
+      setError(errorMessage(reason, locale, c.loadFailed));
+    } finally {
+      setBusy(false);
+    }
   }
-  async function updateRole(id: string, nextRole: Role) {
-    setBusy(true); setError("");
-    try { await api.patch("/collaborators/" + id, { role: nextRole }); await load(); }
-    catch (reason) { setError(reason instanceof ApiError ? reason.message : (en ? "Role update failed." : "Modifica del ruolo non riuscita.")); }
-    finally { setBusy(false); }
-  }
-  async function removeCollaborator(item: Collaborator) {
-    if (!window.confirm(en ? `Remove access for ${item.user.email}?` : `Revocare l'accesso a ${item.user.email}?`)) return;
-    setBusy(true); setError("");
-    try { await api.delete("/collaborators/" + item.id); await load(); }
-    catch (reason) { setError(reason instanceof ApiError ? reason.message : (en ? "Access could not be revoked." : "Impossibile revocare l'accesso.")); }
-    finally { setBusy(false); }
-  }
-  async function revokeInvitation(item: Invitation) {
-    if (!window.confirm(en ? `Revoke the pending invitation for ${item.email}?` : `Revocare l'invito per ${item.email}?`)) return;
-    setBusy(true); setError("");
-    try { await api.delete("/collaborators/invitations/" + item.id); await load(); }
-    catch (reason) { setError(reason instanceof ApiError ? reason.message : (en ? "Invitation could not be revoked." : "Impossibile revocare l'invito.")); }
-    finally { setBusy(false); }
-  }
-  async function leaveWorkspace(workspace: Workspace) {
-    if (!window.confirm(en ? `Leave ${workspace.owner.displayName}'s workspace?` : `Uscire dal workspace di ${workspace.owner.displayName}?`)) return;
-    setBusy(true); setError("");
-    try {
-      await api.post("/collaborators/leave", { ownerUserId: workspace.ownerUserId });
-      if (workspace.active) window.location.assign("/today");
-      else await load();
-    } catch (reason) { setError(reason instanceof ApiError ? reason.message : (en ? "Could not leave workspace." : "Impossibile uscire dal workspace.")); }
-    finally { setBusy(false); }
-  }
-  async function switchWorkspace(ownerUserId: string | null) {
-    setBusy(true); setError("");
+
+  async function switchWorkspace() {
+    const ownerUserId = selectedWorkspaceOwnerId === "personal" ? null : selectedWorkspaceOwnerId;
+    setBusy(true);
+    setError("");
+    setMessage("");
     try {
       await api.post("/collaborators/active-workspace", { ownerUserId });
       window.location.assign("/today");
-    } catch (reason) { setError(reason instanceof ApiError ? reason.message : (en ? "Workspace could not be changed." : "Impossibile cambiare workspace.")); }
-    finally { setBusy(false); }
+    } catch (reason) {
+      setError(errorMessage(reason, locale, c.loadFailed));
+      setBusy(false);
+    }
   }
 
-  if (!data) return <div className="page-stack"><PageHeader eyebrow="Workspace" title={en ? "Collaborators" : "Collaboratori"} description={en ? "Manage shared access to your workspace." : "Gestisci gli accessi condivisi al tuo workspace."} />{error ? <Alert tone="danger">{error}</Alert> : <LoadingState />}<Button variant="secondary" onClick={() => void load()}>{en ? "Retry" : "Riprova"}</Button></div>;
-  return <div className="page-stack">
-    <PageHeader eyebrow={en ? "Workspace" : "Workspace"} title={en ? "Collaborators" : "Collaboratori"} description={en ? "Invite people into your personal workspace and choose what they can see and change." : "Invita persone nel tuo workspace personale e scegli cosa possono vedere e modificare."} action={<Button variant="secondary" onClick={() => navigate("/billing")}>{en ? "Subscription" : "Abbonamento"}</Button>} />
+  async function confirmAction() {
+    if (!pendingAction) return;
+    const action = pendingAction;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      if (action.type === "role") {
+        await api.patch("/collaborators/" + action.collaborator.id, { role: action.nextRole });
+        setMessage(c.roleUpdated);
+      } else if (action.type === "revoke") {
+        await api.delete("/collaborators/" + action.collaborator.id);
+        setMessage(c.accessRevoked);
+      } else if (action.type === "revokeInvitation") {
+        await api.delete("/collaborators/invitations/" + action.invitation.id);
+        setMessage(c.invitationRevoked);
+      } else {
+        await api.post("/collaborators/leave", { ownerUserId: action.workspace.ownerUserId });
+        if (action.workspace.active) {
+          window.location.assign("/today");
+          return;
+        }
+        setMessage(c.workspaceLeft);
+      }
+      setPendingAction(null);
+      await load();
+    } catch (reason) {
+      setError(errorMessage(reason, locale, c.loadFailed));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!data || !workspaceContext) {
+    return <div className="page-stack collaborators-page">
+      <PageHeader eyebrow="Workspace" title={c.title} description={c.description} />
+      {error ? <Alert tone="danger">{error}</Alert> : <LoadingState />}
+      <Button variant="secondary" onClick={() => void load()}>{c.retry}</Button>
+    </div>;
+  }
+
+  const activeWorkspace = data.workspaces.find((workspace) => workspace.ownerUserId === data.activeWorkspaceOwnerId) ?? null;
+  const activeWorkspaceName = workspaceContext.isPersonalWorkspace
+    ? workspaceContext.ownerName
+    : activeWorkspace?.owner.displayName ?? workspaceContext.ownerName;
+  const selectedIsCurrent = selectedWorkspaceOwnerId === (data.activeWorkspaceOwnerId ?? "personal");
+  const categoryLabels: Record<string, string> = {
+    reptiles: en ? "Reptiles" : "Rettili",
+    fish: en ? "Fish" : "Pesci",
+    birds: en ? "Birds" : "Uccelli",
+    dogs_cats: en ? "Dogs & cats" : "Cani e gatti",
+  };
+  const roles: Array<{ key: Exclude<keyof PermissionRow, "area">; label: string }> = [
+    { key: "owner", label: c.owner },
+    { key: "admin", label: roleNames.admin[locale] },
+    { key: "operator", label: roleNames.operator[locale] },
+    { key: "breeding", label: roleNames.breeding[locale] },
+    { key: "viewer", label: roleNames.viewer[locale] },
+  ];
+
+  const pendingActionTitle = pendingAction?.type === "role" ? c.roleChangeTitle
+    : pendingAction?.type === "revoke" ? c.revokeTitle
+      : pendingAction?.type === "revokeInvitation" ? c.invitationRevokeTitle
+        : c.leaveTitle;
+
+  return <div className="page-stack collaborators-page">
+    <PageHeader eyebrow="Workspace" title={c.title} description={c.description} />
     {error && <Alert tone="danger">{error}</Alert>}
     {message && <Alert tone="success">{message}</Alert>}
 
-    <Panel>
-      <PanelHeader title={en ? "Active workspace" : "Workspace attivo"} description={en ? "Choose which breeder's data you are currently working on." : "Scegli i dati di quale allevamento stai gestendo in questo momento."} />
-      <div className="form-stack">
-        <div className="workspace-switch-row">
-          <div><strong>{en ? "Personal workspace" : "Workspace personale"}</strong><p className="muted-note">{en ? "Your own account and data." : "Il tuo account e i tuoi dati."}</p></div>
-          <Button size="sm" variant={data.activeWorkspaceOwnerId === null ? "primary" : "secondary"} disabled={busy || data.activeWorkspaceOwnerId === null} onClick={() => void switchWorkspace(null)}>{data.activeWorkspaceOwnerId === null ? (en ? "Active" : "Attivo") : (en ? "Switch" : "Passa")}</Button>
+    <section className="collaborators-section">
+      <Panel>
+        <PanelHeader title={c.activeTitle} description={c.activeDescription} />
+        <div className="workspace-current-card">
+          <div className="workspace-current-mark"><span aria-hidden="true">⌂</span></div>
+          <div className="workspace-current-copy">
+            <span className="eyebrow">{c.currentWorkspace}</span>
+            <h3>{workspaceContext.isPersonalWorkspace ? c.workingPersonal : <>{c.workingShared} {activeWorkspaceName}</>}</h3>
+            {!workspaceContext.isPersonalWorkspace && activeWorkspace && <p>{activeWorkspace.owner.email}</p>}
+          </div>
+          <Badge tone={workspaceContext.isPersonalWorkspace ? "success" : "info"}>
+            {workspaceContext.isPersonalWorkspace ? c.personalWorkspace : roleNames[workspaceContext.role ?? "viewer"][locale]}
+          </Badge>
         </div>
-        {data.workspaces.map((workspace) => <div className="workspace-switch-row" key={workspace.ownerUserId}>
-          <div><strong>{workspace.owner.displayName}</strong><p className="muted-note">{workspace.owner.email} · {roleNames[workspace.role][en ? "en" : "it"]}</p></div>
-          <div className="inline-actions"><Button size="sm" variant={workspace.active ? "primary" : "secondary"} disabled={busy || workspace.active} onClick={() => void switchWorkspace(workspace.ownerUserId)}>{workspace.active ? (en ? "Active" : "Attivo") : (en ? "Switch" : "Passa")}</Button><Button size="sm" variant="ghost" disabled={busy} onClick={() => void leaveWorkspace(workspace)}>{en ? "Leave" : "Esci"}</Button></div>
-        </div>)}
-        {data.workspaces.length === 0 && <p className="muted-note">{en ? "You have not joined any shared workspace yet." : "Non hai ancora aderito a workspace condivisi."}</p>}
+
+        {!workspaceContext.isPersonalWorkspace && !workspaceContext.workspacePremiumEnabled && (
+          <Alert tone="warning">{c.workspaceOwnerPremiumRequired}</Alert>
+        )}
+
+        <div className="workspace-switch-controls">
+          <Field label={c.selectedWorkspace}>
+            <Select value={selectedWorkspaceOwnerId} onChange={(event) => setSelectedWorkspaceOwnerId(event.target.value)} disabled={busy}>
+              <option value="personal">{c.personalWorkspace}</option>
+              {data.workspaces.map((workspace) => (
+                <option key={workspace.ownerUserId} value={workspace.ownerUserId}>
+                  {workspace.owner.displayName} · {workspace.owner.email} ({roleNames[workspace.role][locale]})
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Button
+            onClick={() => void switchWorkspace()}
+            disabled={busy || selectedIsCurrent || (selectedWorkspaceOwnerId !== "personal" && !data.workspaces.some((workspace) => workspace.ownerUserId === selectedWorkspaceOwnerId))}
+          >
+            {busy ? c.switching : c.switchWorkspace}
+          </Button>
+        </div>
+
+        {data.workspaces.length > 0 ? (
+          <div className="workspace-membership-list">
+            <h3>{c.sharedWorkspaces}</h3>
+            {data.workspaces.map((workspace) => (
+              <article className="workspace-membership-card" key={workspace.ownerUserId}>
+                <div>
+                  <strong>{workspace.owner.displayName}</strong>
+                  <span>{workspace.owner.email}</span>
+                </div>
+                <Badge tone={workspace.active ? "success" : "neutral"}>{roleNames[workspace.role][locale]}</Badge>
+                <Button size="sm" variant="ghost" disabled={busy} onClick={() => setPendingAction({ type: "leave", workspace })}>
+                  {c.leaveWorkspace}
+                </Button>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <p className="muted-note workspace-membership-empty">{c.noSharedWorkspaces}</p>
+        )}
+
+        <div className="workspace-category-summary">
+          <div>
+            <strong>{c.categoryTitle}</strong>
+            <p>{c.categoryHint}</p>
+          </div>
+          <div className="workspace-category-chips">
+            {workspaceContext.categories.length
+              ? workspaceContext.categories.map((category) => <Badge key={category} tone="neutral">{categoryLabels[category] ?? category}</Badge>)
+              : <span className="muted-note">{c.noCategories}</span>}
+          </div>
+        </div>
+      </Panel>
+    </section>
+
+    <section className="collaborators-section">
+      <div className="collaborators-section-heading">
+        <div>
+          <span className="eyebrow">{c.personalWorkspace}</span>
+          <h2>{c.managePersonalTitle}</h2>
+          <p>{c.managePersonalDescription}</p>
+        </div>
       </div>
+      <Alert tone="info">{c.personalScopeNotice}</Alert>
+
+      <Panel>
+        <PanelHeader title={c.inviteTitle} description={c.inviteDescription} />
+        {!data.premiumEnabled ? (
+          <Alert tone="warning">
+            <span>{c.premiumRequired}</span>
+            <Button size="sm" variant="secondary" onClick={() => navigate("/billing")}>{c.billingCta}</Button>
+          </Alert>
+        ) : (
+          <form className="collaborator-invite-form" onSubmit={(event) => void invite(event)}>
+            <Field label={c.email} required>
+              <input
+                className="control"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                required
+                maxLength={254}
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="nome@esempio.it"
+              />
+            </Field>
+            <Field label={c.role}>
+              <Select value={role} onChange={(event) => setRole(event.target.value as Role)} disabled={busy}>
+                {roleOptions.map((item) => <option key={item} value={item}>{roleNames[item][locale]}</option>)}
+              </Select>
+            </Field>
+            <div className="collaborator-invite-submit">
+              <p>{roleDescription(role, locale)}</p>
+              <Button type="submit" disabled={busy || !email.trim()}>{busy ? c.inviting : c.inviteSubmit}</Button>
+            </div>
+          </form>
+        )}
+      </Panel>
+
+      <Panel>
+        <PanelHeader title={c.activeMembers} description={c.activeMembersDescription} />
+        {data.collaborators.length === 0 ? (
+          <EmptyState title={c.noMembers} description={c.noMembersHint} />
+        ) : (
+          <div className="collaborator-cards">
+            {data.collaborators.map((item) => (
+              <article className="collaborator-card" key={item.id}>
+                <div className="collaborator-card-identity">
+                  <span className="collaborator-avatar">{item.user.displayName.trim().slice(0, 1).toUpperCase() || "?"}</span>
+                  <div className="collaborator-identity">
+                    <strong>{item.user.displayName}</strong>
+                    <span>{item.user.email}</span>
+                    <small>{c.joinedOn} {new Date(item.createdAt).toLocaleDateString(locale)}</small>
+                  </div>
+                </div>
+                <div className="collaborator-card-actions">
+                  <Field label={c.roleLabel}>
+                    <Select
+                      value={item.role}
+                      disabled={busy}
+                      onChange={(event) => {
+                        const nextRole = event.target.value as Role;
+                        if (roleOptions.includes(nextRole) && nextRole !== item.role) {
+                          setPendingAction({ type: "role", collaborator: item, nextRole });
+                        }
+                      }}
+                    >
+                      {roleOptions.map((value) => <option key={value} value={value}>{roleNames[value][locale]}</option>)}
+                    </Select>
+                  </Field>
+                  <Button size="sm" variant="danger" disabled={busy} onClick={() => setPendingAction({ type: "revoke", collaborator: item })}>{c.revoke}</Button>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </Panel>
+
+      <Panel>
+        <PanelHeader title={c.pendingInvitations} />
+        {data.invitations.length === 0 ? (
+          <p className="muted-note">{c.noPending}</p>
+        ) : (
+          <div className="pending-invitation-list">
+            {data.invitations.map((item) => (
+              <article className="pending-invitation-card" key={item.id}>
+                <div className="pending-invitation-main">
+                  <strong>{item.email}</strong>
+                  <div className="pending-invitation-meta">
+                    <Badge tone="warning">{c.pending}</Badge>
+                    <span>{roleNames[item.role][locale]}</span>
+                    <span>{c.expires} {new Date(item.expiresAt).toLocaleDateString(locale)}</span>
+                  </div>
+                  <small>{c.invitationPendingHint}</small>
+                </div>
+                <Button size="sm" variant="secondary" disabled={busy} onClick={() => setPendingAction({ type: "revokeInvitation", invitation: item })}>{c.revokeInvitation}</Button>
+              </article>
+            ))}
+          </div>
+        )}
+      </Panel>
+    </section>
+
+    <Panel className="collaborator-permissions-panel">
+      <PanelHeader title={c.permissions} description={c.permissionsDescription} />
+      <div className="permission-matrix-legend">
+        <span><i className="permission-dot permission-dot-manage" />{c.manage}</span>
+        <span><i className="permission-dot permission-dot-read" />{c.read}</span>
+        <span><i className="permission-dot permission-dot-none" />{c.none}</span>
+      </div>
+      <div className="permission-groups">
+        {permissionRows.map((group, index) => (
+          <details className="permission-group" key={group.title.it} open={index === 0}>
+            <summary>{group.title[locale]}<span>{group.rows(en).length} {en ? "area" : "area"}</span></summary>
+            {group.rows(en).map((row) => (
+              <div className="permission-matrix-row" key={row.area}>
+                <strong className="permission-area">{row.area}</strong>
+                <div className="permission-role-grid">
+                  {roles.map((entry) => (
+                    <div className="permission-role-cell" key={entry.key}>
+                      <span>{entry.label}</span>
+                      <Badge tone={row[entry.key] === "manage" ? "success" : row[entry.key] === "read" ? "neutral" : "warning"}>
+                        {row[entry.key] === "manage" ? c.manage : row[entry.key] === "read" ? c.read : c.none}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </details>
+        ))}
+      </div>
+      <p className="muted-note collaborator-owner-only-note">{c.ownerOnlyNote}</p>
     </Panel>
 
-    {workspaceContext && <Panel>
-      <PanelHeader title={en ? "Active workspace animal domains" : "Categorie del workspace attivo"}
-        description={workspaceContext.isPersonalWorkspace
-          ? (en ? "These categories control which specialist modules are available in your personal workspace." : "Queste categorie determinano i moduli specialistici disponibili nel tuo workspace personale.")
-          : (en ? `You are working in ${workspaceContext.ownerName}'s workspace. Its categories apply to your access.` : `Stai lavorando nel workspace di ${workspaceContext.ownerName}. Le categorie del proprietario determinano i moduli accessibili.`)} />
-      <div className="role-summary"><div><Badge tone="info">{workspaceContext.isPersonalWorkspace ? (en ? "Personal workspace" : "Workspace personale") : roleNames[workspaceContext.role ?? "viewer"][en ? "en" : "it"]}</Badge>
-        <p>{workspaceContext.categories.map((category) => ({ reptiles: en ? "Reptiles" : "Rettili", fish: en ? "Fish" : "Pesci", birds: en ? "Birds" : "Uccelli", dogs_cats: en ? "Dogs & cats" : "Cani e gatti" } as Record<string,string>)[category] ?? category).join(" · ") || (en ? "No animal categories configured" : "Nessuna categoria configurata")}</p></div></div>
-      {!workspaceContext.isPersonalWorkspace && <p className="muted-note">{en ? "Only the workspace owner can change these categories. Switch to your personal workspace to edit your own setup." : "Solo il proprietario può modificare queste categorie. Torna al workspace personale per modificare la tua configurazione."}</p>}
-    </Panel>}
-    <Panel>
-      <PanelHeader title={en ? "Invite a collaborator" : "Invita un collaboratore"} description={en ? "Invitations always belong to your personal workspace, not the shared workspace currently selected." : "Gli inviti vengono sempre associati al tuo workspace personale, non a quello condiviso attualmente selezionato."} />
-      {!premium ? <Alert tone="warning">{en ? "Collaborators are a Premium feature. Activate Premium to send invitations." : "I collaboratori sono una funzione Premium. Attiva Premium per inviare inviti."} <button className="text-link" onClick={() => navigate("/billing")}>{en ? "View plans" : "Vai all'abbonamento"}</button></Alert> :
-      <form className="form-grid" onSubmit={invite}>
-        <Field label={en ? "Email address" : "Indirizzo email"}><input className="control" type="email" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} placeholder="nome@esempio.it" /></Field>
-        <Field label={en ? "Role" : "Ruolo"}><Select value={role} onChange={(event) => setRole(event.target.value as Role)}>{roleOptions.map((item) => <option key={item} value={item}>{roleNames[item][en ? "en" : "it"]}</option>)}</Select></Field>
-        <div className="field-span-full"><p className="muted-note">{roleDescriptions[role][en ? "en" : "it"]}</p><Button type="submit" disabled={busy || !email.trim()}>{en ? "Send invitation" : "Invia invito"}</Button></div>
-      </form>}
-    </Panel>
-
-    <Panel>
-      <PanelHeader title={en ? "Collaborators with access" : "Collaboratori con accesso"} description={en ? "Changes take effect on the next request; revoking a collaborator also clears their active workspace sessions." : "Le modifiche si applicano alla richiesta successiva; la revoca chiude anche le sessioni attive sul tuo workspace."} />
-      {data.collaborators.length === 0 ? <EmptyState title={en ? "No collaborators yet" : "Nessun collaboratore"} description={en ? "Invite someone to work together." : "Invita qualcuno per lavorare insieme."} /> :
-      <div className="collaborator-list">{data.collaborators.map((item) => <div className="collaborator-row" key={item.id}>
-        <div className="collaborator-identity"><strong>{item.user.displayName}</strong><span>{item.user.email}</span></div>
-        <Select aria-label={en ? "Collaborator role" : "Ruolo collaboratore"} value={item.role} disabled={busy} onChange={(event) => void updateRole(item.id, event.target.value as Role)}>{roleOptions.map((value) => <option key={value} value={value}>{roleNames[value][en ? "en" : "it"]}</option>)}</Select>
-        <Button size="sm" variant="danger" disabled={busy} onClick={() => void removeCollaborator(item)}>{en ? "Revoke" : "Revoca"}</Button>
-      </div>)}</div>}
-    </Panel>
-
-    <Panel>
-      <PanelHeader title={en ? "Pending invitations" : "Inviti in attesa"} />
-      {data.invitations.length === 0 ? <p className="muted-note">{en ? "There are no pending invitations." : "Non ci sono inviti in attesa."}</p> :
-      <div className="collaborator-list">{data.invitations.map((item) => <div className="collaborator-row" key={item.id}>
-        <div className="collaborator-identity"><strong>{item.email}</strong><span>{roleNames[item.role][en ? "en" : "it"]} · {en ? "expires" : "scade"} {new Date(item.expiresAt).toLocaleDateString(locale)}</span></div>
-        <Button size="sm" variant="secondary" disabled={busy} onClick={() => void revokeInvitation(item)}>{en ? "Revoke invite" : "Revoca invito"}</Button>
-      </div>)}</div>}
-    </Panel>
-    <Panel>
-      <PanelHeader title={en ? "Permission summary" : "Riepilogo permessi"} description={en ? "The owner always retains control of billing and financial records." : "Il proprietario mantiene sempre il controllo dell'abbonamento e dei dati economici."} />
-      <div className="role-summary">{roleOptions.map((item) => <div key={item}><Badge tone={item === "admin" ? "info" : "neutral"}>{roleNames[item][en ? "en" : "it"]}</Badge><p>{roleDescriptions[item][en ? "en" : "it"]}</p></div>)}</div>
-    </Panel>
+    {pendingAction && (
+      <Modal title={pendingActionTitle} onClose={() => { if (!busy) setPendingAction(null); }}>
+        <div className="collaborator-confirmation">
+          {pendingAction.type === "role" ? (
+            <>
+              <p>{c.roleChangeHint.replace("{name}", pendingAction.collaborator.user.displayName)}</p>
+              <div className="collaborator-role-change-summary">
+                <div><span>{c.fromRole}</span><strong>{roleNames[pendingAction.collaborator.role][locale]}</strong></div>
+                <div><span>{c.toRole}</span><strong>{roleNames[pendingAction.nextRole][locale]}</strong></div>
+              </div>
+              <p>{c.roleChangeImpact}</p>
+            </>
+          ) : pendingAction.type === "revoke" ? (
+            <>
+              <p>{c.revokeHint.replace("{name}", pendingAction.collaborator.user.displayName).replace("{email}", pendingAction.collaborator.user.email)}</p>
+              <p>{c.revokeImpact}</p>
+            </>
+          ) : pendingAction.type === "revokeInvitation" ? (
+            <>
+              <p>{c.invitationRevokeHint.replace("{email}", pendingAction.invitation.email)}</p>
+              <p>{c.invitationRevokeImpact}</p>
+            </>
+          ) : (
+            <>
+              <p>{c.leaveHint.replace("{name}", pendingAction.workspace.owner.displayName)}</p>
+              <p>{c.leaveImpact}</p>
+            </>
+          )}
+        </div>
+        <div className="modal-actions">
+          <Button variant="secondary" onClick={() => setPendingAction(null)} disabled={busy}>{c.cancel}</Button>
+          <Button
+            variant={pendingAction.type === "role" ? "primary" : "danger"}
+            onClick={() => void confirmAction()}
+            disabled={busy}
+          >
+            {busy ? c.inviting : c.confirm}
+          </Button>
+        </div>
+      </Modal>
+    )}
   </div>;
+}
+
+function roleDescription(role: Role, locale: Locale): string {
+  const descriptions: Record<Role, { it: string; en: string }> = {
+    admin: {
+      it: "Gestisce tutte le aree operative. Non può accedere a finanze ed esportazioni complete né gestire l'abbonamento.",
+      en: "Manages all operational areas. Cannot access finance or full exports, or manage the subscription."
+    },
+    operator: {
+      it: "Modifica anagrafiche, alimentazioni, pesi, mute, salute e attività; consulta le altre aree operative.",
+      en: "Edits animal records, feeding, weights, sheds, health and tasks; can view other operational areas."
+    },
+    breeding: {
+      it: "Modifica riproduzione e genetica; consulta le altre aree senza modificarle.",
+      en: "Edits breeding and genetics; can view other areas but cannot modify them."
+    },
+    viewer: {
+      it: "Può consultare i dati del workspace senza modificarli.",
+      en: "Can view workspace data but cannot make changes."
+    }
+  };
+  return descriptions[role][locale];
+}
+
+function errorMessage(reason: unknown, locale: Locale, fallback: string): string {
+  if (!(reason instanceof ApiError)) return reason instanceof Error ? reason.message : fallback;
+  const messages: Record<string, { it: string; en: string }> = {
+    PREMIUM_REQUIRED: {
+      it: "È necessario un abbonamento Premium attivo sul workspace del proprietario.",
+      en: "An active Premium subscription is required on the workspace owner's account."
+    },
+    SELF_INVITATION_NOT_ALLOWED: {
+      it: "Non puoi invitare il tuo stesso indirizzo email.",
+      en: "You cannot invite your own email address."
+    },
+    COLLABORATOR_ALREADY_ACTIVE: {
+      it: "Questo account è già un collaboratore attivo.",
+      en: "This account is already an active collaborator."
+    },
+    INVITATION_ALREADY_PENDING: {
+      it: "Esiste già un invito in attesa per questo indirizzo.",
+      en: "An invitation is already pending for this address."
+    },
+    INVITATION_EMAIL_FAILED: {
+      it: "L'email non è stata consegnata e l'invito è stato annullato. Riprova.",
+      en: "The email could not be delivered and the invitation was canceled. Try again."
+    },
+    WORKSPACE_ACCESS_REVOKED: {
+      it: "L'accesso al workspace è stato revocato. Torna al workspace personale.",
+      en: "Access to this workspace was revoked. Switch back to your personal workspace."
+    },
+    WORKSPACE_PERMISSION_DENIED: {
+      it: "Il tuo ruolo non consente questa operazione.",
+      en: "Your role does not allow this action."
+    }
+  };
+  return messages[reason.code]?.[locale] ?? (reason.message || fallback);
 }
