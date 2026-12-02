@@ -1,147 +1,638 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, ApiError } from "../../lib/api";
-import { formatDate, formatDateTime, getArray, getString } from "../../lib/domain";
+import { formatDate } from "../../lib/domain";
 import type { DateFormat, Locale, TemperatureUnit, WeightUnit } from "../../lib/domain";
-import type { AccountPreferencesDto, BillingEntitlementsDto, BillingSubscriptionDto, NotificationDto, NotificationPreferencesDto, PushSubscriptionDto, SettingsUserDto } from "@vivarqo/contracts/settings";
-
+import type { AccountPreferencesDto, SettingsUserDto } from "@vivarqo/contracts/settings";
 import { translate } from "../../lib/i18n";
 import { useResource } from "../../hooks/useResource";
-import { Alert, Badge, Button, EmptyState, ErrorState, Field, Icon, IconButton, Input, LoadingState, Modal, PageHeader, Panel, PanelHeader, Select, Textarea, useToast } from "../../components/ui";
+import { Alert, Badge, Button, Field, Icon, Input, Modal, PageHeader, Panel, PanelHeader, Select, useToast } from "../../components/ui";
+import "./AccountSettingsPage.css";
+
+type PreferencesForm = {
+  locale: Locale;
+  theme: string;
+  weightUnit: string;
+  temperatureUnit: string;
+  dateFormat: string;
+  timezone: string;
+  defaultLandingPage: string;
+  compactTables: boolean;
+};
+
+type SecurityConfirmation = "password" | "sessions" | null;
+
+const timezoneSuggestions = [
+  "Europe/Rome", "Europe/London", "Europe/Paris", "Europe/Berlin",
+  "Europe/Madrid", "Europe/Lisbon", "UTC", "America/New_York",
+  "America/Chicago", "America/Los_Angeles", "Asia/Tokyo", "Australia/Sydney"
+];
+
+function isValidTimezone(value: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value }).format(new Date());
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function getErrorMessage(reason: unknown, fallback: string): string {
+  return reason instanceof ApiError ? reason.message : fallback;
+}
+
 export function AccountSettingsPage({ locale, user, onLocaleChange, onUserUpdated, onThemeChange, onDisplayPreferencesChange, navigate }: {
-  locale: Locale; user: SettingsUserDto; onLocaleChange: (locale: Locale) => void; onUserUpdated: (user: SettingsUserDto) => void;
+  locale: Locale;
+  user: SettingsUserDto;
+  onLocaleChange: (locale: Locale, options?: { persist?: boolean }) => void;
+  onUserUpdated: (user: SettingsUserDto) => void;
   onThemeChange: (theme: "system" | "light" | "dark") => void;
-  onDisplayPreferencesChange: (preferences: { weightUnit: WeightUnit; temperatureUnit: TemperatureUnit; dateFormat: DateFormat; compactTables: boolean }) => void;
+  onDisplayPreferencesChange: (preferences: { weightUnit: WeightUnit; temperatureUnit: TemperatureUnit; dateFormat: DateFormat; compactTables: boolean; timezone: string }) => void;
   navigate: (path: string) => void;
 }) {
   const t = (key: string) => translate(locale, key);
   const prefs = useResource<{ preferences: AccountPreferencesDto }>("/account/preferences");
-  const [profile, setProfile] = useState({ displayName: user.displayName, email: user.email, timezone: user.timezone || "Europe/Rome", currentPassword: "" });
-  const [preferences, setPreferences] = useState({ weightUnit: "g", temperatureUnit: "c", dateFormat: "locale", defaultLandingPage: "today", compactTables: false, theme: "system" });
+  const [profile, setProfile] = useState({
+    displayName: user.displayName,
+    email: user.email,
+    currentPassword: ""
+  });
+  const [preferences, setPreferences] = useState<PreferencesForm>({
+    locale,
+    theme: "system",
+    weightUnit: "g",
+    temperatureUnit: "c",
+    dateFormat: "locale",
+    timezone: user.timezone || "Europe/Rome",
+    defaultLandingPage: "today",
+    compactTables: false
+  });
   const [passwordForm, setPasswordForm] = useState({ currentPassword: "", newPassword: "" });
   const [deleteForm, setDeleteForm] = useState({ currentPassword: "", confirmation: "" });
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [savingPreferences, setSavingPreferences] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
+  const [revokingSessions, setRevokingSessions] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
+
+  const [profileError, setProfileError] = useState("");
+  const [preferencesError, setPreferencesError] = useState("");
+  const [securityError, setSecurityError] = useState("");
+  const [dangerError, setDangerError] = useState("");
+  const [profileSaved, setProfileSaved] = useState(false);
+  const [preferencesSaved, setPreferencesSaved] = useState(false);
+
+  const [securityConfirmation, setSecurityConfirmation] = useState<SecurityConfirmation>(null);
   const [showDelete, setShowDelete] = useState(false);
+  const [activeSection, setActiveSection] = useState("profile");
   const { toast, show: showToast } = useToast();
 
   useEffect(() => {
-    if (prefs.data?.preferences) {
-      const value = prefs.data.preferences;
-      setPreferences({
-        weightUnit: getString(value, "weightUnit", "g"),
-        temperatureUnit: getString(value, "temperatureUnit", "c"),
-        dateFormat: getString(value, "dateFormat", "locale"),
-        defaultLandingPage: getString(value, "defaultLandingPage", "today"),
-        compactTables: Boolean(value.compactTables),
-        theme: getString(value, "theme", "system")
-      });
-    }
+    if (!prefs.data?.preferences) return;
+    const value = prefs.data.preferences;
+    setPreferences((current) => ({
+      ...current,
+      theme: String(value.theme ?? "system"),
+      weightUnit: String(value.weightUnit ?? "g"),
+      temperatureUnit: String(value.temperatureUnit ?? "c"),
+      dateFormat: String(value.dateFormat ?? "locale"),
+      defaultLandingPage: String(value.defaultLandingPage ?? "today"),
+      compactTables: Boolean(value.compactTables),
+      timezone: user.timezone || "Europe/Rome"
+    }));
   }, [prefs.data]);
 
-  async function saveProfile(event: FormEvent) {
-    event.preventDefault(); setBusy(true); setError("");
-    const emailChanged = profile.email !== user.email;
+  useEffect(() => {
+    setPreferences((current) => ({ ...current, locale }));
+  }, [locale]);
+
+  function updateProfile<K extends keyof typeof profile>(key: K, value: (typeof profile)[K]) {
+    setProfile((current) => ({ ...current, [key]: value }));
+    setProfileSaved(false);
+    setProfileError("");
+  }
+
+  function updatePreference<K extends keyof PreferencesForm>(key: K, value: PreferencesForm[K]) {
+    setPreferences((current) => ({ ...current, [key]: value }));
+    setPreferencesSaved(false);
+    setPreferencesError("");
+  }
+
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSavingProfile(true);
+    setProfileError("");
+
+    const emailChanged = profile.email.trim().toLowerCase() !== user.email.toLowerCase();
+    const body: Record<string, string> = { displayName: profile.displayName.trim() };
+    if (emailChanged) {
+      body.email = profile.email.trim();
+      body.currentPassword = profile.currentPassword;
+    }
+
     try {
-      const body: Record<string, string> = { displayName: profile.displayName, timezone: profile.timezone };
-      if (emailChanged) { body.email = profile.email; body.currentPassword = profile.currentPassword; }
       const result = await api.patch<{ user?: SettingsUserDto }>("/account", body);
       if (emailChanged) {
-        showToast(locale === "it" ? "Richiesta inviata. Verifica il nuovo indirizzo email, poi accedi di nuovo." : "Request sent. Verify the new email address, then sign in again.");
-        setProfile((current) => ({ ...current, currentPassword: "" }));
+        showToast(locale === "it"
+          ? "Richiesta inviata. Verifica il nuovo indirizzo email prima di accedere di nuovo."
+          : "Request sent. Verify the new email address before signing in again.");
         navigate("/login");
         return;
       }
-      if (result.user) onUserUpdated(result.user);
-      else {
-        const current = await api.get<{ user: SettingsUserDto }>("/auth/me");
-        onUserUpdated(current.user);
-      }
+
+      const latest = result.user ?? (await api.get<{ user: SettingsUserDto }>("/auth/me")).user;
+      onUserUpdated({ ...user, ...latest });
+      setProfile((current) => ({ ...current, currentPassword: "" }));
+      setProfileSaved(true);
       showToast(t("saveSuccess"));
-    } catch (reason) { setError(reason instanceof ApiError ? reason.message : t("operationFailed")); }
-    finally { setBusy(false); }
+    } catch (reason) {
+      setProfileError(getErrorMessage(reason, t("operationFailed")));
+    } finally {
+      setSavingProfile(false);
+    }
   }
-  async function savePreferences(event: FormEvent) {
-    event.preventDefault(); setBusy(true); setError("");
+
+  async function savePreferences(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSavingPreferences(true);
+    setPreferencesError("");
+    let accountPartSaved = false;
+
+    if (!isValidTimezone(preferences.timezone.trim())) {
+      setPreferencesError(t("invalidTimezone"));
+      setSavingPreferences(false);
+      return;
+    }
+
     try {
-      await api.patch("/account/preferences", preferences);
-      const theme = preferences.theme === "dark" || preferences.theme === "light" ? preferences.theme : "system";
-      onThemeChange(theme);
+      const accountChanges: Record<string, string> = {};
+      if (preferences.locale !== locale) accountChanges.locale = preferences.locale;
+      if (preferences.timezone.trim() !== (user.timezone || "Europe/Rome")) {
+        accountChanges.timezone = preferences.timezone.trim();
+      }
+
+      if (Object.keys(accountChanges).length > 0) {
+        const result = await api.patch<{ user?: SettingsUserDto }>("/account", accountChanges);
+        const latest = result.user ?? (await api.get<{ user: SettingsUserDto }>("/auth/me")).user;
+        onUserUpdated({ ...user, ...latest });
+        accountPartSaved = true;
+
+        if (preferences.locale !== locale) onLocaleChange(preferences.locale, { persist: false });
+      }
+
+      await api.patch("/account/preferences", {
+        theme: preferences.theme,
+        weightUnit: preferences.weightUnit,
+        temperatureUnit: preferences.temperatureUnit,
+        dateFormat: preferences.dateFormat,
+        defaultLandingPage: preferences.defaultLandingPage,
+        compactTables: preferences.compactTables
+      });
+
+      onThemeChange(preferences.theme === "dark" || preferences.theme === "light" ? preferences.theme : "system");
       onDisplayPreferencesChange({
         weightUnit: (["g", "kg", "oz", "lb"].includes(preferences.weightUnit) ? preferences.weightUnit : "g") as WeightUnit,
         temperatureUnit: (["c", "f"].includes(preferences.temperatureUnit) ? preferences.temperatureUnit : "c") as TemperatureUnit,
         dateFormat: (["locale", "dd/MM/yyyy", "yyyy-MM-dd"].includes(preferences.dateFormat) ? preferences.dateFormat : "locale") as DateFormat,
-        compactTables: Boolean(preferences.compactTables)
+        compactTables: Boolean(preferences.compactTables),
+        timezone: preferences.timezone.trim()
       });
+
+      setPreferencesSaved(true);
       showToast(t("saveSuccess"));
-    } catch (reason) { setError(reason instanceof ApiError ? reason.message : t("operationFailed")); }
-    finally { setBusy(false); }
-  }
-  async function changePassword(event: FormEvent) {
-    event.preventDefault(); setBusy(true); setError("");
-    try {
-      await api.patch("/account", passwordForm);
-      navigate("/login");
-    } catch (reason) { setError(reason instanceof ApiError ? reason.message : t("operationFailed")); }
-    finally { setBusy(false); }
-  }
-  async function revokeSessions() {
-    if (!window.confirm(t("confirmDelete"))) return;
-    setBusy(true);
-    try { await api.post("/auth/sessions/revoke-all"); navigate("/login"); }
-    catch (reason) { setError(reason instanceof ApiError ? reason.message : t("operationFailed")); }
-    finally { setBusy(false); }
-  }
-  async function deleteAccount(event: FormEvent) {
-    event.preventDefault(); setBusy(true); setError("");
-    try { await api.delete("/account", deleteForm); navigate("/login"); }
-    catch (reason) { setError(reason instanceof ApiError ? reason.message : t("operationFailed")); }
-    finally { setBusy(false); }
+    } catch (reason) {
+      setPreferencesError(accountPartSaved
+        ? t("preferencesPartiallySaved")
+        : getErrorMessage(reason, t("operationFailed")));
+    } finally {
+      setSavingPreferences(false);
+    }
   }
 
-  return <div className="page-stack">
-    <PageHeader eyebrow={t("navPreferences")} title={t("settingsTitle")} description={t("settingsSubtitle")} action={<div className="inline-actions"><Button variant="secondary" onClick={() => navigate("/billing")}>{t("subscription")}</Button><Button variant="secondary" onClick={() => navigate("/settings/collaborators")}>{locale === "it" ? "Collaboratori" : "Collaborators"}</Button><Button variant="secondary" onClick={() => navigate("/settings/notifications")}>{t("notificationPreferences")}</Button></div>} />
-    {error && <Alert tone="danger">{error}</Alert>}
-    <div className="settings-grid">
-      <Panel><PanelHeader title={t("accountProfile")} description={locale === "it" ? "Informazioni associate al tuo account." : "Information associated with your account."} />
-        <form className="form-stack" onSubmit={saveProfile}>
-          <Field label={t("displayName")}><Input required maxLength={120} value={profile.displayName} onChange={(e) => setProfile({ ...profile, displayName: e.target.value })} /></Field>
-          <Field label={t("email")}><Input required type="email" value={profile.email} onChange={(e) => setProfile({ ...profile, email: e.target.value })} /></Field>
-          {profile.email !== user.email && <Field label={t("currentPassword")}><Input required type="password" value={profile.currentPassword} onChange={(e) => setProfile({ ...profile, currentPassword: e.target.value })} /></Field>}
-          <Field label={t("timezone")}><Input required value={profile.timezone} onChange={(e) => setProfile({ ...profile, timezone: e.target.value })} /></Field>
-          <Button type="submit" disabled={busy}>{t("save")}</Button>
-        </form>
-      </Panel>
-      <Panel><PanelHeader title={t("preferences")} />
-        <form className="form-stack" onSubmit={savePreferences}>
-          <Field label={t("language")}><Select value={locale} onChange={(e) => onLocaleChange(e.target.value as Locale)}><option value="it">{t("italian")}</option><option value="en">{t("english")}</option></Select></Field>
-          <div className="form-grid">
-            <Field label={t("theme")}><Select value={preferences.theme} onChange={(e) => setPreferences({ ...preferences, theme: e.target.value })}><option value="system">{t("system")}</option><option value="light">{t("light")}</option><option value="dark">{t("dark")}</option></Select></Field>
-            <Field label={t("weightUnit")}><Select value={preferences.weightUnit} onChange={(e) => setPreferences({ ...preferences, weightUnit: e.target.value })}><option value="g">{t("units_g")}</option><option value="kg">{t("units_kg")}</option><option value="oz">{t("units_oz")}</option><option value="lb">{t("units_lb")}</option></Select></Field>
-            <Field label={t("temperatureUnit")}><Select value={preferences.temperatureUnit} onChange={(e) => setPreferences({ ...preferences, temperatureUnit: e.target.value })}><option value="c">{t("temp_c")}</option><option value="f">{t("temp_f")}</option></Select></Field>
-            <Field label={t("dateFormat")}><Select value={preferences.dateFormat} onChange={(e) => setPreferences({ ...preferences, dateFormat: e.target.value })}><option value="locale">Locale</option><option value="dd/MM/yyyy">dd/MM/yyyy</option><option value="yyyy-MM-dd">yyyy-MM-dd</option></Select></Field>
-            <Field label={t("defaultLandingPage")}><Select value={preferences.defaultLandingPage} onChange={(e) => setPreferences({ ...preferences, defaultLandingPage: e.target.value })}><option value="today">{t("navToday")}</option><option value="animals">{t("navAnimals")}</option><option value="calendar">{t("navCalendar")}</option></Select></Field>
-          </div>
-          <label className="checkbox-field"><input type="checkbox" checked={preferences.compactTables} onChange={(e) => setPreferences({ ...preferences, compactTables: e.target.checked })} />{t("compactTables")}</label>
-          <Button type="submit" disabled={busy}>{t("save")}</Button>
-        </form>
-      </Panel>
-      <Panel><PanelHeader title={t("security")} />
-        <form className="form-stack" onSubmit={changePassword}>
-          <Field label={t("currentPassword")}><Input type="password" required value={passwordForm.currentPassword} onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })} /></Field>
-          <Field label={t("newPassword")} hint={locale === "it" ? "Almeno 12 caratteri." : "At least 12 characters."}><Input type="password" minLength={12} required value={passwordForm.newPassword} onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })} /></Field>
-          <Button type="submit" variant="secondary" disabled={busy}>{t("changePassword")}</Button>
-        </form>
-        <div className="panel-separator" /><p className="muted-note">{locale === "it" ? "La revoca chiude tutte le sessioni, compresa quella corrente." : "Revoking closes every session, including this one."}</p>
-        <Button variant="secondary" onClick={() => void revokeSessions()} disabled={busy}>{t("revokeSessions")}</Button>
-      </Panel>
-      <Panel className="danger-panel"><PanelHeader title={t("dangerZone")} description={t("deleteAccountHint")} /><Button variant="danger" onClick={() => setShowDelete(true)}>{t("deleteAccount")}</Button></Panel>
+  function requestPasswordChange(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSecurityError("");
+    setSecurityConfirmation("password");
+  }
+
+  async function confirmPasswordChange() {
+    setSavingPassword(true);
+    setSecurityError("");
+    try {
+      await api.patch("/account", passwordForm);
+      setSecurityConfirmation(null);
+      navigate("/login");
+    } catch (reason) {
+      setSecurityConfirmation(null);
+      setSecurityError(getErrorMessage(reason, t("operationFailed")));
+    } finally {
+      setSavingPassword(false);
+    }
+  }
+
+  async function confirmSessionRevocation() {
+    setRevokingSessions(true);
+    setSecurityError("");
+    try {
+      await api.post("/auth/sessions/revoke-all");
+      setSecurityConfirmation(null);
+      navigate("/login");
+    } catch (reason) {
+      setSecurityConfirmation(null);
+      setSecurityError(getErrorMessage(reason, t("operationFailed")));
+    } finally {
+      setRevokingSessions(false);
+    }
+  }
+
+  async function deleteAccount(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setDeletingAccount(true);
+    setDangerError("");
+    try {
+      await api.delete("/account", deleteForm);
+      navigate("/login");
+    } catch (reason) {
+      setDangerError(getErrorMessage(reason, t("operationFailed")));
+    } finally {
+      setDeletingAccount(false);
+    }
+  }
+
+  function jumpToSection(id: string) {
+    setActiveSection(id);
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  const sectionOptions = [
+    { value: "profile", label: t("profileSection") },
+    { value: "display-preferences", label: t("displayPreferencesSection") },
+    { value: "security", label: t("securitySection") },
+    { value: "danger-zone", label: t("dangerSection") }
+  ];
+
+  const emailVerification = user.emailVerifiedAt
+    ? <Badge tone="success">{t("emailStatusVerified")}</Badge>
+    : user.emailVerifiedAt === null
+      ? <Badge tone="warning">{t("emailNotVerified")}</Badge>
+      : <Badge>{t("emailStatusUnknown")}</Badge>;
+
+  return <div className="page-stack account-settings-page">
+    <PageHeader
+      eyebrow={t("navPreferences")}
+      title={t("settingsTitle")}
+      description={t("settingsSubtitle")}
+    />
+
+    <div className="account-settings-layout">
+      <aside className="account-settings-index" aria-label={t("settingsSectionIndex")}>
+        <div className="account-settings-index-heading">
+          <span>{t("settingsSectionIndex")}</span>
+        </div>
+        <nav className="account-settings-index-links" aria-label={t("settingsSectionIndex")}>
+          {sectionOptions.map((section, index) => (
+            <a
+              href={"#" + section.value}
+              key={section.value}
+              className={activeSection === section.value ? "is-active" : ""}
+              onClick={() => setActiveSection(section.value)}
+            >
+              <span>{String(index + 1).padStart(2, "0")}</span>
+              {section.label}
+            </a>
+          ))}
+        </nav>
+
+        <div className="account-settings-shortcuts">
+          <span>{t("quickLinks")}</span>
+          <a href="/billing">{t("subscription")}</a>
+          <a href="/settings/collaborators">{locale === "it" ? "Collaboratori" : "Collaborators"}</a>
+          <a href="/settings/notifications">{t("notificationPreferences")}</a>
+        </div>
+      </aside>
+
+      <div className="account-settings-content">
+        <div className="account-settings-mobile-index">
+          <Field label={t("settingsSectionIndex")}>
+            <Select value={activeSection} onChange={(event) => jumpToSection(event.target.value)}>
+              {sectionOptions.map((section) => <option value={section.value} key={section.value}>{section.label}</option>)}
+            </Select>
+          </Field>
+        </div>
+
+        <section id="profile" className="account-settings-section">
+          <Panel className="account-settings-panel">
+            <PanelHeader
+              title={t("profileSection")}
+              description={t("profileSectionDescription")}
+            />
+            {profileError && <Alert tone="danger">{profileError}</Alert>}
+            <form className="form-stack" onSubmit={saveProfile}>
+              <div className="account-settings-form-grid">
+                <Field label={t("displayName")} required>
+                  <Input
+                    required
+                    maxLength={120}
+                    autoComplete="name"
+                    value={profile.displayName}
+                    onChange={(event) => updateProfile("displayName", event.target.value)}
+                  />
+                </Field>
+                <div className="account-email-field">
+                  <Field label={t("email")} required hint={t("emailChangeHint")}>
+                    <Input
+                      required
+                      type="email"
+                      autoComplete="email"
+                      value={profile.email}
+                      onChange={(event) => updateProfile("email", event.target.value)}
+                    />
+                  </Field>
+                  <div className="account-email-status" aria-live="polite">
+                    <span>{t("emailVerificationStatus")}</span>
+                    {emailVerification}
+                    {user.emailVerifiedAt && <small>{formatDate(user.emailVerifiedAt, locale)}</small>}
+                  </div>
+                </div>
+              </div>
+
+              {profile.email.trim().toLowerCase() !== user.email.toLowerCase() && (
+                <div className="account-email-change">
+                  <Field label={t("currentPassword")} required>
+                    <Input
+                      required
+                      type="password"
+                      autoComplete="current-password"
+                      maxLength={128}
+                      value={profile.currentPassword}
+                      onChange={(event) => updateProfile("currentPassword", event.target.value)}
+                    />
+                  </Field>
+                  <Alert tone="info">{t("emailChangeConfirmationHint")}</Alert>
+                </div>
+              )}
+
+              <div className="account-settings-form-footer">
+                <Button type="submit" disabled={savingProfile}>
+                  {savingProfile ? t("loading") : t("save")}
+                </Button>
+                {profileSaved && <span className="account-settings-saved" role="status"><Icon name="checkCircle" size={15} />{t("saved")}</span>}
+              </div>
+            </form>
+          </Panel>
+        </section>
+
+        <section id="display-preferences" className="account-settings-section">
+          <Panel className="account-settings-panel">
+            <PanelHeader
+              title={t("displayPreferencesSection")}
+              description={t("displayPreferencesDescription")}
+            />
+            {preferencesError && <Alert tone="danger">{preferencesError}</Alert>}
+            <form className="form-stack" onSubmit={savePreferences}>
+              <div className="account-preference-group">
+                <h3>{t("displayGroup")}</h3>
+                <div className="account-settings-form-grid">
+                  <Field label={t("language")}>
+                    <Select value={preferences.locale} onChange={(event) => updatePreference("locale", event.target.value as Locale)}>
+                      <option value="it">{t("italian")}</option>
+                      <option value="en">{t("english")}</option>
+                    </Select>
+                  </Field>
+                  <Field label={t("theme")}>
+                    <Select value={preferences.theme} onChange={(event) => updatePreference("theme", event.target.value)}>
+                      <option value="system">{t("system")}</option>
+                      <option value="light">{t("light")}</option>
+                      <option value="dark">{t("dark")}</option>
+                    </Select>
+                  </Field>
+                  <Field label={t("defaultLandingPage")}>
+                    <Select value={preferences.defaultLandingPage} onChange={(event) => updatePreference("defaultLandingPage", event.target.value)}>
+                      <option value="today">{t("navToday")}</option>
+                      <option value="animals">{t("navAnimals")}</option>
+                      <option value="calendar">{t("navCalendar")}</option>
+                    </Select>
+                  </Field>
+                  <label className="account-compact-toggle">
+                    <input
+                      type="checkbox"
+                      checked={preferences.compactTables}
+                      onChange={(event) => updatePreference("compactTables", event.target.checked)}
+                    />
+                    <span>
+                      <strong>{t("compactTables")}</strong>
+                      <small>{locale === "it" ? "Riduce lo spazio verticale nelle tabelle." : "Reduces vertical spacing in tables."}</small>
+                    </span>
+                  </label>
+                </div>
+              </div>
+
+              <div className="account-preference-group">
+                <h3>{t("dataGroup")}</h3>
+                <div className="account-settings-form-grid">
+                  <Field label={t("weightUnit")}>
+                    <Select value={preferences.weightUnit} onChange={(event) => updatePreference("weightUnit", event.target.value)}>
+                      <option value="g">{t("units_g")}</option>
+                      <option value="kg">{t("units_kg")}</option>
+                      <option value="oz">{t("units_oz")}</option>
+                      <option value="lb">{t("units_lb")}</option>
+                    </Select>
+                  </Field>
+                  <Field label={t("temperatureUnit")}>
+                    <Select value={preferences.temperatureUnit} onChange={(event) => updatePreference("temperatureUnit", event.target.value)}>
+                      <option value="c">{t("temp_c")}</option>
+                      <option value="f">{t("temp_f")}</option>
+                    </Select>
+                  </Field>
+                  <Field label={t("dateFormat")}>
+                    <Select value={preferences.dateFormat} onChange={(event) => updatePreference("dateFormat", event.target.value)}>
+                      <option value="locale">Locale</option>
+                      <option value="dd/MM/yyyy">dd/MM/yyyy</option>
+                      <option value="yyyy-MM-dd">yyyy-MM-dd</option>
+                    </Select>
+                  </Field>
+                  <Field label={t("timezone")} hint={t("timezoneHint")}>
+                    <Input
+                      list="account-timezone-options"
+                      autoComplete="off"
+                      spellCheck={false}
+                      value={preferences.timezone}
+                      onChange={(event) => updatePreference("timezone", event.target.value)}
+                    />
+                  </Field>
+                  <datalist id="account-timezone-options">
+                    {timezoneSuggestions.map((timezone) => <option value={timezone} key={timezone} />)}
+                  </datalist>
+                </div>
+              </div>
+
+              <div className="account-settings-form-footer">
+                <Button type="submit" disabled={savingPreferences}>
+                  {savingPreferences ? t("loading") : t("save")}
+                </Button>
+                {preferencesSaved && <span className="account-settings-saved" role="status"><Icon name="checkCircle" size={15} />{t("saved")}</span>}
+              </div>
+            </form>
+          </Panel>
+        </section>
+
+        <section id="security" className="account-settings-section">
+          <Panel className="account-settings-panel">
+            <PanelHeader
+              title={t("securitySection")}
+              description={t("securitySectionDescription")}
+            />
+            {securityError && <Alert tone="danger">{securityError}</Alert>}
+            <form className="form-stack" onSubmit={requestPasswordChange}>
+              <div className="account-settings-form-grid">
+                <Field label={t("currentPassword")} required>
+                  <Input
+                    required
+                    type="password"
+                    autoComplete="current-password"
+                    maxLength={128}
+                    value={passwordForm.currentPassword}
+                    onChange={(event) => setPasswordForm((current) => ({ ...current, currentPassword: event.target.value }))}
+                  />
+                </Field>
+                  <datalist id="account-timezone-options">
+                      {timezoneSuggestions.map((timezone) => <option value={timezone} key={timezone} />)}
+                    </datalist>
+                <Field label={t("newPassword")} required hint={t("passwordPolicy")}>
+                  <Input
+                    required
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={12}
+                    maxLength={128}
+                    value={passwordForm.newPassword}
+                    onChange={(event) => setPasswordForm((current) => ({ ...current, newPassword: event.target.value }))}
+                  />
+                </Field>
+              </div>
+              <div className="account-settings-form-footer">
+                <Button type="submit" variant="secondary">{t("changePassword")}</Button>
+              </div>
+            </form>
+
+            <div className="account-settings-security-divider" />
+            <div className="account-session-action">
+              <div>
+                <h3>{t("revokeSessions")}</h3>
+                <p>{t("revokeSessionsHint")}</p>
+              </div>
+              <Button variant="secondary" onClick={() => setSecurityConfirmation("sessions")} disabled={revokingSessions}>
+                {t("revokeSessions")}
+              </Button>
+            </div>
+          </Panel>
+        </section>
+
+        <section id="danger-zone" className="account-settings-section">
+          <Panel className="account-settings-panel account-danger-panel">
+            <PanelHeader
+              title={t("dangerSection")}
+              description={t("dangerZoneDescription")}
+            />
+            <div className="account-danger-content">
+              <div>
+                <strong>{t("deleteAccount")}</strong>
+                <p>{t("deleteAccountHint")}</p>
+              </div>
+              <Button variant="danger" onClick={() => { setDangerError(""); setShowDelete(true); }}>
+                <Icon name="trash" size={16} />{t("deleteAccount")}
+              </Button>
+            </div>
+          </Panel>
+        </section>
+      </div>
     </div>
-    {showDelete && <Modal title={t("deleteAccount")} onClose={() => setShowDelete(false)}><form className="form-stack" onSubmit={deleteAccount}>
-      <Alert tone="danger">{t("deleteAccountHint")}</Alert>
-      <Field label={t("currentPassword")}><Input type="password" required value={deleteForm.currentPassword} onChange={(e) => setDeleteForm({ ...deleteForm, currentPassword: e.target.value })} /></Field>
-      <Field label={locale === "it" ? "Scrivi DELETE per confermare" : "Type DELETE to confirm"}><Input required value={deleteForm.confirmation} onChange={(e) => setDeleteForm({ ...deleteForm, confirmation: e.target.value })} /></Field>
-      <div className="modal-actions"><Button variant="secondary" type="button" onClick={() => setShowDelete(false)}>{t("cancel")}</Button><Button variant="danger" type="submit" disabled={busy || deleteForm.confirmation !== "DELETE"}>{t("deleteAccount")}</Button></div>
-    </form></Modal>}
+
+    {securityConfirmation && (
+      <Modal
+        title={securityConfirmation === "password" ? t("passwordChangeConfirm") : t("revokeSessionsConfirm")}
+        onClose={() => setSecurityConfirmation(null)}
+      >
+        <div className="account-confirmation-copy">
+          <p>{securityConfirmation === "password" ? t("passwordChangeConfirmHint") : t("revokeSessionsConfirmHint")}</p>
+        </div>
+        <div className="modal-actions">
+          <Button variant="secondary" onClick={() => setSecurityConfirmation(null)}>
+            {t("cancel")}
+          </Button>
+          <Button
+            variant={securityConfirmation === "sessions" ? "danger" : "primary"}
+            disabled={savingPassword || revokingSessions}
+            onClick={() => void (securityConfirmation === "password" ? confirmPasswordChange() : confirmSessionRevocation())}
+          >
+            {securityConfirmation === "password" ? t("changePassword") : t("revokeSessions")}
+          </Button>
+        </div>
+      </Modal>
+    )}
+
+    {showDelete && (
+      <Modal
+        title={t("accountDeleteConfirm")}
+        wide
+        className="account-delete-modal"
+        backdropClassName="account-delete-backdrop"
+        onClose={() => setShowDelete(false)}
+      >
+        <form className="form-stack account-delete-form" onSubmit={deleteAccount}>
+          <Alert tone="danger">{t("accountDeleteIntro")}</Alert>
+          <div className="account-delete-summary">
+            <h3>{t("accountDeleteConsequencesTitle")}</h3>
+            <ul>
+              <li>{t("accountDeleteDataAnimals")}</li>
+              <li>{t("accountDeleteDataOperations")}</li>
+              <li>{t("accountDeleteDataBreeding")}</li>
+              <li>{t("accountDeleteDataFiles")}</li>
+              <li>{t("accountDeleteDataBilling")}</li>
+            </ul>
+          </div>
+          {dangerError && <Alert tone="danger">{dangerError}</Alert>}
+          <Field label={t("currentPassword")} required>
+            <Input
+              required
+              type="password"
+              autoComplete="current-password"
+              maxLength={128}
+              value={deleteForm.currentPassword}
+              onChange={(event) => {
+                setDeleteForm((current) => ({ ...current, currentPassword: event.target.value }));
+                setDangerError("");
+              }}
+            />
+          </Field>
+          <Field label={t("accountDeleteConfirmationPrompt")} required>
+            <Input
+              required
+              autoComplete="off"
+              spellCheck={false}
+              value={deleteForm.confirmation}
+              onChange={(event) => {
+                setDeleteForm((current) => ({ ...current, confirmation: event.target.value }));
+                setDangerError("");
+              }}
+            />
+          </Field>
+          <div className="modal-actions">
+            <Button type="button" variant="secondary" onClick={() => setShowDelete(false)} disabled={deletingAccount}>
+              {t("cancel")}
+            </Button>
+            <Button
+              type="submit"
+              variant="danger"
+              disabled={deletingAccount || deleteForm.confirmation !== "DELETE" || !deleteForm.currentPassword}
+            >
+              {deletingAccount ? t("loading") : t("deleteAccount")}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+    )}
+
     {toast}
   </div>;
 }

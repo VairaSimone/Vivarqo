@@ -29,7 +29,7 @@ import { getString } from "../lib/domain";
 import { useResource } from "../hooks/useResource";
 import { Alert, Button, ErrorState, Icon, LoadingState } from "../components/ui";
 
-type User = { id: string; displayName: string; email: string; locale: Locale; timezone: string };
+type User = { id: string; displayName: string; email: string; locale: Locale; timezone: string; emailVerifiedAt?: string | null };
 type AccountPreferences = { preferences: Record<string, unknown> };
 
 function currentPath(): string {
@@ -193,10 +193,10 @@ export function App() {
     return () => media.removeEventListener("change", apply);
   }, [themePreference]);
 
-  async function changeLocale(nextLocale: Locale) {
+  async function changeLocale(nextLocale: Locale, options: { persist?: boolean } = {}) {
     setLocale(nextLocale);
     setApiLocale(nextLocale);
-    if (!user) return;
+    if (!user || options.persist === false) return;
     try {
       const result = await api.patch<{ user?: User }>("/account", { locale: nextLocale });
       if (result.user) setUser(result.user);
@@ -288,7 +288,7 @@ export function App() {
   else if (matches("/exports")) page = <DataTransferPage locale={locale} mode="export" account={{ displayName: user.displayName, email: user.email }} />;
   else if (matches("/settings/categories")) page = <AccountCategoriesPage locale={locale} mode="settings" onComplete={() => navigate("/settings")} />;
   else if (matches("/notifications") || matches("/settings") || matches("/billing")) page = <SettingsPage locale={locale} path={path} user={user} onLocaleChange={changeLocale} onUserUpdated={setUser} onThemeChange={setThemePreference}
-      onDisplayPreferencesChange={(next) => setDisplayPreferencesState((current) => ({ ...current, ...next, timezone }))}
+      onDisplayPreferencesChange={(next) => setDisplayPreferencesState((current) => ({ ...current, ...next, timezone: next.timezone ?? timezone }))}
       navigate={navigate} />;
   else page = <ErrorState message={locale === "it" ? "Pagina non trovata." : "Page not found."} retry={() => navigate("/today")} />;
 

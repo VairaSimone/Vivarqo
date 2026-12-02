@@ -8,9 +8,9 @@ import { PrivacyCenterPage } from "./settings/PrivacyCenterPage";
 import { CollaboratorsPage } from "./settings/CollaboratorsPage";
 
 export function SettingsPage({ locale, path, user, onLocaleChange, onUserUpdated, onThemeChange, onDisplayPreferencesChange, navigate }: {
-  locale: Locale; path: string; user: SettingsUserDto; onLocaleChange: (locale: Locale) => void; onUserUpdated: (user: SettingsUserDto) => void;
+  locale: Locale; path: string; user: SettingsUserDto; onLocaleChange: (locale: Locale, options?: { persist?: boolean }) => void; onUserUpdated: (user: SettingsUserDto) => void;
   onThemeChange: (theme: "system" | "light" | "dark") => void;
-  onDisplayPreferencesChange: (preferences: { weightUnit: WeightUnit; temperatureUnit: TemperatureUnit; dateFormat: DateFormat; compactTables: boolean }) => void;
+  onDisplayPreferencesChange: (preferences: { weightUnit: WeightUnit; temperatureUnit: TemperatureUnit; dateFormat: DateFormat; compactTables: boolean; timezone: string }) => void;
   navigate: (path: string) => void;
 }) {
   if (path.startsWith("/notifications")) return <NotificationsPage locale={locale} navigate={navigate} />;
