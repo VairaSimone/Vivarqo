@@ -9,6 +9,7 @@ import {
   Alert, Badge, Button, EmptyState, ErrorState, Field, Icon, IconButton,
   Input, LoadingState, PageHeader, Pagination, Panel, PanelHeader, Select, useToast
 } from "../../components/ui";
+import { requestConfirmation } from "../../components/GlobalDialogHost";
 import "./NotificationSettingsPage.css";
 
 type PushAttempt = {
@@ -530,8 +531,13 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
 
   async function removeSubscription(item: PushSubscriptionDto) {
     const name = browserLabel(item.userAgent, locale);
-    const confirmation = window.confirm(text.removeConfirm(name));
-    if (!confirmation) return;
+    const confirmed = await requestConfirmation({
+      title: text.remove,
+      description: text.removeConfirm(name),
+      confirmLabel: text.remove,
+      cancelLabel: locale === "it" ? "Annulla" : "Cancel"
+    });
+    if (!confirmed) return;
     try {
       await api.delete("/push-subscriptions/" + encodeURIComponent(item.id));
       subscriptions.reload();
