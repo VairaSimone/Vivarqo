@@ -9,6 +9,7 @@ import { translate } from "../lib/i18n";
 import { suggestedInventoryQuantity } from "../lib/prey-inventory";
 import { useResource } from "../hooks/useResource";
 import { Alert, Badge, Button, DataTable, EmptyState, ErrorState, Field, Icon, IconButton, Input, LoadingState, Modal, PageHeader, WorkflowGuide, Pagination, Panel, PanelHeader, Select, Textarea, useToast } from "../components/ui";
+import { requestConfirmation } from "../components/GlobalDialogHost";
 
 type AnimalOption = AnimalDto;
 type FeedingFormState = {
@@ -273,7 +274,15 @@ export function CarePage({ locale, path, timezone }: { locale: Locale; path: str
   }
 
   async function deleteEntry(entry: FeedingEntryDto) {
-    if (!window.confirm(t("confirmDelete"))) return;
+    const confirmed = await requestConfirmation({
+      title: locale === "it" ? "Elimina registrazione alimentazione" : "Delete feeding record",
+      description: locale === "it"
+        ? <>Vuoi eliminare la registrazione <strong>{getString(entry, "animalName", "questo animale")}</strong>? La cronologia alimentare verrà aggiornata.</>
+        : <>Delete this feeding record for <strong>{getString(entry, "animalName", "this animal")}</strong>? The feeding history will be updated.</>,
+      confirmLabel: locale === "it" ? "Elimina registrazione" : "Delete record",
+      cancelLabel: t("cancel")
+    });
+    if (!confirmed) return;
     try { await api.delete(`/feeding-entries/${getString(entry, "id")}`); resource.reload(); show(t("delete")); }
     catch (reason) { show(reason instanceof ApiError ? reason.message : t("operationFailed")); }
   }
@@ -721,7 +730,14 @@ export function CarePage({ locale, path, timezone }: { locale: Locale; path: str
                 }}>{locale === "it" ? "Continua" : "Continue"}<Icon name="arrow" size={15} /></Button>
               : <Button type="submit" disabled={busy || !selected.length}>{busy ? t("loading") : (locale === "it" ? "Registra sessione" : "Register session")}<Icon name="check" size={15} /></Button>}
           </> : <>
-            <Button type="button" variant="secondary" disabled={busy} onClick={() => { if (!formDirty || window.confirm(locale === "en" ? "Discard this feeding session?" : "Scartare questa registrazione?")) { setModal(false); setFormDirty(false); } }}>{t("cancel")}</Button>
+            <Button type="button" variant="secondary" disabled={busy} onClick={async () => {
+              if (!formDirty || await requestConfirmation({
+                title: locale === "it" ? "Scarta registrazione alimentazione" : "Discard feeding session",
+                description: locale === "it" ? "Gli animali selezionati e i dati inseriti non verranno salvati." : "Selected animals and entered feeding details will not be saved.",
+                confirmLabel: locale === "it" ? "Scarta modifiche" : "Discard changes",
+                cancelLabel: locale === "it" ? "Continua a modificare" : "Keep editing"
+              })) { setModal(false); setFormDirty(false); }
+            }}>{t("cancel")}</Button>
             <Button type="submit" disabled={busy || selected.length !== 1 || selectedCategoryPending}>{busy ? t("loading") : t("registerFeeding")}<Icon name="check" size={15} /></Button>
           </>}
         </div>
