@@ -828,13 +828,14 @@ test("care, tasks, finance and inventory mutations persist through the live API"
   const restoredStock = (await restoredStockResponse.json()).items.find((item) => item.id === stockItem.id);
   expect(Number(restoredStock.quantityOnHand)).toBe(1.88);
 
-  page.once("dialog", (dialog) => dialog.accept());
   const deleteDeductedEntry = page.waitForResponse((response) =>
     response.request().method() === "DELETE" &&
     response.url().includes("/api/v1/feeding-entries/") &&
     response.status() === 204
   );
   await page.getByRole("button", { name: "Elimina" }).last().click();
+  const deleteFeedingDialog = page.getByRole("dialog", { name: "Elimina registrazione alimentazione" });
+  await deleteFeedingDialog.getByRole("button", { name: "Elimina registrazione", exact: true }).click();
   await deleteDeductedEntry;
   const stockAfterDeleteResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/inventory/items?page=1&pageSize=100&category=food");
   const stockAfterDelete = (await stockAfterDeleteResponse.json()).items.find((item) => item.id === stockItem.id);
@@ -900,12 +901,13 @@ test("care, tasks, finance and inventory mutations persist through the live API"
   expect(movementsBody.movements.some((movement) => movement.movementType === "out" && Number(movement.quantity) === 0.25)).toBe(true);
   expect(movementsBody.movements.some((movement) => movement.movementType === "adjustment" && Number(movement.quantity) === 2.5)).toBe(true);
 
-  page.once("dialog", (dialog) => dialog.accept());
   const itemArchivedResponse = page.waitForResponse((response) =>
     response.request().method() === "POST" &&
     response.url().includes("/api/v1/inventory/items/" + stockItem.id + "/archive")
   );
   await stockItemCard.getByRole("button", { name: "Archivia" }).click();
+  const archiveItemDialog = page.getByRole("dialog", { name: "Archivia articolo" });
+  await archiveItemDialog.getByRole("button", { name: "Archivia articolo", exact: true }).click();
   const archiveResult = await itemArchivedResponse;
   expect(archiveResult.status()).toBe(200);
   const archivedResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/inventory/items?page=1&pageSize=25&active=false");
@@ -1361,7 +1363,7 @@ for (const viewport of responsiveViewports) {
           const dialogLayout = await dialog.evaluate((element) => {
             const rect = element.getBoundingClientRect();
             const content = element.querySelector(".modal-content");
-            const formGrid = element.querySelector(".form-grid");
+            const formGrid = element.querySelector(".feeding-common-grid");
             return {
               height: rect.height,
               viewportHeight: document.documentElement.clientHeight,
