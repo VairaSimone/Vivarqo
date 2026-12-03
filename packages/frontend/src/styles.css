@@ -9819,3 +9819,20 @@ label,
     margin-left: 76px;
   }
 }
+
+
+/* Preserve all top-bar actions at 320px without allowing workspace text to widen the shell. */
+@media (max-width: 340px) {
+  .topbar-workspace-context {
+    flex: 0 0 34px;
+    width: 34px;
+    min-width: 34px;
+    max-width: 34px;
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .topbar-workspace-context > span {
+    display: none;
+  }
+}
