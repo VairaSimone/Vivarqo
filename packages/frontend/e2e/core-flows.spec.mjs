@@ -1551,6 +1551,8 @@ test("animal hierarchy, bulk moves, QR, printable profile and transfer workflow"
   await page.goto("/animals");
   await createReptileThroughWizard(page, { name });
 
+  // The management controls are intentionally disclosed to keep the animal list focused.
+  await page.locator("details.animal-collection-tools > summary").click();
   const management = page.locator(".panel").filter({ hasText: "Posizioni e movimentazione" });
   await management.getByLabel("Livello").selectOption("room");
   await management.getByLabel("Nome posizione").fill(room);
