@@ -595,13 +595,13 @@ export function InventoryPage({ locale, path }: { locale: Locale; path: string }
             title={it ? "Il magazzino è ancora vuoto" : "Your inventory is empty"}
             description={it
               ? "Aggiungi alimenti, substrati e attrezzature per monitorare quantità, scorte minime e movimenti."
-              : "Add food, substrate and equipment to track stock, minimum levels and movements."}
+              : "Add food, substrate and equipment to track stock, minimum levels and movements."} nextStep={it ? "Crea un articolo indicando nome, unità e quantità disponibile. La soglia minima è facoltativa." : "Create an item with its name, unit and current quantity. The minimum threshold is optional."}
             action={<Button onClick={() => openItem()}><Icon name="plus" size={15} />{t("addItem")}</Button>}
           />
           : rows.length === 0
             ? <EmptyState
               title={it ? "Nessun articolo trovato" : "No matching items"}
-              description={it ? "Modifica la ricerca o rimuovi uno o più filtri." : "Change the search or remove one or more filters."}
+              description={it ? "Modifica la ricerca o rimuovi uno o più filtri." : "Change the search or remove one or more filters."} action={<Button size="sm" variant="secondary" onClick={() => { setQ(""); setActive("true"); setCategory(""); setLowStock(false); setPage(1); }}>{it ? "Rimuovi filtri" : "Clear filters"}</Button>}
             />
             : viewMode === "cards"
               ? <div className="inventory-card-grid">

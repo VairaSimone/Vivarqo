@@ -103,6 +103,96 @@ export function createHomeCalendarRouter() {
     res.status(200).json({ activeAnimals, feedingsToday, lowStockItems, lowStockCount: Number(lowStockCount[0]?.count ?? 0n) });
   });
 
+
+  router.get("/home/today/activity", requireSession, async (_req, res) => {
+    const auth = res.locals.auth as AuthContext;
+    const today = localDateFor(new Date(), auth.timezone);
+    const fromDate = addCalendarDays(today, -6);
+    const rangeStart = localDayBounds(fromDate, auth.timezone).start;
+    const rangeEnd = localDayBounds(addCalendarDays(today, 1), auth.timezone).start;
+
+    type ActivityRow = { date: string; feedings: number; completedTasks: number; careRecords: number };
+    const rows = await prisma.$queryRaw<ActivityRow[]> `
+      WITH calendar_days AS (
+        SELECT (${today}::date - day_offset)::date AS activity_date
+        FROM generate_series(0, 6) AS day_series(day_offset)
+      ),
+      activity_events AS (
+        SELECT
+          (fs.performed_at AT TIME ZONE ${auth.timezone})::date AS activity_date,
+          COUNT(fe.id)::int AS feedings,
+          0::int AS completed_tasks,
+          0::int AS care_records
+        FROM feeding_sessions fs
+        INNER JOIN feeding_entries fe ON fe.session_id = fs.id
+        INNER JOIN animals feeding_animal ON feeding_animal.id = fe.animal_id
+          AND feeding_animal.user_id = fs.user_id
+        WHERE fs.user_id = ${auth.userId}::uuid
+          AND fs.performed_at >= ${rangeStart}
+          AND fs.performed_at < ${rangeEnd}
+        GROUP BY 1
+
+        UNION ALL
+
+        SELECT
+          (task.completed_at AT TIME ZONE ${auth.timezone})::date AS activity_date,
+          0::int AS feedings,
+          COUNT(*)::int AS completed_tasks,
+          0::int AS care_records
+        FROM tasks task
+        WHERE task.user_id = ${auth.userId}::uuid
+          AND task.status = 'completed'
+          AND task.completed_at >= ${rangeStart}
+          AND task.completed_at < ${rangeEnd}
+        GROUP BY 1
+
+        UNION ALL
+
+        SELECT
+          (care_event.occurred_at AT TIME ZONE ${auth.timezone})::date AS activity_date,
+          0::int AS feedings,
+          0::int AS completed_tasks,
+          COUNT(*)::int AS care_records
+        FROM (
+          SELECT measured_at AS occurred_at, animal_id FROM weight_measurements
+          UNION ALL
+          SELECT occurred_at, animal_id FROM shed_records
+          UNION ALL
+          SELECT occurred_at, animal_id FROM animal_notes WHERE archived_at IS NULL
+          UNION ALL
+          SELECT occurred_at, animal_id FROM health_records
+        ) care_event
+        INNER JOIN animals care_animal ON care_animal.id = care_event.animal_id
+          AND care_animal.user_id = ${auth.userId}::uuid
+        WHERE care_event.occurred_at >= ${rangeStart}
+          AND care_event.occurred_at < ${rangeEnd}
+        GROUP BY 1
+      )
+      SELECT
+        TO_CHAR(calendar_days.activity_date, 'YYYY-MM-DD') AS date,
+        COALESCE(SUM(activity_events.feedings), 0)::int AS feedings,
+        COALESCE(SUM(activity_events.completed_tasks), 0)::int AS "completedTasks",
+        COALESCE(SUM(activity_events.care_records), 0)::int AS "careRecords"
+      FROM calendar_days
+      LEFT JOIN activity_events ON activity_events.activity_date = calendar_days.activity_date
+      GROUP BY calendar_days.activity_date
+      ORDER BY calendar_days.activity_date ASC
+    `;
+    const days = rows.map((row) => ({
+      ...row,
+      total: row.feedings + row.completedTasks + row.careRecords,
+    }));
+    const totals = days.reduce((result, day) => ({
+      feedings: result.feedings + day.feedings,
+      completedTasks: result.completedTasks + day.completedTasks,
+      careRecords: result.careRecords + day.careRecords,
+      total: result.total + day.total,
+    }), { feedings: 0, completedTasks: 0, careRecords: 0, total: 0 });
+
+    res.setHeader("Cache-Control", "private, no-store");
+    res.status(200).json({ days, totals });
+  });
+
   router.get("/home/today/collection", requireSession, async (_req, res) => {
     const auth = res.locals.auth as AuthContext;
     const configuration = await prisma.accountConfiguration.findUnique({

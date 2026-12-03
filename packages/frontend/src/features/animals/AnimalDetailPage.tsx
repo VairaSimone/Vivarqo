@@ -11,6 +11,7 @@ import { translate } from "../../lib/i18n";
 import { suggestedInventoryQuantity } from "../../lib/prey-inventory";
 import { useResource } from "../../hooks/useResource";
 import { AnimalMovementHistory } from "./AnimalMovementHistory";
+import { AnimalHistoryTimeline } from "./AnimalHistoryTimeline";
 import { AnimalFeedingInsights } from "./AnimalFeedingInsights";
 import { WeightGrowthPanel } from "./WeightGrowthPanel";
 import { AnimalHealthPanel } from "./AnimalHealthPanel";
@@ -113,10 +114,10 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
   const summaryFeedings = useResource<FeedingSessionsResponseDto>(animal ? "/feeding-sessions" + queryString({ animalId: id, page: 1, pageSize: 1 }) : null, parseFeedingSessionsResponse);
   const summarySheds = useResource<{ sheds: ShedDto[]; pagination?: { total: number } }>(animal?.category === "reptiles" ? `/animals/${id}/sheds?page=1&pageSize=1` : null);
   const healthCheckSummary = useResource<{ records: Array<{ id: string; title: string; status: "ongoing" | "resolved" | "chronic"; nextDueAt: string | null }> }>(animal ? `/animals/${id}/health-records` : null);
-  const weights = useResource<{ weights: WeightDto[] }>(animal && tab === "feeding" ? `/animals/${id}/weights?page=1&pageSize=100` : null);
-  const sheds = useResource<{ sheds: ShedDto[] }>(animal?.category === "reptiles" && tab === "health" ? `/animals/${id}/sheds?page=1&pageSize=100` : null);
+  const weights = useResource<{ weights: WeightDto[] }>(animal && (tab === "feeding" || tab === "timeline") ? `/animals/${id}/weights?page=1&pageSize=100` : null);
+  const sheds = useResource<{ sheds: ShedDto[] }>(animal?.category === "reptiles" && (tab === "health" || tab === "timeline") ? `/animals/${id}/sheds?page=1&pageSize=100` : null);
   const notes = useResource<{ notes: AnimalNoteDto[] }>(animal && tab === "timeline" ? `/animals/${id}/notes?page=1&pageSize=100` : null);
-  const feedings = useResource<FeedingSessionsResponseDto>(animal && tab === "feeding" ? "/feeding-sessions" + queryString({ animalId: id, page: feedingPage, pageSize: 10 }) : null, parseFeedingSessionsResponse);
+  const feedings = useResource<FeedingSessionsResponseDto>(animal && (tab === "feeding" || tab === "timeline") ? "/feeding-sessions" + queryString({ animalId: id, page: feedingPage, pageSize: 10 }) : null, parseFeedingSessionsResponse);
   const preyInventory = useResource<{ items: Array<{ id: string; name: string; unit: string; quantityOnHand: string | number }> }>(
     animal?.category === "reptiles" && feedingEditEntry ? "/inventory/items?page=1&pageSize=100&category=food" : null
   );
@@ -871,6 +872,28 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
         getString(doc, "expiresAt") ? formatDate(getString(doc, "expiresAt"), locale) : "—",
         <div className="row-actions"><IconButton label={t("download")} onClick={() => void api.download(`/documents/${getString(doc, "id")}/download`, getString(doc, "originalFilename", "document"))}><Icon name="download" /></IconButton></div>
       ])} empty={t("noDocuments")} /> : <EmptyState title={t("noDocuments")} description={t("emptyHint")} />}</Panel>
+      {(feedings.loading && !feedings.data) || (weights.loading && !weights.data) || (notes.loading && !notes.data) || (animal.category === "reptiles" && sheds.loading && !sheds.data)
+        ? <Panel><LoadingState /></Panel>
+        : <AnimalHistoryTimeline
+            animal={{ id, name: animal.name, category: animal.category }}
+            locale={locale}
+            navigate={navigate}
+            readOnly={isArchived}
+            sessions={feedings.data?.sessions ?? []}
+            weights={weights.data?.weights ?? []}
+            sheds={sheds.data?.sheds ?? []}
+            notes={notes.data?.notes ?? []}
+            feedingPagination={feedings.data?.pagination ? { page: feedings.data.pagination.page, totalPages: feedings.data.pagination.totalPages } : undefined}
+            onFeedingPageChange={setFeedingPage}
+            onEditFeeding={openFeedingEdit}
+            onDeleteFeeding={(entry) => void deleteFeedingEntry(entry)}
+            onEditCare={(kind, record) => openRecord(kind, record)}
+            onDeleteCare={(kind, record) => void deleteRecord(kind, record)}
+            onNewFeeding={() => navigate("/feeding?animalId=" + encodeURIComponent(id) + "&create=1")}
+            onNewWeight={() => openRecord("weight")}
+            onNewShed={() => openRecord("shed")}
+            onNewNote={() => openRecord("note")}
+          />}
       <div className="detail-grid">
         <Panel><PanelHeader title={t("animalNotes")} action={!isArchived ? <Button size="sm" onClick={() => openRecord("note")}><Icon name="plus" size={14} />{t("add")}</Button> : undefined} />
           <RecordList readOnly={isArchived} records={notes.data?.notes ?? []} kind="note" locale={locale} onEdit={(record) => openRecord("note", record)} onDelete={(record) => void deleteRecord("note", record)} />
@@ -949,7 +972,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
             <IconButton label={t("delete")} onClick={() => void deleteGeneticTrait(trait)}><Icon name="trash" size={15} /></IconButton>
           </div>}
         </div>
-      )) : <EmptyState title={t("noRecords")} />}
+      )) : <EmptyState title={locale === "it" ? "Nessun tratto genetico registrato" : "No genetic traits recorded"} description={locale === "it" ? "I tratti e i morph associati a questo esemplare compariranno qui quando li registri." : "Traits and morphs associated with this animal will appear here after you record them."} nextStep={locale === "it" ? "Aggiungi il nome del tratto e il valore osservato; fonte genetica e note di affidabilità sono facoltative." : "Add the trait name and observed value; genetic source and confidence notes are optional."} action={!isArchived ? <Button size="sm" onClick={() => openGeneticTrait()}><Icon name="plus" size={14} />{t("addGeneticTrait")}</Button> : undefined} />}
     </Panel>}
 
     {tab === "share" && <section className="animal-share-section">

@@ -363,9 +363,9 @@ export function CycleDetail({ id, locale, navigate }: { id: string; locale: Loca
     <div id="cycle-panel-events" role="tabpanel" aria-labelledby="cycle-tab-events" tabIndex={0} hidden={tab !== "events"}>{tab === "events" && <Panel>
       <PanelHeader title={t("events")} action={<Button size="sm" onClick={() => openEvent()}><Icon name="plus" />{t("addEvent")}</Button>} />
       {eventsPageResource.loading && !eventsPageResource.data ? <LoadingState /> : events.length ? <div className="timeline">
-        {events.map((event) => <div className="timeline-item" key={event.id}>
+        {[...events].sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt)).map((event) => <div className="timeline-item" key={event.id}>
           <span className="timeline-dot" /><div className="timeline-copy">
-            <span>{formatDateTime(event.occurredAt, locale)}</span><strong>{t("event_" + event.eventType)}</strong>
+            <div className="timeline-event-meta"><span>{formatDateTime(event.occurredAt, locale)}</span><Badge>{locale === "it" ? "Riproduzione" : "Reproduction"}</Badge></div><strong>{t("event_" + event.eventType)}</strong>
             {event.details && <p>{event.details}</p>}
             {event.animal ? <small><button type="button" className="cycle-inline-link" onClick={() => navigate("/animals/" + encodeURIComponent(event.animal!.id))}>{event.animal.name}</button></small> : <small>{locale === "it" ? "Nessun animale collegato" : "No animal linked"}</small>}
             {clutches.filter((clutch) => clutch.sourceEventId === event.id).map((clutch) => <button type="button" key={clutch.id} className="cycle-event-clutch-link" onClick={() => navigate("/clutches/" + encodeURIComponent(clutch.id))}>{locale === "it" ? "Covata collegata" : "Linked clutch"} · {formatDate(clutch.laidOn, locale)}</button>)}
@@ -374,7 +374,7 @@ export function CycleDetail({ id, locale, navigate }: { id: string; locale: Loca
             <div><button type="button" onClick={() => openEvent(event)}>{t("edit")}</button><button type="button" className="danger" onClick={() => deleteEvent(event)}>{t("delete")}</button></div>
           </details>
         </div>)}
-      </div> : <EmptyState title={t("noRecords")} description={locale === "it" ? "Registra il primo evento per costruire la cronologia del ciclo." : "Record the first event to build this cycle's timeline."} action={<Button size="sm" onClick={() => openEvent()}><Icon name="plus" />{t("addEvent")}</Button>} />}
+      </div> : <EmptyState title={t("noRecords")} description={locale === "it" ? "Registra il primo evento per costruire la cronologia del ciclo." : "Record the first event to build this cycle's timeline."} nextStep={locale === "it" ? "Registra l’evento con una data; potrai collegare l’animale e aggiungere i dettagli in seguito." : "Record the event with a date; you can link an animal and add details later."} action={<Button size="sm" onClick={() => openEvent()}><Icon name="plus" />{t("addEvent")}</Button>} />}
       {eventsPageResource.data?.pagination && <Pagination page={eventsPageResource.data.pagination.page} totalPages={eventsPageResource.data.pagination.totalPages} onChange={setEventsPage} label={t("page")} />}
     </Panel>}</div>
     <div id="cycle-panel-clutches" role="tabpanel" aria-labelledby="cycle-tab-clutches" tabIndex={0} hidden={tab !== "clutches"}>{tab === "clutches" && <Panel>
@@ -462,7 +462,7 @@ export function CycleDetail({ id, locale, navigate }: { id: string; locale: Loca
             <div><strong>{incubator.name}</strong><small>{[incubator.identifier, incubator.capacity != null ? `${incubator.capacity} ${locale === "it" ? "uova" : "eggs"}` : null].filter(Boolean).join(" · ") || (locale === "it" ? "Nessun dettaglio aggiuntivo" : "No additional details")}</small>{incubator.maintenanceIntervalDays != null && <small>{locale === "it" ? `Manutenzione ogni ${incubator.maintenanceIntervalDays} giorni` : `Maintenance every ${incubator.maintenanceIntervalDays} days`}{incubator.nextMaintenanceAt ? ` · ${locale === "it" ? "prossima" : "next"}: ${formatDate(incubator.nextMaintenanceAt, locale)}` : ""}</small>}{incubator.notes && <p>{incubator.notes}</p>}</div>
             <div className="row-actions"><IconButton label={t("edit")} onClick={() => openIncubatorEditor(incubator)}><Icon name="edit" size={15} /></IconButton><IconButton label={t("delete")} onClick={() => deleteIncubator(incubator)}><Icon name="trash" size={15} /></IconButton></div>
           </div>)}</div>
-        : <EmptyState title={locale === "it" ? "Nessuna incubatrice registrata" : "No incubators registered"} />}
+        : <EmptyState title={locale === "it" ? "Nessuna incubatrice registrata" : "No incubators registered"} description={locale === "it" ? "Puoi registrare una covata anche senza incubatrice. Aggiungila solo se vuoi monitorare posizione e manutenzione." : "You can record a clutch without an incubator. Add one when you need to track its location and maintenance."} nextStep={locale === "it" ? "Aggiungi un'incubatrice dal pulsante in alto quando ti serve." : "Add an incubator from the button above when you need one."} />}
     </Panel>
     {conversionBatch && <OffspringConversionModal key={getString(conversionBatch, "id")} batch={conversionBatch} locale={locale} busy={conversionBusy} onClose={() => setConversionBatch(null)} onSubmit={convertBatchAnimals} />}
     {modal === "event" && <ReproductiveEventEditor locale={locale} isEditing={Boolean(editing)} form={eventForm} onChange={setEventForm} error={error} busy={busy} onClose={() => setModal(null)} onSubmit={saveEvent} />}

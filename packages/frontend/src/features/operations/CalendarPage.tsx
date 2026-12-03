@@ -295,7 +295,7 @@ export function CalendarPage({ locale, timezone, navigate }: { locale: Locale; t
         </header>
         {filteredAgendaGroups.length ? <div className="calendar-agenda-groups">
           {filteredAgendaGroups.map((group) => renderAgenda(group.key, group.items))}
-        </div> : <EmptyState title={filter === "all" ? t("noCalendarEvents") : (locale === "it" ? "Nessun elemento per questo filtro" : "No items for this filter")} description={locale === "it" ? "Prova un altro tipo di elemento o cambia periodo." : "Try another item type or change the period."} />}
+        </div> : <EmptyState title={filter === "all" ? t("noCalendarEvents") : (locale === "it" ? "Nessun elemento per questo filtro" : "No items for this filter")} description={locale === "it" ? "Prova un altro tipo di elemento o cambia periodo." : "Try another item type or change the period."} nextStep={locale === "it" ? "Aggiungi un’attività con una data oppure registra un evento da una scheda animale." : "Add a dated task or record an event from an animal profile."} action={<Button size="sm" onClick={() => navigate("/tasks?create=1")}><Icon name="plus" size={14} />{t("addTask")}</Button>} />}
         {resource.data?.truncated && <p className="muted-note">{t("truncatedNotice")}</p>}
       </Panel>}
 

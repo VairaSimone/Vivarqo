@@ -88,3 +88,26 @@ export type DashboardTodayDto = z.infer<typeof dashboardTodayResponseSchema>;
 export function parseDashboardTodayResponse(value: unknown): DashboardTodayDto {
   return dashboardTodayResponseSchema.parse(value);
 }
+
+
+const dashboardActivityDaySchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  feedings: z.number().int().nonnegative(),
+  completedTasks: z.number().int().nonnegative(),
+  careRecords: z.number().int().nonnegative(),
+  total: z.number().int().nonnegative(),
+});
+const dashboardActivityTotalsSchema = z.object({
+  feedings: z.number().int().nonnegative(),
+  completedTasks: z.number().int().nonnegative(),
+  careRecords: z.number().int().nonnegative(),
+  total: z.number().int().nonnegative(),
+});
+export const dashboardActivityResponseSchema = z.object({
+  days: z.array(dashboardActivityDaySchema).length(7),
+  totals: dashboardActivityTotalsSchema,
+});
+export type DashboardActivityDto = z.infer<typeof dashboardActivityResponseSchema>;
+export function parseDashboardActivityResponse(value: unknown): DashboardActivityDto {
+  return dashboardActivityResponseSchema.parse(value);
+}

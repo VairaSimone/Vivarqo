@@ -459,6 +459,7 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
           description={status === "open"
             ? (locale === "it" ? "Non ci sono attività aperte con questi filtri. Puoi creare una nuova attività o consultare quelle completate." : "There are no open tasks matching these filters. Create a task or review completed ones.")
             : t("emptyHint")}
+          nextStep={locale === "it" ? "Inizia con un titolo e una scadenza: categoria e animale si possono modificare dopo." : "Start with a title and due date: category and animal can be added later."}
           action={<Button onClick={openCreate}><Icon name="plus" size={15} />{t("addTask")}</Button>}
         />}
       {tasks.data?.pagination && <Pagination page={tasks.data.pagination.page} totalPages={tasks.data.pagination.totalPages} onChange={setPage} label={t("page")} />}

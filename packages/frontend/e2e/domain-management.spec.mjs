@@ -186,7 +186,9 @@ test("animal creation wizard guides category changes and saves an initial weight
 
   await dialog.getByLabel("Razza").fill("Europeo");
   await dialog.getByLabel("Accesso all'esterno").selectOption("indoor");
+  await dialog.locator("summary").filter({ hasText: "Imposta posizione e sistemazione (facoltativo)" }).click();
   await dialog.getByLabel("Posizione libera / descrizione", { exact: true }).fill("Casa");
+  await dialog.locator("summary").filter({ hasText: "Aggiungi peso e misure iniziali (facoltativo)" }).click();
   await dialog.getByLabel("Peso").fill("4.5");
   await dialog.getByLabel("Data delle misurazioni", { exact: true }).fill("2026-11-28");
 
