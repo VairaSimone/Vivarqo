@@ -416,7 +416,10 @@ test("aquariums, aviaries and companion-care records support editing and archiva
   await aviaryEditDialog.getByRole("textbox", { name: "Nome", exact: true }).fill(aviaryName + " updated");
   await aviaryEditDialog.getByRole("button", { name: "Salva modifiche" }).click();
   await expect(aviaryWorkspace.getByRole("heading", { name: aviaryName + " updated", exact: true })).toBeVisible();
-  await aviaryActions.locator("summary").click();
+  if (!(await aviaryActions.evaluate((details) => details.open))) {
+    await aviaryActions.locator("summary").click();
+  }
+  await expect(aviaryActions.getByRole("button", { name: "Archivia", exact: true })).toBeVisible();
   const archiveAviaryResponse = page.waitForResponse((response) =>
     response.request().method() === "DELETE" &&
     new URL(response.url()).pathname === "/api/v1/aviaries/" + aviaryId

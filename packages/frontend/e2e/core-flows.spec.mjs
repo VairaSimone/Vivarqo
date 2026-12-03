@@ -333,14 +333,15 @@ test("real API authentication, CSRF, animal persistence, account isolation and r
   await page.goto("/animals");
   const createAnimalButton = page.locator(".page-header .page-actions").getByRole("button", { name: "Nuovo animale" });
   await createAnimalButton.click();
-  const closeDialogButton = page.getByRole("button", { name: "Chiudi" });
-  const continueAnimalButton = page.getByRole("button", { name: "Continua", exact: true });
+  const identityDialog = page.getByRole("dialog", { name: "Nuovo animale" });
+  const closeDialogButton = identityDialog.getByRole("button", { name: "Chiudi" });
+  const continueAnimalButton = identityDialog.getByRole("button", { name: "Continua", exact: true });
+  await expect(identityDialog).toBeVisible();
   await expect(closeDialogButton).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await expect(continueAnimalButton).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(closeDialogButton).toBeFocused();
-  const identityDialog = page.getByRole("dialog", { name: "Nuovo animale" });
   await identityDialog.locator(".animal-editor input[required]").first().fill(animalName);
   await identityDialog.getByRole("combobox", { name: /^Specie/ }).fill("Python regius");
   await completeNewAnimalWizard(page, identityDialog);
@@ -805,6 +806,8 @@ test("care, tasks, finance and inventory mutations persist through the live API"
   expect(detailedEntries.filter((entry) => entry.preyState === "thawed").length).toBe(2);
 
   await page.goto("/animals/" + animal.id);
+  await page.locator(".animal-section-tabs")
+    .getByRole("button", { name: "Alimentazione e crescita", exact: true }).click();
   await page.getByLabel("Intervallo previsto (giorni)").fill("14");
   const intervalSave = page.waitForResponse((response) =>
     response.request().method() === "PATCH" &&
@@ -986,12 +989,16 @@ test("reproduction cycle, event, clutch, eggs, incubation and offspring persist"
   await expect(eventAnimalSelect.locator('option[value="' + parentA.id + '"]')).toHaveCount(1, { timeout: 30_000 });
   await eventAnimalSelect.selectOption(parentA.id);
   await eventDialog.getByRole("button", { name: "Continua", exact: true }).click();
+  const eventSubmitButton = eventDialog.getByRole("button", { name: "Registra evento", exact: true });
+  // Advancing to the review step must not submit the form or start the request.
+  await expect(eventDialog.getByText("Riepilogo dell'evento", { exact: true })).toBeVisible();
+  await expect(eventSubmitButton).toBeEnabled();
   const eventCreatedResponse = page.waitForResponse((response) =>
     response.request().method() === "POST" &&
     response.url().includes("/api/v1/reproduction-cycles/" + cycle.id + "/events") &&
     response.status() === 201
   );
-  await eventDialog.getByRole("button", { name: "Registra evento", exact: true }).click();
+  await eventSubmitButton.click();
   await eventCreatedResponse;
   cycleDetailResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/reproduction-cycles/" + cycle.id);
   expect((await cycleDetailResponse.json()).cycle.events.some((event) => event.eventType === "pairing")).toBe(true);

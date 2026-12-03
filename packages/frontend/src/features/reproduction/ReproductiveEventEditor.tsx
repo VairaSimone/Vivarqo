@@ -103,8 +103,8 @@ export function ReproductiveEventEditor({ locale, isEditing, form, onChange, err
       <div className="modal-actions wizard-actions">
         <Button type="button" variant="secondary" onClick={() => step === 0 ? onClose() : setStep((current) => Math.max(0, current - 1))}>{step === 0 ? t("cancel") : (locale === "it" ? "Indietro" : "Back")}</Button>
         {step < 2
-          ? <Button type="button" onClick={continueStep}>{locale === "it" ? "Continua" : "Continue"} <Icon name="arrow" size={15} /></Button>
-          : <Button type="submit" disabled={busy}>{busy ? t("loading") : (isEditing ? t("save") : (locale === "it" ? "Registra evento" : "Record event"))}</Button>}
+          ? <Button key="continue" type="button" onClick={continueStep}>{locale === "it" ? "Continua" : "Continue"} <Icon name="arrow" size={15} /></Button>
+          : <Button key="submit" type="submit" disabled={busy}>{busy ? t("loading") : (isEditing ? t("save") : (locale === "it" ? "Registra evento" : "Record event"))}</Button>}
       </div>
     </form>
   </Modal>;
