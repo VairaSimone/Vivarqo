@@ -1021,9 +1021,9 @@ test("reproduction cycle, event, clutch, eggs, incubation and offspring persist"
   await expect(addClutchHeaderButton).toBeVisible();
   await addClutchHeaderButton.click();
   const clutchDialog = page.getByRole("dialog");
-  await clutchDialog.getByLabel("Deposizione", { exact: true }).fill("2026-11-01");
-  await clutchDialog.getByLabel("Numero uova", { exact: true }).fill("2");
-  await clutchDialog.getByLabel("Stato", { exact: true }).fill("incubating");
+  await clutchDialog.getByLabel(/^Deposizione\b/).fill("2026-11-01");
+  await clutchDialog.getByLabel(/^Numero uova\b/).fill("2");
+  await clutchDialog.getByLabel(/^Stato\b/).fill("incubating");
   await clutchDialog.getByLabel("Etichetta / posizione", { exact: true }).fill("E2E Incubator");
   const clutchCreatedResponse = page.waitForResponse((response) =>
     response.request().method() === "POST" && response.url().includes("/api/v1/clutches") && response.status() === 201
@@ -1037,7 +1037,7 @@ test("reproduction cycle, event, clutch, eggs, incubation and offspring persist"
   await page.goto("/clutches/" + clutch.id);
   await page.getByRole("button", { name: "Registra uova" }).click();
   const eggsDialog = page.getByRole("dialog");
-  await eggsDialog.getByLabel("Codice uovo", { exact: true }).fill("E2E-EGG-01\nE2E-EGG-02");
+  await eggsDialog.getByLabel(/^Codici uova\b/).fill("E2E-EGG-01\nE2E-EGG-02");
   const eggsCreatedResponse = page.waitForResponse((response) =>
     response.request().method() === "POST" &&
     response.url().includes("/api/v1/clutches/" + clutch.id + "/eggs") &&
@@ -1061,8 +1061,8 @@ test("reproduction cycle, event, clutch, eggs, incubation and offspring persist"
   await expect(addIncubationLogButton).toBeVisible();
   await addIncubationLogButton.click();
   const incubationDialog = page.getByRole("dialog");
-  await incubationDialog.getByLabel("Temperatura (°C)", { exact: true }).fill("31");
-  await incubationDialog.getByLabel("Umidità (%)", { exact: true }).fill("70");
+  await incubationDialog.getByLabel(/^Temperatura \(°C\)/).fill("31");
+  await incubationDialog.getByLabel(/^Umidità \(%\)/).fill("70");
   const incubationCreatedResponse = page.waitForResponse((response) =>
     response.request().method() === "POST" &&
     response.url().includes("/api/v1/clutches/" + clutch.id + "/incubation-logs") &&
@@ -1089,7 +1089,7 @@ test("reproduction cycle, event, clutch, eggs, incubation and offspring persist"
   await addOffspringHeaderButton.click();
   const offspringDialog = page.getByRole("dialog");
   await offspringDialog.getByLabel("Data nascita", { exact: true }).fill("2026-11-02");
-  await offspringDialog.getByLabel("Numero esemplari", { exact: true }).fill("2");
+  await offspringDialog.getByLabel(/^Numero esemplari\b/).fill("2");
   await offspringDialog.getByRole("button", { name: "Continua" }).click();
   await offspringDialog.getByLabel("Covate", { exact: true }).selectOption(clutch.id);
   await offspringDialog.getByRole("button", { name: "Continua" }).click();
@@ -1277,17 +1277,20 @@ test("profile and language preferences persist across reloads", async ({ page })
   expect((await italianSession.json()).user.locale).toBe("it");
 
   await preferenceForm.getByLabel("Tema").selectOption("dark");
+  await expect(preferenceForm.getByLabel("Tema")).toHaveValue("dark");
   const darkThemeResponse = page.waitForResponse((response) =>
     response.url().endsWith("/api/v1/account/preferences") && response.request().method() === "PATCH"
   );
   await preferenceForm.getByRole("button", { name: /^(Save|Salva)( changes| modifiche)?$/ }).click();
   expect((await darkThemeResponse).status()).toBe(200);
+  const darkThemePreferences = await page.context().request.get("http://127.0.0.1:4173/api/v1/account/preferences");
+  expect((await darkThemePreferences.json()).preferences.theme).toBe("dark");
   await expect.poll(() => page.locator("html").getAttribute("data-theme")).toBe("dark");
 
-  await preferenceForm.locator("select").nth(2).selectOption("animals");
-  await preferenceForm.locator("select").nth(3).selectOption("kg");
-  await preferenceForm.locator("select").nth(4).selectOption("f");
-  await preferenceForm.locator("select").nth(5).selectOption("dd/MM/yyyy");
+  await preferenceForm.getByLabel("Pagina iniziale").selectOption("animals");
+  await preferenceForm.getByLabel("Unità peso").selectOption("kg");
+  await preferenceForm.getByLabel("Unità temperatura").selectOption("f");
+  await preferenceForm.getByLabel("Formato data").selectOption("dd/MM/yyyy");
   await preferenceForm.getByLabel("Tabelle compatte").check();
   const advancedPreferencesPromise = page.waitForResponse((response) =>
     response.url().endsWith("/api/v1/account/preferences") && response.request().method() === "PATCH"
@@ -1300,10 +1303,10 @@ test("profile and language preferences persist across reloads", async ({ page })
     defaultLandingPage: "animals", compactTables: true, theme: "dark"
   });
 
-  await preferenceForm.locator("select").nth(2).selectOption("today");
-  await preferenceForm.locator("select").nth(3).selectOption("g");
-  await preferenceForm.locator("select").nth(4).selectOption("c");
-  await preferenceForm.locator("select").nth(5).selectOption("locale");
+  await preferenceForm.getByLabel("Pagina iniziale").selectOption("today");
+  await preferenceForm.getByLabel("Unità peso").selectOption("g");
+  await preferenceForm.getByLabel("Unità temperatura").selectOption("c");
+  await preferenceForm.getByLabel("Formato data").selectOption("locale");
   await preferenceForm.getByLabel("Tabelle compatte").uncheck();
   const restorePreferencesPromise = page.waitForResponse((response) =>
     response.url().endsWith("/api/v1/account/preferences") && response.request().method() === "PATCH"

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, ApiError } from "../../lib/api";
 import { formatDate } from "../../lib/domain";
 import type { DateFormat, Locale, TemperatureUnit, WeightUnit } from "../../lib/domain";
@@ -66,6 +66,9 @@ export function AccountSettingsPage({ locale, user, onLocaleChange, onUserUpdate
     defaultLandingPage: "today",
     compactTables: false
   });
+  // Track edits per field so an asynchronous cache refresh cannot replace a
+  // value that the user has changed but not saved yet.
+  const dirtyPreferenceFieldsRef = useRef<Set<keyof PreferencesForm>>(new Set());
   const [passwordForm, setPasswordForm] = useState({ currentPassword: "", newPassword: "" });
   const [deleteForm, setDeleteForm] = useState({ currentPassword: "", confirmation: "" });
 
@@ -90,17 +93,18 @@ export function AccountSettingsPage({ locale, user, onLocaleChange, onUserUpdate
   useEffect(() => {
     if (!prefs.data?.preferences) return;
     const value = prefs.data.preferences;
+    const dirty = dirtyPreferenceFieldsRef.current;
     setPreferences((current) => ({
       ...current,
-      theme: String(value.theme ?? "system"),
-      weightUnit: String(value.weightUnit ?? "g"),
-      temperatureUnit: String(value.temperatureUnit ?? "c"),
-      dateFormat: String(value.dateFormat ?? "locale"),
-      defaultLandingPage: String(value.defaultLandingPage ?? "today"),
-      compactTables: Boolean(value.compactTables),
-      timezone: user.timezone || "Europe/Rome"
+      theme: dirty.has("theme") ? current.theme : String(value.theme ?? "system"),
+      weightUnit: dirty.has("weightUnit") ? current.weightUnit : String(value.weightUnit ?? "g"),
+      temperatureUnit: dirty.has("temperatureUnit") ? current.temperatureUnit : String(value.temperatureUnit ?? "c"),
+      dateFormat: dirty.has("dateFormat") ? current.dateFormat : String(value.dateFormat ?? "locale"),
+      defaultLandingPage: dirty.has("defaultLandingPage") ? current.defaultLandingPage : String(value.defaultLandingPage ?? "today"),
+      compactTables: dirty.has("compactTables") ? current.compactTables : Boolean(value.compactTables),
+      timezone: dirty.has("timezone") ? current.timezone : (user.timezone || "Europe/Rome")
     }));
-  }, [prefs.data]);
+  }, [prefs.data, user.timezone]);
 
   useEffect(() => {
     setPreferences((current) => ({ ...current, locale }));
@@ -113,6 +117,7 @@ export function AccountSettingsPage({ locale, user, onLocaleChange, onUserUpdate
   }
 
   function updatePreference<K extends keyof PreferencesForm>(key: K, value: PreferencesForm[K]) {
+    dirtyPreferenceFieldsRef.current.add(key);
     setPreferences((current) => ({ ...current, [key]: value }));
     setPreferencesSaved(false);
     setPreferencesError("");
@@ -189,6 +194,9 @@ export function AccountSettingsPage({ locale, user, onLocaleChange, onUserUpdate
         compactTables: preferences.compactTables
       });
 
+      // Preferences are persisted; later revalidations can safely hydrate
+      // these values from the authoritative server response again.
+      dirtyPreferenceFieldsRef.current.clear();
       onThemeChange(preferences.theme === "dark" || preferences.theme === "light" ? preferences.theme : "system");
       onDisplayPreferencesChange({
         weightUnit: (["g", "kg", "oz", "lb"].includes(preferences.weightUnit) ? preferences.weightUnit : "g") as WeightUnit,
