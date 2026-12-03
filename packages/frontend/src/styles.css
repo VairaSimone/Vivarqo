@@ -5044,7 +5044,7 @@ label,
 }
 .btn-danger:hover:not(:disabled) {
   border-color: var(--danger);
-  background: color-mix(in srgb, var(--danger-bg) 82%, var(--danger) 18%);
+  background: color-mix(in srgb, var(--danger-bg) 90%, var(--danger) 10%);
   color: var(--danger);
 }
 :where(.page-actions, .page-actions .inline-actions) > .btn-primary ~ .btn-primary {
