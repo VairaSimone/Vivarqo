@@ -124,7 +124,7 @@ test("dog and cat profiles are validated, displayed and partially editable", asy
   await page.goto("/animals/" + encodeURIComponent(dog.id));
   await expect(page.getByText("Cane", { exact: true })).toBeVisible();
   await expect(page.getByText("Alto", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Modifica", exact: true }).click();
+  await page.getByRole("button", { name: "Modifica scheda", exact: true }).click();
   const editDialog = page.getByRole("dialog");
   await editDialog.getByLabel("Razza").fill("Labrador Retriever");
   await editDialog.getByLabel("Livello di attività").selectOption("moderate");
@@ -172,6 +172,7 @@ test("animal creation wizard guides category changes and saves an initial weight
   await expect(dialog.getByRole("textbox", { name: /^Specie/ })).toHaveValue("Canis lupus familiaris");
   await dialog.getByRole("button", { name: "Continua", exact: true }).click();
 
+  await dialog.locator("details.form-optional-details").filter({ has: dialog.getByLabel("Razza") }).locator("summary").click();
   await dialog.getByLabel("Razza").fill("Labrador");
   await dialog.getByLabel("Livello di attività").selectOption("high");
   await expect(dialog.getByLabel("Accesso all'esterno")).toHaveCount(0);
@@ -184,6 +185,7 @@ test("animal creation wizard guides category changes and saves an initial weight
   await expect(dialog.getByLabel("Accesso all'esterno")).toBeVisible();
   await expect(dialog.getByLabel("Livello di attività")).toHaveCount(0);
 
+  await dialog.locator("details.form-optional-details").filter({ has: dialog.getByLabel("Razza") }).locator("summary").click();
   await dialog.getByLabel("Razza").fill("Europeo");
   await dialog.getByLabel("Accesso all'esterno").selectOption("indoor");
   await dialog.locator("summary").filter({ hasText: "Imposta posizione e sistemazione (facoltativo)" }).click();
@@ -243,7 +245,7 @@ test("animal list supports multi-selection and atomic bulk weight records", asyn
   await page.goto("/animals");
   await page.getByLabel("Seleziona " + firstName).check();
   await page.getByLabel("Seleziona " + secondName).check();
-  const bulkAction = page.getByRole("button", { name: "Registra su 2 animali" });
+  const bulkAction = page.getByRole("button", { name: "Registra cura (2)" });
   await expect(bulkAction).toBeVisible();
   await bulkAction.click();
 
@@ -256,7 +258,7 @@ test("animal list supports multi-selection and atomic bulk weight records", asyn
   const response = await responsePromise;
   expect(response.status(), await response.text()).toBe(201);
   expect((await response.json()).createdCount).toBe(2);
-  await expect(page.getByRole("button", { name: "Registra su 2 animali" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Registra cura (2)" })).toHaveCount(0);
 });
 
 
@@ -264,7 +266,7 @@ test("bulk animal creation respects each row category", async ({ page }) => {
   await signIn(page);
   await enableAllCategories(page);
   await page.goto("/animals");
-  await page.getByRole("button", { name: "Crea animali multipli" }).click();
+  await page.getByRole("button", { name: "Inserimento multiplo" }).click();
 
   const stamp = Date.now();
   const dialog = page.getByRole("dialog");
@@ -327,7 +329,7 @@ test("companion animals do not expose reptile prey fields or shed actions", asyn
 
   await page.goto("/animals/" + encodeURIComponent(dog.id));
   await expect(page.getByRole("button", { name: "Registra muta", exact: true })).toHaveCount(0);
-  await page.getByRole("tab", { name: "Storico cure" }).click();
+  await page.getByRole("tab", { name: "Salute e cura" }).click();
   await expect(page.getByRole("heading", { name: "Registra muta", exact: true })).toHaveCount(0);
 
   await page.getByRole("tab", { name: "Panoramica" }).click();
@@ -371,14 +373,17 @@ test("aquariums, aviaries and companion-care records support editing and archiva
 
   const aquariumName = "E2E Aquarium " + Date.now();
   await page.goto("/aquariums");
-  await page.getByLabel("Nome").fill(aquariumName);
-  await page.getByLabel("Volume (litri)").fill("120");
-  await page.getByRole("button", { name: "Crea" }).click();
+  await page.getByRole("button", { name: "Nuovo acquario" }).click();
+  const aquariumCreateDialog = page.getByRole("dialog", { name: "Nuovo acquario" });
+  await aquariumCreateDialog.getByLabel("Nome").fill(aquariumName);
+  await aquariumCreateDialog.getByLabel("Volume (L)").fill("120");
+  await aquariumCreateDialog.getByRole("button", { name: "Salva acquario" }).click();
   const aquarium = page.locator(".ecosys-item").filter({ hasText: aquariumName });
   await expect(aquarium).toBeVisible();
   await page.getByRole("button", { name: "Modifica acquario" }).click();
-  await page.locator(".ecosys-form-panel").getByLabel("Nome", { exact: true }).fill(aquariumName + " updated");
-  await page.getByRole("button", { name: "Salva modifiche" }).click();
+  const aquariumEditDialog = page.getByRole("dialog", { name: "Modifica acquario" });
+  await aquariumEditDialog.getByLabel("Nome", { exact: true }).fill(aquariumName + " updated");
+  await aquariumEditDialog.getByRole("button", { name: "Salva modifiche" }).click();
   await expect(page.getByText(aquariumName + " updated", { exact: true })).toBeVisible();
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Archivia", exact: true }).click();
@@ -386,14 +391,17 @@ test("aquariums, aviaries and companion-care records support editing and archiva
 
   const aviaryName = "E2E Aviary " + Date.now();
   await page.goto("/aviaries");
-  await page.getByLabel("Nome").fill(aviaryName);
-  await page.getByLabel("Capienza").fill("8");
-  await page.getByRole("button", { name: "Crea" }).click();
+  await page.getByRole("button", { name: "Nuova voliera" }).click();
+  const aviaryCreateDialog = page.getByRole("dialog", { name: "Nuova voliera" });
+  await aviaryCreateDialog.getByLabel("Nome").fill(aviaryName);
+  await aviaryCreateDialog.getByLabel("Capienza (numero di uccelli)").fill("8");
+  await aviaryCreateDialog.getByRole("button", { name: "Crea voliera" }).click();
   const aviary = page.locator(".ecosys-item").filter({ hasText: aviaryName });
   await expect(aviary).toBeVisible();
   await page.getByRole("button", { name: "Modifica voliera" }).click();
-  await page.locator(".ecosys-form-panel").getByLabel("Nome", { exact: true }).fill(aviaryName + " updated");
-  await page.getByRole("button", { name: "Salva modifiche" }).click();
+  const aviaryEditDialog = page.getByRole("dialog", { name: "Modifica voliera" });
+  await aviaryEditDialog.getByLabel("Nome", { exact: true }).fill(aviaryName + " updated");
+  await aviaryEditDialog.getByRole("button", { name: "Salva modifiche" }).click();
   await expect(page.getByText(aviaryName + " updated", { exact: true })).toBeVisible();
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Archivia", exact: true }).click();
@@ -472,7 +480,7 @@ test("dogs and cats can track mating, pregnancy and litter outcomes", async ({ p
 
   const pregnantCard = page.locator(".companion-reproduction-record-card").filter({ hasText: "Gravidanza confermata" });
   await expect(pregnantCard).toBeVisible();
-  await expect(page.locator(".companion-reproduction-due-card")).toContainText("20/01/2027");
+  await expect(page.locator(".companion-reproduction-due-card")).toContainText("20 gen 2027");
 
   await pregnantCard.locator(".companion-reproduction-menu > summary").click();
   await pregnantCard.getByRole("button", { name: "Modifica" }).click();
