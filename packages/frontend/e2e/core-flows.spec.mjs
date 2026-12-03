@@ -1011,7 +1011,15 @@ test("reproduction cycle, event, clutch, eggs, incubation and offspring persist"
   const clutchesTab = page.getByRole("tab", { name: /^Covate/ });
   await expect(clutchesTab).toBeVisible();
   await clutchesTab.click();
-  await page.getByRole("button", { name: "Aggiungi covata" }).click();
+  await expect(clutchesTab).toHaveAttribute("aria-selected", "true");
+  const clutchesPanel = page.getByRole("tabpanel", { name: /^Covate/ });
+  await expect(clutchesPanel).toBeVisible();
+  // Both the panel header and its empty state expose this action. Select the
+  // header action explicitly instead of creating a strict-mode ambiguity.
+  const addClutchHeaderButton = clutchesPanel.locator(".panel-header")
+    .getByRole("button", { name: "Aggiungi covata", exact: true });
+  await expect(addClutchHeaderButton).toBeVisible();
+  await addClutchHeaderButton.click();
   const clutchDialog = page.getByRole("dialog");
   await clutchDialog.getByLabel("Deposizione").fill("2026-11-01");
   await clutchDialog.getByLabel("Numero uova").fill("2");

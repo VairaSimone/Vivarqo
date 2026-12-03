@@ -451,13 +451,17 @@ test("aquariums, aviaries and companion-care records support editing and archiva
   expect(careResponse.status(), await careResponse.text()).toBe(201);
   const createdCare = await careResponse.json();
   expect(createdCare.record.animalId).toBe(companionAnimal.id);
-  const record = page.locator(".ecosys-reading").filter({ hasText: "Vaccino annuale E2E" });
+  // The care timeline renders each record as an article. Use its semantic role
+  // rather than the obsolete .ecosys-reading class from the former layout.
+  const record = page.getByRole("article").filter({ hasText: "Vaccino annuale E2E" });
+  await expect(record).toHaveCount(1);
   await expect(record).toBeVisible();
   await record.getByRole("button", { name: "Modifica" }).click();
   await expect(careForm).toHaveAttribute("open", "");
   await careForm.getByLabel("Descrizione").fill("Vaccino aggiornato E2E");
   await careForm.getByRole("button", { name: "Salva modifiche" }).click();
-  const updatedRecord = page.locator(".ecosys-reading").filter({ hasText: "Vaccino aggiornato E2E" });
+  const updatedRecord = page.getByRole("article").filter({ hasText: "Vaccino aggiornato E2E" });
+  await expect(updatedRecord).toHaveCount(1);
   await expect(updatedRecord).toBeVisible();
   const deleteCareResponse = page.waitForResponse((response) =>
     response.request().method() === "DELETE" &&
