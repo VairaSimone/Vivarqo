@@ -306,7 +306,9 @@ test("real API authentication, CSRF, animal persistence, account isolation and r
   expect(["default", "denied", "granted"]).toContain(permissionBeforePushSetup);
   const pushToggle = page.getByRole("checkbox", { name: "Notifiche push", exact: true });
   await expect(pushToggle).not.toBeChecked();
-  await pushToggle.check();
+  // The switch is controlled by the successful subscription flow; a failed setup must leave it off.
+  await pushToggle.click();
+  await expect(pushToggle).not.toBeChecked();
   await expect(page.getByRole("alert")).toContainText("Web Push non è configurato sul server.");
   expect(await page.evaluate(() => Notification.permission)).toBe(permissionBeforePushSetup);
 
@@ -781,7 +783,7 @@ test("care, tasks, finance and inventory mutations persist through the live API"
     await preyDialog.getByLabel("Alimento", { exact: true }).fill("Rat");
     await preyDialog.getByLabel(/Peso alimento/).fill("120");
     await preyDialog.getByLabel("Stato della preda").selectOption("thawed");
-    const inventorySelect = preyDialog.getByLabel("Collega preda all'inventario");
+    const inventorySelect = preyDialog.getByLabel("Collega la preda all'inventario");
     await expect(inventorySelect.locator('option[value="' + stockItem.id + '"]')).toHaveCount(1);
     await inventorySelect.selectOption(stockItem.id);
     await expect(preyDialog.getByLabel("Quantità da scaricare")).toHaveValue("0.12");
@@ -977,16 +979,19 @@ test("reproduction cycle, event, clutch, eggs, incubation and offspring persist"
   await page.getByRole("button", { name: "Registra evento" }).first().click();
   const eventDialog = page.getByRole("dialog");
   await eventDialog.getByLabel("Tipo evento").selectOption("pairing");
+  // The animal picker lives on step 2 of this three-step event wizard.
+  await eventDialog.getByRole("button", { name: "Continua", exact: true }).click();
   await eventDialog.getByLabel("Cerca scheda animale").fill(parentNames[0]);
   const eventAnimalSelect = eventDialog.getByRole("combobox", { name: "Scheda animale" });
   await expect(eventAnimalSelect.locator('option[value="' + parentA.id + '"]')).toHaveCount(1, { timeout: 30_000 });
   await eventAnimalSelect.selectOption(parentA.id);
+  await eventDialog.getByRole("button", { name: "Continua", exact: true }).click();
   const eventCreatedResponse = page.waitForResponse((response) =>
     response.request().method() === "POST" &&
     response.url().includes("/api/v1/reproduction-cycles/" + cycle.id + "/events") &&
     response.status() === 201
   );
-  await eventDialog.getByRole("button", { name: "Salva modifiche" }).click();
+  await eventDialog.getByRole("button", { name: "Registra evento", exact: true }).click();
   await eventCreatedResponse;
   cycleDetailResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/reproduction-cycles/" + cycle.id);
   expect((await cycleDetailResponse.json()).cycle.events.some((event) => event.eventType === "pairing")).toBe(true);
@@ -1157,7 +1162,7 @@ test("private document upload, expiry filters, metadata edit, download and delet
     response.request().method() === "PATCH" &&
     response.status() === 200
   );
-  await documentEditDialog.getByRole("button", { name: "Salva", exact: true }).click();
+  await documentEditDialog.getByRole("button", { name: "Salva modifiche", exact: true }).click();
   await documentUpdatedResponsePromise;
 
   const updatedDocuments = await page.context().request.get("http://127.0.0.1:4173/api/v1/documents?page=1&pageSize=25&animalId=" + animal.id);
@@ -1523,7 +1528,8 @@ for (const viewport of responsiveViewports) {
               columns: getComputedStyle(element).gridTemplateColumns
             }));
             expect(cardLayout.scrollWidth).toBeLessThanOrEqual(cardLayout.clientWidth + 1);
-            if (viewport.width <= 760) expect(cardLayout.columns.split(" ").length).toBe(1);
+            if (viewport.width <= 390) expect(cardLayout.columns.trim().split(/\\s+/).length).toBe(1);
+            else if (viewport.width <= 760) expect(cardLayout.columns.trim().split(/\\s+/).length).toBe(2);
           }
         }
 
@@ -1708,7 +1714,7 @@ test("animal hierarchy, bulk moves, QR, printable profile and transfer workflow"
   );
   await transferForm.getByRole("button", { name: "Registra cessione", exact: true }).click();
   await transferResponse;
-  await expect(page.locator(".record-row").filter({ hasText: "E2E Recipient" })).toBeVisible();
+  await expect(page.locator(".animal-movement-event").filter({ hasText: "E2E Recipient" })).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
