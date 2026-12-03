@@ -405,6 +405,10 @@
 .export-restore-confirm .btn { width: fit-content; }
 @media (max-width: 760px) {
   .export-wizard { gap: 14px; }
+  .export-section-heading { min-width: 0; max-width: 100%; }
+  .export-section-heading > div { min-width: 0; flex: 1 1 0; }
+  .export-section-heading h2,
+  .export-section-heading p { overflow-wrap: anywhere; }
   .export-module-grid, .export-selected-modules { grid-template-columns: minmax(0, 1fr); }
   .export-summary-heading { align-items: flex-start; flex-direction: column; }
   .export-create-actions { align-items: stretch; flex-direction: column; }
