@@ -74,6 +74,11 @@ async function createReptileThroughWizard(page, { name, sex = "unknown" }) {
 
 
 async function expectNoA11yViolations(page, context) {
+  // Theme changes trigger brief CSS color transitions. Axe must sample the
+  // final rendered palette, not an intermediate foreground/background pair.
+  await page.addStyleTag({
+    content: "*, *::before, *::after { transition: none !important; }"
+  });
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
@@ -1003,7 +1008,9 @@ test("reproduction cycle, event, clutch, eggs, incubation and offspring persist"
   cycleDetailResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/reproduction-cycles/" + cycle.id);
   expect((await cycleDetailResponse.json()).cycle.events.some((event) => event.eventType === "pairing")).toBe(true);
 
-  await page.getByRole("button", { name: "Covate" }).click();
+  const clutchesTab = page.getByRole("tab", { name: /^Covate/ });
+  await expect(clutchesTab).toBeVisible();
+  await clutchesTab.click();
   await page.getByRole("button", { name: "Aggiungi covata" }).click();
   const clutchDialog = page.getByRole("dialog");
   await clutchDialog.getByLabel("Deposizione").fill("2026-11-01");

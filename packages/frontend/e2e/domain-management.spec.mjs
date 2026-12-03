@@ -437,13 +437,16 @@ test("aquariums, aviaries and companion-care records support editing and archiva
   await expect(companionSelector).toBeVisible();
   await companionSelector.selectOption(companionAnimal.id);
   await expect(companionSelector).toHaveValue(companionAnimal.id);
-  await page.getByLabel("Descrizione").fill("Vaccino annuale E2E");
-  await page.getByLabel("Data evento").fill("2026-11-26");
+  const careForm = page.locator(".companion-form-disclosure");
+  await careForm.locator("summary").click();
+  await expect(careForm).toHaveAttribute("open", "");
+  await careForm.getByLabel("Descrizione").fill("Vaccino annuale E2E");
+  await careForm.getByLabel("Data evento").fill("2026-11-26");
   const careCreatedResponse = page.waitForResponse((response) =>
     response.request().method() === "POST" &&
     new URL(response.url()).pathname === "/api/v1/companion-care"
   );
-  await page.getByRole("button", { name: "Registra evento" }).click();
+  await careForm.getByRole("button", { name: "Registra evento" }).click();
   const careResponse = await careCreatedResponse;
   expect(careResponse.status(), await careResponse.text()).toBe(201);
   const createdCare = await careResponse.json();
@@ -451,8 +454,9 @@ test("aquariums, aviaries and companion-care records support editing and archiva
   const record = page.locator(".ecosys-reading").filter({ hasText: "Vaccino annuale E2E" });
   await expect(record).toBeVisible();
   await record.getByRole("button", { name: "Modifica" }).click();
-  await page.getByLabel("Descrizione").fill("Vaccino aggiornato E2E");
-  await page.getByRole("button", { name: "Salva modifiche" }).click();
+  await expect(careForm).toHaveAttribute("open", "");
+  await careForm.getByLabel("Descrizione").fill("Vaccino aggiornato E2E");
+  await careForm.getByRole("button", { name: "Salva modifiche" }).click();
   const updatedRecord = page.locator(".ecosys-reading").filter({ hasText: "Vaccino aggiornato E2E" });
   await expect(updatedRecord).toBeVisible();
   const deleteCareResponse = page.waitForResponse((response) =>
