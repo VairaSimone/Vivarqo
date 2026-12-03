@@ -181,11 +181,10 @@ test("animal creation wizard guides category changes and saves an initial weight
   await dialog.getByRole("button", { name: /Gatti/ }).click();
   await expect(dialog.getByRole("textbox", { name: /^Specie/ })).toHaveValue("Felis catus");
   await dialog.getByRole("button", { name: "Continua", exact: true }).click();
+  await dialog.locator("summary").filter({ hasText: "Completa i dettagli specifici della categoria (facoltativo)" }).click();
   await expect(dialog.getByLabel("Razza")).toHaveValue("");
   await expect(dialog.getByLabel("Accesso all'esterno")).toBeVisible();
   await expect(dialog.getByLabel("Livello di attività")).toHaveCount(0);
-
-  await dialog.locator("summary").filter({ hasText: "Completa i dettagli specifici della categoria (facoltativo)" }).click();
   await dialog.getByLabel("Razza").fill("Europeo");
   await dialog.getByLabel("Accesso all'esterno").selectOption("indoor");
   await dialog.locator("summary").filter({ hasText: "Imposta posizione e sistemazione (facoltativo)" }).click();
@@ -385,8 +384,8 @@ test("aquariums, aviaries and companion-care records support editing and archiva
   expect(aquariumId).toBeTruthy();
   await aquariumWorkspace.getByRole("button", { name: "Modifica", exact: true }).click();
   const aquariumEditDialog = page.getByRole("dialog", { name: "Modifica acquario" });
-  await aquariumEditDialog.getByLabel("Nome", { exact: true }).fill(aquariumName + " updated");
-  await aquariumEditDialog.getByRole("button", { name: "Salva modifiche" }).click();
+  await aquariumEditDialog.getByRole("textbox", { name: "Nome", exact: true }).fill(aquariumName + " updated");
+  await aquariumEditDialog.getByRole("button", { name: "Salva acquario", exact: true }).click();
   await expect(aquariumWorkspace.getByRole("heading", { name: aquariumName + " updated", exact: true })).toBeVisible();
   const archiveAquariumResponse = page.waitForResponse((response) =>
     response.request().method() === "DELETE" &&
@@ -414,7 +413,7 @@ test("aquariums, aviaries and companion-care records support editing and archiva
   await aviaryActions.locator("summary").click();
   await aviaryActions.getByRole("button", { name: "Modifica", exact: true }).click();
   const aviaryEditDialog = page.getByRole("dialog", { name: "Modifica voliera" });
-  await aviaryEditDialog.getByLabel("Nome", { exact: true }).fill(aviaryName + " updated");
+  await aviaryEditDialog.getByRole("textbox", { name: "Nome", exact: true }).fill(aviaryName + " updated");
   await aviaryEditDialog.getByRole("button", { name: "Salva modifiche" }).click();
   await expect(aviaryWorkspace.getByRole("heading", { name: aviaryName + " updated", exact: true })).toBeVisible();
   await aviaryActions.locator("summary").click();
@@ -545,6 +544,6 @@ test("dogs and cats can track mating, pregnancy and litter outcomes", async ({ p
   await deliveredCard.getByRole("button", { name: "Elimina" }).click();
   const deleteReproductionDialog = page.getByRole("dialog", { name: "Elimina registro riproduttivo" });
   await deleteReproductionDialog.getByRole("button", { name: "Elimina registro", exact: true }).click();
-  expect((await deleteReproductionResponse).status()).toBe(200);
+  expect((await deleteReproductionResponse).status()).toBe(204);
   await expect(deliveredCard).toHaveCount(0);
 });

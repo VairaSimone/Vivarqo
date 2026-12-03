@@ -301,9 +301,12 @@ test("real API authentication, CSRF, animal persistence, account isolation and r
   await cdp.detach();
 
   await page.goto("/settings/notifications");
+  await page.context().grantPermissions(["notifications"], { origin: new URL(page.url()).origin });
   const permissionBeforePushSetup = await page.evaluate(() => Notification.permission);
   expect(["default", "denied", "granted"]).toContain(permissionBeforePushSetup);
-  await page.getByRole("button", { name: "Attiva notifiche push" }).click();
+  const pushToggle = page.getByRole("checkbox", { name: "Notifiche push", exact: true });
+  await expect(pushToggle).not.toBeChecked();
+  await pushToggle.check();
   await expect(page.getByRole("alert")).toContainText("Web Push non è configurato sul server.");
   expect(await page.evaluate(() => Notification.permission)).toBe(permissionBeforePushSetup);
 
@@ -704,6 +707,9 @@ test("care, tasks, finance and inventory mutations persist through the live API"
     response.url().includes("/api/v1/tasks/" + task.id + "/complete")
   );
   await taskRow.getByRole("button", { name: "Completa attività: E2E Task follow-up", exact: true }).click();
+  const completionDialog = page.getByRole("dialog", { name: "Completa attività" });
+  await expect(completionDialog).toBeVisible();
+  await completionDialog.getByRole("button", { name: "Completa attività", exact: true }).click();
   const completionResponse = await taskCompletedResponse;
   expect(completionResponse.status()).toBe(200);
   const completedTasksResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/tasks?page=1&pageSize=25&status=completed");
@@ -1121,10 +1127,7 @@ test("private document upload, expiry filters, metadata edit, download and delet
   await expect(uploadDialog.locator(".document-selected-file").getByText("e2e-veterinary-record.pdf", { exact: true })).toBeVisible();
   await expect(uploadDialog.locator(".document-selected-file")).toBeVisible();
   await uploadDialog.getByLabel("Categoria").selectOption("veterinary_report");
-  const animalRemotePicker = uploadDialog.locator(".remote-select").filter({
-    has: uploadDialog.getByRole("combobox", { name: "Scheda animale" })
-  });
-  await animalRemotePicker.locator('input[type="search"]').fill(animalName);
+  await uploadDialog.getByRole("searchbox", { name: "Cerca scheda animale", exact: true }).fill(animalName);
   const animalLinkSelect = uploadDialog.getByRole("combobox", { name: "Scheda animale" });
   await expect(animalLinkSelect.locator('option[value="' + animal.id + '"]')).toHaveCount(1, { timeout: 30_000 });
   await animalLinkSelect.selectOption(animal.id);
@@ -1339,6 +1342,9 @@ for (const viewport of responsiveViewports) {
       await expect.poll(() => page.locator(".sidebar").evaluate((element) => element.getBoundingClientRect().width), {
         timeout: 5_000, intervals: [50, 100, 200]
       }).toBeLessThanOrEqual(80);
+      await expect.poll(() => page.locator(".main-column").evaluate((element) =>
+        Number.parseFloat(getComputedStyle(element).marginLeft)
+      ), { timeout: 5_000, intervals: [50, 100, 200] }).toBeLessThanOrEqual(80);
       const tabletNavigation = await page.evaluate(() => ({
         sidebarWidth: document.querySelector(".sidebar")?.getBoundingClientRect().width ?? 0,
         contentMargin: Number.parseFloat(getComputedStyle(document.querySelector(".main-column")).marginLeft)
@@ -1374,7 +1380,9 @@ for (const viewport of responsiveViewports) {
           expect(dialogLayout.height).toBeLessThanOrEqual(dialogLayout.viewportHeight + 1);
           expect(["auto", "scroll"]).toContain(dialogLayout.contentOverflowY);
           if (viewport.width <= 760) expect(dialogLayout.gridColumns).toBe(1);
+          await dialog.getByRole("button", { name: "Continua", exact: true }).click();
           const submit = dialog.getByRole("button", { name: "Registra sessione" }).last();
+          await expect(submit).toBeVisible();
           const submitSize = await submit.evaluate((element) => {
             const rect = element.getBoundingClientRect();
             return { width: rect.width, height: rect.height };
@@ -1684,16 +1692,21 @@ test("animal hierarchy, bulk moves, QR, printable profile and transfer workflow"
   expect(pdf.length).toBeGreaterThan(1000);
 
   await page.locator(".animal-section-tabs").getByRole("button", { name: "Documenti e cronologia", exact: true }).click();
-  await page.getByRole("combobox", { name: "Tipo", exact: true }).selectOption("sale");
-  await page.getByLabel("Destinatario").fill("E2E Recipient");
-  await page.getByLabel("Email").fill("recipient@vivarqo.test");
-  await page.getByLabel("Prezzo (€)").fill("125.50");
+  const movementPanel = page.locator(".animal-movement-history");
+  await movementPanel.getByRole("button", { name: "Registra cessione", exact: true }).first().click();
+  const transferForm = movementPanel.locator("form.animal-transfer-form");
+  await expect(transferForm).toBeVisible();
+  await transferForm.locator("details > summary").click();
+  await transferForm.getByRole("combobox", { name: "Tipo", exact: true }).selectOption("sale");
+  await transferForm.getByLabel("Destinatario").fill("E2E Recipient");
+  await transferForm.getByLabel("Email").fill("recipient@vivarqo.test");
+  await transferForm.getByLabel("Prezzo (€)").fill("125.50");
   const transferResponse = page.waitForResponse((response) =>
     response.request().method() === "POST" &&
     new URL(response.url()).pathname === "/api/v1/animals/" + new URL(page.url()).pathname.split("/").pop() + "/transfers" &&
     response.status() === 201
   );
-  await page.getByRole("button", { name: "Registra cessione" }).click();
+  await transferForm.getByRole("button", { name: "Registra cessione", exact: true }).click();
   await transferResponse;
   await expect(page.locator(".record-row").filter({ hasText: "E2E Recipient" })).toBeVisible();
 

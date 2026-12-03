@@ -2393,6 +2393,7 @@ table tbody tr:hover { background: color-mix(in srgb, var(--accent-blue-bg) 48%,
   transition: background .16s ease, border-color .16s ease, transform .16s ease;
 }
 .pwa-install-trigger:hover { border-color: var(--forest-2); background: var(--accent-teal-bg); transform: translateY(-1px); }
+:root[data-theme="dark"] .pwa-install-trigger { color: var(--text); }
 .pwa-install-trigger:focus-visible, .pwa-install-close:focus-visible { outline: 3px solid var(--accent-blue); outline-offset: 3px; }
 .pwa-install-backdrop {
   position: fixed; z-index: 120; inset: 0; display: grid; place-items: center;

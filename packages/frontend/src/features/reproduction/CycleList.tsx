@@ -413,8 +413,8 @@ export function CycleList({ locale, path, navigate }: { locale: Locale; path: st
         <div className="modal-actions wizard-actions">
           <Button variant="secondary" type="button" onClick={() => cycleStep === 0 ? (setModal(false), setCycleStep(0)) : setCycleStep((current) => Math.max(0, current - 1))}>{cycleStep === 0 ? t("cancel") : (locale === "it" ? "Indietro" : "Back")}</Button>
           {cycleStep < 2
-            ? <Button type="button" onClick={continueCycleStep}>{locale === "it" ? "Continua" : "Continue"} <Icon name="arrow" size={15} /></Button>
-            : <Button type="submit" disabled={busy}>{busy ? t("loading") : (editing ? (locale === "it" ? "Salva modifiche" : "Save changes") : (locale === "it" ? "Crea ciclo" : "Create cycle"))}</Button>}
+            ? <Button key="cycle-continue" type="button" onClick={continueCycleStep}>{locale === "it" ? "Continua" : "Continue"} <Icon name="arrow" size={15} /></Button>
+            : <Button key="cycle-submit" type="submit" disabled={busy}>{busy ? t("loading") : (editing ? (locale === "it" ? "Salva modifiche" : "Save changes") : (locale === "it" ? "Crea ciclo" : "Create cycle"))}</Button>}
         </div>
       </form>
     </Modal>}
