@@ -1380,6 +1380,7 @@ for (const viewport of responsiveViewports) {
           // Include every status before asserting the table layout.
           if (route === "animals") {
             await page.locator(".animal-status-tabs").getByRole("button", { name: "Tutti" }).click();
+            await page.getByRole("button", { name: "Tabella", exact: true }).click();
           }
           const table = page.locator(".table-wrap .data-table");
           await expect(table).toBeVisible({ timeout: 10_000 });
