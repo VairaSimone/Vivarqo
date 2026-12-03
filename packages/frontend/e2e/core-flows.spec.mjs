@@ -1169,6 +1169,7 @@ test("private document upload, expiry filters, metadata edit, download and delet
 test("profile and language preferences persist across reloads", async ({ page }) => {
   await signIn(page, owner);
   await page.goto("/settings");
+  const preferenceForm = page.locator("#display-preferences form");
   await page.getByLabel("Nome visualizzato").fill("Vivarqo E2E User");
   const profilePatchPromise = page.waitForResponse((response) =>
     response.url().endsWith("/api/v1/account") && response.request().method() === "PATCH"
@@ -1201,7 +1202,6 @@ test("profile and language preferences persist across reloads", async ({ page })
   const italianSession = await page.context().request.get("http://127.0.0.1:4173/api/v1/auth/me");
   expect((await italianSession.json()).user.locale).toBe("it");
 
-  const preferenceForm = page.locator("#display-preferences form");
   await preferenceForm.getByLabel("Tema").selectOption("dark");
   const darkThemeResponse = page.waitForResponse((response) =>
     response.url().endsWith("/api/v1/account/preferences") && response.request().method() === "PATCH"
