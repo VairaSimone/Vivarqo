@@ -1528,8 +1528,8 @@ for (const viewport of responsiveViewports) {
               columns: getComputedStyle(element).gridTemplateColumns
             }));
             expect(cardLayout.scrollWidth).toBeLessThanOrEqual(cardLayout.clientWidth + 1);
-            if (viewport.width <= 390) expect(cardLayout.columns.trim().split(/\\s+/).length).toBe(1);
-            else if (viewport.width <= 760) expect(cardLayout.columns.trim().split(/\\s+/).length).toBe(2);
+            if (viewport.width <= 390) expect(cardLayout.columns.trim().split(/\s+/).length).toBe(1);
+            else if (viewport.width <= 760) expect(cardLayout.columns.trim().split(/\s+/).length).toBe(2);
           }
         }
 
