@@ -394,7 +394,7 @@ test("aquariums, aviaries and companion-care records support editing and archiva
   await aquariumWorkspace.getByRole("button", { name: "Archivia", exact: true }).click();
   const archiveAquariumDialog = page.getByRole("dialog", { name: "Archivia acquario" });
   await archiveAquariumDialog.getByRole("button", { name: "Archivia", exact: true }).click();
-  expect((await archiveAquariumResponse).status()).toBe(200);
+  expect((await archiveAquariumResponse).status()).toBe(204);
   await expect(aquariumWorkspace).toHaveCount(0);
 
   const aviaryName = "E2E Aviary " + Date.now();
@@ -424,7 +424,7 @@ test("aquariums, aviaries and companion-care records support editing and archiva
   await aviaryActions.getByRole("button", { name: "Archivia", exact: true }).click();
   const archiveAviaryDialog = page.getByRole("dialog", { name: "Archivia voliera" });
   await archiveAviaryDialog.getByRole("button", { name: "Archivia", exact: true }).click();
-  expect((await archiveAviaryResponse).status()).toBe(200);
+  expect((await archiveAviaryResponse).status()).toBe(204);
   await expect(aviaryWorkspace).toHaveCount(0);
 
   const animalName = "E2E Companion " + Date.now();
