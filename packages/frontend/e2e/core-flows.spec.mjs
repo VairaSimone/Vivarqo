@@ -1021,10 +1021,10 @@ test("reproduction cycle, event, clutch, eggs, incubation and offspring persist"
   await expect(addClutchHeaderButton).toBeVisible();
   await addClutchHeaderButton.click();
   const clutchDialog = page.getByRole("dialog");
-  await clutchDialog.getByLabel("Deposizione").fill("2026-11-01");
-  await clutchDialog.getByLabel("Numero uova").fill("2");
-  await clutchDialog.getByLabel("Stato").fill("incubating");
-  await clutchDialog.getByLabel("Etichetta / posizione").fill("E2E Incubator");
+  await clutchDialog.getByLabel("Deposizione", { exact: true }).fill("2026-11-01");
+  await clutchDialog.getByLabel("Numero uova", { exact: true }).fill("2");
+  await clutchDialog.getByLabel("Stato", { exact: true }).fill("incubating");
+  await clutchDialog.getByLabel("Etichetta / posizione", { exact: true }).fill("E2E Incubator");
   const clutchCreatedResponse = page.waitForResponse((response) =>
     response.request().method() === "POST" && response.url().includes("/api/v1/clutches") && response.status() === 201
   );
@@ -1037,7 +1037,7 @@ test("reproduction cycle, event, clutch, eggs, incubation and offspring persist"
   await page.goto("/clutches/" + clutch.id);
   await page.getByRole("button", { name: "Registra uova" }).click();
   const eggsDialog = page.getByRole("dialog");
-  await eggsDialog.getByLabel("Codice uovo").fill("E2E-EGG-01\nE2E-EGG-02");
+  await eggsDialog.getByLabel("Codice uovo", { exact: true }).fill("E2E-EGG-01\nE2E-EGG-02");
   const eggsCreatedResponse = page.waitForResponse((response) =>
     response.request().method() === "POST" &&
     response.url().includes("/api/v1/clutches/" + clutch.id + "/eggs") &&
@@ -1048,10 +1048,21 @@ test("reproduction cycle, event, clutch, eggs, incubation and offspring persist"
   let clutchResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/clutches/" + clutch.id);
   expect((await clutchResponse.json()).clutch.eggs.length).toBe(2);
 
-  await page.getByRole("button", { name: "Aggiungi misurazione" }).first().click();
+  const monitoringTab = page.getByRole("tab", { name: /^Monitoraggio/ });
+  await expect(monitoringTab).toBeVisible();
+  await monitoringTab.click();
+  await expect(monitoringTab).toHaveAttribute("aria-selected", "true");
+  const monitoringPanel = page.getByRole("tabpanel", { name: /^Monitoraggio/ });
+  await expect(monitoringPanel).toBeVisible();
+  // The empty state repeats the action from the panel header; scope to the
+  // header to keep the action unique when no incubation logs exist yet.
+  const addIncubationLogButton = monitoringPanel.locator(".incubation-logs-panel .panel-header")
+    .getByRole("button", { name: "Aggiungi misurazione", exact: true });
+  await expect(addIncubationLogButton).toBeVisible();
+  await addIncubationLogButton.click();
   const incubationDialog = page.getByRole("dialog");
-  await incubationDialog.getByLabel("Temperatura (°C)").fill("31");
-  await incubationDialog.getByLabel("Umidità (%)").fill("70");
+  await incubationDialog.getByLabel("Temperatura (°C)", { exact: true }).fill("31");
+  await incubationDialog.getByLabel("Umidità (%)", { exact: true }).fill("70");
   const incubationCreatedResponse = page.waitForResponse((response) =>
     response.request().method() === "POST" &&
     response.url().includes("/api/v1/clutches/" + clutch.id + "/incubation-logs") &&
@@ -1064,13 +1075,23 @@ test("reproduction cycle, event, clutch, eggs, incubation and offspring persist"
   expect(clutchDetail.incubationLogs.some((log) => Number(log.temperatureC) === 31 && Number(log.humidityPct) === 70)).toBe(true);
 
   await page.goto("/reproduction-cycles/" + cycle.id);
-  await page.getByRole("button", { name: "Nascite" }).click();
-  await page.getByRole("button", { name: "Aggiungi gruppo" }).first().click();
+  const offspringTab = page.getByRole("tab", { name: /^Nascite/ });
+  await expect(offspringTab).toBeVisible();
+  await offspringTab.click();
+  await expect(offspringTab).toHaveAttribute("aria-selected", "true");
+  const offspringPanel = page.getByRole("tabpanel", { name: /^Nascite/ });
+  await expect(offspringPanel).toBeVisible();
+  // The header and empty state both provide this action when there are no
+  // offspring yet; target the named panel header rather than relying on order.
+  const addOffspringHeaderButton = offspringPanel.locator(".panel-header")
+    .getByRole("button", { name: "Aggiungi gruppo", exact: true });
+  await expect(addOffspringHeaderButton).toBeVisible();
+  await addOffspringHeaderButton.click();
   const offspringDialog = page.getByRole("dialog");
-  await offspringDialog.getByLabel("Data nascita").fill("2026-11-02");
-  await offspringDialog.getByLabel("Numero esemplari").fill("2");
+  await offspringDialog.getByLabel("Data nascita", { exact: true }).fill("2026-11-02");
+  await offspringDialog.getByLabel("Numero esemplari", { exact: true }).fill("2");
   await offspringDialog.getByRole("button", { name: "Continua" }).click();
-  await offspringDialog.getByLabel("Covate").selectOption(clutch.id);
+  await offspringDialog.getByLabel("Covate", { exact: true }).selectOption(clutch.id);
   await offspringDialog.getByRole("button", { name: "Continua" }).click();
   await expect(offspringDialog.getByText("Riepilogo dei nuovi nati")).toBeVisible();
   const offspringCreatedResponse = page.waitForResponse((response) =>
