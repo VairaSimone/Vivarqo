@@ -177,8 +177,8 @@ test("primary action contrast follows the effective light and dark theme in norm
   await expect(primary).toBeVisible();
 
   const readContrast = () => primary.evaluate((element) => {
-    const foreground = getComputedStyle(element).color.match(/[\\d.]+/g)?.slice(0, 3).map(Number);
-    const background = getComputedStyle(element).backgroundColor.match(/[\\d.]+/g)?.slice(0, 3).map(Number);
+    const foreground = getComputedStyle(element).color.match(/[\d.]+/g)?.slice(0, 3).map(Number);
+    const background = getComputedStyle(element).backgroundColor.match(/[\d.]+/g)?.slice(0, 3).map(Number);
     if (!foreground || !background || foreground.length !== 3 || background.length !== 3) return 0;
     const luminance = (channels) => {
       const [r, g, b] = channels.map((value) => {
@@ -217,10 +217,10 @@ test("real API authentication, CSRF, animal persistence, account isolation and r
   await expect(page.getByRole("alert")).toBeVisible();
 
   await signIn(page, owner);
-  await expect(page.getByRole("heading", { name: "In ritardo" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Da fare oggi" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Nei prossimi 7 giorni" }).first()).toBeVisible();
-  await expect(page.getByRole("button", { name: "Registra pesi" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Da fare" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Scadute" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Prossimi 7 giorni" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Registra pasti" })).toBeVisible();
 
   // Create a real task due in two days and verify that the dashboard surfaces
   // it in the upcoming section and opens its own task detail when selected.
@@ -407,7 +407,7 @@ test("responsive fixture: create an animal for detail-route coverage", async ({ 
   await expect(page).toHaveURL(new RegExp("/animals/" + created.id));
   await expect(page.getByRole("heading", { name: animalName, exact: true })).toBeVisible();
   await expect(page.getByText("Identificativo non inserito")).toBeVisible();
-  await expect(page.getByText("Non registrato").first()).toBeVisible();
+  await expect(page.getByText("Nessun pasto registrato", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Registra peso" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Registra alimentazione" })).toBeVisible();
 
@@ -437,7 +437,10 @@ test("animal CSV import preview, confirmation and persisted result", async ({ pa
   expect(preview.validRows).toBe(2);
   expect(preview.invalidRows).toBe(0);
   expect(preview.importId).toBeTruthy();
+  // The import flow first verifies the field mapping, then displays the parsed rows.
+  await page.getByRole("button", { name: "Continua", exact: true }).click();
   await expect(page.getByText("E2E Imported Python", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "Continua", exact: true }).click();
 
   const confirmResponsePromise = page.waitForResponse((response) =>
     response.url().includes("/api/v1/imports/" + preview.importId + "/confirm") && response.request().method() === "POST"
@@ -508,6 +511,9 @@ test("domain CSV imports preview and persist inventory and finance records", asy
     expect(preview.invalidRows).toBe(0);
     expect(preview.missingFields).toEqual([]);
 
+    await page.getByRole("button", { name: "Continua", exact: true }).click();
+    await page.getByRole("button", { name: "Continua", exact: true }).click();
+
     const confirmPromise = page.waitForResponse((response) =>
       response.url().includes("/api/v1/imports/" + preview.importId + "/confirm") &&
       response.request().method() === "POST"
@@ -549,14 +555,14 @@ test("notification preferences persist and empty quiet hours are sent as null", 
   await expect(quietHours).toHaveCount(2);
   await quietHours.nth(0).fill("22:00");
   await quietHours.nth(1).fill("07:00");
-  const inAppToggle = page.locator(".toggle-row input[type=checkbox]").first();
+  const inAppToggle = page.locator(".notification-switch").first();
   await inAppToggle.uncheck();
 
   const savePromise = page.waitForResponse((response) =>
     response.url().endsWith("/api/v1/notification-preferences") &&
     response.request().method() === "PATCH"
   );
-  await page.getByRole("button", { name: "Salva" }).first().click();
+  await page.getByRole("button", { name: "Salva preferenze", exact: true }).click();
   expect((await savePromise).status()).toBe(200);
 
   const saved = await page.context().request.get("http://127.0.0.1:4173/api/v1/notification-preferences");
@@ -574,7 +580,7 @@ test("notification preferences persist and empty quiet hours are sent as null", 
     response.url().endsWith("/api/v1/notification-preferences") &&
     response.request().method() === "PATCH"
   );
-  await page.getByRole("button", { name: "Salva" }).first().click();
+  await page.getByRole("button", { name: "Salva preferenze", exact: true }).click();
   expect((await resetPromise).status()).toBe(200);
 
   const reset = await page.context().request.get("http://127.0.0.1:4173/api/v1/notification-preferences");
@@ -589,7 +595,7 @@ test("background export job produces a downloadable ZIP", async ({ page }) => {
   test.setTimeout(120_000);
   await signIn(page, owner);
   await page.goto("/exports");
-  await page.getByRole("button", { name: "Avvia esportazione" }).click();
+  await page.getByRole("button", { name: "Crea archivio ZIP", exact: true }).click();
   const downloadButton = page.getByRole("button", { name: "Scarica" });
   await expect(downloadButton).toBeVisible({ timeout: 90_000 });
 
@@ -653,12 +659,13 @@ test("care, tasks, finance and inventory mutations persist through the live API"
   const editedEntry = (await editedFeedings.json()).sessions.flatMap((session) => session.entries).find((entry) => entry.id === feedingEntry?.id);
   expect(editedEntry?.outcome).toBe("refused");
 
-  page.once("dialog", (dialog) => dialog.accept());
+  const feedingDeleteDialog = page.getByRole("dialog", { name: "Elimina registrazione alimentazione" });
   const feedingDeletedResponse = page.waitForResponse((response) =>
     response.request().method() === "DELETE" &&
     response.url().includes("/api/v1/feeding-entries/" + feedingEntry.id)
   );
   await page.getByRole("button", { name: "Elimina" }).click();
+  await feedingDeleteDialog.getByRole("button", { name: "Elimina registrazione", exact: true }).click();
   const feedingDeleteResult = await feedingDeletedResponse;
   expect(feedingDeleteResult.status()).toBe(204);
   const deletedFeedings = await page.context().request.get("http://127.0.0.1:4173/api/v1/feeding-sessions?page=1&pageSize=25");
@@ -924,6 +931,8 @@ test("reproduction cycle, event, clutch, eggs, incubation and offspring persist"
   await page.getByRole("button", { name: "Nuovo ciclo" }).first().click();
   const cycleDialog = page.getByRole("dialog");
   await cycleDialog.getByLabel("Nome ciclo").fill("E2E Breeding Cycle");
+  // A cycle cannot advance to the breeders step without its required start date.
+  await cycleDialog.locator('input[type="date"]').first().fill(new Date().toISOString().slice(0, 10));
   await cycleDialog.getByRole("button", { name: "Continua" }).click();
   await cycleDialog.getByLabel("Cerca madre (femmina)").fill(parentNames[0]);
   await cycleDialog.getByRole("combobox", { name: "Madre (femmina)" }).selectOption(parentA.id);
@@ -1094,7 +1103,7 @@ test("private document upload, expiry filters, metadata edit, download and delet
     mimeType: "application/pdf",
     buffer: Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF", "utf8")
   });
-  await expect(uploadDialog.getByText("e2e-veterinary-record.pdf", { exact: true })).toBeVisible();
+  await expect(uploadDialog.locator(".document-selected-file").getByText("e2e-veterinary-record.pdf", { exact: true })).toBeVisible();
   await expect(uploadDialog.locator(".document-selected-file")).toBeVisible();
   await uploadDialog.getByLabel("Categoria").selectOption("veterinary_report");
   await uploadDialog.getByRole("combobox", { name: "Scheda animale" }).selectOption(animal.id);
@@ -1174,6 +1183,7 @@ test("profile and language preferences persist across reloads", async ({ page })
     response.url().endsWith("/api/v1/account") && response.request().method() === "PATCH"
   );
   await page.getByLabel("Lingua").selectOption("en");
+  await preferenceForm.getByRole("button", { name: /^(Save|Salva)( changes| modifiche)?$/ }).click();
   expect((await englishLocalePromise).status()).toBe(200);
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   const englishSession = await page.context().request.get("http://127.0.0.1:4173/api/v1/auth/me");
@@ -1185,17 +1195,18 @@ test("profile and language preferences persist across reloads", async ({ page })
     response.url().endsWith("/api/v1/account") && response.request().method() === "PATCH"
   );
   await page.getByLabel("Language").selectOption("it");
+  await preferenceForm.getByRole("button", { name: /^(Save|Salva)( changes| modifiche)?$/ }).click();
   expect((await italianLocalePromise).status()).toBe(200);
   await expect(page.getByRole("heading", { name: "Impostazioni" })).toBeVisible();
   const italianSession = await page.context().request.get("http://127.0.0.1:4173/api/v1/auth/me");
   expect((await italianSession.json()).user.locale).toBe("it");
 
-  const preferenceForm = page.locator(".settings-grid form").nth(1);
+  const preferenceForm = page.locator("#display-preferences form");
   await preferenceForm.getByLabel("Tema").selectOption("dark");
   const darkThemeResponse = page.waitForResponse((response) =>
     response.url().endsWith("/api/v1/account/preferences") && response.request().method() === "PATCH"
   );
-  await preferenceForm.getByRole("button", { name: "Salva modifiche" }).click();
+  await preferenceForm.getByRole("button", { name: /^(Save|Salva)( changes| modifiche)?$/ }).click();
   expect((await darkThemeResponse).status()).toBe(200);
   await expect.poll(() => page.locator("html").getAttribute("data-theme")).toBe("dark");
 
@@ -1207,7 +1218,7 @@ test("profile and language preferences persist across reloads", async ({ page })
   const advancedPreferencesPromise = page.waitForResponse((response) =>
     response.url().endsWith("/api/v1/account/preferences") && response.request().method() === "PATCH"
   );
-  await preferenceForm.getByRole("button", { name: "Salva modifiche" }).click();
+  await preferenceForm.getByRole("button", { name: /^(Save|Salva)( changes| modifiche)?$/ }).click();
   expect((await advancedPreferencesPromise).status()).toBe(200);
   const advancedPreferencesResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/account/preferences");
   expect((await advancedPreferencesResponse.json()).preferences).toMatchObject({
@@ -1223,7 +1234,7 @@ test("profile and language preferences persist across reloads", async ({ page })
   const restorePreferencesPromise = page.waitForResponse((response) =>
     response.url().endsWith("/api/v1/account/preferences") && response.request().method() === "PATCH"
   );
-  await preferenceForm.getByRole("button", { name: "Salva modifiche" }).click();
+  await preferenceForm.getByRole("button", { name: /^(Save|Salva)( changes| modifiche)?$/ }).click();
   expect((await restorePreferencesPromise).status()).toBe(200);
 
   await page.emulateMedia({ colorScheme: "dark" });
@@ -1231,7 +1242,7 @@ test("profile and language preferences persist across reloads", async ({ page })
   const systemThemeResponse = page.waitForResponse((response) =>
     response.url().endsWith("/api/v1/account/preferences") && response.request().method() === "PATCH"
   );
-  await preferenceForm.getByRole("button", { name: "Salva modifiche" }).click();
+  await preferenceForm.getByRole("button", { name: /^(Save|Salva)( changes| modifiche)?$/ }).click();
   expect((await systemThemeResponse).status()).toBe(200);
   await expect.poll(() => page.locator("html").getAttribute("data-theme")).toBe("dark");
 
@@ -1244,11 +1255,12 @@ test("profile and language preferences persist across reloads", async ({ page })
 test("revoked sessions are rejected by the next authenticated request", async ({ page }) => {
   await signIn(page, owner);
   await page.goto("/settings");
-  page.once("dialog", (dialog) => dialog.accept());
   const revokeResponsePromise = page.waitForResponse((response) =>
     response.url().endsWith("/api/v1/auth/sessions/revoke-all") && response.request().method() === "POST"
   );
   await page.getByRole("button", { name: "Revoca tutte le sessioni" }).click();
+  const revokeDialog = page.getByRole("dialog", { name: "Conferma revoca sessioni" });
+  await revokeDialog.getByRole("button", { name: "Revoca tutte le sessioni" }).click();
   expect((await revokeResponsePromise).status()).toBe(200);
   await page.waitForURL((url) => url.pathname === "/login");
   await expect(page.getByRole("heading", { name: "Bentornato" })).toBeVisible();
@@ -1367,7 +1379,7 @@ for (const viewport of responsiveViewports) {
           // workspace may only have historical (sold/archived) animals.
           // Include every status before asserting the table layout.
           if (route === "animals") {
-            await page.getByRole("combobox", { name: "Stato" }).selectOption("all");
+            await page.locator(".animal-status-tabs").getByRole("button", { name: "Tutti" }).click();
           }
           const table = page.locator(".table-wrap .data-table");
           await expect(table).toBeVisible({ timeout: 10_000 });
