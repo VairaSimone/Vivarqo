@@ -6685,7 +6685,7 @@ label,
 .animal-mobile-filter-trigger { display: none; }
 .animal-status-tabs { display: flex; gap: 7px; max-width: 100%; overflow-x: auto; padding: 1px 0 3px; overscroll-behavior-inline: contain; scrollbar-width: thin; }
 .animal-status-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-width: max-content; min-height: 43px; padding: 7px 13px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--muted); font-size: 13px; font-weight: 650; cursor: pointer; }
-.animal-status-tabs button.is-selected { border-color: var(--forest-700); background: var(--sage-100); color: var(--forest-900); }
+.animal-status-tabs button.is-selected { border-color: var(--forest-fill); background: var(--forest-fill); color: var(--on-forest-fill); }
 .animal-status-tabs button strong { display: inline-grid; place-items: center; min-width: 23px; height: 23px; padding: 0 5px; border-radius: 999px; background: var(--surface-soft); color: inherit; font-size: 11px; font-variant-numeric: tabular-nums; }
 .animal-status-tabs button.is-selected strong { background: var(--forest-fill); color: var(--on-forest-fill); }
 .animal-common-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: end; }
@@ -9803,6 +9803,7 @@ label,
   .app-shell > #application-sidebar {
     width: 76px;
     padding-inline: 10px;
+    transition: transform .2s ease;
   }
 
   .app-shell > #application-sidebar .brand-copy,
@@ -9834,5 +9835,114 @@ label,
 
   .topbar-workspace-context > span {
     display: none;
+  }
+}
+
+/* Small-phone layout contract: allow every content column to shrink to the viewport. */
+@media (max-width: 390px) {
+  .main-column,
+  .sidebar-collapsed .main-column {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  .topbar {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    gap: 4px;
+    padding-inline: 7px;
+    overflow-x: clip;
+  }
+
+  .topbar-context {
+    min-width: 0;
+    width: 0;
+    flex: 1 1 0;
+    overflow: hidden;
+  }
+
+  .topbar-actions {
+    min-width: 0;
+    max-width: 100%;
+    flex: 0 1 auto;
+    gap: 3px;
+  }
+
+  .topbar-actions > * {
+    min-width: 0;
+    flex-shrink: 1;
+  }
+
+  .global-search {
+    width: 34px;
+    min-width: 34px;
+    max-width: 34px;
+    flex: 0 0 34px;
+  }
+
+  .page-content,
+  .page-stack,
+  .page-stack > *,
+  .panel,
+  .page-header,
+  .page-actions,
+  .form-stack,
+  .import-wizard,
+  .import-step-panel,
+  .export-wizard,
+  .export-create-panel,
+  .export-job-panel {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .page-content {
+    width: 100%;
+    padding-inline: 10px;
+  }
+
+  .page-header .page-actions {
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .documents-page,
+  .documents-page > .panel,
+  .documents-page .list-toolbar,
+  .documents-page .list-toolbar-main,
+  .documents-page .list-toolbar-filters,
+  .documents-page .remote-select {
+    box-sizing: border-box;
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .documents-page .remote-select {
+    flex: 1 1 100%;
+  }
+
+  .finance-movement-layout,
+  .finance-movement-filters,
+  .finance-period-controls,
+  .finance-kpi-grid {
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .finance-entry-card {
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+  }
+
+  .finance-entry-amount {
+    justify-self: start;
+    text-align: left;
   }
 }

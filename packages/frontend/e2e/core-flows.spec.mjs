@@ -237,6 +237,9 @@ test("real API authentication, CSRF, animal persistence, account isolation and r
   await page.getByRole("button", { name: "Salva modifiche" }).click();
   await upcomingTaskCreated;
   await page.goto("/today");
+  const upcomingGroup = page.locator(".dashboard-future-tasks");
+  await expect(upcomingGroup).toBeVisible();
+  await upcomingGroup.locator("summary").click();
   const upcomingTask = page.getByRole("button", { name: "Apri attività: E2E dashboard upcoming task" });
   await expect(upcomingTask).toBeVisible();
   await upcomingTask.click();
@@ -408,6 +411,7 @@ test("responsive fixture: create an animal for detail-route coverage", async ({ 
   await expect(page.getByRole("heading", { name: animalName, exact: true })).toBeVisible();
   await expect(page.getByText("Identificativo non inserito")).toBeVisible();
   await expect(page.getByText("Nessun pasto registrato", { exact: true })).toBeVisible();
+  await page.locator(".animal-section-tabs").getByRole("button", { name: "Alimentazione e crescita", exact: true }).click();
   await expect(page.getByRole("button", { name: "Registra peso" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Registra alimentazione" })).toBeVisible();
 
@@ -439,7 +443,8 @@ test("animal CSV import preview, confirmation and persisted result", async ({ pa
   expect(preview.importId).toBeTruthy();
   // The import flow first verifies the field mapping, then displays the parsed rows.
   await page.getByRole("button", { name: "Continua", exact: true }).click();
-  await expect(page.getByText("E2E Imported Python", { exact: false })).toBeVisible();
+  const importPreviewTable = page.locator(".import-review-panel .import-preview-table-wrap");
+  await expect(importPreviewTable.getByRole("cell", { name: "E2E Imported Python", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Continua", exact: true }).click();
 
   const confirmResponsePromise = page.waitForResponse((response) =>
@@ -492,7 +497,9 @@ test("domain CSV imports preview and persist inventory and finance records", asy
   ];
 
   for (const item of imports) {
-    await entitySelect.selectOption(item.entity);
+    await page.goto("/imports");
+    const currentEntitySelect = page.getByLabel("Tipo di dati");
+    await currentEntitySelect.selectOption(item.entity);
     await page.getByLabel("Scegli CSV o XLSX").setInputFiles({
       name: item.filename,
       mimeType: "text/csv",
@@ -690,13 +697,13 @@ test("care, tasks, finance and inventory mutations persist through the live API"
   expect(task?.id).toBeTruthy();
   // Scope the completion action to the target row: other open tasks can expose
   // the same accessible name, otherwise the test may complete the wrong task.
-  const taskRow = page.locator(".task-row").filter({ hasText: "E2E Task follow-up" });
+  const taskRow = page.locator(".operation-task-row").filter({ hasText: "E2E Task follow-up" });
   await expect(taskRow).toBeVisible();
   const taskCompletedResponse = page.waitForResponse((response) =>
     response.request().method() === "POST" &&
     response.url().includes("/api/v1/tasks/" + task.id + "/complete")
   );
-  await taskRow.getByRole("button", { name: "Completata" }).click();
+  await taskRow.getByRole("button", { name: "Completa attività: E2E Task follow-up", exact: true }).click();
   const completionResponse = await taskCompletedResponse;
   expect(completionResponse.status()).toBe(200);
   const completedTasksResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/tasks?page=1&pageSize=25&status=completed");
@@ -935,9 +942,13 @@ test("reproduction cycle, event, clutch, eggs, incubation and offspring persist"
   await cycleDialog.locator('input[type="date"]').first().fill(new Date().toISOString().slice(0, 10));
   await cycleDialog.getByRole("button", { name: "Continua" }).click();
   await cycleDialog.getByLabel("Cerca madre (femmina)").fill(parentNames[0]);
-  await cycleDialog.getByRole("combobox", { name: "Madre (femmina)" }).selectOption(parentA.id);
+  const motherSelect = cycleDialog.getByRole("combobox", { name: "Madre (femmina)" });
+  await expect(motherSelect.locator('option[value="' + parentA.id + '"]')).toHaveCount(1, { timeout: 30_000 });
+  await motherSelect.selectOption(parentA.id);
   await cycleDialog.getByLabel("Cerca padre (maschio)").fill(parentNames[1]);
-  await cycleDialog.getByRole("combobox", { name: "Padre (maschio)" }).selectOption(parentB.id);
+  const fatherSelect = cycleDialog.getByRole("combobox", { name: "Padre (maschio)" });
+  await expect(fatherSelect.locator('option[value="' + parentB.id + '"]')).toHaveCount(1, { timeout: 30_000 });
+  await fatherSelect.selectOption(parentB.id);
   await cycleDialog.getByRole("button", { name: "Continua" }).click();
   await expect(cycleDialog.getByText("Controlla prima di salvare")).toBeVisible();
   const cycleCreatePromise = page.waitForResponse((response) =>
@@ -959,7 +970,9 @@ test("reproduction cycle, event, clutch, eggs, incubation and offspring persist"
   const eventDialog = page.getByRole("dialog");
   await eventDialog.getByLabel("Tipo evento").selectOption("pairing");
   await eventDialog.getByLabel("Cerca scheda animale").fill(parentNames[0]);
-  await eventDialog.getByRole("combobox", { name: "Scheda animale" }).selectOption(parentA.id);
+  const eventAnimalSelect = eventDialog.getByRole("combobox", { name: "Scheda animale" });
+  await expect(eventAnimalSelect.locator('option[value="' + parentA.id + '"]')).toHaveCount(1, { timeout: 30_000 });
+  await eventAnimalSelect.selectOption(parentA.id);
   const eventCreatedResponse = page.waitForResponse((response) =>
     response.request().method() === "POST" &&
     response.url().includes("/api/v1/reproduction-cycles/" + cycle.id + "/events") &&
@@ -1106,7 +1119,14 @@ test("private document upload, expiry filters, metadata edit, download and delet
   await expect(uploadDialog.locator(".document-selected-file").getByText("e2e-veterinary-record.pdf", { exact: true })).toBeVisible();
   await expect(uploadDialog.locator(".document-selected-file")).toBeVisible();
   await uploadDialog.getByLabel("Categoria").selectOption("veterinary_report");
-  await uploadDialog.getByRole("combobox", { name: "Scheda animale" }).selectOption(animal.id);
+  const animalRemotePicker = uploadDialog.locator(".remote-select").filter({
+    has: uploadDialog.getByRole("combobox", { name: "Scheda animale" })
+  });
+  await animalRemotePicker.locator('input[type="search"]').fill(animalName);
+  const animalLinkSelect = uploadDialog.getByRole("combobox", { name: "Scheda animale" });
+  await expect(animalLinkSelect.locator('option[value="' + animal.id + '"]')).toHaveCount(1, { timeout: 30_000 });
+  await animalLinkSelect.selectOption(animal.id);
+  await expect(uploadDialog.getByRole("button", { name: "Carica documento" })).toBeEnabled();
 
   const uploadResponsePromise = page.waitForResponse((response) =>
     response.url().includes("/api/v1/documents") && response.request().method() === "POST"
@@ -1132,7 +1152,7 @@ test("private document upload, expiry filters, metadata edit, download and delet
     response.request().method() === "PATCH" &&
     response.status() === 200
   );
-  await documentEditDialog.getByRole("button", { name: "Salva modifiche" }).click();
+  await documentEditDialog.getByRole("button", { name: "Salva", exact: true }).click();
   await documentUpdatedResponsePromise;
 
   const updatedDocuments = await page.context().request.get("http://127.0.0.1:4173/api/v1/documents?page=1&pageSize=25&animalId=" + animal.id);
@@ -1155,13 +1175,14 @@ test("private document upload, expiry filters, metadata edit, download and delet
   await download.saveAs(downloadPath);
   expect((await readFile(downloadPath)).subarray(0, 4).toString("ascii")).toBe("%PDF");
 
-  page.once("dialog", (dialog) => dialog.accept());
   const deleteDocumentResponsePromise = page.waitForResponse((response) =>
     response.url().includes("/api/v1/documents/" + document.id) &&
     response.request().method() === "DELETE" &&
     response.status() === 202
   );
   await documentCard.getByRole("button", { name: "Elimina" }).click();
+  const deleteDocumentDialog = page.getByRole("dialog", { name: "Elimina documento" });
+  await deleteDocumentDialog.getByRole("button", { name: "Elimina documento", exact: true }).click();
   await deleteDocumentResponsePromise;
   const remainingDocuments = await page.context().request.get("http://127.0.0.1:4173/api/v1/documents?page=1&pageSize=25&animalId=" + animal.id);
   expect((await remainingDocuments.json()).documents.some((item) => item.id === document.id)).toBe(false);
@@ -1210,10 +1231,10 @@ test("profile and language preferences persist across reloads", async ({ page })
   expect((await darkThemeResponse).status()).toBe(200);
   await expect.poll(() => page.locator("html").getAttribute("data-theme")).toBe("dark");
 
-  await preferenceForm.locator("select").nth(2).selectOption("kg");
-  await preferenceForm.locator("select").nth(3).selectOption("f");
-  await preferenceForm.locator("select").nth(4).selectOption("dd/MM/yyyy");
-  await preferenceForm.locator("select").nth(5).selectOption("animals");
+  await preferenceForm.locator("select").nth(2).selectOption("animals");
+  await preferenceForm.locator("select").nth(3).selectOption("kg");
+  await preferenceForm.locator("select").nth(4).selectOption("f");
+  await preferenceForm.locator("select").nth(5).selectOption("dd/MM/yyyy");
   await preferenceForm.getByLabel("Tabelle compatte").check();
   const advancedPreferencesPromise = page.waitForResponse((response) =>
     response.url().endsWith("/api/v1/account/preferences") && response.request().method() === "PATCH"
@@ -1226,10 +1247,10 @@ test("profile and language preferences persist across reloads", async ({ page })
     defaultLandingPage: "animals", compactTables: true, theme: "dark"
   });
 
-  await preferenceForm.locator("select").nth(2).selectOption("g");
-  await preferenceForm.locator("select").nth(3).selectOption("c");
-  await preferenceForm.locator("select").nth(4).selectOption("locale");
-  await preferenceForm.locator("select").nth(5).selectOption("today");
+  await preferenceForm.locator("select").nth(2).selectOption("today");
+  await preferenceForm.locator("select").nth(3).selectOption("g");
+  await preferenceForm.locator("select").nth(4).selectOption("c");
+  await preferenceForm.locator("select").nth(5).selectOption("locale");
   await preferenceForm.getByLabel("Tabelle compatte").uncheck();
   const restorePreferencesPromise = page.waitForResponse((response) =>
     response.url().endsWith("/api/v1/account/preferences") && response.request().method() === "PATCH"
@@ -1313,6 +1334,9 @@ for (const viewport of responsiveViewports) {
     const routes = ["animals/" + firstAnimal.id, ...responsiveRoutes];
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     if (viewport.width > 760 && viewport.width <= 1024) {
+      await expect.poll(() => page.locator(".sidebar").evaluate((element) => element.getBoundingClientRect().width), {
+        timeout: 5_000, intervals: [50, 100, 200]
+      }).toBeLessThanOrEqual(80);
       const tabletNavigation = await page.evaluate(() => ({
         sidebarWidth: document.querySelector(".sidebar")?.getBoundingClientRect().width ?? 0,
         contentMargin: Number.parseFloat(getComputedStyle(document.querySelector(".main-column")).marginLeft)
@@ -1323,16 +1347,17 @@ for (const viewport of responsiveViewports) {
     const failures = [];
     for (const route of routes) {
       try {
-        if (route === "feeding?create=1") {
-          await page.goto("/feeding");
-          await page.getByRole("button", { name: "Registra sessione" }).first().click();
-        } else {
-          await page.goto("/" + route);
-        }
+        await page.goto("/" + route);
         await expect(route.startsWith("animals/") ? page.locator(".animal-hero h1") : page.locator(".page-header h1").first()).toBeVisible({ timeout: 10_000 });
         if (route === "feeding?create=1") {
-          const dialog = page.getByRole("dialog");
+          const dialog = page.getByRole("dialog", { name: "Registrazione multipla" });
           await expect(dialog).toBeVisible();
+          await expect(dialog.locator(".feeding-animal-picker .animal-option").first()).toBeVisible();
+          const firstAnimalOption = dialog.locator(".feeding-animal-picker .animal-option").first();
+          await firstAnimalOption.locator('input[type="checkbox"]').check();
+          await expect(firstAnimalOption.locator('input[type="checkbox"]')).toBeChecked();
+          await dialog.getByRole("button", { name: "Continua", exact: true }).click();
+          await expect(dialog.locator(".feeding-common-grid")).toBeVisible();
           const dialogLayout = await dialog.evaluate((element) => {
             const rect = element.getBoundingClientRect();
             const content = element.querySelector(".modal-content");
@@ -1356,25 +1381,42 @@ for (const viewport of responsiveViewports) {
         }
 
         if (route === "inventory") {
-          const movementAction = page.getByRole("button", { name: "Movimenti" }).first();
-          if (await movementAction.count()) {
-            await movementAction.click();
-            const movementDialog = page.getByRole("dialog");
-            const movementTable = movementDialog.locator('.table-wrap[data-mobile-layout="scroll"]');
-            await expect(movementTable).toBeVisible();
-            if (viewport.width <= 760) {
-              const tableLayout = await movementTable.evaluate((wrapper) => ({
-                overflowX: getComputedStyle(wrapper).overflowX,
-                tableDisplay: getComputedStyle(wrapper.querySelector("table")).display
-              }));
-              expect(tableLayout.overflowX).toBe("auto");
-              expect(tableLayout.tableDisplay).toBe("table");
-            }
-            await movementDialog.getByRole("button", { name: "Chiudi" }).click();
+          const itemCards = page.locator(".inventory-item-card");
+          if (await itemCards.count() === 0) {
+            await page.getByRole("button", { name: "Nuovo articolo" }).click();
+            const createInventoryDialog = page.getByRole("dialog");
+            await createInventoryDialog.getByLabel("Nome articolo").fill("E2E Responsive Inventory " + viewport.name);
+            await createInventoryDialog.getByLabel("Categoria").selectOption("food");
+            await createInventoryDialog.getByLabel("Unità").fill("unità");
+            await createInventoryDialog.getByLabel("Giacenza").fill("3");
+            await createInventoryDialog.getByLabel("Scorta minima").fill("1");
+            const inventoryCreated = page.waitForResponse((response) =>
+              response.request().method() === "POST" &&
+              new URL(response.url()).pathname === "/api/v1/inventory/items" &&
+              response.status() === 201
+            );
+            await createInventoryDialog.locator("form").getByRole("button").last().click();
+            await inventoryCreated;
+            await expect(itemCards.first()).toBeVisible();
           }
+          const inventoryCard = itemCards.first();
+          await inventoryCard.getByRole("button", { name: "Movimenti" }).click();
+          const movementDialog = page.locator(".inventory-movements-modal");
+          await expect(movementDialog).toBeVisible();
+          await expect(movementDialog.locator(".inventory-movement-balance")).toBeVisible();
+          await expect(movementDialog.locator(".inventory-movement-form")).toBeVisible();
+          const movementGrid = movementDialog.locator(".inventory-movement-form .form-grid").first();
+          if (viewport.width <= 760) {
+            const columns = await movementGrid.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length);
+            expect(columns, "inventory movement fields must stack on mobile").toBe(1);
+          }
+          const movementHistory = movementDialog.locator(".inventory-movement-history");
+          await movementHistory.locator("summary").click();
+          await expect(movementHistory).toContainText(/Cronologia movimenti|Movement history/);
+          await movementDialog.getByRole("button", { name: "Chiudi" }).click();
         }
 
-        if (route === "animals" || route === "finance") {
+        if (route === "animals") {
           // The animal list defaults to active records, but a newly seeded E2E
           // workspace may only have historical (sold/archived) animals.
           // Include every status before asserting the table layout.
@@ -1453,6 +1495,28 @@ for (const viewport of responsiveViewports) {
           }
         }
 
+        if (route === "finance") {
+          const financePanel = page.locator(".finance-movements-panel");
+          await expect(page.locator(".finance-movement-layout")).toBeVisible();
+          await expect(financePanel).toBeVisible();
+          await expect(page.locator(".finance-movement-filters")).toBeVisible();
+          await expect.poll(async () =>
+            (await financePanel.locator(".finance-entry-list").count()) +
+            (await financePanel.locator(".empty-state").count())
+          ).toBeGreaterThan(0);
+          const financeCards = financePanel.locator(".finance-entry-card");
+          if (await financeCards.count()) {
+            const cardLayout = await financeCards.first().evaluate((element) => ({
+              width: element.getBoundingClientRect().width,
+              scrollWidth: element.scrollWidth,
+              clientWidth: element.clientWidth,
+              columns: getComputedStyle(element).gridTemplateColumns
+            }));
+            expect(cardLayout.scrollWidth).toBeLessThanOrEqual(cardLayout.clientWidth + 1);
+            if (viewport.width <= 760) expect(cardLayout.columns.split(" ").length).toBe(1);
+          }
+        }
+
         if (viewport.width <= 760) {
           const bottomNav = page.locator(".mobile-bottom-nav");
           await expect(bottomNav).toBeVisible();
@@ -1489,8 +1553,17 @@ for (const viewport of responsiveViewports) {
             .filter((element) => element instanceof HTMLElement && element.getClientRects().length > 0)
             .map((element) => {
               const style = getComputedStyle(element);
-              const scrollable = style.overflowX === "auto" || style.overflowX === "scroll";
-              const intentionalScroller = element.closest('.table-wrap[data-mobile-layout="scroll"], .import-preview-table-wrap, .feeding-summary-table-wrap');
+              const tableRegion = element.closest(".table-wrap");
+              const tableRegionStyle = tableRegion ? getComputedStyle(tableRegion) : null;
+              const accessibleTableScroller = Boolean(
+                tableRegion &&
+                tableRegion.getAttribute("data-overflow") === "true" &&
+                tableRegion.tabIndex === 0 &&
+                tableRegion.getAttribute("aria-describedby") &&
+                tableRegionStyle &&
+                (tableRegionStyle.overflowX === "auto" || tableRegionStyle.overflowX === "scroll")
+              );
+              const intentionalScroller = element.closest('.table-wrap[data-mobile-layout="scroll"], .import-preview-table-wrap, .feeding-summary-table-wrap') || accessibleTableScroller;
               return {
                 tag: element.tagName.toLowerCase(),
                 className: typeof element.className === "string" ? element.className : "",
@@ -1580,12 +1653,15 @@ test("animal hierarchy, bulk moves, QR, printable profile and transfer workflow"
   await page.getByRole("button", { name: new RegExp(name) }).click();
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
 
+  const animalDetailUrl = page.url();
+  const moreActions = page.locator("details.animal-detail-more-actions");
+  await moreActions.locator("summary").click();
   const qrDownload = page.waitForEvent("download");
   const qrResponsePromise = page.waitForResponse((response) =>
     response.request().method() === "GET" &&
     new URL(response.url()).pathname.endsWith("/internal-qr")
   );
-  await page.getByRole("button", { name: "QR interno" }).click();
+  await moreActions.getByRole("button", { name: "Scarica QR interno", exact: true }).click();
   const qrFile = await qrDownload;
   expect(qrFile.suggestedFilename()).toContain(".svg");
   const qrResponse = await qrResponsePromise;
@@ -1595,14 +1671,17 @@ test("animal hierarchy, bulk moves, QR, printable profile and transfer workflow"
   expect(qr.path.split("/").at(-1)).toMatch(/^[A-Za-z0-9_-]{32}$/);
   await page.goto(qr.path);
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  await page.goto(animalDetailUrl);
+  const printActions = page.locator("details.animal-detail-more-actions");
+  await printActions.locator("summary").click();
   await page.evaluate(() => { window.print = () => { window.__vivarqoPrintCalled = true; }; });
-  await page.getByRole("button", { name: "Stampa / PDF" }).click();
+  await printActions.getByRole("button", { name: "Stampa / PDF", exact: true }).click();
   expect(await page.evaluate(() => Boolean(window.__vivarqoPrintCalled))).toBe(true);
   const pdf = await page.pdf({ format: "A4", printBackground: true });
   expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
   expect(pdf.length).toBeGreaterThan(1000);
 
-  await page.getByRole("tab", { name: "Documenti e cronologia", exact: true }).click();
+  await page.locator(".animal-section-tabs").getByRole("button", { name: "Documenti e cronologia", exact: true }).click();
   await page.getByRole("combobox", { name: "Tipo", exact: true }).selectOption("sale");
   await page.getByLabel("Destinatario").fill("E2E Recipient");
   await page.getByLabel("Email").fill("recipient@vivarqo.test");
