@@ -1790,7 +1790,7 @@ test("animal hierarchy, bulk moves, QR, printable profile and transfer workflow"
   const printActions = page.locator("details.animal-detail-more-actions");
   await printActions.locator("summary").click();
   await page.evaluate(() => { window.print = () => { window.__vivarqoPrintCalled = true; }; });
-  await printActions.getByRole("button", { name: "Stampa / PDF", exact: true }).click();
+  await printActions.getByRole("button", { name: "Stampa scheda", exact: true }).click();
   expect(await page.evaluate(() => Boolean(window.__vivarqoPrintCalled))).toBe(true);
   const pdf = await page.pdf({ format: "A4", printBackground: true });
   expect(pdf.subarray(0, 4).toString()).toBe("%PDF");

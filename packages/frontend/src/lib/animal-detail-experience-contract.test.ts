@@ -18,7 +18,8 @@ describe("animal detail experience contract", () => {
     expect(hero).toContain("Modifica scheda");
     expect(hero).toContain("animal-detail-more-actions");
     expect(hero).toContain("Scarica QR interno");
-    expect(hero).toContain("Stampa / PDF");
+    expect(hero).toContain("Esporta dossier PDF");
+    expect(hero).toContain("Stampa scheda");
     expect(hero).toContain("Gestisci condivisione");
   });
 

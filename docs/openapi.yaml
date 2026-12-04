@@ -911,6 +911,23 @@ paths:
           description: Animale eliminato.
         '409':
           $ref: '#/components/responses/Error'
+  /api/v1/animals/{id}/dossier:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getAnimalsByIdDossier
+      tags: [Animals]
+      summary: Restituisce i dati privati selezionabili per il dossier animale
+      description: Richiede accesso di lettura alle aree da cui provengono i dati. Include fino a 100 record recenti per sezione e gli antenati registrati fino a sei generazioni. Il QR è presente soltanto se esiste già una condivisione pubblica attiva; non crea né amplia la condivisione. I documenti sono descritti tramite metadati, non allegati.
+      responses:
+        '200':
+          description: Dati privati utilizzati dal generatore PDF lato client.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnimalDossierResponse'
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
   /api/v1/animals/{id}/photo:
     parameters:
       - $ref: '#/components/parameters/Id'
@@ -1556,6 +1573,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CareHistoryResponse'
+  /api/v1/tasks/assignees:
+    get:
+      operationId: getTasksAssignees
+      tags: [Operations]
+      summary: Elenca proprietario e collaboratori abilitati a ricevere attività
+      responses:
+        '200':
+          description: Membri attivi del workspace che hanno il permesso di gestire le attività.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [members]
+                properties:
+                  members:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, displayName, email, isOwner]
+                      properties:
+                        id: { type: string, format: uuid }
+                        displayName: { type: string }
+                        email: { type: string, format: email }
+                        isOwner: { type: boolean }
+        '403': { $ref: '#/components/responses/Error' }
   /api/v1/tasks:
     get:
       operationId: getTasks
@@ -1564,9 +1606,13 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
+        - name: assignedTo
+          in: query
+          description: Filtra le attività assegnate all'utente autenticato o prive di assegnatario.
+          schema: { type: string, enum: [mine, unassigned] }
       responses:
         '200':
-          description: Risposta JSON specifica dell'operazione.
+          description: Attività filtrate.
           content:
             application/json:
               schema:
@@ -3979,13 +4025,53 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [collaborators, invitations, workspaces, activeWorkspaceOwnerId, premiumEnabled]
+                required: [collaborators, invitations, workspaces, activeWorkspaceOwnerId, premiumEnabled, activity, taskCounts]
                 properties:
-                  collaborators: { type: array, items: { type: object } }
+                  collaborators:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, role, permissions, createdAt, user]
+                      properties:
+                        id: { type: string, format: uuid }
+                        role: { type: string, enum: [admin, operator, breeding, viewer] }
+                        permissions: { type: [array, 'null'], items: { type: string } }
+                        createdAt: { type: string, format: date-time }
+                        user: { type: object }
                   invitations: { type: array, items: { type: object } }
                   workspaces: { type: array, items: { type: object } }
                   activeWorkspaceOwnerId: { type: [string, 'null'], format: uuid }
                   premiumEnabled: { type: boolean }
+                  activity:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, action, createdAt, actor, metadata, animals]
+                      properties:
+                        id: { type: string, format: uuid }
+                        action: { type: string }
+                        entityType: { type: [string, 'null'] }
+                        entityId: { type: [string, 'null'], format: uuid }
+                        createdAt: { type: string, format: date-time }
+                        actor: { type: [object, 'null'] }
+                        metadata: { type: [object, 'null'], additionalProperties: true }
+                        animals:
+                          type: array
+                          items:
+                            type: object
+                            required: [id, name]
+                            properties:
+                              id: { type: string, format: uuid }
+                              name: { type: string }
+                  taskCounts:
+                    type: array
+                    items:
+                      type: object
+                      required: [assignedToUserId, status, count]
+                      properties:
+                        assignedToUserId: { type: [string, 'null'], format: uuid }
+                        status: { type: string }
+                        count: { type: integer }
   /api/v1/aviaries/{id}:
     parameters:
       - $ref: '#/components/parameters/Id'
@@ -4086,7 +4172,7 @@ paths:
     patch:
       operationId: updateWorkspaceCollaboratorRole
       tags: [Collaboration]
-      summary: Modifica il ruolo di un collaboratore
+      summary: Modifica il ruolo e/o i permessi personalizzati di un collaboratore
       parameters:
         - $ref: '#/components/parameters/Id'
         - $ref: '#/components/parameters/CsrfHeader'
@@ -4099,9 +4185,20 @@ paths:
           application/json:
             schema:
               type: object
-              required: [role]
+              additionalProperties: false
+              minProperties: 1
               properties:
                 role: { type: string, enum: [admin, operator, breeding, viewer] }
+                permissions:
+                  description: Null ripristina i permessi predefiniti del ruolo; finanze ed export completi non sono configurabili.
+                  oneOf:
+                    - type: array
+                      maxItems: 24
+                      uniqueItems: true
+                      items:
+                        type: string
+                        enum: [animals:read, animals:write, care:read, care:write, health:read, health:write, tasks:read, tasks:write, reproduction:read, reproduction:write, genetics:read, genetics:write, ecosystems:read, ecosystems:write, companion:read, companion:write, inventory:read, inventory:write, documents:read, documents:write, imports:read, imports:write, home:read, calendar:read]
+                    - type: 'null'
       responses:
         '200': { description: Ruolo aggiornato. }
         '404': { $ref: '#/components/responses/Error' }
@@ -7269,9 +7366,10 @@ components:
       properties:
         title: { type: string, minLength: 1, maxLength: 160 }
         description: { type: [string, 'null'], maxLength: 10000 }
-        category: { type: string, enum: [feeding, weighing, shed_check, cleaning, reproduction, document, inventory, custom] }
+        category: { type: string, enum: [feeding, weighing, shed_check, cleaning, reproduction, incubation, document, inventory, health, custom] }
         dueAt: { type: string, format: date-time }
         animalId: { type: [string, 'null'], format: uuid }
+        assignedToUserId: { type: [string, 'null'], format: uuid }
     ShedWrite:
       {
         "type": "object",
@@ -7447,6 +7545,7 @@ components:
             ],
             "format": "uuid"
           },
+          "assignedToUserId": { "type": ["string", "null"], "format": "uuid" },
           "status": {
             "type": "string",
             "enum": [
@@ -9392,7 +9491,8 @@ components:
             ]
           },
           "category": {
-            "type": "string"
+            "type": "string",
+            "enum": ["feeding", "weighing", "shed_check", "cleaning", "reproduction", "incubation", "document", "inventory", "health", "custom"]
           },
           "dueAt": {
             "type": "string",
@@ -9428,6 +9528,22 @@ components:
               {
                 "type": "null"
               }
+            ]
+          },
+          "assignedToUserId": { "type": ["string", "null"], "format": "uuid" },
+          "assignedTo": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "displayName", "email"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "displayName": { "type": "string" },
+                  "email": { "type": "string", "format": "email" }
+                }
+              },
+              { "type": "null" }
             ]
           },
           "reminderRuleId": {
@@ -10912,6 +11028,54 @@ components:
           }
         ]
       }
+    AnimalDossierResponse:
+      type: object
+      required: [animal, ancestors, feedings, weights, sheds, documents, healthRecords, geneticTraits, publicShare, recordLimits]
+      properties:
+        animal: { type: object, additionalProperties: true, description: Anagrafica, genealogia diretta e dati di provenienza registrati. }
+        ancestors:
+          type: array
+          description: Antenati registrati fino a sei generazioni; non vengono dedotti dati mancanti.
+          items: { type: object, additionalProperties: true }
+        feedings: { type: array, items: { type: object, additionalProperties: true } }
+        weights: { type: array, items: { type: object, additionalProperties: true } }
+        sheds: { type: array, items: { type: object, additionalProperties: true } }
+        documents:
+          type: array
+          description: Solo metadati dei documenti, mai il contenuto o lo storage key dei file privati.
+          items:
+            type: object
+            required: [id, originalFilename, mimeType, category, createdAt]
+            properties:
+              id: { type: string, format: uuid }
+              originalFilename: { type: string }
+              mimeType: { type: string }
+              category: { type: string }
+              note: { type: [string, 'null'] }
+              expiresAt: { type: [string, 'null'], format: date-time }
+              createdAt: { type: string, format: date-time }
+        healthRecords: { type: array, items: { type: object, additionalProperties: true } }
+        geneticTraits: { type: array, items: { type: object, additionalProperties: true } }
+        publicShare:
+          description: URL e allowlist della condivisione pubblica già esistente; null se non attiva.
+          oneOf:
+            - type: object
+              required: [url, visibleFields]
+              properties:
+                url: { type: string, format: uri }
+                visibleFields: { type: array, items: { type: string } }
+            - type: 'null'
+        recordLimits:
+          type: object
+          required: [feedings, weights, sheds, documents, healthRecords, geneticTraits, ancestors]
+          properties:
+            feedings: { type: integer, const: 100 }
+            weights: { type: integer, const: 100 }
+            sheds: { type: integer, const: 100 }
+            documents: { type: integer, const: 100 }
+            healthRecords: { type: integer, const: 100 }
+            geneticTraits: { type: integer, const: 100 }
+            ancestors: { type: integer, const: 6 }
     AnimalEnvelopeResponse:
       {
         "type": "object",
