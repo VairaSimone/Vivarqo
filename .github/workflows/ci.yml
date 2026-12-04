@@ -272,7 +272,14 @@ jobs:
             cat /tmp/ci-readiness-stalled.stderr
             exit 1
           }
-          echo "Readiness helper bounds both successful and stalled HTTP responses."
+          for diagnostic in "Listening TCP sockets:" "Process snapshot:" "Recent service log"; do
+            grep -Fq "$diagnostic" /tmp/ci-readiness-stalled.stderr || {
+              echo "Missing readiness diagnostic: $diagnostic"
+              cat /tmp/ci-readiness-stalled.stderr
+              exit 1
+            }
+          done
+          echo "Readiness helper bounds successful and stalled HTTP responses and emits actionable diagnostics."
       - name: Start real API
         run: |
           nohup pnpm dev:api > /tmp/vivarqo-api.log 2>&1 < /dev/null &
