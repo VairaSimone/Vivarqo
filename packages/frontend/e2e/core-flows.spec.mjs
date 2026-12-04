@@ -1024,11 +1024,15 @@ test("reproduction cycle, event, clutch, eggs, incubation and offspring persist"
   await clutchDialog.getByLabel(/^Deposizione\b/).fill("2026-11-01");
   await clutchDialog.getByLabel(/^Numero uova\b/).fill("2");
   await clutchDialog.getByLabel(/^Stato\b/).fill("incubating");
+  await clutchDialog.getByRole("button", { name: "Continua", exact: true }).click();
+  await expect(clutchDialog.getByRole("heading", { name: "Configura l'incubazione", exact: true })).toBeVisible();
   await clutchDialog.getByLabel("Etichetta / posizione", { exact: true }).fill("E2E Incubator");
+  await clutchDialog.getByRole("button", { name: "Continua", exact: true }).click();
+  await expect(clutchDialog.getByRole("heading", { name: "Verifica i dati della covata", exact: true })).toBeVisible();
   const clutchCreatedResponse = page.waitForResponse((response) =>
     response.request().method() === "POST" && response.url().includes("/api/v1/clutches") && response.status() === 201
   );
-  await clutchDialog.getByRole("button", { name: "Salva modifiche" }).click();
+  await clutchDialog.getByRole("button", { name: "Registra covata", exact: true }).click();
   await clutchCreatedResponse;
   cycleDetailResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/reproduction-cycles/" + cycle.id);
   const clutch = (await cycleDetailResponse.json()).cycle.clutches.find((item) => item.incubatorLabel === "E2E Incubator");
@@ -1187,7 +1191,11 @@ test("private document upload, expiry filters, metadata edit, download and delet
   await uploadDialog.getByRole("button", { name: "Carica documento" }).click();
   const uploadResponse = await uploadResponsePromise;
   expect(uploadResponse.status()).toBe(201);
-  await expect(page.getByText("e2e-veterinary-record.pdf", { exact: true })).toBeVisible();
+  // The filename also appears in the upload summary while the dialog closes.
+  // Assert the persisted card heading instead of querying the whole page.
+  const uploadedDocumentCard = page.locator(".document-card").filter({ hasText: "e2e-veterinary-record.pdf" });
+  await expect(uploadedDocumentCard).toHaveCount(1);
+  await expect(uploadedDocumentCard.getByRole("heading", { name: "e2e-veterinary-record.pdf", exact: true })).toBeVisible();
 
   const documentsResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/documents?page=1&pageSize=25&animalId=" + animal.id);
   expect(documentsResponse.status()).toBe(200);
@@ -1195,7 +1203,7 @@ test("private document upload, expiry filters, metadata edit, download and delet
   expect(document?.id).toBeTruthy();
   expect(document?.mimeType).toBe("application/pdf");
 
-  const documentCard = page.locator(".document-card").filter({ hasText: "e2e-veterinary-record.pdf" });
+  const documentCard = uploadedDocumentCard;
   await documentCard.getByRole("button", { name: "Modifica" }).click();
   const documentEditDialog = page.getByRole("dialog");
   await documentEditDialog.getByLabel("Categoria").fill("Clinico");
