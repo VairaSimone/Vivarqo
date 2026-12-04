@@ -2393,6 +2393,7 @@ table tbody tr:hover { background: color-mix(in srgb, var(--accent-blue-bg) 48%,
   transition: background .16s ease, border-color .16s ease, transform .16s ease;
 }
 .pwa-install-trigger:hover { border-color: var(--forest-2); background: var(--accent-teal-bg); transform: translateY(-1px); }
+:root[data-theme="dark"] .pwa-install-trigger { color: var(--text); }
 .pwa-install-trigger:focus-visible, .pwa-install-close:focus-visible { outline: 3px solid var(--accent-blue); outline-offset: 3px; }
 .pwa-install-backdrop {
   position: fixed; z-index: 120; inset: 0; display: grid; place-items: center;
@@ -5043,7 +5044,7 @@ label,
 }
 .btn-danger:hover:not(:disabled) {
   border-color: var(--danger);
-  background: color-mix(in srgb, var(--danger-bg) 82%, var(--danger) 18%);
+  background: color-mix(in srgb, var(--danger-bg) 90%, var(--danger) 10%);
   color: var(--danger);
 }
 :where(.page-actions, .page-actions .inline-actions) > .btn-primary ~ .btn-primary {
@@ -6075,9 +6076,9 @@ label,
   cursor: pointer;
 }
 .dashboard-task-filter.is-active {
-  border-color: var(--forest-700);
-  background: var(--sage-100);
-  color: var(--forest-900);
+  border-color: var(--forest-fill);
+  background: var(--forest-fill);
+  color: var(--on-forest-fill);
 }
 .dashboard-task-filter-count {
   display: inline-grid;
@@ -6685,7 +6686,7 @@ label,
 .animal-mobile-filter-trigger { display: none; }
 .animal-status-tabs { display: flex; gap: 7px; max-width: 100%; overflow-x: auto; padding: 1px 0 3px; overscroll-behavior-inline: contain; scrollbar-width: thin; }
 .animal-status-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-width: max-content; min-height: 43px; padding: 7px 13px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--muted); font-size: 13px; font-weight: 650; cursor: pointer; }
-.animal-status-tabs button.is-selected { border-color: var(--forest-700); background: var(--sage-100); color: var(--forest-900); }
+.animal-status-tabs button.is-selected { border-color: var(--forest-fill); background: var(--forest-fill); color: var(--on-forest-fill); }
 .animal-status-tabs button strong { display: inline-grid; place-items: center; min-width: 23px; height: 23px; padding: 0 5px; border-radius: 999px; background: var(--surface-soft); color: inherit; font-size: 11px; font-variant-numeric: tabular-nums; }
 .animal-status-tabs button.is-selected strong { background: var(--forest-fill); color: var(--on-forest-fill); }
 .animal-common-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: end; }
@@ -8955,6 +8956,10 @@ label,
 .finance-movement-filters { display: grid; grid-template-columns: minmax(180px,1.4fr) repeat(3,minmax(125px,1fr)); gap: 9px; align-items: end; margin-bottom: 12px; }
 .finance-movement-filters .search-control { min-width: 0; min-height: 44px; }
 .finance-movement-filters .field { min-width: 0; }
+@media (max-width: 1320px) {
+  .finance-movement-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .finance-movement-filters > .search-control { grid-column: 1 / -1; }
+}
 .finance-entry-list { display: grid; gap: 8px; }
 .finance-entry-card { display: grid; grid-template-columns: minmax(110px,.65fr) minmax(0,1.3fr) minmax(130px,.8fr) auto; align-items: center; gap: 13px; min-width: 0; padding: 12px 13px; border: 1px solid var(--border); border-radius: 11px; background: var(--surface); }
 .finance-entry-card-date { display: grid; justify-items: start; gap: 6px; min-width: 0; }
@@ -9795,4 +9800,319 @@ label,
   .animal-history-event-body > p { font-size: 12px; }
   .animal-transfer-form { padding: 10px; }
   .animal-movement-event { gap: 8px; padding: 10px 1px; }
+}
+
+
+/* Keep the tablet navigation rail compact even when the sidebar is expanded on desktop. */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .app-shell > #application-sidebar {
+    width: 76px;
+    padding-inline: 10px;
+    transition: transform .2s ease;
+  }
+
+  .app-shell > #application-sidebar .brand-copy,
+  .app-shell > #application-sidebar .nav-caption,
+  .app-shell > #application-sidebar .nav-item span,
+  .app-shell > #application-sidebar .profile-copy,
+  .app-shell > #application-sidebar .profile-card > svg,
+  .app-shell > #application-sidebar .language-code,
+  .app-shell > #application-sidebar .nav-count {
+    display: none;
+  }
+
+  .app-shell > .main-column {
+    margin-left: 76px;
+  }
+}
+
+
+/* Preserve all top-bar actions at 320px without allowing workspace text to widen the shell. */
+@media (max-width: 340px) {
+  .topbar-workspace-context {
+    flex: 0 0 34px;
+    width: 34px;
+    min-width: 34px;
+    max-width: 34px;
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .topbar-workspace-context > span {
+    display: none;
+  }
+}
+
+/* Small-phone layout contract: allow every content column to shrink to the viewport. */
+@media (max-width: 390px) {
+  .main-column,
+  .sidebar-collapsed .main-column {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  .topbar {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    gap: 4px;
+    padding-inline: 7px;
+    overflow-x: clip;
+  }
+
+  .topbar-context {
+    min-width: 0;
+    width: 0;
+    flex: 1 1 0;
+    overflow: hidden;
+  }
+
+  .topbar-actions {
+    min-width: 0;
+    max-width: 100%;
+    flex: 0 1 auto;
+    gap: 3px;
+  }
+
+  .topbar-actions > * {
+    min-width: 0;
+    flex-shrink: 1;
+  }
+
+  .global-search {
+    width: 34px;
+    min-width: 34px;
+    max-width: 34px;
+    flex: 0 0 34px;
+  }
+
+  .page-content,
+  .page-stack,
+  .page-stack > *,
+  .panel,
+  .page-header,
+  .page-actions,
+  .form-stack,
+  .import-wizard,
+  .import-step-panel,
+  .export-wizard,
+  .export-create-panel,
+  .export-job-panel {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .page-content {
+    width: 100%;
+    padding-inline: 10px;
+  }
+
+  .page-header .page-actions {
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .panel-header {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  .panel-header > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .record-view-switcher {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .feeding-wizard-form,
+  .feeding-wizard-form > *,
+  .feeding-step-panel,
+  .feeding-stepper,
+  .feeding-animal-selector,
+  .feeding-common-panel,
+  .feeding-exceptions-section {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .feeding-wizard-form { width: 100%; }
+
+  .documents-page,
+  .documents-page > .panel,
+  .documents-page .list-toolbar,
+  .documents-page .list-toolbar-main,
+  .documents-page .list-toolbar-filters,
+  .documents-page .remote-select {
+    box-sizing: border-box;
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .documents-page .remote-select {
+    flex: 1 1 100%;
+  }
+
+  .finance-movement-layout,
+  .finance-movement-filters,
+  .finance-period-controls,
+  .finance-kpi-grid {
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .finance-entry-card {
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+  }
+
+  .finance-entry-amount {
+    justify-self: start;
+    text-align: left;
+  }
+
+  /* Reset the two-column placement used above: a one-track grid still creates
+     an implicit second track when a child keeps grid-column: 2. */
+  .finance-entry-card-date,
+  .finance-entry-card-main,
+  .finance-entry-amount,
+  .finance-entry-card-actions {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+}
+
+/* Narrow-screen regression guards: wrap content instead of masking overflow. */
+@media (max-width: 390px) {
+  .feeding-wizard-actions {
+    box-sizing: border-box;
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .feeding-wizard-actions .btn {
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .export-create-panel,
+  .export-create-panel > *,
+  .export-section-heading,
+  .export-section-heading > *,
+  .export-module-fieldset,
+  .export-module-grid,
+  .export-module-grid > *,
+  .export-document-option,
+  .export-document-option > *,
+  .export-content-summary,
+  .export-summary-heading,
+  .export-summary-heading > *,
+  .export-selected-modules,
+  .export-create-actions,
+  .export-create-actions > * {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .export-create-panel {
+    width: 100%;
+  }
+
+  .export-section-heading {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .export-section-icon {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    flex: 0 0 40px;
+    border-radius: 10px;
+    background: var(--surface-soft);
+    color: var(--forest-2);
+  }
+
+  .export-section-heading > div,
+  .export-module-grid .checkbox-field > span,
+  .export-document-option > span {
+    flex: 1 1 0;
+    overflow-wrap: anywhere;
+  }
+
+  .export-module-fieldset {
+    width: 100%;
+    min-inline-size: 0;
+    margin-inline: 0;
+    padding: 10px 12px;
+  }
+
+  .export-module-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .export-module-grid .checkbox-field {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    align-items: flex-start;
+  }
+
+  .export-summary-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .export-summary-heading .badge {
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .export-selected-modules {
+    margin-inline: 0;
+    padding-inline-start: 20px;
+    overflow-wrap: anywhere;
+  }
+
+  .export-create-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .export-create-actions > .btn {
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  .export-create-actions > .muted-note {
+    flex: 1 1 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
 }

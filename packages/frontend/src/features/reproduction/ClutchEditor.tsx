@@ -133,8 +133,8 @@ export function ClutchEditor({ locale, isEditing, form, onChange, error, busy, o
       <div className="modal-actions wizard-actions">
         <Button type="button" variant="secondary" onClick={() => step === 0 ? onClose() : setStep((current) => Math.max(0, current - 1))}>{step === 0 ? t("cancel") : (locale === "it" ? "Indietro" : "Back")}</Button>
         {step < 2
-          ? <Button type="button" onClick={continueStep} disabled={step === 0 && (!form.laidOn || !form.eggCount.trim() || !Number.isInteger(Number(form.eggCount)) || Number(form.eggCount) < 0 || Number(form.eggCount) > 10000 || !form.status.trim()) || step === 1 && (temperatureRangeError || humidityRangeError || temperatureValueError || humidityValueError || checkIntervalError)}>{locale === "it" ? "Continua" : "Continue"} <Icon name="arrow" size={15} /></Button>
-          : <Button type="submit" disabled={busy}>{busy ? t("loading") : (isEditing ? t("save") : (locale === "it" ? "Registra covata" : "Record clutch"))}</Button>}
+          ? <Button key="clutch-continue" type="button" onClick={continueStep} disabled={step === 0 && (!form.laidOn || !form.eggCount.trim() || !Number.isInteger(Number(form.eggCount)) || Number(form.eggCount) < 0 || Number(form.eggCount) > 10000 || !form.status.trim()) || step === 1 && (temperatureRangeError || humidityRangeError || temperatureValueError || humidityValueError || checkIntervalError)}>{locale === "it" ? "Continua" : "Continue"} <Icon name="arrow" size={15} /></Button>
+          : <Button key="clutch-submit" type="submit" disabled={busy}>{busy ? t("loading") : (isEditing ? t("save") : (locale === "it" ? "Registra covata" : "Record clutch"))}</Button>}
       </div>
     </form>
   </Modal>;

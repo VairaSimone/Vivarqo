@@ -1,4 +1,4 @@
-import { cloneElement, isValidElement, useEffect, useId, useState, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { cloneElement, isValidElement, useEffect, useLayoutEffect, useId, useState, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 
 type Tone = "success" | "warning" | "danger" | "info" | "primary" | "neutral";
 export function Icon({ name, size = 18, className }: { name: string; size?: number; className?: string }) {
@@ -548,12 +548,26 @@ export function Modal({
   };
 
   useEffect(() => {
-    if (discardOpen) discardCancelRef.current?.focus();
-    else if (discardReturnFocusRef.current?.isConnected) discardReturnFocusRef.current.focus();
-    else dialogRef.current?.focus();
+    if (discardOpen) {
+      discardCancelRef.current?.focus();
+      return;
+    }
+    if (discardReturnFocusRef.current?.isConnected) {
+      discardReturnFocusRef.current.focus();
+      discardReturnFocusRef.current = null;
+      return;
+    }
+
+    // Keep the initial focus on the first usable control. Focusing the dialog
+    // container here would undo the initial focus established by useLayoutEffect.
+    const dialog = dialogRef.current;
+    const focusableSelector = 'a[href], area[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
+    const firstFocusable = Array.from(dialog?.querySelectorAll<HTMLElement>(focusableSelector) ?? [])
+      .find((element) => !element.closest('[hidden], [inert], [aria-hidden="true"]') && element.getClientRects().length > 0);
+    (firstFocusable ?? dialog)?.focus();
   }, [discardOpen]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";

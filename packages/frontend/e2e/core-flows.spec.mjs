@@ -74,6 +74,11 @@ async function createReptileThroughWizard(page, { name, sex = "unknown" }) {
 
 
 async function expectNoA11yViolations(page, context) {
+  // Theme changes trigger brief CSS color transitions. Axe must sample the
+  // final rendered palette, not an intermediate foreground/background pair.
+  await page.addStyleTag({
+    content: "*, *::before, *::after { transition: none !important; }"
+  });
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
@@ -177,8 +182,8 @@ test("primary action contrast follows the effective light and dark theme in norm
   await expect(primary).toBeVisible();
 
   const readContrast = () => primary.evaluate((element) => {
-    const foreground = getComputedStyle(element).color.match(/[\\d.]+/g)?.slice(0, 3).map(Number);
-    const background = getComputedStyle(element).backgroundColor.match(/[\\d.]+/g)?.slice(0, 3).map(Number);
+    const foreground = getComputedStyle(element).color.match(/[\d.]+/g)?.slice(0, 3).map(Number);
+    const background = getComputedStyle(element).backgroundColor.match(/[\d.]+/g)?.slice(0, 3).map(Number);
     if (!foreground || !background || foreground.length !== 3 || background.length !== 3) return 0;
     const luminance = (channels) => {
       const [r, g, b] = channels.map((value) => {
@@ -217,10 +222,10 @@ test("real API authentication, CSRF, animal persistence, account isolation and r
   await expect(page.getByRole("alert")).toBeVisible();
 
   await signIn(page, owner);
-  await expect(page.getByRole("heading", { name: "In ritardo" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Da fare oggi" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Nei prossimi 7 giorni" }).first()).toBeVisible();
-  await expect(page.getByRole("button", { name: "Registra pesi" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Da fare" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Scadute" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Prossimi 7 giorni" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Registra pasti" })).toBeVisible();
 
   // Create a real task due in two days and verify that the dashboard surfaces
   // it in the upcoming section and opens its own task detail when selected.
@@ -237,6 +242,9 @@ test("real API authentication, CSRF, animal persistence, account isolation and r
   await page.getByRole("button", { name: "Salva modifiche" }).click();
   await upcomingTaskCreated;
   await page.goto("/today");
+  const upcomingGroup = page.locator(".dashboard-future-tasks");
+  await expect(upcomingGroup).toBeVisible();
+  await upcomingGroup.locator("summary").click();
   const upcomingTask = page.getByRole("button", { name: "Apri attività: E2E dashboard upcoming task" });
   await expect(upcomingTask).toBeVisible();
   await upcomingTask.click();
@@ -298,9 +306,14 @@ test("real API authentication, CSRF, animal persistence, account isolation and r
   await cdp.detach();
 
   await page.goto("/settings/notifications");
+  await page.context().grantPermissions(["notifications"], { origin: new URL(page.url()).origin });
   const permissionBeforePushSetup = await page.evaluate(() => Notification.permission);
   expect(["default", "denied", "granted"]).toContain(permissionBeforePushSetup);
-  await page.getByRole("button", { name: "Attiva notifiche push" }).click();
+  const pushToggle = page.getByRole("checkbox", { name: "Notifiche push", exact: true });
+  await expect(pushToggle).not.toBeChecked();
+  // The switch is controlled by the successful subscription flow; a failed setup must leave it off.
+  await pushToggle.click();
+  await expect(pushToggle).not.toBeChecked();
   await expect(page.getByRole("alert")).toContainText("Web Push non è configurato sul server.");
   expect(await page.evaluate(() => Notification.permission)).toBe(permissionBeforePushSetup);
 
@@ -325,14 +338,15 @@ test("real API authentication, CSRF, animal persistence, account isolation and r
   await page.goto("/animals");
   const createAnimalButton = page.locator(".page-header .page-actions").getByRole("button", { name: "Nuovo animale" });
   await createAnimalButton.click();
-  const closeDialogButton = page.getByRole("button", { name: "Chiudi" });
-  const continueAnimalButton = page.getByRole("button", { name: "Continua", exact: true });
+  const identityDialog = page.getByRole("dialog", { name: "Nuovo animale" });
+  const closeDialogButton = identityDialog.getByRole("button", { name: "Chiudi" });
+  const continueAnimalButton = identityDialog.getByRole("button", { name: "Continua", exact: true });
+  await expect(identityDialog).toBeVisible();
   await expect(closeDialogButton).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await expect(continueAnimalButton).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(closeDialogButton).toBeFocused();
-  const identityDialog = page.getByRole("dialog", { name: "Nuovo animale" });
   await identityDialog.locator(".animal-editor input[required]").first().fill(animalName);
   await identityDialog.getByRole("combobox", { name: /^Specie/ }).fill("Python regius");
   await completeNewAnimalWizard(page, identityDialog);
@@ -407,7 +421,8 @@ test("responsive fixture: create an animal for detail-route coverage", async ({ 
   await expect(page).toHaveURL(new RegExp("/animals/" + created.id));
   await expect(page.getByRole("heading", { name: animalName, exact: true })).toBeVisible();
   await expect(page.getByText("Identificativo non inserito")).toBeVisible();
-  await expect(page.getByText("Non registrato").first()).toBeVisible();
+  await expect(page.getByText("Nessun pasto registrato", { exact: true })).toBeVisible();
+  await page.locator(".animal-section-tabs").getByRole("button", { name: "Alimentazione e crescita", exact: true }).click();
   await expect(page.getByRole("button", { name: "Registra peso" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Registra alimentazione" })).toBeVisible();
 
@@ -437,7 +452,11 @@ test("animal CSV import preview, confirmation and persisted result", async ({ pa
   expect(preview.validRows).toBe(2);
   expect(preview.invalidRows).toBe(0);
   expect(preview.importId).toBeTruthy();
-  await expect(page.getByText("E2E Imported Python", { exact: false })).toBeVisible();
+  // The import flow first verifies the field mapping, then displays the parsed rows.
+  await page.getByRole("button", { name: "Continua", exact: true }).click();
+  const importPreviewTable = page.locator(".import-review-panel .import-preview-table-wrap");
+  await expect(importPreviewTable.getByRole("cell", { name: "E2E Imported Python", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Continua", exact: true }).click();
 
   const confirmResponsePromise = page.waitForResponse((response) =>
     response.url().includes("/api/v1/imports/" + preview.importId + "/confirm") && response.request().method() === "POST"
@@ -489,7 +508,9 @@ test("domain CSV imports preview and persist inventory and finance records", asy
   ];
 
   for (const item of imports) {
-    await entitySelect.selectOption(item.entity);
+    await page.goto("/imports");
+    const currentEntitySelect = page.getByLabel("Tipo di dati");
+    await currentEntitySelect.selectOption(item.entity);
     await page.getByLabel("Scegli CSV o XLSX").setInputFiles({
       name: item.filename,
       mimeType: "text/csv",
@@ -507,6 +528,9 @@ test("domain CSV imports preview and persist inventory and finance records", asy
     expect(preview.validRows).toBe(item.expectedRows);
     expect(preview.invalidRows).toBe(0);
     expect(preview.missingFields).toEqual([]);
+
+    await page.getByRole("button", { name: "Continua", exact: true }).click();
+    await page.getByRole("button", { name: "Continua", exact: true }).click();
 
     const confirmPromise = page.waitForResponse((response) =>
       response.url().includes("/api/v1/imports/" + preview.importId + "/confirm") &&
@@ -549,14 +573,14 @@ test("notification preferences persist and empty quiet hours are sent as null", 
   await expect(quietHours).toHaveCount(2);
   await quietHours.nth(0).fill("22:00");
   await quietHours.nth(1).fill("07:00");
-  const inAppToggle = page.locator(".toggle-row input[type=checkbox]").first();
+  const inAppToggle = page.locator(".notification-switch").first();
   await inAppToggle.uncheck();
 
   const savePromise = page.waitForResponse((response) =>
     response.url().endsWith("/api/v1/notification-preferences") &&
     response.request().method() === "PATCH"
   );
-  await page.getByRole("button", { name: "Salva" }).first().click();
+  await page.getByRole("button", { name: "Salva preferenze", exact: true }).click();
   expect((await savePromise).status()).toBe(200);
 
   const saved = await page.context().request.get("http://127.0.0.1:4173/api/v1/notification-preferences");
@@ -574,7 +598,7 @@ test("notification preferences persist and empty quiet hours are sent as null", 
     response.url().endsWith("/api/v1/notification-preferences") &&
     response.request().method() === "PATCH"
   );
-  await page.getByRole("button", { name: "Salva" }).first().click();
+  await page.getByRole("button", { name: "Salva preferenze", exact: true }).click();
   expect((await resetPromise).status()).toBe(200);
 
   const reset = await page.context().request.get("http://127.0.0.1:4173/api/v1/notification-preferences");
@@ -589,7 +613,7 @@ test("background export job produces a downloadable ZIP", async ({ page }) => {
   test.setTimeout(120_000);
   await signIn(page, owner);
   await page.goto("/exports");
-  await page.getByRole("button", { name: "Avvia esportazione" }).click();
+  await page.getByRole("button", { name: "Crea archivio ZIP", exact: true }).click();
   const downloadButton = page.getByRole("button", { name: "Scarica" });
   await expect(downloadButton).toBeVisible({ timeout: 90_000 });
 
@@ -653,12 +677,13 @@ test("care, tasks, finance and inventory mutations persist through the live API"
   const editedEntry = (await editedFeedings.json()).sessions.flatMap((session) => session.entries).find((entry) => entry.id === feedingEntry?.id);
   expect(editedEntry?.outcome).toBe("refused");
 
-  page.once("dialog", (dialog) => dialog.accept());
+  const feedingDeleteDialog = page.getByRole("dialog", { name: "Elimina registrazione alimentazione" });
   const feedingDeletedResponse = page.waitForResponse((response) =>
     response.request().method() === "DELETE" &&
     response.url().includes("/api/v1/feeding-entries/" + feedingEntry.id)
   );
   await page.getByRole("button", { name: "Elimina" }).click();
+  await feedingDeleteDialog.getByRole("button", { name: "Elimina registrazione", exact: true }).click();
   const feedingDeleteResult = await feedingDeletedResponse;
   expect(feedingDeleteResult.status()).toBe(204);
   const deletedFeedings = await page.context().request.get("http://127.0.0.1:4173/api/v1/feeding-sessions?page=1&pageSize=25");
@@ -683,13 +708,16 @@ test("care, tasks, finance and inventory mutations persist through the live API"
   expect(task?.id).toBeTruthy();
   // Scope the completion action to the target row: other open tasks can expose
   // the same accessible name, otherwise the test may complete the wrong task.
-  const taskRow = page.locator(".task-row").filter({ hasText: "E2E Task follow-up" });
+  const taskRow = page.locator(".operation-task-row").filter({ hasText: "E2E Task follow-up" });
   await expect(taskRow).toBeVisible();
   const taskCompletedResponse = page.waitForResponse((response) =>
     response.request().method() === "POST" &&
     response.url().includes("/api/v1/tasks/" + task.id + "/complete")
   );
-  await taskRow.getByRole("button", { name: "Completata" }).click();
+  await taskRow.getByRole("button", { name: "Completa attività: E2E Task follow-up", exact: true }).click();
+  const completionDialog = page.getByRole("dialog", { name: "Completa attività" });
+  await expect(completionDialog).toBeVisible();
+  await completionDialog.getByRole("button", { name: "Completa attività", exact: true }).click();
   const completionResponse = await taskCompletedResponse;
   expect(completionResponse.status()).toBe(200);
   const completedTasksResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/tasks?page=1&pageSize=25&status=completed");
@@ -761,7 +789,7 @@ test("care, tasks, finance and inventory mutations persist through the live API"
     await preyDialog.getByLabel("Alimento", { exact: true }).fill("Rat");
     await preyDialog.getByLabel(/Peso alimento/).fill("120");
     await preyDialog.getByLabel("Stato della preda").selectOption("thawed");
-    const inventorySelect = preyDialog.getByLabel("Collega preda all'inventario");
+    const inventorySelect = preyDialog.getByLabel("Collega la preda all'inventario");
     await expect(inventorySelect.locator('option[value="' + stockItem.id + '"]')).toHaveCount(1);
     await inventorySelect.selectOption(stockItem.id);
     await expect(preyDialog.getByLabel("Quantità da scaricare")).toHaveValue("0.12");
@@ -783,6 +811,8 @@ test("care, tasks, finance and inventory mutations persist through the live API"
   expect(detailedEntries.filter((entry) => entry.preyState === "thawed").length).toBe(2);
 
   await page.goto("/animals/" + animal.id);
+  await page.locator(".animal-section-tabs")
+    .getByRole("button", { name: "Alimentazione e crescita", exact: true }).click();
   await page.getByLabel("Intervallo previsto (giorni)").fill("14");
   const intervalSave = page.waitForResponse((response) =>
     response.request().method() === "PATCH" &&
@@ -814,13 +844,14 @@ test("care, tasks, finance and inventory mutations persist through the live API"
   const restoredStock = (await restoredStockResponse.json()).items.find((item) => item.id === stockItem.id);
   expect(Number(restoredStock.quantityOnHand)).toBe(1.88);
 
-  page.once("dialog", (dialog) => dialog.accept());
   const deleteDeductedEntry = page.waitForResponse((response) =>
     response.request().method() === "DELETE" &&
     response.url().includes("/api/v1/feeding-entries/") &&
     response.status() === 204
   );
   await page.getByRole("button", { name: "Elimina" }).last().click();
+  const deleteFeedingDialog = page.getByRole("dialog", { name: "Elimina registrazione alimentazione" });
+  await deleteFeedingDialog.getByRole("button", { name: "Elimina registrazione", exact: true }).click();
   await deleteDeductedEntry;
   const stockAfterDeleteResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/inventory/items?page=1&pageSize=100&category=food");
   const stockAfterDelete = (await stockAfterDeleteResponse.json()).items.find((item) => item.id === stockItem.id);
@@ -886,12 +917,13 @@ test("care, tasks, finance and inventory mutations persist through the live API"
   expect(movementsBody.movements.some((movement) => movement.movementType === "out" && Number(movement.quantity) === 0.25)).toBe(true);
   expect(movementsBody.movements.some((movement) => movement.movementType === "adjustment" && Number(movement.quantity) === 2.5)).toBe(true);
 
-  page.once("dialog", (dialog) => dialog.accept());
   const itemArchivedResponse = page.waitForResponse((response) =>
     response.request().method() === "POST" &&
     response.url().includes("/api/v1/inventory/items/" + stockItem.id + "/archive")
   );
   await stockItemCard.getByRole("button", { name: "Archivia" }).click();
+  const archiveItemDialog = page.getByRole("dialog", { name: "Archivia articolo" });
+  await archiveItemDialog.getByRole("button", { name: "Archivia articolo", exact: true }).click();
   const archiveResult = await itemArchivedResponse;
   expect(archiveResult.status()).toBe(200);
   const archivedResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/inventory/items?page=1&pageSize=25&active=false");
@@ -924,11 +956,17 @@ test("reproduction cycle, event, clutch, eggs, incubation and offspring persist"
   await page.getByRole("button", { name: "Nuovo ciclo" }).first().click();
   const cycleDialog = page.getByRole("dialog");
   await cycleDialog.getByLabel("Nome ciclo").fill("E2E Breeding Cycle");
+  // A cycle cannot advance to the breeders step without its required start date.
+  await cycleDialog.locator('input[type="date"]').first().fill(new Date().toISOString().slice(0, 10));
   await cycleDialog.getByRole("button", { name: "Continua" }).click();
   await cycleDialog.getByLabel("Cerca madre (femmina)").fill(parentNames[0]);
-  await cycleDialog.getByRole("combobox", { name: "Madre (femmina)" }).selectOption(parentA.id);
+  const motherSelect = cycleDialog.getByRole("combobox", { name: "Madre (femmina)" });
+  await expect(motherSelect.locator('option[value="' + parentA.id + '"]')).toHaveCount(1, { timeout: 30_000 });
+  await motherSelect.selectOption(parentA.id);
   await cycleDialog.getByLabel("Cerca padre (maschio)").fill(parentNames[1]);
-  await cycleDialog.getByRole("combobox", { name: "Padre (maschio)" }).selectOption(parentB.id);
+  const fatherSelect = cycleDialog.getByRole("combobox", { name: "Padre (maschio)" });
+  await expect(fatherSelect.locator('option[value="' + parentB.id + '"]')).toHaveCount(1, { timeout: 30_000 });
+  await fatherSelect.selectOption(parentB.id);
   await cycleDialog.getByRole("button", { name: "Continua" }).click();
   await expect(cycleDialog.getByText("Controlla prima di salvare")).toBeVisible();
   const cycleCreatePromise = page.waitForResponse((response) =>
@@ -949,38 +987,75 @@ test("reproduction cycle, event, clutch, eggs, incubation and offspring persist"
   await page.getByRole("button", { name: "Registra evento" }).first().click();
   const eventDialog = page.getByRole("dialog");
   await eventDialog.getByLabel("Tipo evento").selectOption("pairing");
+  // The animal picker lives on step 2 of this three-step event wizard.
+  await eventDialog.getByRole("button", { name: "Continua", exact: true }).click();
   await eventDialog.getByLabel("Cerca scheda animale").fill(parentNames[0]);
-  await eventDialog.getByRole("combobox", { name: "Scheda animale" }).selectOption(parentA.id);
+  const eventAnimalSelect = eventDialog.getByRole("combobox", { name: "Scheda animale" });
+  await expect(eventAnimalSelect.locator('option[value="' + parentA.id + '"]')).toHaveCount(1, { timeout: 30_000 });
+  await eventAnimalSelect.selectOption(parentA.id);
+  await eventDialog.getByRole("button", { name: "Continua", exact: true }).click();
+  const eventSubmitButton = eventDialog.getByRole("button", { name: "Registra evento", exact: true });
+  // Advancing to the review step must not submit the form or start the request.
+  await expect(eventDialog.getByText("Riepilogo dell'evento", { exact: true })).toBeVisible();
+  await expect(eventSubmitButton).toBeEnabled();
   const eventCreatedResponse = page.waitForResponse((response) =>
     response.request().method() === "POST" &&
     response.url().includes("/api/v1/reproduction-cycles/" + cycle.id + "/events") &&
     response.status() === 201
   );
-  await eventDialog.getByRole("button", { name: "Salva modifiche" }).click();
+  await eventSubmitButton.click();
   await eventCreatedResponse;
   cycleDetailResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/reproduction-cycles/" + cycle.id);
   expect((await cycleDetailResponse.json()).cycle.events.some((event) => event.eventType === "pairing")).toBe(true);
 
-  await page.getByRole("button", { name: "Covate" }).click();
-  await page.getByRole("button", { name: "Aggiungi covata" }).click();
+  const clutchesTab = page.getByRole("tab", { name: /^Covate/ });
+  await expect(clutchesTab).toBeVisible();
+  await clutchesTab.click();
+  await expect(clutchesTab).toHaveAttribute("aria-selected", "true");
+  const clutchesPanel = page.getByRole("tabpanel", { name: /^Covate/ });
+  await expect(clutchesPanel).toBeVisible();
+  // Both the panel header and its empty state expose this action. Select the
+  // header action explicitly instead of creating a strict-mode ambiguity.
+  const addClutchHeaderButton = clutchesPanel.locator(".panel-header")
+    .getByRole("button", { name: "Aggiungi covata", exact: true });
+  await expect(addClutchHeaderButton).toBeVisible();
+  await addClutchHeaderButton.click();
   const clutchDialog = page.getByRole("dialog");
-  await clutchDialog.getByLabel("Deposizione").fill("2026-11-01");
-  await clutchDialog.getByLabel("Numero uova").fill("2");
-  await clutchDialog.getByLabel("Stato").fill("incubating");
-  await clutchDialog.getByLabel("Etichetta / posizione").fill("E2E Incubator");
+  await clutchDialog.getByLabel(/^Deposizione\b/).fill("2026-11-01");
+  await clutchDialog.getByLabel(/^Numero uova\b/).fill("2");
+  await clutchDialog.getByLabel(/^Stato\b/).fill("incubating");
+  await clutchDialog.getByRole("button", { name: "Continua", exact: true }).click();
+  await expect(clutchDialog.getByRole("heading", { name: "Configura l'incubazione", exact: true })).toBeVisible();
+  await clutchDialog.getByLabel("Etichetta / posizione", { exact: true }).fill("E2E Incubator");
+  // Advancing from incubation to review must never submit the form. This guards
+  // against React reusing a button whose type changes from button to submit.
+  const prematureClutchPost = page.waitForRequest((request) =>
+    request.method() === "POST" && new URL(request.url()).pathname === "/api/v1/clutches",
+    { timeout: 750 }
+  ).then(() => true).catch(() => false);
+  await clutchDialog.getByRole("button", { name: "Continua", exact: true }).click();
+  await expect(clutchDialog.getByRole("heading", { name: "Verifica i dati della covata", exact: true })).toBeVisible();
+  expect(await prematureClutchPost, "The review transition must not submit the clutch form").toBe(false);
+  const clutchSubmitButton = clutchDialog.getByRole("button", { name: "Registra covata", exact: true });
+  await expect(clutchSubmitButton).toBeVisible();
   const clutchCreatedResponse = page.waitForResponse((response) =>
-    response.request().method() === "POST" && response.url().includes("/api/v1/clutches") && response.status() === 201
+    response.request().method() === "POST" && new URL(response.url()).pathname === "/api/v1/clutches" && response.status() === 201
   );
-  await clutchDialog.getByRole("button", { name: "Salva modifiche" }).click();
+  await clutchSubmitButton.click();
   await clutchCreatedResponse;
   cycleDetailResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/reproduction-cycles/" + cycle.id);
   const clutch = (await cycleDetailResponse.json()).cycle.clutches.find((item) => item.incubatorLabel === "E2E Incubator");
   expect(clutch?.id).toBeTruthy();
 
   await page.goto("/clutches/" + clutch.id);
-  await page.getByRole("button", { name: "Registra uova" }).click();
+  // The same action is available in the page header, panel header and empty
+  // state. Use the primary page-header action explicitly.
+  const addEggsPageAction = page.locator(".clutch-header-actions")
+    .getByRole("button", { name: "Registra uova", exact: true });
+  await expect(addEggsPageAction).toBeVisible();
+  await addEggsPageAction.click();
   const eggsDialog = page.getByRole("dialog");
-  await eggsDialog.getByLabel("Codice uovo").fill("E2E-EGG-01\nE2E-EGG-02");
+  await eggsDialog.getByLabel(/^Codici uova\b/).fill("E2E-EGG-01\nE2E-EGG-02");
   const eggsCreatedResponse = page.waitForResponse((response) =>
     response.request().method() === "POST" &&
     response.url().includes("/api/v1/clutches/" + clutch.id + "/eggs") &&
@@ -991,10 +1066,21 @@ test("reproduction cycle, event, clutch, eggs, incubation and offspring persist"
   let clutchResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/clutches/" + clutch.id);
   expect((await clutchResponse.json()).clutch.eggs.length).toBe(2);
 
-  await page.getByRole("button", { name: "Aggiungi misurazione" }).first().click();
+  const monitoringTab = page.getByRole("tab", { name: /^Monitoraggio/ });
+  await expect(monitoringTab).toBeVisible();
+  await monitoringTab.click();
+  await expect(monitoringTab).toHaveAttribute("aria-selected", "true");
+  const monitoringPanel = page.getByRole("tabpanel", { name: /^Monitoraggio/ });
+  await expect(monitoringPanel).toBeVisible();
+  // The empty state repeats the action from the panel header; scope to the
+  // header to keep the action unique when no incubation logs exist yet.
+  const addIncubationLogButton = monitoringPanel.locator(".incubation-logs-panel .panel-header")
+    .getByRole("button", { name: "Aggiungi misurazione", exact: true });
+  await expect(addIncubationLogButton).toBeVisible();
+  await addIncubationLogButton.click();
   const incubationDialog = page.getByRole("dialog");
-  await incubationDialog.getByLabel("Temperatura (°C)").fill("31");
-  await incubationDialog.getByLabel("Umidità (%)").fill("70");
+  await incubationDialog.getByLabel(/^Temperatura \(°C\)/).fill("31");
+  await incubationDialog.getByLabel(/^Umidità \(%\)/).fill("70");
   const incubationCreatedResponse = page.waitForResponse((response) =>
     response.request().method() === "POST" &&
     response.url().includes("/api/v1/clutches/" + clutch.id + "/incubation-logs") &&
@@ -1007,21 +1093,34 @@ test("reproduction cycle, event, clutch, eggs, incubation and offspring persist"
   expect(clutchDetail.incubationLogs.some((log) => Number(log.temperatureC) === 31 && Number(log.humidityPct) === 70)).toBe(true);
 
   await page.goto("/reproduction-cycles/" + cycle.id);
-  await page.getByRole("button", { name: "Nascite" }).click();
-  await page.getByRole("button", { name: "Aggiungi gruppo" }).first().click();
+  const offspringTab = page.getByRole("tab", { name: /^Nascite/ });
+  await expect(offspringTab).toBeVisible();
+  await offspringTab.click();
+  await expect(offspringTab).toHaveAttribute("aria-selected", "true");
+  const offspringPanel = page.getByRole("tabpanel", { name: /^Nascite/ });
+  await expect(offspringPanel).toBeVisible();
+  // The header and empty state both provide this action when there are no
+  // offspring yet; target the named panel header rather than relying on order.
+  const addOffspringHeaderButton = offspringPanel.locator(".panel-header")
+    .getByRole("button", { name: "Aggiungi gruppo", exact: true });
+  await expect(addOffspringHeaderButton).toBeVisible();
+  await addOffspringHeaderButton.click();
   const offspringDialog = page.getByRole("dialog");
-  await offspringDialog.getByLabel("Data nascita").fill("2026-11-02");
-  await offspringDialog.getByLabel("Numero esemplari").fill("2");
+  await offspringDialog.getByLabel("Data nascita", { exact: true }).fill("2026-11-02");
+  await offspringDialog.getByLabel(/^Numero esemplari\b/).fill("2");
   await offspringDialog.getByRole("button", { name: "Continua" }).click();
-  await offspringDialog.getByLabel("Covate").selectOption(clutch.id);
+  await offspringDialog.getByLabel("Covate", { exact: true }).selectOption(clutch.id);
   await offspringDialog.getByRole("button", { name: "Continua" }).click();
   await expect(offspringDialog.getByText("Riepilogo dei nuovi nati")).toBeVisible();
+  const registerOffspringButton = offspringDialog.getByRole("button", { name: "Registra gruppo", exact: true });
+  await expect(registerOffspringButton).toBeVisible();
+  await expect(registerOffspringButton).toBeEnabled();
   const offspringCreatedResponse = page.waitForResponse((response) =>
     response.request().method() === "POST" &&
     response.url().endsWith("/api/v1/offspring-batches") &&
     response.status() === 201
   );
-  await offspringDialog.getByRole("button", { name: "Registra gruppo" }).click();
+  await registerOffspringButton.click();
   await offspringCreatedResponse;
   cycleDetailResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/reproduction-cycles/" + cycle.id);
   const cycleAfterBirth = (await cycleDetailResponse.json()).cycle;
@@ -1094,10 +1193,14 @@ test("private document upload, expiry filters, metadata edit, download and delet
     mimeType: "application/pdf",
     buffer: Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF", "utf8")
   });
-  await expect(uploadDialog.getByText("e2e-veterinary-record.pdf", { exact: true })).toBeVisible();
+  await expect(uploadDialog.locator(".document-selected-file").getByText("e2e-veterinary-record.pdf", { exact: true })).toBeVisible();
   await expect(uploadDialog.locator(".document-selected-file")).toBeVisible();
   await uploadDialog.getByLabel("Categoria").selectOption("veterinary_report");
-  await uploadDialog.getByRole("combobox", { name: "Scheda animale" }).selectOption(animal.id);
+  await uploadDialog.getByRole("searchbox", { name: "Cerca scheda animale", exact: true }).fill(animalName);
+  const animalLinkSelect = uploadDialog.getByRole("combobox", { name: "Scheda animale" });
+  await expect(animalLinkSelect.locator('option[value="' + animal.id + '"]')).toHaveCount(1, { timeout: 30_000 });
+  await animalLinkSelect.selectOption(animal.id);
+  await expect(uploadDialog.getByRole("button", { name: "Carica documento" })).toBeEnabled();
 
   const uploadResponsePromise = page.waitForResponse((response) =>
     response.url().includes("/api/v1/documents") && response.request().method() === "POST"
@@ -1105,7 +1208,11 @@ test("private document upload, expiry filters, metadata edit, download and delet
   await uploadDialog.getByRole("button", { name: "Carica documento" }).click();
   const uploadResponse = await uploadResponsePromise;
   expect(uploadResponse.status()).toBe(201);
-  await expect(page.getByText("e2e-veterinary-record.pdf", { exact: true })).toBeVisible();
+  // The filename also appears in the upload summary while the dialog closes.
+  // Assert the persisted card heading instead of querying the whole page.
+  const uploadedDocumentCard = page.locator(".document-card").filter({ hasText: "e2e-veterinary-record.pdf" });
+  await expect(uploadedDocumentCard).toHaveCount(1);
+  await expect(uploadedDocumentCard.getByRole("heading", { name: "e2e-veterinary-record.pdf", exact: true })).toBeVisible();
 
   const documentsResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/documents?page=1&pageSize=25&animalId=" + animal.id);
   expect(documentsResponse.status()).toBe(200);
@@ -1113,7 +1220,7 @@ test("private document upload, expiry filters, metadata edit, download and delet
   expect(document?.id).toBeTruthy();
   expect(document?.mimeType).toBe("application/pdf");
 
-  const documentCard = page.locator(".document-card").filter({ hasText: "e2e-veterinary-record.pdf" });
+  const documentCard = uploadedDocumentCard;
   await documentCard.getByRole("button", { name: "Modifica" }).click();
   const documentEditDialog = page.getByRole("dialog");
   await documentEditDialog.getByLabel("Categoria").fill("Clinico");
@@ -1123,7 +1230,7 @@ test("private document upload, expiry filters, metadata edit, download and delet
     response.request().method() === "PATCH" &&
     response.status() === 200
   );
-  await documentEditDialog.getByRole("button", { name: "Salva modifiche" }).click();
+  await documentEditDialog.getByRole("button", { name: "Salva modifiche", exact: true }).click();
   await documentUpdatedResponsePromise;
 
   const updatedDocuments = await page.context().request.get("http://127.0.0.1:4173/api/v1/documents?page=1&pageSize=25&animalId=" + animal.id);
@@ -1146,13 +1253,14 @@ test("private document upload, expiry filters, metadata edit, download and delet
   await download.saveAs(downloadPath);
   expect((await readFile(downloadPath)).subarray(0, 4).toString("ascii")).toBe("%PDF");
 
-  page.once("dialog", (dialog) => dialog.accept());
   const deleteDocumentResponsePromise = page.waitForResponse((response) =>
     response.url().includes("/api/v1/documents/" + document.id) &&
     response.request().method() === "DELETE" &&
     response.status() === 202
   );
   await documentCard.getByRole("button", { name: "Elimina" }).click();
+  const deleteDocumentDialog = page.getByRole("dialog", { name: "Elimina documento" });
+  await deleteDocumentDialog.getByRole("button", { name: "Elimina documento", exact: true }).click();
   await deleteDocumentResponsePromise;
   const remainingDocuments = await page.context().request.get("http://127.0.0.1:4173/api/v1/documents?page=1&pageSize=25&animalId=" + animal.id);
   expect((await remainingDocuments.json()).documents.some((item) => item.id === document.id)).toBe(false);
@@ -1160,6 +1268,7 @@ test("private document upload, expiry filters, metadata edit, download and delet
 test("profile and language preferences persist across reloads", async ({ page }) => {
   await signIn(page, owner);
   await page.goto("/settings");
+  const preferenceForm = page.locator("#display-preferences form");
   await page.getByLabel("Nome visualizzato").fill("Vivarqo E2E User");
   const profilePatchPromise = page.waitForResponse((response) =>
     response.url().endsWith("/api/v1/account") && response.request().method() === "PATCH"
@@ -1174,6 +1283,7 @@ test("profile and language preferences persist across reloads", async ({ page })
     response.url().endsWith("/api/v1/account") && response.request().method() === "PATCH"
   );
   await page.getByLabel("Lingua").selectOption("en");
+  await preferenceForm.getByRole("button", { name: /^(Save|Salva)( changes| modifiche)?$/ }).click();
   expect((await englishLocalePromise).status()).toBe(200);
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   const englishSession = await page.context().request.get("http://127.0.0.1:4173/api/v1/auth/me");
@@ -1185,29 +1295,32 @@ test("profile and language preferences persist across reloads", async ({ page })
     response.url().endsWith("/api/v1/account") && response.request().method() === "PATCH"
   );
   await page.getByLabel("Language").selectOption("it");
+  await preferenceForm.getByRole("button", { name: /^(Save|Salva)( changes| modifiche)?$/ }).click();
   expect((await italianLocalePromise).status()).toBe(200);
   await expect(page.getByRole("heading", { name: "Impostazioni" })).toBeVisible();
   const italianSession = await page.context().request.get("http://127.0.0.1:4173/api/v1/auth/me");
   expect((await italianSession.json()).user.locale).toBe("it");
 
-  const preferenceForm = page.locator(".settings-grid form").nth(1);
   await preferenceForm.getByLabel("Tema").selectOption("dark");
+  await expect(preferenceForm.getByLabel("Tema")).toHaveValue("dark");
   const darkThemeResponse = page.waitForResponse((response) =>
     response.url().endsWith("/api/v1/account/preferences") && response.request().method() === "PATCH"
   );
-  await preferenceForm.getByRole("button", { name: "Salva modifiche" }).click();
+  await preferenceForm.getByRole("button", { name: /^(Save|Salva)( changes| modifiche)?$/ }).click();
   expect((await darkThemeResponse).status()).toBe(200);
+  const darkThemePreferences = await page.context().request.get("http://127.0.0.1:4173/api/v1/account/preferences");
+  expect((await darkThemePreferences.json()).preferences.theme).toBe("dark");
   await expect.poll(() => page.locator("html").getAttribute("data-theme")).toBe("dark");
 
-  await preferenceForm.locator("select").nth(2).selectOption("kg");
-  await preferenceForm.locator("select").nth(3).selectOption("f");
-  await preferenceForm.locator("select").nth(4).selectOption("dd/MM/yyyy");
-  await preferenceForm.locator("select").nth(5).selectOption("animals");
+  await preferenceForm.getByLabel("Pagina iniziale").selectOption("animals");
+  await preferenceForm.getByLabel("Unità peso").selectOption("kg");
+  await preferenceForm.getByLabel("Unità temperatura").selectOption("f");
+  await preferenceForm.getByLabel("Formato data").selectOption("dd/MM/yyyy");
   await preferenceForm.getByLabel("Tabelle compatte").check();
   const advancedPreferencesPromise = page.waitForResponse((response) =>
     response.url().endsWith("/api/v1/account/preferences") && response.request().method() === "PATCH"
   );
-  await preferenceForm.getByRole("button", { name: "Salva modifiche" }).click();
+  await preferenceForm.getByRole("button", { name: /^(Save|Salva)( changes| modifiche)?$/ }).click();
   expect((await advancedPreferencesPromise).status()).toBe(200);
   const advancedPreferencesResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/account/preferences");
   expect((await advancedPreferencesResponse.json()).preferences).toMatchObject({
@@ -1215,15 +1328,15 @@ test("profile and language preferences persist across reloads", async ({ page })
     defaultLandingPage: "animals", compactTables: true, theme: "dark"
   });
 
-  await preferenceForm.locator("select").nth(2).selectOption("g");
-  await preferenceForm.locator("select").nth(3).selectOption("c");
-  await preferenceForm.locator("select").nth(4).selectOption("locale");
-  await preferenceForm.locator("select").nth(5).selectOption("today");
+  await preferenceForm.getByLabel("Pagina iniziale").selectOption("today");
+  await preferenceForm.getByLabel("Unità peso").selectOption("g");
+  await preferenceForm.getByLabel("Unità temperatura").selectOption("c");
+  await preferenceForm.getByLabel("Formato data").selectOption("locale");
   await preferenceForm.getByLabel("Tabelle compatte").uncheck();
   const restorePreferencesPromise = page.waitForResponse((response) =>
     response.url().endsWith("/api/v1/account/preferences") && response.request().method() === "PATCH"
   );
-  await preferenceForm.getByRole("button", { name: "Salva modifiche" }).click();
+  await preferenceForm.getByRole("button", { name: /^(Save|Salva)( changes| modifiche)?$/ }).click();
   expect((await restorePreferencesPromise).status()).toBe(200);
 
   await page.emulateMedia({ colorScheme: "dark" });
@@ -1231,7 +1344,7 @@ test("profile and language preferences persist across reloads", async ({ page })
   const systemThemeResponse = page.waitForResponse((response) =>
     response.url().endsWith("/api/v1/account/preferences") && response.request().method() === "PATCH"
   );
-  await preferenceForm.getByRole("button", { name: "Salva modifiche" }).click();
+  await preferenceForm.getByRole("button", { name: /^(Save|Salva)( changes| modifiche)?$/ }).click();
   expect((await systemThemeResponse).status()).toBe(200);
   await expect.poll(() => page.locator("html").getAttribute("data-theme")).toBe("dark");
 
@@ -1244,11 +1357,12 @@ test("profile and language preferences persist across reloads", async ({ page })
 test("revoked sessions are rejected by the next authenticated request", async ({ page }) => {
   await signIn(page, owner);
   await page.goto("/settings");
-  page.once("dialog", (dialog) => dialog.accept());
   const revokeResponsePromise = page.waitForResponse((response) =>
     response.url().endsWith("/api/v1/auth/sessions/revoke-all") && response.request().method() === "POST"
   );
   await page.getByRole("button", { name: "Revoca tutte le sessioni" }).click();
+  const revokeDialog = page.getByRole("dialog", { name: "Conferma revoca sessioni" });
+  await revokeDialog.getByRole("button", { name: "Revoca tutte le sessioni" }).click();
   expect((await revokeResponsePromise).status()).toBe(200);
   await page.waitForURL((url) => url.pathname === "/login");
   await expect(page.getByRole("heading", { name: "Bentornato" })).toBeVisible();
@@ -1301,6 +1415,12 @@ for (const viewport of responsiveViewports) {
     const routes = ["animals/" + firstAnimal.id, ...responsiveRoutes];
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     if (viewport.width > 760 && viewport.width <= 1024) {
+      await expect.poll(() => page.locator(".sidebar").evaluate((element) => element.getBoundingClientRect().width), {
+        timeout: 5_000, intervals: [50, 100, 200]
+      }).toBeLessThanOrEqual(80);
+      await expect.poll(() => page.locator(".main-column").evaluate((element) =>
+        Number.parseFloat(getComputedStyle(element).marginLeft)
+      ), { timeout: 5_000, intervals: [50, 100, 200] }).toBeLessThanOrEqual(80);
       const tabletNavigation = await page.evaluate(() => ({
         sidebarWidth: document.querySelector(".sidebar")?.getBoundingClientRect().width ?? 0,
         contentMargin: Number.parseFloat(getComputedStyle(document.querySelector(".main-column")).marginLeft)
@@ -1311,20 +1431,21 @@ for (const viewport of responsiveViewports) {
     const failures = [];
     for (const route of routes) {
       try {
-        if (route === "feeding?create=1") {
-          await page.goto("/feeding");
-          await page.getByRole("button", { name: "Registra sessione" }).first().click();
-        } else {
-          await page.goto("/" + route);
-        }
+        await page.goto("/" + route);
         await expect(route.startsWith("animals/") ? page.locator(".animal-hero h1") : page.locator(".page-header h1").first()).toBeVisible({ timeout: 10_000 });
         if (route === "feeding?create=1") {
-          const dialog = page.getByRole("dialog");
+          const dialog = page.getByRole("dialog", { name: "Registrazione multipla" });
           await expect(dialog).toBeVisible();
+          await expect(dialog.locator(".feeding-animal-picker .animal-option").first()).toBeVisible();
+          const firstAnimalOption = dialog.locator(".feeding-animal-picker .animal-option").first();
+          await firstAnimalOption.locator('input[type="checkbox"]').check();
+          await expect(firstAnimalOption.locator('input[type="checkbox"]')).toBeChecked();
+          await dialog.getByRole("button", { name: "Continua", exact: true }).click();
+          await expect(dialog.locator(".feeding-common-grid")).toBeVisible();
           const dialogLayout = await dialog.evaluate((element) => {
             const rect = element.getBoundingClientRect();
             const content = element.querySelector(".modal-content");
-            const formGrid = element.querySelector(".form-grid");
+            const formGrid = element.querySelector(".feeding-common-grid");
             return {
               height: rect.height,
               viewportHeight: document.documentElement.clientHeight,
@@ -1335,7 +1456,9 @@ for (const viewport of responsiveViewports) {
           expect(dialogLayout.height).toBeLessThanOrEqual(dialogLayout.viewportHeight + 1);
           expect(["auto", "scroll"]).toContain(dialogLayout.contentOverflowY);
           if (viewport.width <= 760) expect(dialogLayout.gridColumns).toBe(1);
+          await dialog.getByRole("button", { name: "Continua", exact: true }).click();
           const submit = dialog.getByRole("button", { name: "Registra sessione" }).last();
+          await expect(submit).toBeVisible();
           const submitSize = await submit.evaluate((element) => {
             const rect = element.getBoundingClientRect();
             return { width: rect.width, height: rect.height };
@@ -1344,30 +1467,48 @@ for (const viewport of responsiveViewports) {
         }
 
         if (route === "inventory") {
-          const movementAction = page.getByRole("button", { name: "Movimenti" }).first();
-          if (await movementAction.count()) {
-            await movementAction.click();
-            const movementDialog = page.getByRole("dialog");
-            const movementTable = movementDialog.locator('.table-wrap[data-mobile-layout="scroll"]');
-            await expect(movementTable).toBeVisible();
-            if (viewport.width <= 760) {
-              const tableLayout = await movementTable.evaluate((wrapper) => ({
-                overflowX: getComputedStyle(wrapper).overflowX,
-                tableDisplay: getComputedStyle(wrapper.querySelector("table")).display
-              }));
-              expect(tableLayout.overflowX).toBe("auto");
-              expect(tableLayout.tableDisplay).toBe("table");
-            }
-            await movementDialog.getByRole("button", { name: "Chiudi" }).click();
+          const itemCards = page.locator(".inventory-item-card");
+          if (await itemCards.count() === 0) {
+            await page.getByRole("button", { name: "Nuovo articolo" }).click();
+            const createInventoryDialog = page.getByRole("dialog");
+            await createInventoryDialog.getByLabel("Nome articolo").fill("E2E Responsive Inventory " + viewport.name);
+            await createInventoryDialog.getByLabel("Categoria").selectOption("food");
+            await createInventoryDialog.getByLabel("Unità").fill("unità");
+            await createInventoryDialog.getByLabel("Giacenza").fill("3");
+            await createInventoryDialog.getByLabel("Scorta minima").fill("1");
+            const inventoryCreated = page.waitForResponse((response) =>
+              response.request().method() === "POST" &&
+              new URL(response.url()).pathname === "/api/v1/inventory/items" &&
+              response.status() === 201
+            );
+            await createInventoryDialog.locator("form").getByRole("button").last().click();
+            await inventoryCreated;
+            await expect(itemCards.first()).toBeVisible();
           }
+          const inventoryCard = itemCards.first();
+          await inventoryCard.getByRole("button", { name: "Movimenti" }).click();
+          const movementDialog = page.locator(".inventory-movements-modal");
+          await expect(movementDialog).toBeVisible();
+          await expect(movementDialog.locator(".inventory-movement-balance")).toBeVisible();
+          await expect(movementDialog.locator(".inventory-movement-form")).toBeVisible();
+          const movementGrid = movementDialog.locator(".inventory-movement-form .form-grid").first();
+          if (viewport.width <= 760) {
+            const columns = await movementGrid.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length);
+            expect(columns, "inventory movement fields must stack on mobile").toBe(1);
+          }
+          const movementHistory = movementDialog.locator(".inventory-movement-history");
+          await movementHistory.locator("summary").click();
+          await expect(movementHistory).toContainText(/Cronologia movimenti|Movement history/);
+          await movementDialog.getByRole("button", { name: "Chiudi" }).click();
         }
 
-        if (route === "animals" || route === "finance") {
+        if (route === "animals") {
           // The animal list defaults to active records, but a newly seeded E2E
           // workspace may only have historical (sold/archived) animals.
           // Include every status before asserting the table layout.
           if (route === "animals") {
-            await page.getByRole("combobox", { name: "Stato" }).selectOption("all");
+            await page.locator(".animal-status-tabs").getByRole("button", { name: "Tutti" }).click();
+            await page.getByRole("button", { name: "Tabella", exact: true }).click();
           }
           const table = page.locator(".table-wrap .data-table");
           await expect(table).toBeVisible({ timeout: 10_000 });
@@ -1440,6 +1581,29 @@ for (const viewport of responsiveViewports) {
           }
         }
 
+        if (route === "finance") {
+          const financePanel = page.locator(".finance-movements-panel");
+          await expect(page.locator(".finance-movement-layout")).toBeVisible();
+          await expect(financePanel).toBeVisible();
+          await expect(page.locator(".finance-movement-filters")).toBeVisible();
+          await expect.poll(async () =>
+            (await financePanel.locator(".finance-entry-list").count()) +
+            (await financePanel.locator(".empty-state").count())
+          ).toBeGreaterThan(0);
+          const financeCards = financePanel.locator(".finance-entry-card");
+          if (await financeCards.count()) {
+            const cardLayout = await financeCards.first().evaluate((element) => ({
+              width: element.getBoundingClientRect().width,
+              scrollWidth: element.scrollWidth,
+              clientWidth: element.clientWidth,
+              columns: getComputedStyle(element).gridTemplateColumns
+            }));
+            expect(cardLayout.scrollWidth).toBeLessThanOrEqual(cardLayout.clientWidth + 1);
+            if (viewport.width <= 390) expect(cardLayout.columns.trim().split(/\s+/).length).toBe(1);
+            else if (viewport.width <= 760) expect(cardLayout.columns.trim().split(/\s+/).length).toBe(2);
+          }
+        }
+
         if (viewport.width <= 760) {
           const bottomNav = page.locator(".mobile-bottom-nav");
           await expect(bottomNav).toBeVisible();
@@ -1476,8 +1640,17 @@ for (const viewport of responsiveViewports) {
             .filter((element) => element instanceof HTMLElement && element.getClientRects().length > 0)
             .map((element) => {
               const style = getComputedStyle(element);
-              const scrollable = style.overflowX === "auto" || style.overflowX === "scroll";
-              const intentionalScroller = element.closest('.table-wrap[data-mobile-layout="scroll"], .import-preview-table-wrap, .feeding-summary-table-wrap');
+              const tableRegion = element.closest(".table-wrap");
+              const tableRegionStyle = tableRegion ? getComputedStyle(tableRegion) : null;
+              const accessibleTableScroller = Boolean(
+                tableRegion &&
+                tableRegion.getAttribute("data-overflow") === "true" &&
+                tableRegion.tabIndex === 0 &&
+                tableRegion.getAttribute("aria-describedby") &&
+                tableRegionStyle &&
+                (tableRegionStyle.overflowX === "auto" || tableRegionStyle.overflowX === "scroll")
+              );
+              const intentionalScroller = element.closest('.table-wrap[data-mobile-layout="scroll"], .import-preview-table-wrap, .feeding-summary-table-wrap') || accessibleTableScroller;
               return {
                 tag: element.tagName.toLowerCase(),
                 className: typeof element.className === "string" ? element.className : "",
@@ -1539,6 +1712,8 @@ test("animal hierarchy, bulk moves, QR, printable profile and transfer workflow"
   await page.goto("/animals");
   await createReptileThroughWizard(page, { name });
 
+  // The management controls are intentionally disclosed to keep the animal list focused.
+  await page.locator("details.animal-collection-tools > summary").click();
   const management = page.locator(".panel").filter({ hasText: "Posizioni e movimentazione" });
   await management.getByLabel("Livello").selectOption("room");
   await management.getByLabel("Nome posizione").fill(room);
@@ -1565,12 +1740,15 @@ test("animal hierarchy, bulk moves, QR, printable profile and transfer workflow"
   await page.getByRole("button", { name: new RegExp(name) }).click();
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
 
+  const animalDetailUrl = page.url();
+  const moreActions = page.locator("details.animal-detail-more-actions");
+  await moreActions.locator("summary").click();
   const qrDownload = page.waitForEvent("download");
   const qrResponsePromise = page.waitForResponse((response) =>
     response.request().method() === "GET" &&
     new URL(response.url()).pathname.endsWith("/internal-qr")
   );
-  await page.getByRole("button", { name: "QR interno" }).click();
+  await moreActions.getByRole("button", { name: "Scarica QR interno", exact: true }).click();
   const qrFile = await qrDownload;
   expect(qrFile.suggestedFilename()).toContain(".svg");
   const qrResponse = await qrResponsePromise;
@@ -1580,26 +1758,34 @@ test("animal hierarchy, bulk moves, QR, printable profile and transfer workflow"
   expect(qr.path.split("/").at(-1)).toMatch(/^[A-Za-z0-9_-]{32}$/);
   await page.goto(qr.path);
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  await page.goto(animalDetailUrl);
+  const printActions = page.locator("details.animal-detail-more-actions");
+  await printActions.locator("summary").click();
   await page.evaluate(() => { window.print = () => { window.__vivarqoPrintCalled = true; }; });
-  await page.getByRole("button", { name: "Stampa / PDF" }).click();
+  await printActions.getByRole("button", { name: "Stampa / PDF", exact: true }).click();
   expect(await page.evaluate(() => Boolean(window.__vivarqoPrintCalled))).toBe(true);
   const pdf = await page.pdf({ format: "A4", printBackground: true });
   expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
   expect(pdf.length).toBeGreaterThan(1000);
 
-  await page.getByRole("tab", { name: "Storico cure", exact: true }).click();
-  await page.getByRole("combobox", { name: "Tipo", exact: true }).selectOption("sale");
-  await page.getByLabel("Destinatario").fill("E2E Recipient");
-  await page.getByLabel("Email").fill("recipient@vivarqo.test");
-  await page.getByLabel("Prezzo (€)").fill("125.50");
+  await page.locator(".animal-section-tabs").getByRole("button", { name: "Documenti e cronologia", exact: true }).click();
+  const movementPanel = page.locator(".animal-movement-history");
+  await movementPanel.getByRole("button", { name: "Registra cessione", exact: true }).first().click();
+  const transferForm = movementPanel.locator("form.animal-transfer-form");
+  await expect(transferForm).toBeVisible();
+  await transferForm.locator("details > summary").click();
+  await transferForm.getByRole("combobox", { name: "Tipo", exact: true }).selectOption("sale");
+  await transferForm.getByLabel("Destinatario").fill("E2E Recipient");
+  await transferForm.getByLabel("Email").fill("recipient@vivarqo.test");
+  await transferForm.getByLabel("Prezzo (€)").fill("125.50");
   const transferResponse = page.waitForResponse((response) =>
     response.request().method() === "POST" &&
     new URL(response.url()).pathname === "/api/v1/animals/" + new URL(page.url()).pathname.split("/").pop() + "/transfers" &&
     response.status() === 201
   );
-  await page.getByRole("button", { name: "Registra cessione" }).click();
+  await transferForm.getByRole("button", { name: "Registra cessione", exact: true }).click();
   await transferResponse;
-  await expect(page.locator(".record-row").filter({ hasText: "E2E Recipient" })).toBeVisible();
+  await expect(page.locator(".animal-movement-event").filter({ hasText: "E2E Recipient" })).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();

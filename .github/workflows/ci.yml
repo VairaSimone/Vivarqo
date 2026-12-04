@@ -255,15 +255,29 @@ jobs:
         run: pnpm contracts:build
       - name: Seed isolated browser accounts
         run: pnpm --filter @vivarqo/api exec tsx scripts/e2e-users.ts
+      - name: Test CI HTTP readiness helper
+        run: |
+          bash -n .github/scripts/wait-for-http.sh
+          node -e 'require("node:http").createServer((_request, response) => { response.writeHead(204); response.end(); }).listen(4178, "127.0.0.1");' > /tmp/ci-readiness-ready.log 2>&1 &
+          ready_pid=$!
+          node -e 'require("node:http").createServer(() => {}).listen(4179, "127.0.0.1");' > /tmp/ci-readiness-stalled.log 2>&1 &
+          stalled_pid=$!
+          trap 'kill "$ready_pid" "$stalled_pid" 2>/dev/null || true' EXIT
+          bash .github/scripts/wait-for-http.sh http://127.0.0.1:4178/ /tmp/ci-readiness-ready.log "responding Node fixture" 5 1
+          if bash .github/scripts/wait-for-http.sh http://127.0.0.1:4179/ /tmp/ci-readiness-stalled.log "stalled Node fixture" 3 1 > /tmp/ci-readiness-stalled.stdout 2> /tmp/ci-readiness-stalled.stderr; then
+            echo "An unresponsive HTTP server unexpectedly passed the readiness check."
+            exit 1
+          fi
+          grep -q "Timed out after 3s waiting for stalled Node fixture" /tmp/ci-readiness-stalled.stderr || {
+            cat /tmp/ci-readiness-stalled.stderr
+            exit 1
+          }
+          echo "Readiness helper bounds both successful and stalled HTTP responses."
       - name: Start real API
         run: |
-          nohup pnpm dev:api > /tmp/vivarqo-api.log 2>&1 &
-          for attempt in $(seq 1 60); do
-            if curl --fail --silent http://127.0.0.1:3000/readyz; then exit 0; fi
-            sleep 2
-          done
-          cat /tmp/vivarqo-api.log
-          exit 1
+          nohup pnpm dev:api > /tmp/vivarqo-api.log 2>&1 < /dev/null &
+          bash .github/scripts/wait-for-http.sh \
+            http://127.0.0.1:3000/readyz /tmp/vivarqo-api.log "API readiness" 120 4
       - name: Start real background worker
         run: |
           nohup pnpm dev:worker > /tmp/vivarqo-worker.log 2>&1 &
@@ -277,13 +291,9 @@ jobs:
         run: pnpm build:frontend
       - name: Start production Vite preview
         run: |
-          nohup pnpm --filter @vivarqo/frontend exec vite preview --host 0.0.0.0 --port 4173 > /tmp/vivarqo-frontend.log 2>&1 &
-          for attempt in $(seq 1 60); do
-            if curl --fail --silent http://127.0.0.1:4173/; then exit 0; fi
-            sleep 2
-          done
-          cat /tmp/vivarqo-frontend.log
-          exit 1
+          nohup pnpm --filter @vivarqo/frontend exec vite preview --host 0.0.0.0 --port 4173 > /tmp/vivarqo-frontend.log 2>&1 < /dev/null &
+          bash .github/scripts/wait-for-http.sh \
+            http://127.0.0.1:4173/ /tmp/vivarqo-frontend.log "production Vite preview" 120 4
       - name: Cache Playwright browser binaries
         uses: actions/cache@v6
         with:

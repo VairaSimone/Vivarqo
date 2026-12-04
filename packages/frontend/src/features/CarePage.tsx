@@ -721,14 +721,14 @@ export function CarePage({ locale, path, timezone }: { locale: Locale; path: str
               {locale === "it" ? "Indietro" : "Back"}
             </Button>
             {wizardStep < 3
-              ? <Button type="button" disabled={busy || (wizardStep === 1 && (!selected.length || selectedCategoryPending))} onClick={() => {
+              ? <Button key="feeding-step-continue" type="button" disabled={busy || (wizardStep === 1 && (!selected.length || selectedCategoryPending))} onClick={() => {
                   if (wizardStep === 1) {
                     if (!validateFeedingDate()) return;
                     setError("");
                     setWizardStep(2);
                   } else advanceToSummary();
                 }}>{locale === "it" ? "Continua" : "Continue"}<Icon name="arrow" size={15} /></Button>
-              : <Button type="submit" disabled={busy || !selected.length}>{busy ? t("loading") : (locale === "it" ? "Registra sessione" : "Register session")}<Icon name="check" size={15} /></Button>}
+              : <Button key="feeding-step-submit" type="submit" disabled={busy || !selected.length}>{busy ? t("loading") : (locale === "it" ? "Registra sessione" : "Register session")}<Icon name="check" size={15} /></Button>}
           </> : <>
             <Button type="button" variant="secondary" disabled={busy} onClick={async () => {
               if (!formDirty || await requestConfirmation({
