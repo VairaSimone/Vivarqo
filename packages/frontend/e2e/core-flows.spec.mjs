@@ -1110,10 +1110,13 @@ test("reproduction cycle, event, clutch, eggs, incubation and offspring persist"
   // dialog currently attached to the page.
   const offspringDialog = page.getByRole("dialog", { name: "Aggiungi gruppo di nati", exact: true });
   await expect(offspringDialog).toBeVisible();
-  await offspringDialog.getByLabel("Data nascita", { exact: true }).fill("2026-11-02");
+  await offspringDialog.getByRole("textbox", { name: "Data nascita", exact: true }).fill("2026-11-02");
   await offspringDialog.getByLabel(/^Numero esemplari\b/).fill("2");
   await offspringDialog.getByRole("button", { name: "Continua" }).click();
-  await offspringDialog.getByLabel("Covate", { exact: true }).selectOption(clutch.id);
+  const clutchSelect = offspringDialog.getByRole("combobox", { name: "Covate", exact: true });
+  await expect(clutchSelect).toBeVisible();
+  await expect(clutchSelect.locator(`option[value="${clutch.id}"]`)).toHaveCount(1);
+  await clutchSelect.selectOption(clutch.id);
   await offspringDialog.getByRole("button", { name: "Continua" }).click();
   await expect(offspringDialog.getByText("Riepilogo dei nuovi nati")).toBeVisible();
   const registerOffspringButton = offspringDialog.getByRole("button", { name: "Registra gruppo", exact: true });

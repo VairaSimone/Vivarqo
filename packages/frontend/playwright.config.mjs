@@ -14,6 +14,9 @@ export default {
     timezoneId: "Europe/Rome",
     colorScheme: "light",
     headless: true,
+    // Keep locator failures bounded even in long end-to-end user journeys.
+    actionTimeout: 15_000,
+    navigationTimeout: 30_000,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     video: "retain-on-failure",
