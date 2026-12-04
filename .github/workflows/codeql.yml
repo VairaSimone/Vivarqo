@@ -1,6 +1,7 @@
 name: CodeQL Security Analysis
 
 on:
+  workflow_dispatch:
   push:
     branches: [main, frontend/rebuild]
   pull_request:
