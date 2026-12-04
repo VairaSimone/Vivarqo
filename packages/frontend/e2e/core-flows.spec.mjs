@@ -1048,7 +1048,12 @@ test("reproduction cycle, event, clutch, eggs, incubation and offspring persist"
   expect(clutch?.id).toBeTruthy();
 
   await page.goto("/clutches/" + clutch.id);
-  await page.getByRole("button", { name: "Registra uova" }).click();
+  // The same action is available in the page header, panel header and empty
+  // state. Use the primary page-header action explicitly.
+  const addEggsPageAction = page.locator(".clutch-header-actions")
+    .getByRole("button", { name: "Registra uova", exact: true });
+  await expect(addEggsPageAction).toBeVisible();
+  await addEggsPageAction.click();
   const eggsDialog = page.getByRole("dialog");
   await eggsDialog.getByLabel(/^Codici uova\b/).fill("E2E-EGG-01\nE2E-EGG-02");
   const eggsCreatedResponse = page.waitForResponse((response) =>
