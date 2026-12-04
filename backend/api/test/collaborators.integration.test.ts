@@ -122,6 +122,20 @@ describe.skipIf(!enabled)("Premium workspace collaboration PostgreSQL integratio
       .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
       .send({ role: "operator" }).expect(200);
 
+    await owner.agent.patch(`/api/v1/collaborators/${membership.id}`)
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+      .send({ permissions: ["animals:read", "tasks:read"] }).expect(200);
+    await collaborator.agent.get("/api/v1/animals").expect(200);
+    await collaborator.agent.get(`/api/v1/animals/${animal.id}/dossier`).expect(403);
+    await collaborator.agent.post("/api/v1/tasks")
+      .set("Origin", origin).set("X-CSRF-Token", collaborator.csrf)
+      .send({ title: "Not permitted", category: "cleaning", dueAt: new Date(Date.now() + 60 * 60 * 1000).toISOString() })
+      .expect(403);
+
+    await owner.agent.patch(`/api/v1/collaborators/${membership.id}`)
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+      .send({ permissions: null }).expect(200);
+
     await collaborator.agent.post("/api/v1/animals")
       .set("Origin", origin).set("X-CSRF-Token", collaborator.csrf)
       .send({
@@ -130,10 +144,20 @@ describe.skipIf(!enabled)("Premium workspace collaboration PostgreSQL integratio
       }).expect(201);
     await collaborator.agent.get("/api/v1/finance/entries").expect(403);
 
+    const assigned = await collaborator.agent.post("/api/v1/tasks")
+      .set("Origin", origin).set("X-CSRF-Token", collaborator.csrf)
+      .send({ title: "Weigh assigned animal", category: "weighing", animalId: animal.id, assignedToUserId: collaborator.id, dueAt: new Date(Date.now() + 60 * 60 * 1000).toISOString() })
+      .expect(201);
+    expect(assigned.body.task.assignedToUserId).toBe(collaborator.id);
+    const mine = await collaborator.agent.get("/api/v1/tasks?status=open&assignedTo=mine").expect(200);
+    expect(mine.body.tasks.some((item: { id: string }) => item.id === assigned.body.task.id)).toBe(true);
+
     await owner.agent.delete(`/api/v1/collaborators/${membership.id}`)
       .set("Origin", origin).set("X-CSRF-Token", owner.csrf).expect(204);
     const session = await prisma.userSession.findFirst({ where: { userId: collaborator.id }, select: { activeWorkspaceOwnerId: true } });
     expect(session?.activeWorkspaceOwnerId).toBeNull();
+    const unassigned = await prisma.task.findUniqueOrThrow({ where: { id: assigned.body.task.id }, select: { assignedToUserId: true } });
+    expect(unassigned.assignedToUserId).toBeNull();
     const afterRevocation = await collaborator.agent.get("/api/v1/animals").expect(200);
     expect(afterRevocation.body.animals.map((item: { id: string }) => item.id)).not.toContain(animal.id);
   });

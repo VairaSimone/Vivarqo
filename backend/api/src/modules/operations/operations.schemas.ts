@@ -24,6 +24,7 @@ export const createTaskSchema = z.object({
   category: z.enum(taskCategories),
   dueAt: dateTimeWithOffset,
   animalId: optionalNullableUuid,
+  assignedToUserId: optionalNullableUuid,
 }).strict();
 
 export const patchTaskSchema = z.object({
@@ -32,6 +33,7 @@ export const patchTaskSchema = z.object({
   category: z.enum(taskCategories).optional(),
   dueAt: dateTimeWithOffset.optional(),
   animalId: optionalNullableUuid,
+  assignedToUserId: optionalNullableUuid,
   status: z.enum(["open", "dismissed"]).optional(),
 }).strict().refine((value) => Object.keys(value).length > 0, "At least one field is required");
 
@@ -61,6 +63,7 @@ export const taskListQuerySchema = z.object({
   status: z.enum(taskStatuses).or(z.literal("all")).default("open"),
   category: z.enum(taskCategories).optional(),
   animalId: z.string().uuid().optional(),
+  assignedTo: z.enum(["mine", "unassigned"]).optional(),
   q: z.string().trim().max(160).optional(),
   from: z.string().optional(),
   to: z.string().optional(),

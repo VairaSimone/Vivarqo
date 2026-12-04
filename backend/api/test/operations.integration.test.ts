@@ -107,12 +107,16 @@ describe.skipIf(!integrationEnabled)("Operations, reminders, Today and calendar 
     const owner = await account();
     const other = await account();
     const pet = await animal(owner, "Task animal");
-    const created = await task(owner, { animalId: pet.id }).expect(201);
+    const assignees = await owner.agent.get("/api/v1/tasks/assignees").expect(200);
+    expect(assignees.body.members.some((item: { id: string }) => item.id === owner.userId)).toBe(true);
+    const created = await task(owner, { animalId: pet.id, assignedToUserId: owner.userId }).expect(201);
     expect(created.body.task.status).toBe("open");
     expect(created.body.task.animalId).toBe(pet.id);
+    expect(created.body.task.assignedToUserId).toBe(owner.userId);
+    expect(created.body.task.assignedTo.id).toBe(owner.userId);
 
-    const list = await owner.agent.get("/api/v1/tasks?status=open&category=cleaning").expect(200);
-    expect(list.body.tasks.some((item: { id: string }) => item.id === created.body.task.id)).toBe(true);
+    const list = await owner.agent.get("/api/v1/tasks?status=open&category=cleaning&assignedTo=mine").expect(200);
+    expect(list.body.tasks.some((item: { id: string; assignedToUserId: string | null }) => item.id === created.body.task.id && item.assignedToUserId === owner.userId)).toBe(true);
 
     const hidden = await other.agent.get(`/api/v1/tasks/${created.body.task.id}`).expect(404);
     expect(hidden.body.code).toBe("TASK_NOT_FOUND");

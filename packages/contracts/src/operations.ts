@@ -8,6 +8,8 @@ export interface TaskDto {
   dueAt: string;
   status: "open" | "completed" | "dismissed" | string;
   animalId: string | null;
+  assignedToUserId?: string | null;
+  assignedTo?: { id: string; displayName: string; email: string } | null;
   animal?: { id: string; name: string } | null;
   createdAt?: string;
   updatedAt?: string;

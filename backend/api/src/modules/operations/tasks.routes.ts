@@ -51,8 +51,41 @@ async function assertOwnedAnimal(userId: string, animalId: string | null | undef
   }
 }
 
+async function assertTaskAssignee(tx: Pick<typeof prisma, "$queryRaw">, userId: string, assigneeUserId: string | null | undefined): Promise<void> {
+  if (assigneeUserId == null || assigneeUserId === userId) return;
+  const memberships = await tx.$queryRaw<Array<{ id: string }>>`
+    SELECT id FROM workspace_memberships
+    WHERE owner_user_id = ${userId}::uuid
+      AND collaborator_user_id = ${assigneeUserId}::uuid
+      AND revoked_at IS NULL
+      AND ((permissions IS NULL AND role IN ('admin', 'operator')) OR permissions @> '["tasks:write"]'::jsonb)
+    FOR UPDATE
+  `;
+  if (!memberships.length) throw new AppError(400, "TASK_ASSIGNEE_NOT_IN_WORKSPACE", "The assignee must belong to this workspace");
+}
+
 export function createTasksRouter() {
   const router = Router();
+
+  router.get("/assignees", requireSession, async (_req, res) => {
+    const auth = res.locals.auth as AuthContext;
+    const [owner, memberships] = await Promise.all([
+      prisma.user.findUnique({ where: { id: auth.userId }, select: { id: true, displayName: true, email: true } }),
+      prisma.workspaceMembership.findMany({
+        where: { ownerUserId: auth.userId, revokedAt: null }, orderBy: { createdAt: "asc" },
+        include: { collaborator: { select: { id: true, displayName: true, email: true } } },
+      }),
+    ]);
+    const assignableMemberships = memberships.filter((item) => Array.isArray(item.permissions)
+      ? item.permissions.includes("tasks:write")
+      : ["admin", "operator"].includes(item.role));
+    const members = [
+      ...(owner ? [{ id: owner.id, displayName: owner.displayName, email: owner.email, isOwner: true }] : []),
+      ...assignableMemberships.map((item) => ({ id: item.collaborator.id, displayName: item.collaborator.displayName, email: item.collaborator.email, isOwner: false })),
+    ];
+    res.setHeader("Cache-Control", "private, no-store");
+    res.status(200).json({ members });
+  });
 
   router.get("/", requireSession, async (req, res) => {
     const auth = res.locals.auth as AuthContext;
@@ -60,6 +93,8 @@ export function createTasksRouter() {
     const where: Record<string, unknown> = { userId: auth.userId };
     if (query.status !== "all") where.status = query.status;
     if (query.category) where.category = query.category;
+    if (query.assignedTo === "mine") where.assignedToUserId = auth.actorUserId ?? auth.userId;
+    if (query.assignedTo === "unassigned") where.assignedToUserId = null;
     if (query.animalId) {
       const animal = await prisma.animal.findFirst({ where: { id: query.animalId, userId: auth.userId }, select: { id: true } });
       if (!animal) throw new AppError(404, "ANIMAL_NOT_FOUND", "Animal not found");
@@ -90,6 +125,7 @@ export function createTasksRouter() {
         take: query.pageSize,
         include: {
           animal: { select: { id: true, name: true, identifier: true, species: true } },
+          assignedTo: { select: { id: true, displayName: true, email: true } },
           reminderRule: { select: { id: true, intervalDays: true, isEnabled: true } },
         },
       }),
@@ -105,6 +141,7 @@ export function createTasksRouter() {
     const input = parseBody(createTaskSchema, req.body);
     await assertOwnedAnimal(auth.userId, input.animalId);
     const task = await prisma.$transaction(async (tx) => {
+      await assertTaskAssignee(tx, auth.userId, input.assignedToUserId);
       const created = await tx.task.create({
         data: {
           userId: auth.userId,
@@ -113,10 +150,12 @@ export function createTasksRouter() {
           category: input.category,
           dueAt: new Date(input.dueAt),
           animalId: input.animalId ?? null,
+          assignedToUserId: input.assignedToUserId ?? null,
         },
+        include: { animal: { select: { id: true, name: true, identifier: true, species: true } }, assignedTo: { select: { id: true, displayName: true, email: true } } },
       });
       await tx.auditEvent.create({
-        data: { userId: auth.userId, action: "task.created", entityType: "task", entityId: created.id, requestId: requestId(res) },
+        data: { userId: auth.actorUserId ?? auth.userId, action: "task.created", entityType: "task", entityId: created.id, requestId: requestId(res), metadata: { ownerUserId: auth.userId, assignedToUserId: input.assignedToUserId ?? null } },
       });
       return created;
     });
@@ -136,6 +175,7 @@ export function createTasksRouter() {
       if (initial.reminderRuleId) await lockReminderRule(tx, auth.userId, initial.reminderRuleId);
       const existing = await tx.task.findFirst({ where: { id, userId: auth.userId } });
       if (!existing) throw new AppError(404, "TASK_NOT_FOUND", "Task not found");
+      if (input.assignedToUserId !== undefined) await assertTaskAssignee(tx, auth.userId, input.assignedToUserId);
       if (existing.companionCareRecordId && ("status" in input || "category" in input || "animalId" in input)) {
         throw new AppError(409, "CARE_TASK_MANAGED_BY_RECORD", "Change status, category and animal from the care record");
       }
@@ -158,7 +198,10 @@ export function createTasksRouter() {
           throw new AppError(409, "REMINDER_OCCURRENCE_ALREADY_OPEN", "This reminder already has an open occurrence");
         }
       }
-      const task = await tx.task.update({ where: { id }, data: data as never });
+      const task = await tx.task.update({
+        where: { id }, data: data as never,
+        include: { animal: { select: { id: true, name: true, identifier: true, species: true } }, assignedTo: { select: { id: true, displayName: true, email: true } } },
+      });
       if (existing.companionCareRecordId) {
         await tx.companionCareRecord.updateMany({
           where: { id: existing.companionCareRecordId, userId: auth.userId, deletedAt: null },
@@ -197,6 +240,7 @@ export function createTasksRouter() {
                 category: input.category ?? rule.category,
                 dueAt: nextDueAt,
                 reminderRuleId: rule.id,
+                assignedToUserId: input.assignedToUserId !== undefined ? input.assignedToUserId : existing.assignedToUserId,
               },
             });
             nextTaskCreated = true;
@@ -204,7 +248,7 @@ export function createTasksRouter() {
         }
       }
       await tx.auditEvent.create({
-        data: { userId: auth.userId, action: "task.updated", entityType: "task", entityId: id, requestId: requestId(res), metadata: { fields: Object.keys(input), nextOccurrenceCreated: nextTaskCreated } },
+        data: { userId: auth.actorUserId ?? auth.userId, action: "task.updated", entityType: "task", entityId: id, requestId: requestId(res), metadata: { ownerUserId: auth.userId, fields: Object.keys(input), nextOccurrenceCreated: nextTaskCreated, assignedToUserId: input.assignedToUserId ?? existing.assignedToUserId } },
       });
       return task;
     });
@@ -270,23 +314,24 @@ export function createTasksRouter() {
               dueAt: nextDueAt,
               status: "open",
               reminderRuleId: rule.id,
+              assignedToUserId: existing.assignedToUserId,
             },
           });
         }
       }
       await tx.auditEvent.create({
         data: {
-          userId: auth.userId,
+          userId: auth.actorUserId ?? auth.userId,
           action: "task.completed",
           entityType: "task",
           entityId: id,
           requestId: requestId(res),
-          metadata: nextTask ? { nextOccurrenceCreated: true } : { nextOccurrenceCreated: false },
+          metadata: { ownerUserId: auth.userId, nextOccurrenceCreated: Boolean(nextTask), assignedToUserId: existing.assignedToUserId ?? null },
         },
       });
       const task = await tx.task.findFirstOrThrow({
         where: { id, userId: auth.userId },
-        include: { animal: { select: { id: true, name: true } } },
+        include: { animal: { select: { id: true, name: true } }, assignedTo: { select: { id: true, displayName: true, email: true } } },
       });
       return { task, nextTask, nextDueAt };
     });
@@ -458,6 +503,7 @@ export function createTasksRouter() {
               category: rule.category,
               dueAt: nextDueAt,
               reminderRuleId: rule.id,
+              assignedToUserId: existing.assignedToUserId,
             },
           });
           nextOccurrenceCreated = true;
@@ -475,7 +521,7 @@ export function createTasksRouter() {
     const id = routeId(req.params.id, "task id");
     const task = await prisma.task.findFirst({
       where: { id, userId: auth.userId },
-      include: { animal: { select: { id: true, name: true, identifier: true, species: true } }, reminderRule: { select: { id: true, intervalDays: true, isEnabled: true } } },
+      include: { animal: { select: { id: true, name: true, identifier: true, species: true } }, assignedTo: { select: { id: true, displayName: true, email: true } }, reminderRule: { select: { id: true, intervalDays: true, isEnabled: true } } },
     });
     if (!task) throw new AppError(404, "TASK_NOT_FOUND", "Task not found");
     res.status(200).json({ task });

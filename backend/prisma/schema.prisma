@@ -32,6 +32,7 @@ model User {
   feedingSessions         FeedingSession[]
   reminderRules           ReminderRule[]
   tasks                   Task[]
+  assignedTasks           Task[]                    @relation("TaskAssignee")
   notificationPreferences NotificationPreferences?
   userPreference           UserPreference?
   accountConfiguration    AccountConfiguration?
@@ -81,6 +82,7 @@ model WorkspaceMembership {
   ownerUserId String @map("owner_user_id") @db.Uuid
   collaboratorUserId String @map("collaborator_user_id") @db.Uuid
   role String @db.VarChar(24)
+  permissions Json? @db.JsonB
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
@@ -493,6 +495,7 @@ model Task {
   id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId         String        @map("user_id") @db.Uuid
   animalId       String?       @map("animal_id") @db.Uuid
+  assignedToUserId String?     @map("assigned_to_user_id") @db.Uuid
   title          String        @db.VarChar(160)
   description    String?
   category       String        @db.VarChar(30)
@@ -507,6 +510,7 @@ model Task {
   createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignedTo     User?         @relation("TaskAssignee", fields: [assignedToUserId], references: [id], onDelete: SetNull)
   animal         Animal?       @relation(fields: [animalId], references: [id], onDelete: Restrict)
   reminderRule   ReminderRule? @relation(fields: [reminderRuleId], references: [id], onDelete: SetNull)
   healthRecord   HealthRecord? @relation(fields: [healthRecordId], references: [id], onDelete: Cascade)
@@ -514,6 +518,7 @@ model Task {
   document       Document?     @relation(fields: [documentId], references: [id], onDelete: Cascade)
   @@index([userId, status, dueAt], map: "tasks_user_status_due_idx")
   @@index([animalId], map: "tasks_animal_idx")
+  @@index([assignedToUserId, status, dueAt], map: "tasks_assignee_status_due_idx")
   @@index([reminderRuleId], map: "tasks_reminder_rule_idx")
   @@unique([reminderRuleId], where: raw("\"status\" = 'open'"), map: "tasks_one_open_per_reminder_rule_idx")
   @@map("tasks")

@@ -13,6 +13,7 @@ import { useResource } from "../../hooks/useResource";
 import { AnimalMovementHistory } from "./AnimalMovementHistory";
 import { AnimalHistoryTimeline } from "./AnimalHistoryTimeline";
 import { AnimalFeedingInsights } from "./AnimalFeedingInsights";
+import { AnimalDossierDialog } from "./AnimalDossierDialog";
 import { WeightGrowthPanel } from "./WeightGrowthPanel";
 import { AnimalHealthPanel } from "./AnimalHealthPanel";
 import { ReptileCarePanel } from "./ReptileCarePanel";
@@ -74,6 +75,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
   const locationsResource = useResource<{ locations: Array<{ id: string; name: string; parentId: string | null; kind: string; isActive: boolean }> }>("/animals/locations");
   const [tab, setTab] = useState("overview");
   const [internalQrBusy, setInternalQrBusy] = useState(false);
+  const [dossierOpen, setDossierOpen] = useState(false);
   const [animalEditModal, setAnimalEditModal] = useState(false);
   const [animalEditBusy, setAnimalEditBusy] = useState(false);
   const [animalEditError, setAnimalEditError] = useState("");
@@ -686,7 +688,8 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
         <details className="animal-detail-more-actions">
           <summary aria-label={locale === "it" ? "Altre azioni sulla scheda" : "More profile actions"}><Icon name="more-horizontal" size={19} /><span>{locale === "it" ? "Altre azioni" : "More actions"}</span></summary>
           <div className="animal-detail-more-menu">
-            <button type="button" onClick={(event) => { window.print(); event.currentTarget.closest("details")?.removeAttribute("open"); }}><Icon name="download" size={16} />{locale === "it" ? "Stampa / PDF" : "Print / PDF"}</button>
+            <button type="button" onClick={(event) => { setDossierOpen(true); event.currentTarget.closest("details")?.removeAttribute("open"); }}><Icon name="file-text" size={16} />{locale === "it" ? "Esporta dossier PDF" : "Export PDF dossier"}</button>
+            <button type="button" onClick={(event) => { window.print(); event.currentTarget.closest("details")?.removeAttribute("open"); }}><Icon name="download" size={16} />{locale === "it" ? "Stampa scheda" : "Print profile"}</button>
             <button type="button" disabled={internalQrBusy} onClick={(event) => { void downloadInternalQr(); event.currentTarget.closest("details")?.removeAttribute("open"); }}><Icon name="qr-code" size={16} />{locale === "it" ? "Scarica QR interno" : "Download internal QR"}</button>
             <button type="button" onClick={(event) => { setTab("share"); event.currentTarget.closest("details")?.removeAttribute("open"); }}><Icon name="share-2" size={16} />{locale === "it" ? "Gestisci condivisione" : "Manage sharing"}</button>
             {isArchived && <button type="button" onClick={(event) => { void restoreAnimal(); event.currentTarget.closest("details")?.removeAttribute("open"); }}><Icon name="restore" size={16} />{t("restoreAnimal")}</button>}
@@ -1214,6 +1217,13 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
         <div className="modal-actions"><Button variant="secondary" type="button" onClick={() => setRecordKind(null)}>{t("cancel")}</Button><Button type="submit" disabled={busy}>{busy ? t("loading") : t("save")}</Button></div>
       </form>
     </Modal>}
+    {dossierOpen && <AnimalDossierDialog
+      animalId={id}
+      animalName={animalName}
+      locale={locale}
+      onClose={() => setDossierOpen(false)}
+      onManagePublicShare={() => { setDossierOpen(false); setTab("share"); }}
+    />}
     {toast}
   </div>;
 }

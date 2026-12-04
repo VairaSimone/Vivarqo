@@ -204,6 +204,20 @@ describe.skipIf(!integrationEnabled)("Animals and care records PostgreSQL integr
     expect(archived.body.animals.some((item: { id: string }) => item.id === animal.id)).toBe(true);
   });
 
+  it("exports a private dossier without creating or widening a public share", async () => {
+    const owner = await account();
+    const other = await account();
+    const animal = await createAnimal(owner, "Dossier animal", "DOSSIER-01");
+
+    const dossier = await owner.agent.get(`/api/v1/animals/${animal.id}/dossier`).expect(200);
+    expect(dossier.body.animal).toMatchObject({ id: animal.id, name: "Dossier animal", species: "Python regius" });
+    expect(dossier.body.publicShare).toBeNull();
+    expect(dossier.body.recordLimits).toMatchObject({ feedings: 100, weights: 100, sheds: 100, documents: 100, healthRecords: 100, geneticTraits: 100, ancestors: 6 });
+    expect(await prisma.publicShare.findFirst({ where: { userId: owner.userId, animalId: animal.id } })).toBeNull();
+
+    await other.agent.get(`/api/v1/animals/${animal.id}/dossier`).expect(404);
+  });
+
   it("searches the species catalogue and creates animal identity, location and growth history atomically", async () => {
     const owner = await account();
     const other = await account();

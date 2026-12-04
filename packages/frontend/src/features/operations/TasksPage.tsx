@@ -13,8 +13,11 @@ import { requestConfirmation } from "../../components/GlobalDialogHost";
 const categories = ["feeding", "weighing", "shed_check", "cleaning", "reproduction", "incubation", "document", "inventory", "health", "custom"] as const;
 
 type TaskWithReminder = TaskDto & {
+  assignedTo?: { id: string; displayName: string; email: string } | null;
   reminderRule?: { id: string; intervalDays: number; isEnabled: boolean } | null;
 };
+type TaskAssignee = { id: string; displayName: string; email: string; isOwner: boolean };
+type TaskAssigneesResponse = { members: TaskAssignee[] };
 type ReminderRuleWithAnimal = ReminderRuleDto & {
   animal?: { id: string; name: string; identifier?: string | null } | null;
 };
@@ -78,6 +81,7 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
   const [status, setStatus] = useState(params.has("q") ? "all" : "open");
   const [category, setCategory] = useState("");
   const [animalId, setAnimalId] = useState(params.get("animalId") ?? "");
+  const [assignedTo, setAssignedTo] = useState(params.get("assignedTo") ?? "");
   const [q, setQ] = useState(params.get("q") ?? "");
   const [modal, setModal] = useState(Boolean(params.get("create")));
   const [editing, setEditing] = useState<TaskWithReminder | null>(null);
@@ -86,7 +90,7 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
   const [error, setError] = useState("");
   const [taskDirty, setTaskDirty] = useState(false);
   const [reminderDirty, setReminderDirty] = useState(false);
-  const [form, setForm] = useState({ title: "", description: "", category: "custom", dueAt: localDateTimeValue(new Date(), timezone), animalId: "" });
+  const [form, setForm] = useState({ title: "", description: "", category: "custom", dueAt: localDateTimeValue(new Date(), timezone), animalId: "", assignedToUserId: "" });
   const [reminderForm, setReminderForm] = useState({ title: "", description: "", category: "custom", intervalDays: "7", nextDueAt: localDateTimeValue(new Date(), timezone), animalId: "" });
   const [reminderModal, setReminderModal] = useState(false);
   const [reminderEdit, setReminderEdit] = useState<ReminderRuleWithAnimal | null>(null);
@@ -97,6 +101,7 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
     setQ(currentParams.get("q") ?? "");
     setStatus(currentParams.has("q") ? "all" : "open");
     setAnimalId(currentParams.get("animalId") ?? "");
+    setAssignedTo(currentParams.get("assignedTo") ?? "");
     setPage(1);
     if (currentParams.get("tab") === "reminders" && currentParams.has("create")) {
       setModal(false);
@@ -109,7 +114,7 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
     } else if (currentParams.has("create")) {
       setReminderModal(false);
       setEditing(null);
-      setForm({ title: "", description: "", category: "custom", dueAt: localDateTimeValue(new Date(), timezone), animalId: "" });
+      setForm({ title: "", description: "", category: "custom", dueAt: localDateTimeValue(new Date(), timezone), animalId: "", assignedToUserId: "" });
       setError("");
       setTaskDirty(false);
       setModal(true);
@@ -119,14 +124,15 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
     }
   }, [path, timezone]);
 
-  const taskUrl = "/tasks" + queryString({ page, pageSize: 25, status, category, animalId, q });
+  const taskUrl = "/tasks" + queryString({ page, pageSize: 25, status, category, animalId, assignedTo, q });
   const tasks = useResource<TaskListResponse>(tab === "tasks" ? taskUrl : null);
+  const assignees = useResource<TaskAssigneesResponse>(tab === "tasks" ? "/tasks/assignees" : null);
   const reminders = useResource<ReminderListResponse>(tab === "reminders" ? "/tasks/reminder-rules" + queryString({ page: reminderPage, pageSize: 25, enabled: "all" }) : null);
   const detail = useResource<{ task: TaskWithReminder }>(taskId ? `/tasks/${encodeURIComponent(taskId)}` : null);
 
   function openCreate() {
     setEditing(null);
-    setForm({ title: "", description: "", category: "custom", dueAt: localDateTimeValue(new Date(), timezone), animalId: "" });
+    setForm({ title: "", description: "", category: "custom", dueAt: localDateTimeValue(new Date(), timezone), animalId: "", assignedToUserId: "" });
     setError("");
     setTaskDirty(false);
     setModal(true);
@@ -139,7 +145,8 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
       description: getString(task, "description"),
       category: getString(task, "category", "custom"),
       dueAt: dateTimeInputValue(getString(task, "dueAt"), timezone),
-      animalId: getString(task, "animalId")
+      animalId: getString(task, "animalId"),
+      assignedToUserId: getString(task, "assignedToUserId")
     });
     setError("");
     setTaskDirty(false);
@@ -163,7 +170,8 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
         description: form.description.trim() || null,
         category: form.category,
         dueAt: dateTimeInputToUtc(form.dueAt, timezone),
-        animalId: form.animalId || null
+        animalId: form.animalId || null,
+        assignedToUserId: form.assignedToUserId || null
       };
       if (editing) await api.patch(`/tasks/${getString(editing, "id")}`, body);
       else await api.post("/tasks", body);
@@ -353,7 +361,7 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
     }
   ];
   const visibleAgendaSections = agendaSections.filter((section) => section.tasks.length > 0);
-  const activeFilters = [q, status !== "open" ? status : "", category, animalId].filter(Boolean).length;
+  const activeFilters = [q, status !== "open" ? status : "", category, animalId, assignedTo].filter(Boolean).length;
   const currentTask = detail.data?.task;
   const currentReminder = currentTask?.reminderRule;
   const currentTaskStatus = getString(currentTask, "status");
@@ -399,6 +407,11 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
               <option value="">{t("category")} · {t("all")}</option>
               {categories.map((value) => <option value={value} key={value}>{t(categoryTranslationKey(value))}</option>)}
             </Select>
+            <Select aria-label={locale === "it" ? "Assegnazione" : "Assignment"} value={assignedTo} onChange={(event) => { setAssignedTo(event.target.value); setPage(1); }}>
+              <option value="">{locale === "it" ? "Tutte le assegnazioni" : "All assignments"}</option>
+              <option value="mine">{locale === "it" ? "Assegnate a me" : "Assigned to me"}</option>
+              <option value="unassigned">{locale === "it" ? "Senza assegnatario" : "Unassigned"}</option>
+            </Select>
             <RemoteSelect
               label={locale === "it" ? "Animale" : "Animal"}
               value={animalId}
@@ -414,7 +427,7 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
           </div>
         </details>}
         activeFilterCount={activeFilters}
-        onClearFilters={() => { setQ(""); setStatus("open"); setCategory(""); setAnimalId(""); setPage(1); }}
+        onClearFilters={() => { setQ(""); setStatus("open"); setCategory(""); setAnimalId(""); setAssignedTo(""); setPage(1); }}
         resultCount={tasks.data?.pagination.total}
         onRefresh={tasks.reload}
         loading={tasks.loading}
@@ -448,6 +461,7 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
                     onEdit={() => openEdit(task)}
                     onDelete={() => void updateTask(task, "delete")}
                     onOpen={() => navigate(getString(task, "category") === "health" ? "/companion-care" : "/tasks/" + getString(task, "id"))}
+                    assignedToName={task.assignedTo?.displayName ?? ""}
                     t={t}
                   />;
                 })}
@@ -544,6 +558,12 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
             detailKey="animal"
             locale={locale}
           />
+          <Field label={locale === "it" ? "Assegnatario" : "Assignee"} hint={locale === "it" ? "Il responsabile deve appartenere a questo workspace." : "The assignee must belong to this workspace."}>
+            <Select value={form.assignedToUserId} onChange={(event) => { setForm({ ...form, assignedToUserId: event.target.value }); setTaskDirty(true); }}>
+              <option value="">{locale === "it" ? "Non assegnata" : "Unassigned"}</option>
+              {(assignees.data?.members ?? []).map((member) => <option key={member.id} value={member.id}>{member.displayName}{member.isOwner ? (locale === "it" ? " (proprietario)" : " (owner)") : ""}</option>)}
+            </Select>
+          </Field>
           <Field label={t("description")} hint={locale === "it" ? "Istruzioni o dettagli necessari per completare l'attività." : "Instructions or context needed to complete the task."}>
             <Textarea rows={3} maxLength={10000} value={form.description} onChange={(event) => { setForm({ ...form, description: event.target.value }); setTaskDirty(true); }} />
           </Field>
@@ -637,6 +657,7 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
           <div className="detail-field"><span>{locale === "it" ? "Animale" : "Animal"}</span><strong>{currentAnimalName || (locale === "it" ? "Nessun animale collegato" : "No animal linked")}</strong></div>
           <div className="detail-field"><span>{t("dueAt")}</span><strong>{formatDateTime(getString(currentTask, "dueAt"), locale, timezone)}</strong><small>{timezone}</small></div>
           <div className="detail-field"><span>{t("status")}</span><strong>{t(currentTaskStatus)}</strong></div>
+          <div className="detail-field"><span>{locale === "it" ? "Assegnatario" : "Assignee"}</span><strong>{currentTask?.assignedTo?.displayName || (locale === "it" ? "Non assegnata" : "Unassigned")}</strong></div>
         </div>
         <section className="task-detail-description">
           <h3>{t("description")}</h3>
@@ -667,8 +688,9 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
   </div>;
 }
 
-function TaskRow({ task, locale, timezone, priority, onComplete, onDismiss, onEdit, onDelete, onOpen, t }: {
+function TaskRow({ task, locale, timezone, priority, assignedToName, onComplete, onDismiss, onEdit, onDelete, onOpen, t }: {
   task: TaskWithReminder;
+  assignedToName: string;
   locale: Locale;
   timezone: string;
   priority: string;
@@ -710,6 +732,7 @@ function TaskRow({ task, locale, timezone, priority, onComplete, onDismiss, onEd
         <span>{t(categoryTranslationKey(getString(task, "category", "custom")))}</span>
         <span aria-hidden="true">·</span>
         <time dateTime={getString(task, "dueAt")}>{formatDateTime(getString(task, "dueAt"), locale, timezone)}</time>
+        {assignedToName && <><span aria-hidden="true">·</span><span>{locale === "it" ? "A carico di" : "Assigned to"} {assignedToName}</span></>}
       </span>
     </button>
     <Badge tone={priorityTone}>{priorityLabel}</Badge>

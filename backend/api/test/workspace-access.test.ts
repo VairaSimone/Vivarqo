@@ -2,6 +2,16 @@ import { describe, expect, it } from "vitest";
 import { AppError } from "../src/errors/app-error.js";
 import { assertRolePermission } from "../src/modules/auth/workspace-access.js";
 
+function expectDeniedWithPermissions(role: string, method: string, path: string, permissions: string[], body?: unknown) {
+  try {
+    assertRolePermission(role, method, path, body, permissions);
+    throw new Error("Expected workspace permission denial");
+  } catch (error) {
+    expect(error).toBeInstanceOf(AppError);
+    expect(error).toMatchObject({ statusCode: 403, code: "WORKSPACE_PERMISSION_DENIED" });
+  }
+}
+
 function expectDenied(role: string, method: string, path: string, body?: unknown) {
   try {
     assertRolePermission(role, method, path, body);
@@ -23,6 +33,7 @@ describe("workspace role permissions", () => {
 
   it("allows operators to manage husbandry but not genetics, reproduction or administration", () => {
     expect(() => assertRolePermission("operator", "POST", "/feeding-sessions")).not.toThrow();
+    expect(() => assertRolePermission("operator", "POST", "/care-records/bulk")).not.toThrow();
     expect(() => assertRolePermission("operator", "PATCH", "/aquariums/00000000-0000-4000-8000-000000000001")).not.toThrow();
     expect(() => assertRolePermission("operator", "DELETE", "/aviaries/00000000-0000-4000-8000-000000000001")).not.toThrow();
     expect(() => assertRolePermission("operator", "POST", "/companion-care")).not.toThrow();
@@ -59,6 +70,22 @@ describe("workspace role permissions", () => {
     expect(() => assertRolePermission("admin", "POST", "/inventory/items")).not.toThrow();
     expectDenied("admin", "GET", "/finance/entries");
     expectDenied("admin", "POST", "/exports");
+  });
+
+  it("enforces explicit per-area overrides and protects dossier access", () => {
+    const permissions = ["animals:read", "tasks:read", "tasks:write", "genetics:read"];
+    expect(() => assertRolePermission("viewer", "GET", "/animals", undefined, permissions)).not.toThrow();
+    expectDeniedWithPermissions("admin", "POST", "/animals", permissions);
+    expect(() => assertRolePermission("operator", "POST", "/tasks", undefined, permissions)).not.toThrow();
+    expect(() => assertRolePermission("operator", "POST", "/care-records/bulk", undefined, ["care:write"])).not.toThrow();
+    expectDeniedWithPermissions("admin", "GET", "/documents", permissions);
+    expectDeniedWithPermissions("admin", "GET", "/animals/00000000-0000-4000-8000-000000000001/dossier", permissions);
+    const dossierRead = ["animals:read", "care:read", "health:read", "reproduction:read", "genetics:read", "documents:read"];
+    expect(() => assertRolePermission("viewer", "GET", "/animals/00000000-0000-4000-8000-000000000001/dossier", undefined, dossierRead)).not.toThrow();
+    expectDeniedWithPermissions("admin", "POST", "/tasks", ["tasks:read"]);
+    expectDeniedWithPermissions("admin", "PATCH", "/animals/00000000-0000-4000-8000-000000000001", ["animals:write"], { morph: "Pastel" });
+    expect(() => assertRolePermission("admin", "GET", "/animals/00000000-0000-4000-8000-000000000001/health-records", undefined, ["health:read"])).not.toThrow();
+    expectDeniedWithPermissions("admin", "GET", "/finance/entries", ["finance:read", "finance:write"]);
   });
 
   it("does not let any collaborator role access financial data", () => {

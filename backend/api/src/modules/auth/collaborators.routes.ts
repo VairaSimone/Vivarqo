@@ -3,6 +3,7 @@ import { createOpaqueToken, hashOpaqueToken } from "./token-utils.js";
 import { z } from "zod";
 import { env } from "../../config/env.js";
 import { AppError } from "../../errors/app-error.js";
+import { Prisma } from "../../generated/prisma/client.js";
 import { prisma } from "../../db/prisma.js";
 import { persistentRateLimit } from "../../middleware/persistent-rate-limit.js";
 import { hasPaidSubscriptionEntitlement } from "../domain/billing-entitlements.js";
@@ -14,7 +15,16 @@ const inviteSchema = z.object({
   email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()),
   role: collaboratorRole,
 }).strict();
-const roleSchema = z.object({ role: collaboratorRole }).strict();
+const permissionKeys = [
+  "animals:read", "animals:write", "care:read", "care:write", "health:read", "health:write",
+  "tasks:read", "tasks:write", "reproduction:read", "reproduction:write", "genetics:read", "genetics:write",
+  "ecosystems:read", "ecosystems:write", "companion:read", "companion:write",
+  "inventory:read", "inventory:write", "documents:read", "documents:write", "imports:read", "imports:write",
+  "home:read", "calendar:read",
+] as const;
+const permissionsSchema = z.array(z.enum(permissionKeys)).max(permissionKeys.length);
+const roleSchema = z.object({ role: collaboratorRole.optional(), permissions: permissionsSchema.nullable().optional() })
+  .strict().refine((value) => value.role !== undefined || value.permissions !== undefined, "Role or permissions are required");
 const acceptSchema = z.object({ token: z.string().min(32).max(128) }).strict();
 const workspaceSchema = z.object({ ownerUserId: z.string().uuid().nullable() }).strict();
 
@@ -120,10 +130,40 @@ export function createCollaboratorRouter(sender?: EmailSender, hasPremium: (owne
       orderBy: { createdAt: "asc" },
       include: { owner: { select: { id: true, displayName: true, email: true } } },
     });
+    const [activity, taskGroups] = await Promise.all([
+      prisma.auditEvent.findMany({
+        where: { action: "workspace.collaborator.write", OR: [{ userId: auth.userId }, { metadata: { path: ["ownerUserId"], equals: auth.userId } }] },
+        orderBy: { createdAt: "desc" }, take: 100,
+        include: { user: { select: { id: true, displayName: true, email: true } } },
+      }),
+      prisma.task.groupBy({ by: ["assignedToUserId", "status"], where: { userId: auth.userId }, _count: { _all: true } }),
+    ]);
+    const activityAnimalIds = [...new Set(activity.flatMap((event) => {
+      const metadata = event.metadata as unknown as Record<string, unknown> | null;
+      return Array.isArray(metadata?.animalIds)
+        ? metadata.animalIds.filter((value): value is string => typeof value === "string")
+        : [];
+    }))];
+    const activityAnimals = activityAnimalIds.length
+      ? await prisma.animal.findMany({ where: { userId: auth.userId, id: { in: activityAnimalIds } }, select: { id: true, name: true } })
+      : [];
+    const animalById = new Map(activityAnimals.map((animal) => [animal.id, animal]));
     res.setHeader("Cache-Control", "private, no-store");
     res.status(200).json({
+      activity: activity.map((event) => {
+        const metadata = event.metadata as unknown as Record<string, unknown> | null;
+        const ids = Array.isArray(metadata?.animalIds)
+          ? metadata.animalIds.filter((value): value is string => typeof value === "string")
+          : [];
+        return {
+          id: event.id, action: event.action, entityType: event.entityType, entityId: event.entityId,
+          createdAt: event.createdAt, actor: event.user, metadata: event.metadata,
+          animals: ids.map((id) => animalById.get(id)).filter((animal): animal is { id: string; name: string } => Boolean(animal)),
+        };
+      }),
+      taskCounts: taskGroups.map((item) => ({ assignedToUserId: item.assignedToUserId, status: item.status, count: item._count._all })),
       collaborators: memberships.map((item) => ({
-        id: item.id, role: item.role, createdAt: item.createdAt,
+        id: item.id, role: item.role, permissions: Array.isArray(item.permissions) ? item.permissions : null, createdAt: item.createdAt,
         user: item.collaborator,
       })),
       invitations,
@@ -209,13 +249,38 @@ export function createCollaboratorRouter(sender?: EmailSender, hasPremium: (owne
     const id = z.string().uuid().safeParse(req.params.id);
     if (!id.success) throw new AppError(400, "INVALID_ID", "Invalid collaborator id");
     const input = parse(roleSchema, req.body);
-    const result = await prisma.workspaceMembership.updateMany({
+    const existing = await prisma.workspaceMembership.findFirst({
       where: { id: id.data, ownerUserId: auth.userId, revokedAt: null },
-      data: { role: input.role },
+      select: { id: true, role: true, permissions: true, collaboratorUserId: true },
     });
-    if (!result.count) throw new AppError(404, "COLLABORATOR_NOT_FOUND", "Collaborator not found");
-    await writeAudit(auth.userId, "workspace.collaborator.role_changed", id.data, { role: input.role });
-    res.status(200).json({ id: id.data, role: input.role });
+    if (!existing) throw new AppError(404, "COLLABORATOR_NOT_FOUND", "Collaborator not found");
+    const updateData: Record<string, unknown> = {};
+    if (input.role !== undefined) {
+      updateData.role = input.role;
+      if (input.permissions === undefined) updateData.permissions = Prisma.DbNull;
+    }
+    if (input.permissions !== undefined) updateData.permissions = input.permissions === null ? Prisma.DbNull : input.permissions as Prisma.InputJsonValue;
+    const effectiveRole = input.role ?? existing.role;
+    const effectivePermissions = input.permissions !== undefined
+      ? input.permissions
+      : input.role !== undefined ? null : existing.permissions;
+    const canManageTasks = effectivePermissions === null
+      ? ["admin", "operator"].includes(effectiveRole)
+      : Array.isArray(effectivePermissions) && effectivePermissions.includes("tasks:write");
+    const updated = await prisma.$transaction(async (tx) => {
+      const membership = await tx.workspaceMembership.update({ where: { id: id.data }, data: updateData as never, select: { id: true, role: true, permissions: true } });
+      if (!canManageTasks) {
+        await tx.task.updateMany({
+          where: { userId: auth.userId, assignedToUserId: existing.collaboratorUserId },
+          data: { assignedToUserId: null },
+        });
+      }
+      return membership;
+    });
+    await writeAudit(auth.userId, input.role !== undefined ? "workspace.collaborator.role_changed" : "workspace.collaborator.permissions_changed", id.data, {
+      role: updated.role, customPermissions: updated.permissions !== null, permissionsCount: Array.isArray(updated.permissions) ? updated.permissions.length : 0,
+    });
+    res.status(200).json({ id: updated.id, role: updated.role, permissions: Array.isArray(updated.permissions) ? updated.permissions : null });
   });
 
   router.delete("/collaborators/:id", requireSession, async (req, res) => {
@@ -230,6 +295,7 @@ export function createCollaboratorRouter(sender?: EmailSender, hasPremium: (owne
     const now = new Date();
     await prisma.$transaction([
       prisma.workspaceMembership.update({ where: { id: id.data }, data: { revokedAt: now } }),
+      prisma.task.updateMany({ where: { userId: auth.userId, assignedToUserId: membership.collaboratorUserId }, data: { assignedToUserId: null } }),
       prisma.userSession.updateMany({
         where: { userId: membership.collaboratorUserId, activeWorkspaceOwnerId: auth.userId },
         data: { activeWorkspaceOwnerId: null },
@@ -265,7 +331,7 @@ export function createCollaboratorRouter(sender?: EmailSender, hasPremium: (owne
       await tx.workspaceMembership.upsert({
         where: { ownerUserId_collaboratorUserId: { ownerUserId: invitation.ownerUserId, collaboratorUserId: auth.userId } },
         create: { ownerUserId: invitation.ownerUserId, collaboratorUserId: auth.userId, role: invitation.role },
-        update: { role: invitation.role, revokedAt: null },
+        update: { role: invitation.role, permissions: Prisma.DbNull, revokedAt: null },
       });
       await tx.auditEvent.create({
         data: { userId: auth.userId, action: "workspace.invitation.accepted", entityType: "workspace_collaboration", entityId: invitation.id,
@@ -287,6 +353,7 @@ export function createCollaboratorRouter(sender?: EmailSender, hasPremium: (owne
     const now = new Date();
     await prisma.$transaction([
       prisma.workspaceMembership.update({ where: { id: membership.id }, data: { revokedAt: now } }),
+      prisma.task.updateMany({ where: { userId: input.ownerUserId, assignedToUserId: auth.userId }, data: { assignedToUserId: null } }),
       prisma.userSession.updateMany({
         where: { userId: auth.userId, activeWorkspaceOwnerId: input.ownerUserId },
         data: { activeWorkspaceOwnerId: null },

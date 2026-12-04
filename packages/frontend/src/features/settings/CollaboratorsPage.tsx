@@ -10,9 +10,17 @@ type Role = "admin" | "operator" | "breeding" | "viewer";
 type Collaborator = {
   id: string;
   role: Role;
+  permissions: string[] | null;
   createdAt: string;
   user: { id: string; email: string; displayName: string };
 };
+type CollaborationActivity = {
+  id: string; action: string; entityType: string | null; entityId: string | null; createdAt: string;
+  actor: { id: string; displayName: string; email: string } | null;
+  metadata: Record<string, unknown> | null;
+  animals: Array<{ id: string; name: string }>;
+};
+type TaskCount = { assignedToUserId: string | null; status: string; count: number };
 type Invitation = { id: string; email: string; role: Role; expiresAt: string; createdAt: string };
 type Workspace = {
   ownerUserId: string;
@@ -26,6 +34,8 @@ type Data = {
   workspaces: Workspace[];
   activeWorkspaceOwnerId: string | null;
   premiumEnabled: boolean;
+  activity: CollaborationActivity[];
+  taskCounts: TaskCount[];
 };
 type WorkspaceContext = {
   categories: string[];
@@ -177,7 +187,15 @@ const copy = {
     loadFailed: "Impossibile caricare collaboratori e workspace.",
     retry: "Riprova",
     invitationPendingHint: "L'invito non è ancora stato accettato.",
-    ownerBilling: "Abbonamento e dati economici del workspace"
+    ownerBilling: "Abbonamento e dati economici del workspace",
+    activityTitle: "Registro attività",
+    activityDescription: "Operazioni effettuate nel workspace dai collaboratori; vengono registrate solo le richieste API completate correttamente.",
+    noActivity: "Nessuna attività dei collaboratori registrata.",
+    assignedWork: "Attività assegnate", openTasks: "aperte", completedTasks: "completate",
+    customPermissions: "Permessi personalizzati", customPermissionsHint: "Questa matrice sostituisce i permessi predefiniti del ruolo. Finanze ed esportazioni complete restano sempre riservate al proprietario.",
+    savePermissions: "Salva permessi", resetPermissions: "Ripristina permessi del ruolo",
+    customRead: "Lettura", customWrite: "Modifica",
+    areas: { animals: "Anagrafiche", care: "Alimentazione, peso e mute", health: "Salute", tasks: "Attività e promemoria", reproduction: "Riproduzione", genetics: "Genetica", ecosystems: "Acquari e voliere", companion: "Cani e gatti", inventory: "Inventario", documents: "Documenti", imports: "Importazione", home: "Dashboard", calendar: "Calendario" }
   },
   en: {
     title: "Collaborators and workspaces",
@@ -259,7 +277,15 @@ const copy = {
     loadFailed: "Could not load collaborators and workspaces.",
     retry: "Retry",
     invitationPendingHint: "The invitation has not been accepted yet.",
-    ownerBilling: "Workspace subscription and financial records"
+    ownerBilling: "Workspace subscription and financial records",
+    activityTitle: "Activity log",
+    activityDescription: "Actions performed in this workspace by collaborators; only API requests that complete successfully are logged.",
+    noActivity: "No collaborator activity has been recorded.",
+    assignedWork: "Assigned tasks", openTasks: "open", completedTasks: "completed",
+    customPermissions: "Custom permissions", customPermissionsHint: "This matrix replaces the role defaults. Financial data and full exports always remain owner-only.",
+    savePermissions: "Save permissions", resetPermissions: "Restore role defaults",
+    customRead: "Read", customWrite: "Edit",
+    areas: { animals: "Animal records", care: "Feeding, weights and sheds", health: "Health", tasks: "Tasks and reminders", reproduction: "Reproduction", genetics: "Genetics", ecosystems: "Aquariums and aviaries", companion: "Dogs and cats", inventory: "Inventory", documents: "Documents", imports: "Imports", home: "Dashboard", calendar: "Calendar" }
   }
 } as const;
 
@@ -551,6 +577,12 @@ export function CollaboratorsPage({ locale, navigate }: { locale: Locale; naviga
                     <small>{c.joinedOn} {new Date(item.createdAt).toLocaleDateString(locale)}</small>
                   </div>
                 </div>
+                <div className="collaborator-workload">
+                  <strong>{c.assignedWork}</strong>
+                  <span>{taskCountFor(data.taskCounts, item.user.id, "open")} {c.openTasks}</span>
+                  <span>{taskCountFor(data.taskCounts, item.user.id, "completed")} {c.completedTasks}</span>
+                </div>
+                <CollaboratorPermissionEditor collaborator={item} locale={locale} onSaved={load} labels={c} />
                 <div className="collaborator-card-actions">
                   <Field label={c.roleLabel}>
                     <Select
@@ -570,6 +602,25 @@ export function CollaboratorsPage({ locale, navigate }: { locale: Locale; naviga
                 </div>
               </article>
             ))}
+          </div>
+        )}
+      </Panel>
+
+      <Panel>
+        <PanelHeader title={c.activityTitle} description={c.activityDescription} />
+        {data.activity.length === 0 ? <EmptyState title={c.noActivity} /> : (
+          <div className="collaboration-activity-list">
+            {data.activity.map((event) => {
+              const metadata = event.metadata ?? {};
+              const path = typeof metadata.path === "string" ? metadata.path : "";
+              const method = typeof metadata.method === "string" ? metadata.method : "";
+              const animalIds = Array.isArray(metadata.animalIds) ? metadata.animalIds.length : 0;
+              return <article className="collaboration-activity-row" key={event.id}>
+                <div><strong>{activityDescription(path, method, locale)}</strong><span>{event.actor?.displayName ?? (locale === "it" ? "Utente non disponibile" : "Unknown user")}</span></div>
+                <small>{event.animals.length ? event.animals.map((animal) => animal.name).join(", ") : (animalIds > 0 ? animalIds + " " + (locale === "it" ? "animali" : "animals") : path)}</small>
+                <time dateTime={event.createdAt}>{new Date(event.createdAt).toLocaleString(locale === "it" ? "it-IT" : "en-GB")}</time>
+              </article>;
+            })}
           </div>
         )}
       </Panel>
@@ -730,4 +781,95 @@ function errorMessage(reason: unknown, locale: Locale, fallback: string): string
     }
   };
   return messages[reason.code]?.[locale] ?? (reason.message || fallback);
+}
+
+
+const permissionAreas: Array<{ key: string; readOnly?: boolean }> = [
+  { key: "animals" }, { key: "care" }, { key: "health" }, { key: "tasks" },
+  { key: "reproduction" }, { key: "genetics" }, { key: "ecosystems" },
+  { key: "companion" }, { key: "inventory" }, { key: "documents" }, { key: "imports" },
+  { key: "home", readOnly: true }, { key: "calendar", readOnly: true },
+];
+
+function defaultPermissions(role: Role): string[] {
+  const values = permissionAreas.map((area) => area.key + ":read");
+  const writable = role === "admin"
+    ? permissionAreas.filter((area) => !area.readOnly).map((area) => area.key)
+    : role === "operator"
+      ? ["animals", "care", "health", "tasks", "ecosystems", "companion"]
+      : role === "breeding" ? ["reproduction", "genetics"] : [];
+  return [...values, ...writable.map((area) => area + ":write")];
+}
+
+function taskCountFor(counts: TaskCount[], userId: string, status: string): number {
+  return counts.filter((item) => item.assignedToUserId === userId && item.status === status).reduce((sum, item) => sum + item.count, 0);
+}
+
+function activityDescription(path: string, method: string, locale: Locale): string {
+  const en = locale === "en";
+  if (path.includes("feeding")) return en ? "Feeding record updated" : "Registrata o modificata un'alimentazione";
+  if (path.includes("weights")) return en ? "Weight record updated" : "Registrata o modificata una pesata";
+  if (path.includes("sheds")) return en ? "Shedding record updated" : "Registrata o modificata una muta";
+  if (path.includes("health-records") || path.includes("aquarium-treatments") || path.includes("companion-care") || path.includes("quarantines")) return en ? "Treatment or health record updated" : "Aggiornato un trattamento o una scheda sanitaria";
+  if (path.includes("tasks") || path.includes("reminder-rules")) return en ? "Task or reminder updated" : "Aggiornata un'attività o un promemoria";
+  if (path.includes("reproduction") || path.includes("clutches") || path.includes("eggs")) return en ? "Reproduction data updated" : "Aggiornati i dati di riproduzione";
+  if (path.includes("/animals")) return en ? "Animal profile updated" : "Aggiornata una scheda animale";
+  return (method === "POST" ? (en ? "Created" : "Creato") : method === "DELETE" ? (en ? "Deleted" : "Eliminato") : (en ? "Updated" : "Aggiornato")) + (en ? " workspace data" : " un dato del workspace");
+}
+
+function CollaboratorPermissionEditor({ collaborator, locale, onSaved, labels }: {
+  collaborator: Collaborator;
+  locale: Locale;
+  onSaved: () => Promise<void>;
+  labels: typeof copy.it | typeof copy.en;
+}) {
+  const [draft, setDraft] = useState<string[]>(collaborator.permissions ?? defaultPermissions(collaborator.role));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    setDraft(collaborator.permissions ?? defaultPermissions(collaborator.role));
+  }, [collaborator.id, collaborator.role, JSON.stringify(collaborator.permissions)]);
+
+  function togglePermission(key: string, checked: boolean) {
+    setDraft((current) => {
+      const next = new Set(current);
+      const separator = key.indexOf(":");
+      const area = key.slice(0, separator);
+      const action = key.slice(separator + 1);
+      if (checked) next.add(key); else next.delete(key);
+      if (action === "write" && checked) next.add(area + ":read");
+      if (action === "read" && !checked) next.delete(area + ":write");
+      return [...next].sort();
+    });
+  }
+
+  async function save(permissions: string[] | null) {
+    setBusy(true);
+    setError("");
+    try {
+      await api.patch("/collaborators/" + collaborator.id, { permissions });
+      await onSaved();
+    } catch (reason) {
+      setError(errorMessage(reason, locale, labels.loadFailed));
+    } finally { setBusy(false); }
+  }
+
+  return <details className="collaborator-permission-editor">
+    <summary>{labels.customPermissions}</summary>
+    <p>{labels.customPermissionsHint}</p>
+    <div className="collaborator-permission-grid">
+      {permissionAreas.map((area) => (
+        <div className="collaborator-permission-row" key={area.key}>
+          <strong>{labels.areas[area.key as keyof typeof labels.areas]}</strong>
+          <label><input type="checkbox" checked={draft.includes(area.key + ":read") || draft.includes(area.key + ":write")} onChange={(event) => togglePermission(area.key + ":read", event.target.checked)} />{labels.customRead}</label>
+          <label><input type="checkbox" checked={draft.includes(area.key + ":write")} disabled={area.readOnly} onChange={(event) => togglePermission(area.key + ":write", event.target.checked)} />{labels.customWrite}</label>
+        </div>
+      ))}
+    </div>
+    {error && <Alert tone="danger">{error}</Alert>}
+    <div className="inline-actions">
+      <Button size="sm" onClick={() => void save(draft)} disabled={busy}>{busy ? labels.inviting : labels.savePermissions}</Button>
+      <Button size="sm" variant="secondary" onClick={() => { setDraft(defaultPermissions(collaborator.role)); void save(null); }} disabled={busy}>{labels.resetPermissions}</Button>
+    </div>
+  </details>;
 }

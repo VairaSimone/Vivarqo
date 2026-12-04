@@ -4,6 +4,7 @@ import { z } from "zod";
 import { Prisma } from "../../generated/prisma/client.js";
 import { AppError } from "../../errors/app-error.js";
 import { prisma } from "../../db/prisma.js";
+import { env } from "../../config/env.js";
 import { logger } from "../../logger.js";
 import { deletePrivateObject } from "../domain/private-storage.js";
 import { assertAnimalCapacity } from "../domain/billing-entitlements.js";
@@ -765,6 +766,69 @@ export function createAnimalRouter() {
     } catch (error) {
       mapUniqueViolation(error);
     }
+  });
+
+  router.get("/:id/dossier", requireSession, async (req, res) => {
+    const auth = res.locals.auth as AuthContext;
+    const animalId = parseUuid(req.params.id!);
+    const animal = await prisma.animal.findFirst({
+      where: { id: animalId, userId: auth.userId },
+      include: {
+        mother: { select: { id: true, name: true, species: true, sex: true, morph: true, birthDate: true, motherAnimalId: true, fatherAnimalId: true, originType: true, originPlace: true, previousBreeder: true, geneticsNotes: true } },
+        father: { select: { id: true, name: true, species: true, sex: true, morph: true, birthDate: true, motherAnimalId: true, fatherAnimalId: true, originType: true, originPlace: true, previousBreeder: true, geneticsNotes: true } },
+        identifiers: { select: { identifierType: true, value: true } },
+      },
+    });
+    if (!animal) throw new AppError(404, "ANIMAL_NOT_FOUND", "Animal not found");
+    await assertAnimalCategoryEnabled(auth.userId, animal.category);
+
+    const knownAncestorIds = new Set<string>([animal.id]);
+    let frontier = [...new Set([animal.motherAnimalId, animal.fatherAnimalId].filter((value): value is string => Boolean(value)))];
+    const ancestors: Array<Record<string, unknown>> = [];
+    for (let generation = 1; generation <= 6 && frontier.length > 0; generation++) {
+      const level = await prisma.animal.findMany({
+        where: { userId: auth.userId, id: { in: frontier } },
+        select: {
+          id: true, name: true, species: true, sex: true, morph: true, birthDate: true,
+          motherAnimalId: true, fatherAnimalId: true, originType: true, originPlace: true,
+          previousBreeder: true, geneticsNotes: true,
+        },
+      });
+      for (const parent of level) {
+        if (!knownAncestorIds.has(parent.id)) {
+          ancestors.push({ ...parent, generation });
+          knownAncestorIds.add(parent.id);
+        }
+      }
+      frontier = [...new Set(level.flatMap((item) => [item.motherAnimalId, item.fatherAnimalId].filter((value): value is string => Boolean(value))))]
+        .filter((value) => !knownAncestorIds.has(value));
+    }
+
+    const [feedings, weights, sheds, documents, healthRecords, geneticTraits, publicShare] = await Promise.all([
+      prisma.feedingEntry.findMany({
+        where: { animalId, session: { is: { userId: auth.userId } } },
+        orderBy: [{ session: { performedAt: "desc" } }, { createdAt: "desc" }], take: 100,
+        include: { session: { select: { performedAt: true } }, inventoryItem: { select: { name: true } } },
+      }),
+      prisma.weightMeasurement.findMany({ where: { animalId }, orderBy: { measuredAt: "desc" }, take: 100 }),
+      prisma.shedRecord.findMany({ where: { animalId }, orderBy: { occurredAt: "desc" }, take: 100 }),
+      prisma.document.findMany({
+        where: { userId: auth.userId, animalId, deletedAt: null }, orderBy: { createdAt: "desc" }, take: 100,
+        select: { id: true, originalFilename: true, mimeType: true, category: true, note: true, expiresAt: true, createdAt: true },
+      }),
+      prisma.healthRecord.findMany({ where: { animalId }, orderBy: { occurredAt: "desc" }, take: 100 }),
+      prisma.animalGeneticTrait.findMany({ where: { animalId }, orderBy: { createdAt: "asc" }, take: 100 }),
+      prisma.publicShare.findFirst({ where: { userId: auth.userId, animalId }, select: { visibleFields: true, slug: true, isEnabled: true, revokedAt: true } }),
+    ]);
+    const publicUrl = publicShare?.isEnabled && publicShare.revokedAt === null
+      ? env.APP_ORIGIN + "/public/animals/" + publicShare.slug
+      : null;
+    res.setHeader("Cache-Control", "private, no-store");
+    res.status(200).json({
+      animal: animalResponse(animal), ancestors, feedings, weights, sheds, documents, healthRecords, geneticTraits,
+      publicShare: publicUrl ? { url: publicUrl, visibleFields: publicShare?.visibleFields ?? [] } : null,
+      recordLimits: { feedings: 100, weights: 100, sheds: 100, documents: 100, healthRecords: 100, geneticTraits: 100, ancestors: 6 },
+    });
   });
 
   router.get("/:id", requireSession, async (req, res) => {
