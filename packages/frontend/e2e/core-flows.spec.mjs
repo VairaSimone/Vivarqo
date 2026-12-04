@@ -1107,12 +1107,15 @@ test("reproduction cycle, event, clutch, eggs, incubation and offspring persist"
   await offspringDialog.getByLabel("Covate", { exact: true }).selectOption(clutch.id);
   await offspringDialog.getByRole("button", { name: "Continua" }).click();
   await expect(offspringDialog.getByText("Riepilogo dei nuovi nati")).toBeVisible();
+  const registerOffspringButton = offspringDialog.getByRole("button", { name: "Registra gruppo", exact: true });
+  await expect(registerOffspringButton).toBeVisible();
+  await expect(registerOffspringButton).toBeEnabled();
   const offspringCreatedResponse = page.waitForResponse((response) =>
     response.request().method() === "POST" &&
     response.url().endsWith("/api/v1/offspring-batches") &&
     response.status() === 201
   );
-  await offspringDialog.getByRole("button", { name: "Registra gruppo" }).click();
+  await registerOffspringButton.click();
   await offspringCreatedResponse;
   cycleDetailResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/reproduction-cycles/" + cycle.id);
   const cycleAfterBirth = (await cycleDetailResponse.json()).cycle;
