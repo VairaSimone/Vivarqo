@@ -1027,12 +1027,21 @@ test("reproduction cycle, event, clutch, eggs, incubation and offspring persist"
   await clutchDialog.getByRole("button", { name: "Continua", exact: true }).click();
   await expect(clutchDialog.getByRole("heading", { name: "Configura l'incubazione", exact: true })).toBeVisible();
   await clutchDialog.getByLabel("Etichetta / posizione", { exact: true }).fill("E2E Incubator");
+  // Advancing from incubation to review must never submit the form. This guards
+  // against React reusing a button whose type changes from button to submit.
+  const prematureClutchPost = page.waitForRequest((request) =>
+    request.method() === "POST" && new URL(request.url()).pathname === "/api/v1/clutches",
+    { timeout: 750 }
+  ).then(() => true).catch(() => false);
   await clutchDialog.getByRole("button", { name: "Continua", exact: true }).click();
   await expect(clutchDialog.getByRole("heading", { name: "Verifica i dati della covata", exact: true })).toBeVisible();
+  expect(await prematureClutchPost, "The review transition must not submit the clutch form").toBe(false);
+  const clutchSubmitButton = clutchDialog.getByRole("button", { name: "Registra covata", exact: true });
+  await expect(clutchSubmitButton).toBeVisible();
   const clutchCreatedResponse = page.waitForResponse((response) =>
-    response.request().method() === "POST" && response.url().includes("/api/v1/clutches") && response.status() === 201
+    response.request().method() === "POST" && new URL(response.url()).pathname === "/api/v1/clutches" && response.status() === 201
   );
-  await clutchDialog.getByRole("button", { name: "Registra covata", exact: true }).click();
+  await clutchSubmitButton.click();
   await clutchCreatedResponse;
   cycleDetailResponse = await page.context().request.get("http://127.0.0.1:4173/api/v1/reproduction-cycles/" + cycle.id);
   const clutch = (await cycleDetailResponse.json()).cycle.clutches.find((item) => item.incubatorLabel === "E2E Incubator");
