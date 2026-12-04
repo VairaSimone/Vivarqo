@@ -1,6 +1,7 @@
-name: Snakebee CI
+name: Vivarqo CI
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
   pull_request:
@@ -321,7 +322,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: snakebee-e2e-browser-artifacts
+          name: vivarqo-e2e-browser-artifacts
           path: |
             packages/frontend/test-results/
             packages/frontend/playwright-report/

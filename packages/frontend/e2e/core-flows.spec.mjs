@@ -1105,7 +1105,11 @@ test("reproduction cycle, event, clutch, eggs, incubation and offspring persist"
     .getByRole("button", { name: "Aggiungi gruppo", exact: true });
   await expect(addOffspringHeaderButton).toBeVisible();
   await addOffspringHeaderButton.click();
-  const offspringDialog = page.getByRole("dialog");
+  // There are several dialogs in this long reproduction flow. Resolve the
+  // offspring editor by its accessible name instead of selecting the first
+  // dialog currently attached to the page.
+  const offspringDialog = page.getByRole("dialog", { name: "Aggiungi gruppo di nati", exact: true });
+  await expect(offspringDialog).toBeVisible();
   await offspringDialog.getByLabel("Data nascita", { exact: true }).fill("2026-11-02");
   await offspringDialog.getByLabel(/^Numero esemplari\b/).fill("2");
   await offspringDialog.getByRole("button", { name: "Continua" }).click();
