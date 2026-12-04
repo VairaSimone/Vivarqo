@@ -7,7 +7,7 @@ const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8"
 describe("support and legal publication readiness", () => {
   const help = read("src/features/HelpCenterPage.tsx");
   const legal = read("src/features/LegalPage.tsx");
-  const env = read("../.env.example");
+  const env = read(".env.example");
 
   it("shows a monitored support mailbox only when the build-time address is valid", () => {
     expect(help).toContain("VITE_SUPPORT_EMAIL");
