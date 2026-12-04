@@ -1,0 +1,278 @@
+/* Mobile information density: keep navigation and context labels above 12px. */
+.btn-sm { font-size: 14px; }
+@media (max-width: 760px) {
+  .mobile-bottom-nav button { font-size: 12px !important; }
+}
+@media (max-width: 390px) {
+  .mobile-bottom-nav button { font-size: 12px !important; }
+  .topbar-breadcrumb-page { font-size: 12px; }
+  .topbar-workspace-context strong { font-size: 12px; }
+}
+
+.confirm-dialog-copy {
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.confirm-dialog-copy p { margin: 8px 0 0; color: inherit; }
+.confirm-dialog-copy strong { color: var(--text); font-weight: 700; }
+.confirm-dialog-copy + .modal-actions { margin-top: 14px; }
+
+
+/* Timeline and guided empty-state styles introduced with the operational UX update. */
+.empty-state-next-step {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: min(100%, 430px);
+  margin-top: 3px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--sage);
+  border-radius: 8px;
+  background: var(--surface-soft);
+  text-align: left;
+}
+.empty-state-next-step strong { color: var(--text); font-size: 12px; }
+.empty-state-next-step span { color: var(--muted); font-size: 12px; line-height: 1.5; }
+.empty-state-actions { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.empty-state-actions > * { flex: 0 0 auto; }
+
+.animal-history-timeline { min-width: 0; }
+.animal-history-filters { display: flex; flex-wrap: wrap; gap: 7px; padding: 2px 0 12px; border-bottom: 1px solid var(--border); }
+.animal-history-filters button { display: inline-flex; min-height: 34px; align-items: center; gap: 7px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
+.animal-history-filters button span { min-width: 18px; padding: 1px 5px; border-radius: 99px; background: var(--surface-soft); color: var(--text); font-size: 11px; text-align: center; }
+.animal-history-filters button.is-active { border-color: var(--forest-2); background: color-mix(in srgb, var(--sage) 20%, var(--surface)); color: var(--forest-2); font-weight: 700; }
+.animal-history-list { display: flex; flex-direction: column; gap: 0; margin: 0; padding: 8px 0 0; list-style: none; }
+.animal-history-event { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: start; gap: 11px; padding: 13px 3px; border-bottom: 1px solid var(--border); }
+.animal-history-event:last-child { border-bottom: 0; }
+.animal-history-event-icon { display: grid; width: 32px; height: 32px; place-items: center; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-soft); color: var(--forest-2); }
+.animal-history-event-icon.is-feeding { color: var(--forest-2); }
+.animal-history-event-icon.is-weight { color: var(--terracotta); }
+.animal-history-event-icon.is-shed { color: var(--sage); }
+.animal-history-event-icon.is-note { color: var(--muted); }
+.animal-history-event-body { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; gap: 4px; }
+.animal-history-event-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; color: var(--muted); font-size: 12px; }
+.animal-history-event-body > strong { color: var(--text); font-size: 14px; overflow-wrap: anywhere; }
+.animal-history-event-body > p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.animal-history-animal-link { display: inline-flex; align-items: center; gap: 3px; padding: 1px 0; border: 0; background: transparent; color: var(--forest-2); font-size: 12px; font-weight: 650; cursor: pointer; }
+.animal-history-event-actions { align-self: center; }
+.animal-history-pagination { display: flex; flex-direction: column; gap: 3px; padding-top: 12px; border-top: 1px solid var(--border); }
+.animal-history-pagination > p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
+.animal-movement-timeline { display: flex; flex-direction: column; margin: 0; padding: 8px 0 0; list-style: none; }
+.animal-movement-event { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 10px; padding: 12px 2px; border-bottom: 1px solid var(--border); }
+.animal-movement-event:last-child { border-bottom: 0; }
+.animal-movement-marker { display: grid; width: 30px; height: 30px; place-items: center; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-soft); color: var(--forest-2); }
+.animal-movement-marker.is-transfer { color: var(--terracotta); }
+.animal-movement-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; color: var(--muted); font-size: 12px; }
+.animal-movement-event > div { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; gap: 4px; }
+.animal-movement-event strong { color: var(--text); font-size: 14px; overflow-wrap: anywhere; }
+.animal-movement-event p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.animal-transfer-form { margin: 8px 0 14px; padding: 13px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-soft); }
+.animal-history-pagination .pagination, .animal-movement-history .pagination { margin-top: 8px; }
+.timeline-event-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--muted); font-size: 12px; }
+.timeline-animal-link { display: inline-flex; align-items: center; gap: 3px; margin-top: 2px; font-size: 12px; font-weight: 650; }
+.form-optional-details { min-width: 0; }
+.form-optional-details > summary { min-height: 36px; }
+@media (max-width: 620px) {
+  .animal-history-event { grid-template-columns: 30px minmax(0, 1fr); gap: 8px; padding: 11px 1px; }
+  .animal-history-event-icon { width: 29px; height: 29px; }
+  .animal-history-event-actions { grid-column: 2; justify-self: start; }
+  .animal-history-event-meta { gap: 5px; font-size: 11px; }
+  .animal-history-event-body > strong { font-size: 14px; }
+  .animal-history-event-body > p { font-size: 12px; }
+  .animal-transfer-form { padding: 10px; }
+  .animal-movement-event { gap: 8px; padding: 10px 1px; }
+}
+
+
+/* Keep the tablet navigation rail compact even when the sidebar is expanded on desktop. */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .app-shell > #application-sidebar {
+    width: 76px;
+    padding-inline: 10px;
+    transition: transform .2s ease;
+  }
+
+  .app-shell > #application-sidebar .brand-copy,
+  .app-shell > #application-sidebar .nav-caption,
+  .app-shell > #application-sidebar .nav-item span,
+  .app-shell > #application-sidebar .profile-copy,
+  .app-shell > #application-sidebar .profile-card > svg,
+  .app-shell > #application-sidebar .language-code,
+  .app-shell > #application-sidebar .nav-count {
+    display: none;
+  }
+
+  .app-shell > .main-column {
+    margin-left: 76px;
+  }
+}
+
+
+/* Preserve all top-bar actions at 320px without allowing workspace text to widen the shell. */
+@media (max-width: 340px) {
+  .topbar-workspace-context {
+    flex: 0 0 34px;
+    width: 34px;
+    min-width: 34px;
+    max-width: 34px;
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .topbar-workspace-context > span {
+    display: none;
+  }
+}
+
+/* Small-phone layout contract: allow every content column to shrink to the viewport. */
+@media (max-width: 390px) {
+  .main-column,
+  .sidebar-collapsed .main-column {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  .topbar {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    gap: 4px;
+    padding-inline: 7px;
+    overflow-x: clip;
+  }
+
+  .topbar-context {
+    min-width: 0;
+    width: 0;
+    flex: 1 1 0;
+    overflow: hidden;
+  }
+
+  .topbar-actions {
+    min-width: 0;
+    max-width: 100%;
+    flex: 0 1 auto;
+    gap: 3px;
+  }
+
+  .topbar-actions > * {
+    min-width: 0;
+    flex-shrink: 1;
+  }
+
+  .global-search {
+    width: 34px;
+    min-width: 34px;
+    max-width: 34px;
+    flex: 0 0 34px;
+  }
+
+  .page-content,
+  .page-stack,
+  .page-stack > *,
+  .panel,
+  .page-header,
+  .page-actions,
+  .form-stack,
+  .import-wizard,
+  .import-step-panel,
+  .export-wizard,
+  .export-create-panel,
+  .export-job-panel {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .page-content {
+    width: 100%;
+    padding-inline: 10px;
+  }
+
+  .page-header .page-actions {
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .panel-header {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  .panel-header > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .record-view-switcher {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .feeding-wizard-form,
+  .feeding-wizard-form > *,
+  .feeding-step-panel,
+  .feeding-stepper,
+  .feeding-animal-selector,
+  .feeding-common-panel,
+  .feeding-exceptions-section {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .feeding-wizard-form { width: 100%; }
+
+  .documents-page,
+  .documents-page > .panel,
+  .documents-page .list-toolbar,
+  .documents-page .list-toolbar-main,
+  .documents-page .list-toolbar-filters,
+  .documents-page .remote-select {
+    box-sizing: border-box;
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .documents-page .remote-select {
+    flex: 1 1 100%;
+  }
+
+  .finance-movement-layout,
+  .finance-movement-filters,
+  .finance-period-controls,
+  .finance-kpi-grid {
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .finance-entry-card {
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+  }
+
+  .finance-entry-amount {
+    justify-self: start;
+    text-align: left;
+  }
+
+  /* Reset the two-column placement used above: a one-track grid still creates
+     an implicit second track when a child keeps grid-column: 2. */
+  .finance-entry-card-date,
+  .finance-entry-card-main,
+  .finance-entry-amount,
+  .finance-entry-card-actions {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+}
+

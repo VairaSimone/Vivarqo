@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { DashboardTaskDto } from "@vivarqo/contracts/operations";
+import { parseDashboardActivityResponse, type DashboardActivityDto, type DashboardTaskDto } from "@vivarqo/contracts/operations";
 import { api, ApiError } from "../lib/api";
 import { formatDateTime, getString } from "../lib/domain";
 import type { Locale } from "../lib/domain";
@@ -8,15 +8,16 @@ import { useResource } from "../hooks/useResource";
 import { OnboardingChecklist } from "../components/OnboardingChecklist";
 import { PlanUsageSummary } from "../components/PlanUsageSummary";
 import { Badge, Button, ErrorState, Icon, PageHeader, Panel, PanelHeader, Skeleton, useToast } from "../components/ui";
+import "./dashboard-operations.css";
 
 type TaskFilter = "all" | "overdue" | "today" | "upcoming" | "completed";
-type WidgetKey = "priorities" | "quickActions" | "feedingAlerts" | "reminders" | "recent" | "summary" | "onboarding" | "plan";
+type WidgetKey = "operations" | "priorities" | "quickActions" | "feedingAlerts" | "reminders" | "recent" | "summary" | "onboarding" | "plan";
 type ReorderableWidgetKey = Exclude<WidgetKey, "plan">;
 
-const reorderableWidgetKeys: ReorderableWidgetKey[] = ["priorities", "quickActions", "feedingAlerts", "reminders", "summary", "recent", "onboarding"];
+const reorderableWidgetKeys: ReorderableWidgetKey[] = ["operations", "priorities", "quickActions", "feedingAlerts", "reminders", "summary", "recent", "onboarding"];
 const defaultWidgetOrder: ReorderableWidgetKey[] = [...reorderableWidgetKeys];
 const defaultVisibility: Record<WidgetKey, boolean> = {
-  priorities: true, quickActions: true, feedingAlerts: true, reminders: true,
+  operations: true, priorities: true, quickActions: true, feedingAlerts: true, reminders: true,
   recent: true, summary: true, onboarding: true, plan: false
 };
 
@@ -65,6 +66,7 @@ export function DashboardPage({ locale, timezone, navigate }: { locale: Locale; 
   const overviewResource = useResource<Overview>("/home/today/overview");
   const collectionResource = useResource<CollectionOverview>("/home/today/collection");
   const recentResource = useResource<{ events: Array<{ type: string; occurredAt: string; title: string; targetPath: string }>; smartSuggestions: Array<{ id: string; type: string; title: string; dueAt: string | null; targetPath: string }> }>("/home/today/recent");
+  const activityResource = useResource<DashboardActivityDto>("/home/today/activity", parseDashboardActivityResponse);
   const accountPreferences = useResource<{ preferences: { dashboardLayout?: { order?: string[]; visibility?: Record<string, boolean> } } }>("/account/preferences");
   const { toast, show } = useToast();
 
@@ -76,8 +78,10 @@ export function DashboardPage({ locale, timezone, navigate }: { locale: Locale; 
   const [completing, setCompleting] = useState<string | null>(null);
   const [taskFilter, setTaskFilter] = useState<TaskFilter>("all");
   const [optimisticallyCompleted, setOptimisticallyCompleted] = useState<string[]>([]);
+  const [focusPrioritiesRequested, setFocusPrioritiesRequested] = useState(false);
 
   const widgetLabels: Record<WidgetKey, string> = {
+    operations: english ? "Today at a glance" : "Riepilogo operativo",
     priorities: english ? "Tasks and priorities" : "Attività e priorità",
     quickActions: english ? "Quick actions" : "Azioni rapide",
     feedingAlerts: english ? "Alerts to review" : "Avvisi da gestire",
@@ -101,7 +105,10 @@ export function DashboardPage({ locale, timezone, navigate }: { locale: Locale; 
       const valid = Array.isArray(layout?.order)
         ? [...new Set(layout.order.filter((key): key is ReorderableWidgetKey => reorderableWidgetKeys.includes(key as ReorderableWidgetKey)))]
         : [];
-      setWidgetOrder([...valid, ...defaultWidgetOrder.filter((key) => !valid.includes(key))]);
+      const mergedOrder = [...valid, ...defaultWidgetOrder.filter((key) => !valid.includes(key))];
+      // Preserve an existing custom order; insert the new overview first for older saved layouts.
+      if (!valid.includes("operations")) mergedOrder.unshift("operations");
+      setWidgetOrder(mergedOrder);
       setWidgetVisibility({ ...defaultVisibility, ...(layout?.visibility ?? {}) });
       setLayoutReady(true);
     }
@@ -120,6 +127,24 @@ export function DashboardPage({ locale, timezone, navigate }: { locale: Locale; 
     }, 450);
     return () => window.clearTimeout(timer);
   }, [layoutReady, widgetOrder, widgetVisibility]);
+
+  useEffect(() => {
+    if (!focusPrioritiesRequested || !widgetVisibility.priorities) return;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById("dashboard-priorities")?.scrollIntoView({
+      behavior: reduceMotion ? "auto" : "smooth",
+      block: "start"
+    });
+    setFocusPrioritiesRequested(false);
+  }, [focusPrioritiesRequested, widgetVisibility.priorities]);
+
+  function focusPriorityFilter(filter: "overdue" | "today") {
+    setTaskFilter(filter);
+    if (!widgetVisibility.priorities) {
+      setWidgetVisibility((current) => ({ ...current, priorities: true }));
+    }
+    setFocusPrioritiesRequested(true);
+  }
 
   function resetDashboardLayout() {
     setWidgetVisibility({ ...defaultVisibility });
@@ -174,6 +199,8 @@ export function DashboardPage({ locale, timezone, navigate }: { locale: Locale; 
   const feedingAlerts = feedingAlertsResource.data?.items ?? [];
   const overview = overviewResource.data;
   const recent = recentResource.data?.events ?? [];
+  const activity = activityResource.data;
+  const activityMax = Math.max(1, ...(activity?.days ?? []).map((day) => day.total));
   const technicalSuggestions = (recentResource.data?.smartSuggestions ?? [])
     .filter((item) => item.type === "incubator_maintenance" || item.type === "expected_hatch");
 
@@ -352,7 +379,110 @@ export function DashboardPage({ locale, timezone, navigate }: { locale: Locale; 
     </section>
 
     <div className="dashboard-widgets">
-      {widgetVisibility.priorities && <div className="dashboard-widget dashboard-widget-priorities" style={{ order: 10 + widgetOrder.indexOf("priorities") * 10 }}>
+      {widgetVisibility.operations && <div className="dashboard-widget dashboard-widget-operations" style={{ order: 10 + widgetOrder.indexOf("operations") * 10 }}>
+        <Panel className="dashboard-operations-panel">
+          <PanelHeader
+            title={english ? "Today at a glance" : "La giornata in sintesi"}
+            description={english ? "Open the next task or check the records that need attention." : "Apri la prossima attività o controlla i registri che richiedono attenzione."}
+          />
+          <div className="dashboard-operations-metrics" aria-label={english ? "Daily operational indicators" : "Indicatori operativi giornalieri"}>
+            <button
+              type="button"
+              className="dashboard-operations-metric metric-overdue"
+              aria-label={english
+                ? `Overdue tasks: ${tasksResource.loading && !taskData ? "loading" : tasksResource.error ? "unavailable" : filterCounts.overdue}`
+                : `Attività scadute: ${tasksResource.loading && !taskData ? "in caricamento" : tasksResource.error ? "non disponibili" : filterCounts.overdue}`}
+              onClick={() => focusPriorityFilter("overdue")}
+            >
+              <span className="dashboard-operations-metric-label"><Icon name="alert" size={16} />{english ? "Overdue" : "Scadute"}</span>
+              <strong>{tasksResource.loading && !taskData ? "…" : tasksResource.error ? "—" : filterCounts.overdue}</strong>
+              <small>{english ? "Tasks past their due date" : "Attività oltre la scadenza"}</small>
+            </button>
+            <button
+              type="button"
+              className="dashboard-operations-metric metric-today"
+              aria-label={english
+                ? `Tasks today: ${tasksResource.loading && !taskData ? "loading" : tasksResource.error ? "unavailable" : filterCounts.today}`
+                : `Attività di oggi: ${tasksResource.loading && !taskData ? "in caricamento" : tasksResource.error ? "non disponibili" : filterCounts.today}`}
+              onClick={() => focusPriorityFilter("today")}
+            >
+              <span className="dashboard-operations-metric-label"><Icon name="calendar" size={16} />{english ? "Today" : "Oggi"}</span>
+              <strong>{tasksResource.loading && !taskData ? "…" : tasksResource.error ? "—" : filterCounts.today}</strong>
+              <small>{english ? "Tasks scheduled for today" : "Attività in programma oggi"}</small>
+            </button>
+            <button
+              type="button"
+              className="dashboard-operations-metric metric-animals"
+              aria-label={english
+                ? `Animals to check: ${feedingAlertsResource.loading && !feedingAlertsResource.data ? "loading" : feedingAlertsResource.error ? "unavailable" : feedingAlerts.length}`
+                : `Animali da controllare: ${feedingAlertsResource.loading && !feedingAlertsResource.data ? "in caricamento" : feedingAlertsResource.error ? "non disponibili" : feedingAlerts.length}`}
+              onClick={() => navigate("/animals")}
+            >
+              <span className="dashboard-operations-metric-label"><Icon name="feed" size={16} />{english ? "Animals to check" : "Animali da controllare"}</span>
+              <strong>{feedingAlertsResource.loading && !feedingAlertsResource.data ? "…" : feedingAlertsResource.error ? "—" : feedingAlerts.length}</strong>
+              <small>{english ? "Feeding history and intervals" : "Storico e intervalli alimentari"}</small>
+            </button>
+            <button
+              type="button"
+              className="dashboard-operations-metric metric-stock"
+              aria-label={english
+                ? `Low-stock items: ${overviewResource.loading && !overview ? "loading" : overviewResource.error ? "unavailable" : overview?.lowStockCount ?? 0}`
+                : `Articoli sotto scorta: ${overviewResource.loading && !overview ? "in caricamento" : overviewResource.error ? "non disponibili" : overview?.lowStockCount ?? 0}`}
+              onClick={() => navigate("/inventory?lowStock=true")}
+            >
+              <span className="dashboard-operations-metric-label"><Icon name="box" size={16} />{english ? "Low stock" : "Scorte basse"}</span>
+              <strong>{overviewResource.loading && !overview ? "…" : overviewResource.error ? "—" : overview?.lowStockCount ?? 0}</strong>
+              <small>{english ? "Items below the minimum" : "Articoli sotto la soglia minima"}</small>
+            </button>
+          </div>
+          <section className="dashboard-operations-activity" aria-labelledby="dashboard-operations-activity-title">
+            <div className="dashboard-operations-activity-heading">
+              <div>
+                <h3 id="dashboard-operations-activity-title">{english ? "Activity over the last 7 days" : "Attività ultimi 7 giorni"}</h3>
+                <p>{english ? "Feedings, completed tasks and care records." : "Alimentazioni, attività completate e registrazioni di cura."}</p>
+              </div>
+              {activity && <strong className="dashboard-operations-activity-total" aria-label={english ? "Total records this week" : "Totale registrazioni della settimana"}>{activity.totals.total}</strong>}
+            </div>
+            {activityResource.loading && !activity
+              ? <Skeleton rows={2} />
+              : activityResource.error
+                ? <ErrorState message={activityResource.error.message} retry={activityResource.reload} />
+                : activity
+                  ? <>
+                      <div className="dashboard-operations-chart" role="list" aria-label={english ? "Daily activity for the last seven days" : "Attività giornaliera degli ultimi sette giorni"}>
+                        {activity.days.map((day) => {
+                          const dayLabel = formatActivityWeekday(day.date, locale);
+                          return <div
+                            className="dashboard-operations-day"
+                            key={day.date}
+                            role="listitem"
+                            aria-label={english
+                              ? `${day.date}: ${day.feedings} feedings, ${day.completedTasks} completed tasks, ${day.careRecords} care records`
+                              : `${day.date}: ${day.feedings} alimentazioni, ${day.completedTasks} attività completate, ${day.careRecords} registrazioni di cura`}
+                          >
+                            <strong>{day.total}</strong>
+                            <div className="dashboard-operations-bar" aria-hidden="true">
+                              <span className="is-care" style={{ height: `${(day.careRecords / activityMax) * 100}%` }} />
+                              <span className="is-tasks" style={{ height: `${(day.completedTasks / activityMax) * 100}%` }} />
+                              <span className="is-feedings" style={{ height: `${(day.feedings / activityMax) * 100}%` }} />
+                            </div>
+                            <small>{dayLabel}</small>
+                            <time dateTime={day.date}>{day.date.slice(8, 10)}</time>
+                          </div>;
+                        })}
+                      </div>
+                      <div className="dashboard-operations-legend" aria-label={english ? "Chart legend" : "Legenda grafico"}>
+                        <span><i className="is-feedings" />{english ? "Feedings" : "Alimentazioni"}</span>
+                        <span><i className="is-tasks" />{english ? "Completed tasks" : "Attività completate"}</span>
+                        <span><i className="is-care" />{english ? "Care records" : "Registri di cura"}</span>
+                      </div>
+                      {activity.totals.total === 0 && <p className="dashboard-operations-empty">{english ? "No activity has been recorded in this period yet." : "Non risultano ancora registrazioni in questo periodo."}</p>}
+                    </>
+                  : null}
+          </section>
+        </Panel>
+      </div>}
+      {widgetVisibility.priorities && <div id="dashboard-priorities" className="dashboard-widget dashboard-widget-priorities" style={{ order: 10 + widgetOrder.indexOf("priorities") * 10 }}>
         {tasksResource.loading && !taskData
           ? <Panel><PanelHeader title={english ? "To do" : "Da fare"} /><Skeleton rows={5} /></Panel>
           : tasksResource.error
@@ -642,6 +772,14 @@ export function DashboardPage({ locale, timezone, navigate }: { locale: Locale; 
 function getObject(value: unknown, key: string): unknown {
   if (!value || typeof value !== "object") return null;
   return (value as Record<string, unknown>)[key] ?? null;
+}
+
+function formatActivityWeekday(value: string, locale: Locale): string {
+  const date = new Date(`${value}T12:00:00`);
+  if (Number.isNaN(date.getTime())) return value.slice(5);
+  return new Intl.DateTimeFormat(locale === "it" ? "it-IT" : "en-GB", { weekday: "short" })
+    .format(date)
+    .replace(".", "");
 }
 
 function formatDate(value: Date, locale: Locale, timezone: string): string {

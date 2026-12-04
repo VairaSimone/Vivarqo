@@ -95,6 +95,18 @@ async function expectNoA11yViolations(page, context) {
   expect(violations, `WCAG 2.2 AA axe scan failed on ${context}: ${JSON.stringify(violations)}`).toEqual([]);
 }
 
+test("daily dashboard exposes actionable metrics and the seven-day activity chart", async ({ page }) => {
+  await signIn(page, owner);
+  await expect(page.locator(".dashboard-operations-metric")).toHaveCount(4);
+  await expect(page.getByRole("heading", { name: "Attività ultimi 7 giorni", exact: true })).toBeVisible();
+  await expect(page.locator(".dashboard-operations-day")).toHaveCount(7);
+
+  await page.locator(".dashboard-operations-metric.metric-overdue").click();
+  await expect(page.locator("#dashboard-priorities .dashboard-task-filter.is-active")).toContainText("Scadute");
+  await page.locator(".dashboard-operations-metric.metric-today").click();
+  await expect(page.locator("#dashboard-priorities .dashboard-task-filter.is-active")).toContainText("Oggi");
+});
+
 test("WCAG 2.2 AA automated accessibility and keyboard interaction baseline", async ({ page }) => {
   await signIn(page, owner);
 
@@ -118,6 +130,15 @@ test("WCAG 2.2 AA automated accessibility and keyboard interaction baseline", as
     await expect(page.locator("#main-content")).toBeVisible();
     for (const theme of ["light", "dark"]) {
       await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      const effectivePalette = await page.evaluate(() => ({
+        paper: getComputedStyle(document.documentElement).getPropertyValue("--paper").trim(),
+        surface: getComputedStyle(document.documentElement).getPropertyValue("--surface").trim()
+      }));
+      expect(effectivePalette.paper, route + " applied " + theme + " paper token")
+        .toBe(theme === "dark" ? "#171f1a" : "#f5f3eb");
+      expect(effectivePalette.surface, route + " applied " + theme + " surface token")
+        .toBe(theme === "dark" ? "#222d26" : "#fffefa");
       await expectNoA11yViolations(page, route + " (" + theme + ")");
     }
   }

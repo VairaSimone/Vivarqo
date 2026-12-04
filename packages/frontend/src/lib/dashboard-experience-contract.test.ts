@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { readGlobalStyles } from "./readGlobalStyles";
 
-const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
+const read = (path: string) => path === "src/styles.css" ? readGlobalStyles() : readFileSync(resolve(process.cwd(), path), "utf8");
 
 describe("today dashboard experience contract", () => {
   const page = read("src/features/DashboardPage.tsx");
@@ -56,6 +57,20 @@ describe("today dashboard experience contract", () => {
     expect(page).toContain('<details className="dashboard-collection-details">');
     expect(page).toContain("lowStockItems.slice(0, 4)");
     expect(homeRoutes).toContain("dueAt: { gte: new Date(), lte: new Date(Date.now() + 14 * 86_400_000) }");
+  });
+
+  it("adds a concise operational summary and seven-day activity without removing saved widgets", () => {
+    expect(page).toContain("operations: true");
+    expect(page).toContain('activityResource = useResource<DashboardActivityDto>("/home/today/activity", parseDashboardActivityResponse)');
+    expect(page).toContain("Attività ultimi 7 giorni");
+    expect(page).toContain('focusPriorityFilter("overdue")');
+    expect(page).toContain('focusPriorityFilter("today")');
+    expect(page).toContain("dashboard-operations-metrics");
+    expect(page).toContain("dashboardLayout: { order: widgetOrder, visibility: widgetVisibility }");
+    const operationsStyles = read("src/features/dashboard-operations.css");
+    expect(operationsStyles).toContain(".dashboard-operations-metrics");
+    expect(operationsStyles).toContain(".dashboard-operations-chart");
+    expect(operationsStyles).toContain("@media (max-width: 600px)");
   });
 
   it("keeps task rows and quick actions usable on narrow mobile screens", () => {

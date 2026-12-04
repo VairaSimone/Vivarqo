@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { readGlobalStyles } from "./readGlobalStyles";
 
 function relativeLuminance(hex: string): number {
   const channels = [1, 3, 5].map((offset) => parseInt(hex.slice(offset, offset + 2), 16) / 255);
@@ -21,7 +22,7 @@ function parseTokens(block: string): Record<string, string> {
 
 describe("WCAG AA theme contrast", () => {
   const theme = readFileSync(resolve(process.cwd(), "src/theme.css"), "utf8");
-  const styles = readFileSync(resolve(process.cwd(), "src/styles.css"), "utf8");
+  const styles = readGlobalStyles();
   const lightMatch = theme.match(/(^|\n):root\s*\{([^}]*)\}/);
   const darkMatch = theme.match(/(^|\n):root\[data-theme="dark"\]\s*\{([^}]*)\}/);
   if (!lightMatch || !darkMatch) throw new Error("Canonical light/dark theme tokens are missing.");

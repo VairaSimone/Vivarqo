@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { readGlobalStyles } from "./readGlobalStyles";
 
 describe("frontend readability baseline", () => {
-  const css = readFileSync(resolve(process.cwd(), "src/styles.css"), "utf8");
+  const css = readGlobalStyles();
   const theme = readFileSync(resolve(process.cwd(), "src/theme.css"), "utf8");
   const baselineStart = css.lastIndexOf("/* Accessibility release baseline:");
 
@@ -37,7 +38,7 @@ describe("frontend readability baseline", () => {
 
 
 describe("Vivarqo type scale", () => {
-  const css = readFileSync(resolve(process.cwd(), "src/styles.css"), "utf8");
+  const css = readGlobalStyles();
   const theme = readFileSync(resolve(process.cwd(), "src/theme.css"), "utf8");
 
   it("defines the approved body, label, help, metadata and control sizes", () => {

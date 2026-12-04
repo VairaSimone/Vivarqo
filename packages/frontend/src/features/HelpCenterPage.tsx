@@ -3,6 +3,11 @@ import type { Locale } from "../lib/domain";
 import { PageHeader } from "../components/ui";
 import "./HelpCenterPage.css";
 
+const configuredSupportEmail = (import.meta.env.VITE_SUPPORT_EMAIL ?? "").trim();
+const supportEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(configuredSupportEmail)
+  ? configuredSupportEmail
+  : "";
+
 type HelpLink = {
   id: string;
   title: string;
@@ -574,7 +579,7 @@ const copy: Record<Locale, {
     purpose: "A cosa serve",
     example: "Esempio di dati",
     contactTitle: "Hai ancora bisogno di aiuto?",
-    contactHint: "Per assistenza su account o funzionalità, consulta le guide e le FAQ. Il recapito email ufficiale Vivarqo non è ancora configurato.",
+    contactHint: "Per assistenza su account o funzionalità, consulta le guide e le FAQ. Il recapito email compare qui quando viene configurato per l’ambiente.",
     contactUnavailable: "Recapito email non configurato",
     contactSafety: "Non inviare password, codici di verifica o altri dati di accesso."
   },
@@ -600,7 +605,7 @@ const copy: Record<Locale, {
     purpose: "Purpose",
     example: "Example information",
     contactTitle: "Still need help?",
-    contactHint: "For help with your account or a feature, consult the guides and FAQs. The official Vivarqo support email has not been configured yet.",
+    contactHint: "For help with your account or a feature, consult the guides and FAQs. The support mailbox appears here when it is configured for this environment.",
     contactUnavailable: "Support email not configured",
     contactSafety: "Do not send passwords, verification codes or other sign-in credentials."
   }
@@ -782,7 +787,9 @@ export function HelpCenterPage({ locale, navigate }: { locale: Locale; navigate:
           <p>{text.contactHint}</p>
           <p className="help-v2-contact-safety">{text.contactSafety}</p>
         </div>
-        <span className="help-v2-contact-unavailable">{text.contactUnavailable}</span>
+        {supportEmail
+          ? <a className="help-v2-contact-link" href={"mailto:" + supportEmail}>{supportEmail}</a>
+          : <span className="help-v2-contact-unavailable">{text.contactUnavailable}</span>}
       </section>
     </div>
   );
