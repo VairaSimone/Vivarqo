@@ -244,7 +244,7 @@ test("real API authentication, CSRF, animal persistence, account isolation and r
 
   await signIn(page, owner);
   await expect(page.getByRole("heading", { name: "Da fare" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Scadute" })).toBeVisible();
+  await expect(page.locator(".dashboard-task-filters").getByRole("button", { name: "Scadute" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Prossimi 7 giorni" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Registra pasti" })).toBeVisible();
 

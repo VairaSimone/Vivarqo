@@ -122,3 +122,19 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Keep dashboard alert rows inside the narrow-screen panel content box. */
+@media (max-width: 390px) {
+  .dashboard-alerts-panel .dashboard-alert-row {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .dashboard-alerts-panel .dashboard-alert-row > .dashboard-reminder-copy {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 100%;
+  }
+}
