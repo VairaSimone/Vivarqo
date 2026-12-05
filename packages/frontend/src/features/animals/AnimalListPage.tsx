@@ -334,9 +334,9 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
   }, [search]);
 
   useEffect(() => {
-    if (query.get("create") === "1") openCreate();
+    if (query.get("create") === "1" && enabledCategories.length > 0) openCreate();
     if (query.get("weigh") === "1") setWeightQuickModal(true);
-  }, [path]);
+  }, [path, enabledCategories]);
 
   const url = "/animals" + queryString({ page, pageSize: 25, q, category, species, morph, location, parent: parentFilter, completeness, sex, tagId: tagFilter, status: status || "all", sort });
   const resource = useResource<{ animals: AnimalDto[]; pagination: { page: number; pageSize: number; total: number; totalPages: number } }>(url);
@@ -460,7 +460,10 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
     setCustomFieldValues({});
     setSelectedTagIds([]);
     setInitialReminders([]);
-    const initialCategory = enabledCategories[0] ?? "";
+    const requestedCategory = query.get("category") ?? "";
+    const initialCategory = enabledCategories.includes(requestedCategory)
+      ? requestedCategory
+      : enabledCategories.includes(category) ? category : enabledCategories[0] ?? "";
     setForm({
       ...emptyAnimal,
       category: initialCategory,

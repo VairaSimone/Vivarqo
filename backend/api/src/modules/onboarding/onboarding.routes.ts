@@ -67,8 +67,8 @@ export function createOnboardingRouter() {
       prisma.weightMeasurement.count({ where: { animal: { is: { userId: auth.userId } } } }),
       prisma.shedRecord.count({ where: { animal: { is: { userId: auth.userId } } } }),
       prisma.reminderRule.count({ where: { userId: auth.userId } }),
-      prisma.clutch.count({ where: { cycle: { is: { userId: auth.userId } } } }),
-      prisma.egg.count({ where: { clutch: { is: { cycle: { is: { userId: auth.userId } } } } } }),
+      prisma.clutch.count({ where: { cycle: { is: { userId: auth.userId, OR: [{ parentA: { is: { category: "reptiles" } } }, { parentB: { is: { category: "reptiles" } } }] } } } }),
+      prisma.egg.count({ where: { clutch: { is: { cycle: { is: { userId: auth.userId, OR: [{ parentA: { is: { category: "reptiles" } } }, { parentB: { is: { category: "reptiles" } } }] } } } } } }),
       prisma.auditEvent.findMany({
         where: { userId: auth.userId, action: { in: ["onboarding.milestone_completed", "onboarding.suggestion_dismissed"] } },
         select: { action: true, entityType: true },

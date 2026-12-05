@@ -45,6 +45,7 @@ export function EcosystemsPage({ locale, path, navigate }: { locale: Locale; pat
   const [aviarySection, setAviarySection] = useState<"birds" | "pairs" | "maintenance" | "history">("birds");
   const [showAviaryModal, setShowAviaryModal] = useState(false);
   const [showAquariumModal, setShowAquariumModal] = useState(false);
+  const [assignmentOpen, setAssignmentOpen] = useState(false);
   const [showReadingModal, setShowReadingModal] = useState(false);
   const [aquariumSection, setAquariumSection] = useState<"water" | "population" | "feeding" | "maintenance" | "health" | "breeding" | "fry" | "history">("water");
   const [chartWindow, setChartWindow] = useState<"7d" | "30d" | "90d" | "all">("30d");
@@ -114,6 +115,82 @@ export function EcosystemsPage({ locale, path, navigate }: { locale: Locale; pat
     void load();
     return () => { active = false; };
   }, [aquariumMode, italian, showArchived]);
+
+  useEffect(() => {
+    const query = new URLSearchParams(path.includes("?") ? path.slice(path.indexOf("?")) : "");
+    if (query.get("create") === "1") {
+      setEditingSelected(false);
+      if (aquariumMode) {
+        setName("");
+        setWaterType("freshwater");
+        setVolumeLiters("100");
+        setShowAquariumModal(true);
+        navigate("/aquariums");
+      } else {
+        setName("");
+        setEnvironment("indoor");
+        setCapacity("");
+        setShowAviaryModal(true);
+        navigate("/aviaries");
+      }
+      return;
+    }
+
+    if (aquariumMode && query.get("reading") === "1") {
+      if (loading) return;
+      if (!selectedId) {
+        if (aquariums.length === 0) {
+          setEditingSelected(false);
+          setName("");
+          setWaterType("freshwater");
+          setVolumeLiters("100");
+          setShowAquariumModal(true);
+          navigate("/aquariums");
+        }
+        return;
+      }
+      setEditingReadingId(null);
+      setMeasuredAt(inputDateTime());
+      setTemperatureC(""); setPh(""); setGhDkh(""); setKhDkh("");
+      setAmmoniaMgL(""); setNitriteMgL(""); setNitrateMgL("");
+      setSalinityPpt(""); setTdsPpm("");
+      setShowReadingModal(true);
+      navigate("/aquariums");
+      return;
+    }
+
+    if (aquariumMode && query.get("section") === "population") {
+      if (loading || !selectedId) return;
+      setAquariumSection("population");
+      navigate("/aquariums");
+      return;
+    }
+
+    if (!aquariumMode && query.get("assign") === "1") {
+      if (loading) return;
+      if (!selectedId) {
+        if (aviaries.length === 0) {
+          setEditingSelected(false);
+          setName("");
+          setEnvironment("indoor");
+          setCapacity("");
+          setShowAviaryModal(true);
+          navigate("/aviaries");
+        }
+        return;
+      }
+      setAviarySection("birds");
+      setAssignmentOpen(true);
+      navigate("/aviaries");
+      return;
+    }
+
+    if (!aquariumMode && query.get("section") === "pairs") {
+      if (loading || !selectedId) return;
+      setAviarySection("pairs");
+      navigate("/aviaries");
+    }
+  }, [path, aquariumMode, selectedId, loading, aquariums.length, aviaries.length, navigate]);
 
   useEffect(() => {
     if (!aquariumMode || !selectedId) { setReadings([]); setRanges([]); return; }
@@ -623,7 +700,7 @@ export function EcosystemsPage({ locale, path, navigate }: { locale: Locale; pat
             <Panel className="aviary-birds-panel">
               <PanelHeader title={italian ? "Uccelli assegnati" : "Assigned birds"} description={italian ? "Ogni soggetto mantiene la propria scheda individuale." : "Each bird keeps its own individual record."} />
               {selectedBirdIds.length === 0 ? <p className="ecosys-empty">{italian ? "Nessun uccello assegnato a questa voliera." : "No birds assigned to this aviary."}</p> : <div className="aviary-bird-grid">{birds.filter((bird) => assignedBirdIds.includes(bird.id)).map((bird) => <article className="aviary-bird-card" key={bird.id}><div className="aviary-bird-card-heading"><strong>{bird.name}</strong><span>{bird.sex === "male" ? (italian ? "Maschio" : "Male") : bird.sex === "female" ? (italian ? "Femmina" : "Female") : (italian ? "Sesso non indicato" : "Sex not recorded")}</span></div><p>{bird.species}</p><small>{bird.identifier ? (italian ? "Identificativo: " : "Identifier: ") + bird.identifier : (italian ? "Identificativo non indicato" : "No identifier recorded")}</small><Button size="sm" variant="secondary" onClick={() => navigate(`/animals/${bird.id}`)}>{italian ? "Apri scheda" : "Open record"}</Button></article>)}</div>}
-              <details className="aviary-form-disclosure"><summary>{italian ? "Assegna uccelli" : "Assign birds"}</summary>
+              <details className="aviary-form-disclosure" open={assignmentOpen} onToggle={(event) => setAssignmentOpen(event.currentTarget.open)}><summary>{italian ? "Assegna uccelli" : "Assign birds"}</summary>
                 <form className="form-grid aviary-assignment-form" onSubmit={(event) => void saveBirds(event)}>
                   <div className="aviary-assignment-capacity"><div><span>{italian ? "Disponibilità attuale" : "Current availability"}</span><strong>{!assignmentsLoaded ? "—" : selectedAviary.capacity === null ? "∞" : Math.max(0, selectedAviary.capacity - assignedBirdIds.length)}</strong></div><div><span>{italian ? "Nuova occupazione" : "New occupancy"}</span><strong>{selectedBirdIds.length} / {selectedAviary.capacity ?? "∞"}</strong></div><div><span>{italian ? "Posti dopo il salvataggio" : "Spaces after saving"}</span><strong>{selectedAviary.capacity === null ? "∞" : selectedAviary.capacity - selectedBirdIds.length}</strong></div></div>
                   {selectedAviary.capacity !== null && selectedBirdIds.length > selectedAviary.capacity && <Alert tone="warning">{italian ? "La selezione supera la capienza configurata. Verifica il numero di soggetti prima di salvare." : "The selection exceeds configured capacity. Review the number of birds before saving."}</Alert>}

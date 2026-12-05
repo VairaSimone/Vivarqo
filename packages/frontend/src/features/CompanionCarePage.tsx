@@ -79,7 +79,7 @@ const dueLabel = (status: ReturnType<typeof dueStatus>, it: boolean) => ({
   completed: it ? "Completata" : "Completed",
 }[status]);
 
-export function CompanionCarePage({ locale }: { locale: Locale }) {
+export function CompanionCarePage({ locale, path, navigate }: { locale: Locale; path: string; navigate: (path: string) => void }) {
   const it = locale === "it";
   const [animals, setAnimals] = useState<CompanionAnimal[]>([]);
   const [records, setRecords] = useState<CareRecord[]>([]);
@@ -134,6 +134,19 @@ export function CompanionCarePage({ locale }: { locale: Locale }) {
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [it]);
+
+  useEffect(() => {
+    const query = new URLSearchParams(path.includes("?") ? path.slice(path.indexOf("?")) : "");
+    if (query.get("create") !== "1" || loading) return;
+    if (!animalId) {
+      navigate("/animals?create=1&category=dogs_cats");
+      return;
+    }
+    setSection("events");
+    resetEventForm();
+    setEventFormOpen(true);
+    navigate("/companion-care");
+  }, [path, loading, animalId, navigate]);
 
   useEffect(() => {
     if (!animalId) {

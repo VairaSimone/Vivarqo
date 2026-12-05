@@ -74,6 +74,8 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
   onSignOut: () => void; unreadCount?: number;
 }) {
   const [animalCategories, setAnimalCategories] = useState<string[]>([]);
+  const [categoriesReady, setCategoriesReady] = useState(false);
+  const tourDecisionMade = useRef(false);
   const [sharedWorkspace, setSharedWorkspace] = useState(false);
   const [activeWorkspaceContext, setActiveWorkspaceContext] = useState<{ isPersonalWorkspace: boolean; ownerName: string; role: string | null } | null>(null);
   const [collapsed, setCollapsed] = useState(false);
@@ -95,10 +97,12 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
 
   useEffect(() => {
     let active = true;
+    setCategoriesReady(false);
     api.get<{ categories: string[]; isPersonalWorkspace: boolean; ownerName: string; role: string | null }>("/collaborators/context")
       .then((configuration) => {
         if (!active) return;
         setAnimalCategories(configuration.categories);
+        setCategoriesReady(true);
         setSharedWorkspace(!configuration.isPersonalWorkspace);
         setActiveWorkspaceContext({
           isPersonalWorkspace: configuration.isPersonalWorkspace,
@@ -109,11 +113,22 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
       .catch(() => {
         if (!active) return;
         setAnimalCategories([]);
+        setCategoriesReady(true);
         setSharedWorkspace(false);
         setActiveWorkspaceContext(null);
       });
     return () => { active = false; };
   }, [path]);
+
+  useEffect(() => {
+    if (!categoriesReady || animalCategories.length === 0 || tourDecisionMade.current) return;
+    tourDecisionMade.current = true;
+    try {
+      if (window.localStorage.getItem("vivarqo:onboarding:v2") !== "completed") setShowTour(true);
+    } catch {
+      setShowTour(true);
+    }
+  }, [categoriesReady, animalCategories]);
 
   useEffect(() => {
     const standalone = window.matchMedia("(display-mode: standalone)").matches
@@ -479,7 +494,7 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
         </>}
       </section>
     </div>}
-    {showTour && <OnboardingTour locale={locale} onNavigate={(next) => { onNavigate(next); setShowTour(false); }} onClose={() => setShowTour(false)} />}
+    {showTour && <OnboardingTour locale={locale} categories={animalCategories} onNavigate={(next) => { onNavigate(next); setShowTour(false); }} onClose={() => setShowTour(false)} />}
     {searchOpen && <Modal title={t("search")} onClose={closeSearch} wide>
       <div className="global-search-panel" aria-busy={searchLoading}>
         <Input autoFocus type="search" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder={t("searchPlaceholder")} aria-label={t("searchPlaceholder")} />
