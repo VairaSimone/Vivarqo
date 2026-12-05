@@ -37,6 +37,18 @@ export function AuthPage({ mode, locale, onSuccess, navigate, onLocaleChange }: 
     if (notice || error) feedbackRef.current?.focus();
   }, [notice, error]);
 
+  // A verification link can be opened in a different browser from the one
+  // used for registration. Rehydrate the selected plan from that link.
+  useEffect(() => {
+    if (!requestedPlan) return;
+    try {
+      window.localStorage.setItem("vivarqo:pending-billing-plan", requestedPlan);
+    } catch {
+      // The verification link still carries the plan and the login link below
+      // forwards it when browser storage is unavailable.
+    }
+  }, [requestedPlan]);
+
   function goToAuth(path: string) {
     // Preserve the email for the next step, but never keep a password in a different flow.
     setPassword("");
@@ -67,9 +79,9 @@ export function AuthPage({ mode, locale, onSuccess, navigate, onLocaleChange }: 
             : "You must accept the Terms to create an account.");
         }
         await api.post("/auth/register", {
-          displayName, email, password, locale, termsAccepted: true, termsVersion: "2026-11-14"
+          displayName, email, password, locale, termsAccepted: true, termsVersion: "2026-11-14",
+          ...(requestedPlan ? { premiumBillingInterval: requestedPlan } : {})
         });
-        if (requestedPlan) window.localStorage.setItem("vivarqo:pending-billing-plan", requestedPlan);
         setPassword("");
         setNotice(t("registrationSent"));
       } else if (mode === "forgot") {
@@ -232,7 +244,10 @@ export function AuthPage({ mode, locale, onSuccess, navigate, onLocaleChange }: 
           </div>}
           {mode === "login" && <button type="button" onClick={() => goToAuth("/register")}>{t("noAccount")} · {t("createAccount")}</button>}
           {mode === "register" && <button type="button" onClick={() => goToAuth("/login")}>{t("haveAccount")}</button>}
-          {mode !== "login" && mode !== "register" && <button type="button" onClick={() => goToAuth("/login")}>{t("signIn")}</button>}
+          {mode !== "login" && mode !== "register" && <button type="button"
+            onClick={() => goToAuth(mode === "verify" && requestedPlan ? "/login?plan=" + requestedPlan : "/login")}>
+            {t("signIn")}
+          </button>}
         </div>
       </section>
 
