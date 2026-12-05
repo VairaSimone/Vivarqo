@@ -249,8 +249,14 @@ export function AuthPage({ mode, locale, onSuccess, navigate, onLocaleChange }: 
             <button type="button" onClick={() => goToAuth("/forgot-password")}>{t("forgotPassword")}</button>
             <button type="button" onClick={() => goToAuth("/resend-verification")}>{t("resendVerification")}</button>
           </div>}
-          {mode === "login" && <button type="button" onClick={() => goToAuth("/register")}>{t("noAccount")} · {t("createAccount")}</button>}
-          {mode === "register" && <button type="button" onClick={() => goToAuth("/login")}>{t("haveAccount")}</button>}
+          {mode === "login" && <button type="button"
+            onClick={() => goToAuth(requestedPlan ? "/register?plan=" + requestedPlan : "/register")}>
+            {t("noAccount")} · {t("createAccount")}
+          </button>}
+          {mode === "register" && <button type="button"
+            onClick={() => goToAuth(requestedPlan ? "/login?plan=" + requestedPlan : "/login")}>
+            {t("haveAccount")}
+          </button>}
           {mode !== "login" && mode !== "register" && <button type="button"
             onClick={() => goToAuth(mode === "verify" && requestedPlan ? "/login?plan=" + requestedPlan : "/login")}>
             {t("signIn")}
