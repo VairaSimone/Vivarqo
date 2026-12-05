@@ -4,7 +4,6 @@
 .reproduction-cycle-card,
 .offspring-batch-card {
   position: relative;
-  overflow: hidden;
   border-color: color-mix(in srgb, var(--border) 76%, var(--sage));
   border-radius: 17px;
   background:
@@ -17,6 +16,7 @@
   position: absolute;
   inset: 0 auto 0 0;
   width: 3px;
+  border-radius: 17px 0 0 17px;
   background: linear-gradient(180deg, var(--forest-700), var(--terracotta));
   content: "";
 }
