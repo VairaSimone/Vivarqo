@@ -9,6 +9,7 @@ const AccountCategoriesPage = lazy(() => import("../features/AccountCategoriesPa
 const EcosystemsPage = lazy(() => import("../features/EcosystemsPage").then((module) => ({ default: module.EcosystemsPage })));
 const CompanionCarePage = lazy(() => import("../features/CompanionCarePage").then((module) => ({ default: module.CompanionCarePage })));
 const AuthPage = lazy(() => import("../features/AuthPage").then((module) => ({ default: module.AuthPage })));
+const LandingPage = lazy(() => import("../features/LandingPage").then((module) => ({ default: module.LandingPage })));
 const DashboardPage = lazy(() => import("../features/DashboardPage").then((module) => ({ default: module.DashboardPage })));
 const AnimalsPage = lazy(() => import("../features/AnimalsPage").then((module) => ({ default: module.AnimalsPage })));
 const CarePage = lazy(() => import("../features/CarePage").then((module) => ({ default: module.CarePage })));
@@ -257,7 +258,13 @@ export function App() {
 
   if (!authReady) return <div className="app-boot"><span className="brand-mark"><Icon name="leaf" /></span><LoadingState /></div>;
 
-  if (!user && ["/", "/setup", "/settings/categories", "/settings/collaborators"].includes(routeOnly(path))) {
+  if (!user && routeOnly(path) === "/") {
+    return withCookieBanner(<Suspense fallback={<div className="app-boot" role="status"><LoadingState /></div>}>
+      <LandingPage locale={locale} onNavigate={navigate} onLocaleChange={setLocale} />
+    </Suspense>);
+  }
+
+  if (!user && ["/setup", "/settings/categories", "/settings/collaborators"].includes(routeOnly(path))) {
     return withCookieBanner(<Suspense fallback={<div className="app-boot" role="status"><LoadingState /></div>}><AuthPage mode="login" locale={locale} onSuccess={() => void loginSuccess()} navigate={navigate} onLocaleChange={setLocale} /></Suspense>);
   }
 
