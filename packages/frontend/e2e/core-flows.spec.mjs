@@ -234,8 +234,8 @@ test("ghost action hover contrast remains accessible in light and dark themes", 
   await expect(ghost).toBeVisible();
 
   const readHoverContrast = () => ghost.evaluate((element) => {
-    const foreground = getComputedStyle(element).color.match(/[\\d.]+/g)?.slice(0, 3).map(Number);
-    const background = getComputedStyle(element).backgroundColor.match(/[\\d.]+/g)?.slice(0, 3).map(Number);
+    const foreground = getComputedStyle(element).color.match(/[0-9.]+/g)?.slice(0, 3).map(Number);
+    const background = getComputedStyle(element).backgroundColor.match(/[0-9.]+/g)?.slice(0, 3).map(Number);
     if (!foreground || !background || foreground.length !== 3 || background.length !== 3) return 0;
     const luminance = (channels) => {
       const [r, g, b] = channels.map((value) => {
