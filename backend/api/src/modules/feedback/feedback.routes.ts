@@ -14,13 +14,14 @@ const feedbackSchema = z.object({
 type FeedbackType = z.infer<typeof feedbackSchema>["type"];
 
 function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (character) => ({
+  const entities: Record<string, string> = {
     "&": "&amp;",
     "<": "&lt;",
     ">": "&gt;",
     '"': "&quot;",
     "'": "&#39;",
-  })[character]!);
+  };
+  return value.replace(/[&<>"']/g, (character) => entities[character] ?? character);
 }
 
 function parseFeedback(body: unknown): z.infer<typeof feedbackSchema> {

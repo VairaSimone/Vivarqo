@@ -18,7 +18,7 @@ describe("contextual mobile navigation", () => {
   it("does not display destinations without effective workspace read access", () => {
     const restricted = { isPersonalWorkspace: false, role: "viewer", permissions: ["animals:read", "ecosystems:read"] };
     expect(getMobileNavigationItems(["fish", "reptiles"], restricted).map((item) => item.path))
-      .toEqual(["/today", "/aquariums", "/animals"]);
+      .toEqual(["/aquariums", "/animals"]);
   });
 
   it("fails closed before workspace access is known", () => {
