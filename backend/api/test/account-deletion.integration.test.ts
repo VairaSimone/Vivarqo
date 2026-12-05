@@ -89,6 +89,35 @@ describe.skipIf(!integrationEnabled)("Self-service account deletion PostgreSQL i
       prisma.animal.create({ data: { userId: user.id, name: "Deletion fixture female", species: "Budgerigar", category: "birds", sex: "female" }, select: { id: true } }),
       prisma.animal.create({ data: { userId: user.id, name: "Deletion fixture male", species: "Budgerigar", category: "birds", sex: "male" }, select: { id: true } }),
     ]);
+    const [dogMother, dogFather] = await Promise.all([
+      prisma.animal.create({ data: { userId: user.id, name: "Deletion fixture mother", species: "Labrador", category: "dogs_cats", sex: "female" }, select: { id: true } }),
+      prisma.animal.create({ data: { userId: user.id, name: "Deletion fixture father", species: "Labrador", category: "dogs_cats", sex: "male" }, select: { id: true } }),
+    ]);
+    const companionReproduction = await prisma.companionReproduction.create({
+      data: {
+        userId: user.id, femaleAnimalId: dogMother.id, maleAnimalId: dogFather.id,
+        matedAt: new Date("2026-07-01"), pregnancyConfirmedAt: new Date("2026-08-01"),
+        deliveredAt: new Date("2026-10-01"), status: "delivered",
+        totalBorn: 1, liveBorn: 1, stillborn: 0,
+      },
+      select: { id: true },
+    });
+    const companionLitter = await prisma.companionLitter.create({
+      data: {
+        userId: user.id, reproductionId: companionReproduction.id,
+        bornAt: new Date("2026-10-01"), totalBorn: 1, liveBorn: 1, stillborn: 0,
+        puppies: { create: { ordinal: 1, name: "Deletion fixture puppy" } },
+      },
+      select: { id: true },
+    });
+    const companionPuppy = await prisma.companionLitterPuppy.findFirstOrThrow({ where: { litterId: companionLitter.id } });
+    await prisma.companionPuppyWeight.create({
+      data: { puppyId: companionPuppy.id, measuredAt: new Date("2026-10-02"), weightG: 410 },
+    });
+    await prisma.companionPuppyEvent.create({
+      data: { puppyId: companionPuppy.id, occurredAt: new Date("2026-10-02"), kind: "vet_visit", title: "Deletion fixture check" },
+    });
+
     const cycle = await prisma.reproductionCycle.create({
       data: { userId: user.id, parentAAnimalId: female.id, parentBAnimalId: male.id, name: "Deletion fixture cycle", startedOn: new Date() },
       select: { id: true },
@@ -168,6 +197,8 @@ describe.skipIf(!integrationEnabled)("Self-service account deletion PostgreSQL i
     expect(await prisma.inventoryLot.count({ where: { item: { is: { userId: user.id } } } })).toBe(0);
     expect(await prisma.inventoryItem.count({ where: { userId: user.id } })).toBe(0);
     expect(await prisma.birdBreedingPair.count({ where: { userId: user.id } })).toBe(0);
+    expect(await prisma.companionLitter.count({ where: { id: companionLitter.id } })).toBe(0);
+    expect(await prisma.companionReproduction.count({ where: { id: companionReproduction.id } })).toBe(0);
     expect(await prisma.animalLocation.count({ where: { userId: user.id } })).toBe(0);
     expect(await prisma.aquariumPopulationMovement.count({
       where: { OR: [{ fromAquariumId: aquarium.id }, { toAquariumId: aquarium.id }] },
