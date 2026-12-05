@@ -449,7 +449,7 @@ CREATE TABLE export_jobs (
     status                VARCHAR(20) NOT NULL DEFAULT 'pending',
     storage_key           TEXT,
     include_documents     BOOLEAN NOT NULL DEFAULT FALSE,
-    modules               TEXT[] NOT NULL DEFAULT ARRAY['animals', 'feedings', 'reproduction', 'finance', 'inventory']::TEXT[] CHECK (cardinality(modules) BETWEEN 1 AND 5 AND modules <@ ARRAY['animals', 'feedings', 'reproduction', 'finance', 'inventory']::TEXT[]),
+    modules               TEXT[] NOT NULL DEFAULT ARRAY['animals', 'feedings', 'reproduction', 'aquariums', 'aviaries', 'companion', 'finance', 'inventory']::TEXT[] CHECK (cardinality(modules) BETWEEN 1 AND 8 AND modules <@ ARRAY['animals', 'feedings', 'reproduction', 'aquariums', 'aviaries', 'companion', 'finance', 'inventory']::TEXT[]),
     processing_started_at TIMESTAMPTZ,
     lease_token           UUID,
     attempts              INTEGER NOT NULL DEFAULT 0,
@@ -1230,8 +1230,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS finance_entries_source_stock_movement_unique
 DO $schema$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'export_jobs_modules_valid') THEN
     ALTER TABLE export_jobs ADD CONSTRAINT export_jobs_modules_valid CHECK (
-      cardinality(modules) BETWEEN 1 AND 5
-      AND modules <@ ARRAY['animals', 'feedings', 'reproduction', 'finance', 'inventory']::TEXT[]
+      cardinality(modules) BETWEEN 1 AND 8
+      AND modules <@ ARRAY['animals', 'feedings', 'reproduction', 'aquariums', 'aviaries', 'companion', 'finance', 'inventory']::TEXT[]
     );
   END IF;
 END $schema$;

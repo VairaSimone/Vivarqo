@@ -189,7 +189,7 @@ describe.skipIf(!enabled)("Full account ZIP backup restore integration", () => {
       data: { puppyId: puppy.id, measuredAt: new Date("2026-11-02T08:00:00.000Z"), weightG: "255.00" },
     });
     const puppyEvent = await prisma.companionPuppyEvent.create({
-      data: { puppyId: puppy.id, occurredAt: new Date("2026-11-03T08:00:00.000Z"), kind: "health", title: "First check" },
+      data: { puppyId: puppy.id, occurredAt: new Date("2026-11-03T08:00:00.000Z"), kind: "vet_visit", title: "First check" },
     });
     const companionCareRecord = await prisma.companionCareRecord.create({
       data: { userId: source.userId, animalId: femaleDog.id, kind: "vaccination", title: "Backup vaccination", occurredAt: new Date("2026-10-06T08:00:00.000Z") },
