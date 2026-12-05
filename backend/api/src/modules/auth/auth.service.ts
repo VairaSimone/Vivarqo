@@ -56,9 +56,10 @@ function changedEmailVerification(locale: string, link: string): { subject: stri
   };
 }
 
-function makeLink(path: string, token: string): string {
+function makeLink(path: string, token: string, premiumBillingInterval?: "monthly" | "annual"): string {
   const url = new URL(path, env.APP_ORIGIN);
   url.searchParams.set("token", token);
+  if (premiumBillingInterval) url.searchParams.set("plan", premiumBillingInterval);
   return url.toString();
 }
 
@@ -133,7 +134,7 @@ export async function registerAccount(
 
   await sendWithoutLeakingDetails(sender, {
     to: input.email,
-    ...verificationEmail(input.locale ?? "it", makeLink("/verify-email", rawToken)),
+    ...verificationEmail(input.locale ?? "it", makeLink("/verify-email", rawToken, input.premiumBillingInterval)),
   }, requestId);
 
   logger.info({ requestId, userId }, "Account registration created");
