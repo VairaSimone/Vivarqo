@@ -225,12 +225,18 @@ function exportTables(userId: string, includeDocuments: boolean, modules: string
           },
           ...page(cursor, take),
         })),
-        (account) => ({
-          id: account.id, email: account.email, displayName: account.displayName, locale: account.locale,
-          timezone: account.timezone, emailVerifiedAt: account.emailVerifiedAt, createdAt: account.createdAt,
-          animalCategories: account.accountConfiguration?.animalCategories ?? [],
-          configuredAt: account.accountConfiguration?.configuredAt ?? null,
-        }),
+        (account) => {
+          const configuration = account.accountConfiguration as {
+            animalCategories?: string[];
+            configuredAt?: Date | null;
+          } | null | undefined;
+          return {
+            id: account.id, email: account.email, displayName: account.displayName, locale: account.locale,
+            timezone: account.timezone, emailVerifiedAt: account.emailVerifiedAt, createdAt: account.createdAt,
+            animalCategories: configuration?.animalCategories ?? [],
+            configuredAt: configuration?.configuredAt ?? null,
+          };
+        },
       ),
     },
     {

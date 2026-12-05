@@ -566,7 +566,6 @@ export function createBackupRestoreRouter() {
         ));
         const existingCount = existingCounts.reduce((total, rows) => total + Number(rows[0]?.count ?? 0n), 0);
         if (existingCount > 0) fail("BACKUP_TARGET_NOT_EMPTY", "Restore is allowed only on an account without existing business data", 409);
-        if (Number(existing[0]?.count ?? 0) > 0) fail("BACKUP_TARGET_NOT_EMPTY", "Restore is allowed only on an account without existing business data", 409);
         const incomingPrivateBytes = [...attachmentKeys.keys()].reduce(
           (total, archivePath) => total + BigInt(byName.get(archivePath)?.byteLength ?? 0),
           0n,
@@ -632,13 +631,15 @@ export function createBackupRestoreRouter() {
           if (!Array.isArray(categories) || categories.some((category) => typeof category !== "string" || !allowedCategories.has(category))) {
             fail("BACKUP_VALUE_INVALID", "Backup contains unsupported account categories");
           }
-          const configuredAt = sourceAccountRow.configuredAt && !Number.isNaN(Date.parse(sourceAccountRow.configuredAt))
-            ? new Date(sourceAccountRow.configuredAt) : new Date();
-          await tx.accountConfiguration.upsert({
-            where: { userId: auth.userId },
-            create: { userId: auth.userId, animalCategories: categories as string[], configuredAt },
-            update: { animalCategories: categories as string[], configuredAt },
-          });
+          if (categories.length > 0) {
+            const configuredAt = sourceAccountRow.configuredAt && !Number.isNaN(Date.parse(sourceAccountRow.configuredAt))
+              ? new Date(sourceAccountRow.configuredAt) : new Date();
+            await tx.accountConfiguration.upsert({
+              where: { userId: auth.userId },
+              create: { userId: auth.userId, animalCategories: categories as string[], configuredAt },
+              update: { animalCategories: categories as string[], configuredAt },
+            });
+          }
         }
         await tx.auditEvent.create({ data: {
           userId: auth.userId, action: "account.backup_restored", entityType: "account",
