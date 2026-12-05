@@ -363,10 +363,14 @@ export function createBillingRouter(options: BillingRouterOptions = {}) {
       maxDocuments: env.BILLING_FREE_MAX_DOCUMENTS > 0 ? env.BILLING_FREE_MAX_DOCUMENTS : null,
       maxStorageBytes: env.BILLING_FREE_MAX_STORAGE_BYTES > 0 ? env.BILLING_FREE_MAX_STORAGE_BYTES : null,
     };
+    const premiumLimits = {
+      maxStorageBytes: env.BILLING_PREMIUM_MAX_STORAGE_BYTES > 0 ? env.BILLING_PREMIUM_MAX_STORAGE_BYTES : null,
+      maxCollaborators: env.BILLING_PREMIUM_MAX_COLLABORATORS,
+    };
     res.status(200).json({
       configured: Boolean(secretKey && monthlyPriceId && annualPriceId && webhookSecret),
       portalAvailable,
-      plans: { monthly: Boolean(monthlyPriceId), annual: Boolean(annualPriceId), freeLimits },
+      plans: { monthly: Boolean(monthlyPriceId), annual: Boolean(annualPriceId), freeLimits, premiumLimits },
       subscription: publicSubscription,
       entitlements,
     });

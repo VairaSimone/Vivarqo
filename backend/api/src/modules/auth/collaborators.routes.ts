@@ -47,6 +47,13 @@ async function assertPremium(ownerUserId: string, hasPremium: (ownerUserId: stri
     });
   }
 }
+function throwCollaboratorLimit(active: number, pending: number): never {
+  throw new AppError(403, "COLLABORATOR_LIMIT_REACHED", "The Premium workspace has reached its collaborator limit", {
+    limit: env.BILLING_PREMIUM_MAX_COLLABORATORS,
+    activeCollaborators: active,
+    pendingInvitations: pending,
+  });
+}
 function isUniqueViolation(error: unknown): boolean {
   return typeof error === "object" && error !== null && "code" in error &&
     (error as { code?: string }).code === "P2002";
@@ -173,6 +180,8 @@ export function createCollaboratorRouter(sender?: EmailSender, hasPremium: (owne
       })),
       activeWorkspaceOwnerId: session?.activeWorkspaceOwnerId ?? null,
       premiumEnabled,
+      collaboratorLimit: env.BILLING_PREMIUM_MAX_COLLABORATORS,
+      collaboratorSlotsUsed: memberships.length + invitations.length,
     });
   });
 
@@ -183,35 +192,47 @@ export function createCollaboratorRouter(sender?: EmailSender, hasPremium: (owne
     await assertPremium(auth.userId, hasPremium);
 
     const now = new Date();
-    await prisma.workspaceInvitation.updateMany({
-      where: { ownerUserId: auth.userId, acceptedAt: null, revokedAt: null, expiresAt: { lte: now } },
-      data: { revokedAt: now },
-    });
-    const activeMember = await prisma.workspaceMembership.findFirst({
-      where: { ownerUserId: auth.userId, collaborator: { is: { email: input.email } }, revokedAt: null },
-      select: { id: true },
-    });
-    if (activeMember) throw new AppError(409, "COLLABORATOR_ALREADY_ACTIVE", "This account is already a collaborator");
-    const existing = await prisma.workspaceInvitation.findFirst({
-      where: { ownerUserId: auth.userId, email: input.email, acceptedAt: null, revokedAt: null },
-      select: { id: true },
-    });
-    if (existing) throw new AppError(409, "INVITATION_ALREADY_PENDING", "An invitation for this email is already pending");
     const token = createOpaqueToken();
     let invitation: { id: string; email: string; role: string; expiresAt: Date };
     try {
-      invitation = await prisma.workspaceInvitation.create({
-        data: {
-          ownerUserId: auth.userId, email: input.email, role: input.role,
-          tokenHash: hashOpaqueToken(token), expiresAt: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
-        },
-        select: { id: true, email: true, role: true, expiresAt: true },
+      invitation = await prisma.$transaction(async (tx) => {
+        // Serialize invitation creation and acceptance against the owner's account row.
+        await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM users WHERE id = ${auth.userId}::uuid FOR UPDATE`;
+        await tx.workspaceInvitation.updateMany({
+          where: { ownerUserId: auth.userId, acceptedAt: null, revokedAt: null, expiresAt: { lte: now } },
+          data: { revokedAt: now },
+        });
+        const activeMember = await tx.workspaceMembership.findFirst({
+          where: { ownerUserId: auth.userId, collaborator: { is: { email: input.email } }, revokedAt: null },
+          select: { id: true },
+        });
+        if (activeMember) throw new AppError(409, "COLLABORATOR_ALREADY_ACTIVE", "This account is already a collaborator");
+        const existing = await tx.workspaceInvitation.findFirst({
+          where: { ownerUserId: auth.userId, email: input.email, acceptedAt: null, revokedAt: null, expiresAt: { gt: now } },
+          select: { id: true },
+        });
+        if (existing) throw new AppError(409, "INVITATION_ALREADY_PENDING", "An invitation for this email is already pending");
+        const [activeCount, pendingCount] = await Promise.all([
+          tx.workspaceMembership.count({ where: { ownerUserId: auth.userId, revokedAt: null } }),
+          tx.workspaceInvitation.count({
+            where: { ownerUserId: auth.userId, acceptedAt: null, revokedAt: null, expiresAt: { gt: now } },
+          }),
+        ]);
+        if (activeCount + pendingCount >= env.BILLING_PREMIUM_MAX_COLLABORATORS) {
+          throwCollaboratorLimit(activeCount, pendingCount);
+        }
+        return tx.workspaceInvitation.create({
+          data: {
+            ownerUserId: auth.userId, email: input.email, role: input.role,
+            tokenHash: hashOpaqueToken(token), expiresAt: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
+          },
+          select: { id: true, email: true, role: true, expiresAt: true },
+        });
       });
     } catch (error) {
       if (isUniqueViolation(error)) throw new AppError(409, "INVITATION_ALREADY_PENDING", "An invitation for this email is already pending");
       throw error;
-    }
-    const url = new URL("/settings/collaborators", env.APP_ORIGIN);
+    }    const url = new URL("/settings/collaborators", env.APP_ORIGIN);
     url.hash = "invite=" + encodeURIComponent(token);
     const isEnglish = auth.locale === "en";
     try {
@@ -323,6 +344,28 @@ export function createCollaboratorRouter(sender?: EmailSender, hasPremium: (owne
     if (invitation.ownerUserId === auth.userId) throw new AppError(400, "SELF_INVITATION_NOT_ALLOWED", "You cannot join your own workspace");
 
     await prisma.$transaction(async (tx) => {
+      // Serialize acceptance with other pending invitations for this owner.
+      await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM users WHERE id = ${invitation.ownerUserId}::uuid FOR UPDATE`;
+      const existingMembership = await tx.workspaceMembership.findUnique({
+        where: {
+          ownerUserId_collaboratorUserId: {
+            ownerUserId: invitation.ownerUserId,
+            collaboratorUserId: auth.userId,
+          },
+        },
+        select: { revokedAt: true },
+      });
+      if (!existingMembership || existingMembership.revokedAt !== null) {
+        const [activeCount, pendingCount] = await Promise.all([
+          tx.workspaceMembership.count({ where: { ownerUserId: invitation.ownerUserId, revokedAt: null } }),
+          tx.workspaceInvitation.count({
+            where: { ownerUserId: invitation.ownerUserId, acceptedAt: null, revokedAt: null, expiresAt: { gt: now } },
+          }),
+        ]);
+        if (activeCount >= env.BILLING_PREMIUM_MAX_COLLABORATORS) {
+          throwCollaboratorLimit(activeCount, pendingCount);
+        }
+      }
       const claimed = await tx.workspaceInvitation.updateMany({
         where: { id: invitation.id, acceptedAt: null, revokedAt: null, expiresAt: { gt: now } },
         data: { acceptedAt: now },

@@ -6,9 +6,20 @@
 - Premium monthly: €4.99, recurring every month.
 - Premium annual: €49.99, recurring every year.
 
-The free plan keeps core animal-care, feeding, shedding, weight, calendar, reminders, reproduction, inventory, finance, import/export and QR/public-share workflows available. Its initial quotas are 15 animals, 30 active documents and 512 MiB of private document storage. Premium removes these three quotas.
+The free plan keeps core animal-care, feeding, shedding, weight, calendar, reminders, reproduction, inventory, finance, import/export and QR/public-share workflows available. Its initial quotas are 15 animals, 30 active documents and 512 MiB of **combined private storage**.
 
-Quotas are enforced by the API, not by the frontend. Set `BILLING_FREE_MAX_ANIMALS`, `BILLING_FREE_MAX_DOCUMENTS` and `BILLING_FREE_MAX_STORAGE_BYTES` to adjust them. A value of zero means unlimited. Keep `BILLING_ACCESS_MODE=unrestricted`: subscription-required mode is a separate global access switch and is not appropriate for the free-first product model.
+Premium removes the animal-count and document-count quotas, but it does not provide unlimited storage: the default allowance is **5 GiB per account**. Premium also includes up to **2 additional active collaborators**. Unexpired pending invitations reserve a collaborator slot, so an owner cannot send unlimited invitations and let all of them join later.
+
+Private-storage usage is the sum of:
+- Active document file sizes.
+- Main animal photos.
+- Egg photos.
+
+Replacing a photo subtracts the old file before checking the new one; deleting a document or photo frees its recorded size. Existing photos created before size tracking are measured from local storage or with an S3-compatible HEAD request and their byte size is persisted before quota checks. Temporary generated export archives are not part of the account allowance because they expire automatically.
+
+The 512 MiB Free allowance is shared across documents and photos. The 30-document quota and the 10 MiB per-document upload ceiling remain independent; photo uploads have a 5 MiB per-image ceiling. Feeding, weight, shed, health, reproduction, reminder, finance and other business-history records remain unlimited and do not consume private-file storage.
+
+Quotas are enforced by the API, not by the frontend. Set `BILLING_FREE_MAX_ANIMALS`, `BILLING_FREE_MAX_DOCUMENTS`, `BILLING_FREE_MAX_STORAGE_BYTES`, `BILLING_PREMIUM_MAX_STORAGE_BYTES` and `BILLING_PREMIUM_MAX_COLLABORATORS` to adjust the product limits. A storage value of zero means unlimited; the Premium default should remain 5368709120 (5 GiB). A collaborator value of zero disables invitations. Keep `BILLING_ACCESS_MODE=unrestricted`: subscription-required mode is a separate global access switch and is not appropriate for the free-first product model.
 
 ## Stripe setup
 

@@ -55,6 +55,11 @@ export interface BillingFreeLimitsDto {
   maxStorageBytes: number | null;
 }
 
+export interface BillingPremiumLimitsDto {
+  maxStorageBytes: number | null;
+  maxCollaborators: number;
+}
+
 export interface BillingEntitlementsDto {
   plan: BillingPlan;
   billingInterval?: "monthly" | "annual" | null;
