@@ -676,6 +676,7 @@ const copy: Record<Locale, {
   startHint: string;
   guidesTitle: string;
   guidesHint: string;
+  publicGuidesHint: string;
   open: string;
   publicOpen: string;
   publicCtaTitle: string;
@@ -720,6 +721,7 @@ const copy: Record<Locale, {
     startHint: "Tre passaggi pratici per iniziare a usare Vivarqo.",
     guidesTitle: "Guide per argomento",
     guidesHint: "Ogni voce apre direttamente la funzione corrispondente nell'app.",
+    publicGuidesHint: "Panoramica dei moduli e delle aree disponibili in Vivarqo. Le funzioni operative richiedono un account.",
     open: "Apri",
     publicOpen: "Crea account",
     publicCtaTitle: "Vuoi usare queste funzionalità?",
@@ -764,6 +766,7 @@ const copy: Record<Locale, {
     startHint: "Three practical steps to get started with Vivarqo.",
     guidesTitle: "Guides by topic",
     guidesHint: "Each item opens the corresponding feature in the app.",
+    publicGuidesHint: "An overview of Vivarqo's modules and areas. Operational features require an account.",
     open: "Open",
     publicOpen: "Create account",
     publicCtaTitle: "Ready to use these features?",
@@ -945,7 +948,7 @@ export function HelpCenterPage({ locale, navigate, publicMode = false }: { local
               <div className="help-v2-section-heading">
                 <div>
                   <h2 id="help-v2-guides-title">{text.guidesTitle}</h2>
-                  <p>{text.guidesHint}</p>
+                  <p>{publicMode ? text.publicGuidesHint : text.guidesHint}</p>
                 </div>
               </div>
               <div className="help-v2-guide-groups">
