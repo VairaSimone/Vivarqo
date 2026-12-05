@@ -247,4 +247,44 @@ describe.skipIf(!integrationEnabled)("Authentication and account integration", (
     expect(newPasswordResponse.status).toBe(200);
   });
 
+  it("preserves the selected Premium billing interval in the email verification link", async () => {
+    const agent = request.agent(app);
+    const email = `auth-premium-${randomUUID()}@example.com`;
+    const password = "Correct-Horse-Battery-42!";
+    testEmails.add(email);
+    const origin = "http://localhost:5173";
+    const csrfResponse = await agent.get("/api/v1/auth/csrf").expect(200);
+    const csrfToken = csrfResponse.body.csrfToken as string;
+
+    const registerResponse = await agent
+      .post("/api/v1/auth/register")
+      .set("Origin", origin)
+      .set("X-CSRF-Token", csrfToken)
+      .send({
+        displayName: "Premium Selection",
+        email,
+        password,
+        termsAccepted: true,
+        termsVersion: "2026-11-14",
+        premiumBillingInterval: "annual",
+      });
+    expect(registerResponse.status).toBe(202);
+
+    const verificationEmail = [...emails].reverse().find((message) =>
+      message.to === email && message.subject.includes("Verifica"),
+    );
+    expect(verificationEmail).toBeDefined();
+    const href = verificationEmail?.html.match(/href="([^"]+)"/)?.[1];
+    expect(href).toBeDefined();
+    const verificationUrl = new URL(href!);
+    expect(verificationUrl.searchParams.get("plan")).toBe("annual");
+
+    const verifyResponse = await agent
+      .post("/api/v1/auth/verify-email")
+      .set("Origin", origin)
+      .set("X-CSRF-Token", csrfToken)
+      .send({ token: verificationUrl.searchParams.get("token") });
+    expect(verifyResponse.status).toBe(200);
+  });
+
 });
