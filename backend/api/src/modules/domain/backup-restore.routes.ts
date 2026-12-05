@@ -245,6 +245,7 @@ async function insertRows(
   sourceOwnerId: string,
   columnsByTable: Map<string, ColumnInfo[]>,
   documentKeys: Map<string, string>,
+  attachmentSizes: Map<string, bigint>,
 ): Promise<number> {
   const columns = columnsByTable.get(spec.table) ?? [];
   const columnByName = new Map(columns.map((column) => [column.column_name, column] as const));
@@ -274,7 +275,8 @@ async function insertRows(
     const names: string[] = [];
     const values: unknown[] = [];
     for (const [field, rawValue] of Object.entries(row)) {
-      if (field === "archivePath" || field === "photoArchivePath" || (spec.deferred ?? []).includes(field)) continue;
+      if (field === "archivePath" || field === "photoArchivePath" || (spec.deferred ?? []).includes(field) ||
+          (isPhotoTable && field === "photoSizeBytes")) continue;
       if (field === "changedBy" && rawValue !== sourceOwnerId) {
         fail("BACKUP_OWNER_MISMATCH", "Genetic history references a user outside the source account");
       }
@@ -296,6 +298,11 @@ async function insertRows(
       if (!columnByName.has("photo_key")) fail("BACKUP_SCHEMA_MISMATCH", "Photo storage column is missing from the database schema");
       names.push("photo_key");
       values.push(key);
+      if (!columnByName.has("photo_size_bytes")) fail("BACKUP_SCHEMA_MISMATCH", "Photo size column is missing from the database schema");
+      names.push("photo_size_bytes");
+      const photoSizeBytes = photoPath ? attachmentSizes.get(photoPath) : null;
+      if (photoPath && photoSizeBytes === undefined) fail("BACKUP_ATTACHMENT_MISSING", "A referenced photo has no archived size");
+      values.push(photoSizeBytes ?? null);
     }
     if (!names.includes("id")) fail("BACKUP_ROW_ID_INVALID", "Backup row is missing its ID");
     if (spec.user && !names.includes("user_id")) {
@@ -378,6 +385,7 @@ export function createBackupRestoreRouter() {
     const documents = parsedTables.get("documents") ?? [];
     const uploadedObjects: string[] = [];
     const attachmentKeys = new Map<string, string>();
+    const attachmentSizes = new Map<string, bigint>();
     try {
       for (const [name, bytes] of byName) {
         const folder = name.startsWith("documents/") ? "documents"
@@ -391,6 +399,7 @@ export function createBackupRestoreRouter() {
         const key = await storePrivateObject(folder, validated.extension as "pdf" | "jpg" | "png" | "webp", bytes);
         uploadedObjects.push(key);
         attachmentKeys.set(name, key);
+        attachmentSizes.set(name, BigInt(bytes.byteLength));
       }
       const documentRows = new Map(documents.filter((row) => row.archivePath).map((row) => [row.archivePath!, row] as const));
       for (const row of documents) {
@@ -530,7 +539,10 @@ export function createBackupRestoreRouter() {
           }
             continue;
           }
-          restored += await insertRows(tx, spec, parsedTables.get(spec.table) ?? [], auth.userId, manifest.accountId as string, columnsByTable, attachmentKeys);
+          restored += await insertRows(
+            tx, spec, parsedTables.get(spec.table) ?? [], auth.userId,
+            manifest.accountId as string, columnsByTable, attachmentKeys, attachmentSizes,
+          );
         }
         for (const spec of TABLES.filter((entry) => entry.deferred?.length)) {
           for (const row of parsedTables.get(spec.table) ?? []) {
