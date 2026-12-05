@@ -123,7 +123,7 @@ describe.skipIf(!enabled)("Stripe billing lifecycle with deterministic Test Mode
     expect(subscription).toMatchObject({ stripeCustomerId: "cus_test_vivarqo", stripeSubscriptionId: "sub_test_vivarqo", status: "incomplete" });
     const pendingBillingState = await owner.agent.get("/api/v1/billing/subscription").expect(200);
     expect(pendingBillingState.body.plans.premiumLimits).toMatchObject({
-      maxStorageBytes: 5 * 1024 * 1024 * 1024,
+      maxStorageBytes: 2 * 1024 * 1024 * 1024,
       maxCollaborators: 2,
     });
     expect(pendingBillingState.body.entitlements).toMatchObject({
@@ -272,7 +272,7 @@ describe.skipIf(!enabled)("Stripe billing lifecycle with deterministic Test Mode
     expect(duplicate.body).toMatchObject({ received: true, duplicate: true });
     const billingState = await owner.agent.get("/api/v1/billing/subscription").expect(200);
     expect(billingState.body.entitlements.paidSubscription).toBe(true);
-    expect(billingState.body.entitlements.maxStorageBytes).toBe(5 * 1024 * 1024 * 1024);
+    expect(billingState.body.entitlements.maxStorageBytes).toBe(2 * 1024 * 1024 * 1024);
 
     const deletedEvent = {
       id: `evt_vivarqo_${randomUUID()}`,

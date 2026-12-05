@@ -8,7 +8,7 @@
 
 The free plan keeps core animal-care, feeding, shedding, weight, calendar, reminders, reproduction, inventory, finance, import/export and QR/public-share workflows available. Its initial quotas are 15 animals, 30 active documents and 512 MiB of **combined private storage**.
 
-Premium removes the animal-count and document-count quotas, but it does not provide unlimited storage: the default allowance is **5 GiB per account**. Premium also includes up to **2 additional active collaborators**. Unexpired pending invitations reserve a collaborator slot, so an owner cannot send unlimited invitations and let all of them join later.
+Premium removes the animal-count and document-count quotas, but it does not provide unlimited storage: the default allowance is **2 GiB per account**. Premium also includes up to **2 additional active collaborators**. Unexpired pending invitations reserve a collaborator slot, so an owner cannot send unlimited invitations and let all of them join later.
 
 Private-storage usage is the sum of:
 - Active document file sizes.
@@ -19,7 +19,7 @@ Replacing a photo subtracts the old file before checking the new one; deleting a
 
 The 512 MiB Free allowance is shared across documents and photos. The 30-document quota and the 10 MiB per-document upload ceiling remain independent; photo uploads have a 5 MiB per-image ceiling. Feeding, weight, shed, health, reproduction, reminder, finance and other business-history records remain unlimited and do not consume private-file storage.
 
-Quotas are enforced by the API, not by the frontend. Set `BILLING_FREE_MAX_ANIMALS`, `BILLING_FREE_MAX_DOCUMENTS`, `BILLING_FREE_MAX_STORAGE_BYTES`, `BILLING_PREMIUM_MAX_STORAGE_BYTES` and `BILLING_PREMIUM_MAX_COLLABORATORS` to adjust the product limits. A storage value of zero means unlimited; the Premium default should remain 5368709120 (5 GiB). A collaborator value of zero disables invitations. Keep `BILLING_ACCESS_MODE=unrestricted`: subscription-required mode is a separate global access switch and is not appropriate for the free-first product model.
+Quotas are enforced by the API, not by the frontend. Set `BILLING_FREE_MAX_ANIMALS`, `BILLING_FREE_MAX_DOCUMENTS`, `BILLING_FREE_MAX_STORAGE_BYTES`, `BILLING_PREMIUM_MAX_STORAGE_BYTES` and `BILLING_PREMIUM_MAX_COLLABORATORS` to adjust the product limits. A storage value of zero means unlimited; the Premium default should remain 2147483648 (2 GiB). A collaborator value of zero disables invitations. Keep `BILLING_ACCESS_MODE=unrestricted`: subscription-required mode is a separate global access switch and is not appropriate for the free-first product model.
 
 ## Stripe setup
 

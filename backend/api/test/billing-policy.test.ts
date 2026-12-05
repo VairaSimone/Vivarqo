@@ -15,7 +15,7 @@ const policy: BillingPolicy = {
   freeMaxAnimals: 10,
   freeMaxDocuments: 25,
   freeMaxStorageBytes: 1_000_000,
-  premiumMaxStorageBytes: 5 * 1024 * 1024 * 1024,
+  premiumMaxStorageBytes: 2 * 1024 * 1024 * 1024,
   expectedPriceId: "price_vivarqo_paid",
 };
 
@@ -28,7 +28,7 @@ describe("billing entitlement policy", () => {
       expect(result).toMatchObject({ plan: "paid", paidSubscription: true, accessAllowed: true });
       expect(result.maxAnimals).toBeNull();
       expect(result.maxDocuments).toBeNull();
-      expect(result.maxStorageBytes).toBe(5 * 1024 * 1024 * 1024);
+      expect(result.maxStorageBytes).toBe(2 * 1024 * 1024 * 1024);
     }
   });
 
@@ -42,7 +42,7 @@ describe("billing entitlement policy", () => {
       plan: "paid",
       maxAnimals: null,
       maxDocuments: null,
-      maxStorageBytes: 5 * 1024 * 1024 * 1024,
+      maxStorageBytes: 2 * 1024 * 1024 * 1024,
     });
     const unlimited = resolveBillingEntitlements({
       status: "active",
