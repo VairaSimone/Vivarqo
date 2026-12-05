@@ -78,6 +78,13 @@ describe.skipIf(!enabled)("Remaining domain modules PostgreSQL integration", () 
     await prisma.animalGeneticTrait.deleteMany({ where: { sourceAnimalId: { in: animalIds } } });
     await prisma.aquariumFryIndividual.deleteMany({ where: { batch: { is: { aquarium: { is: { userId: ids } } } } } });
     await prisma.aquariumPopulationIndividual.deleteMany({ where: { population: { is: { aquarium: { is: { userId: ids } } } } } });
+    const ownedAquariums = await prisma.aquarium.findMany({ where: { userId: ids }, select: { id: true } });
+    const ownedAquariumIds = ownedAquariums.map((aquarium) => aquarium.id);
+    if (ownedAquariumIds.length) {
+      await prisma.aquariumPopulationMovement.deleteMany({
+        where: { OR: [{ fromAquariumId: { in: ownedAquariumIds } }, { toAquariumId: { in: ownedAquariumIds } }] },
+      });
+    }
     await prisma.aquarium.deleteMany({ where: { userId: ids } });
     await prisma.animal.deleteMany({ where: { userId: ids } });
     await prisma.user.deleteMany({ where: { id: ids } });

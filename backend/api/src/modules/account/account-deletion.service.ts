@@ -170,6 +170,17 @@ export async function deleteUserAccount(userId: string, currentPassword: string)
     await tx.speciesBreedingProfile.deleteMany({ where: { userId } });
     await tx.geneticGene.deleteMany({ where: { userId } });
     await tx.aquariumCompatibilityRule.deleteMany({ where: { userId } });
+    // Aquarium population movements have CHECK constraints that require a
+    // valid source/destination pair. Remove the account's movement history
+    // before deleting aquariums, otherwise ON DELETE SET NULL would create
+    // invalid introduction/removal records.
+    const ownedAquariums = await tx.aquarium.findMany({ where: { userId }, select: { id: true } });
+    const ownedAquariumIds = ownedAquariums.map((aquarium) => aquarium.id);
+    if (ownedAquariumIds.length) {
+      await tx.aquariumPopulationMovement.deleteMany({
+        where: { OR: [{ fromAquariumId: { in: ownedAquariumIds } }, { toAquariumId: { in: ownedAquariumIds } }] },
+      });
+    }
     await tx.aquarium.deleteMany({ where: { userId } });
     await tx.aviary.deleteMany({ where: { userId } });
     await tx.incubator.deleteMany({ where: { userId } });
