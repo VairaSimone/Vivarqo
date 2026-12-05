@@ -66,7 +66,7 @@ const copy: Record<Locale, LandingCopy> = {
       title: "Un gestionale, più mondi animali.",
       description: "Scegli una o più categorie durante la configurazione: Vivarqo adatta la navigazione ai moduli che ti interessano.",
       items: [
-        { emoji: "🐍", title: "Rettili", description: "Schede, morph, genetica, alimentazione, mute, rack e riproduzione." },
+        { emoji: "🐍", title: "Rettili", description: "Schede, morph, genetica, alimentazione, mute e riproduzione." },
         { emoji: "🐠", title: "Pesci", description: "Acquari, popolazioni, alimentazione, parametri dell'acqua e avannotti." },
         { emoji: "🦜", title: "Uccelli", description: "Voliera, schede, coppie, movimenti, deposizioni e gestione." },
         { emoji: "🐕", title: "Cani e gatti", description: "Anagrafica, salute, visite, trattamenti e percorsi riproduttivi." }
@@ -181,7 +181,7 @@ const copy: Record<Locale, LandingCopy> = {
       title: "One workspace, different animal worlds.",
       description: "Choose one or more categories during setup: Vivarqo adapts navigation to the modules you need.",
       items: [
-        { emoji: "🐍", title: "Reptiles", description: "Profiles, morphs, genetics, feeding, sheds, racks and breeding." },
+        { emoji: "🐍", title: "Reptiles", description: "Profiles, morphs, genetics, feeding, sheds and breeding." },
         { emoji: "🐠", title: "Fish", description: "Aquariums, populations, feeding, water parameters and fry." },
         { emoji: "🦜", title: "Birds", description: "Aviaries, profiles, pairs, movements, laying and management." },
         { emoji: "🐕", title: "Dogs and cats", description: "Profiles, health, visits, treatments and reproductive journeys." }
