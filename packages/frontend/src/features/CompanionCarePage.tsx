@@ -137,6 +137,13 @@ export function CompanionCarePage({ locale, path, navigate }: { locale: Locale; 
 
   useEffect(() => {
     const query = new URLSearchParams(path.includes("?") ? path.slice(path.indexOf("?")) : "");
+    const requestedAnimalId = query.get("animalId");
+    if (requestedAnimalId) {
+      if (loading) return;
+      if (animals.some((animal) => animal.id === requestedAnimalId)) setAnimalId(requestedAnimalId);
+      navigate("/companion-care");
+      return;
+    }
     if (query.get("create") !== "1" || loading) return;
     if (!animalId) {
       navigate("/animals?create=1&category=dogs_cats");
@@ -146,7 +153,7 @@ export function CompanionCarePage({ locale, path, navigate }: { locale: Locale; 
     resetEventForm();
     setEventFormOpen(true);
     navigate("/companion-care");
-  }, [path, loading, animalId, navigate]);
+  }, [path, loading, animalId, animals, navigate]);
 
   useEffect(() => {
     if (!animalId) {

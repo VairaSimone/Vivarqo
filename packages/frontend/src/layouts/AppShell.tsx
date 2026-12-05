@@ -10,6 +10,7 @@ import type { Locale } from "../lib/domain";
 import { translate } from "../lib/i18n";
 import { OnboardingTour } from "../components/OnboardingTour";
 import { openCookiePreferences } from "../lib/cookieConsent";
+import { getMobileNavigationItems } from "../lib/mobile-navigation";
 import "./AppShell.css";
 
 type BeforeInstallPromptEvent = Event & {
@@ -398,9 +399,13 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
         canSearchArea("inventory") ? api.get<{ items: Array<Record<string, unknown>> }>("/inventory/items" + queryString({ page: 1, pageSize: 5, active: "all", q: query }), { signal: controller.signal }) : skipSearch,
         !sharedWorkspace ? api.get<{ entries: Array<Record<string, unknown>> }>("/finance/entries" + queryString({ page: 1, pageSize: 5, q: query }), { signal: controller.signal }) : skipSearch,
         canSearchArea("genetics") ? api.get<{ genes: Array<Record<string, unknown>> }>("/genetics/catalog", { signal: controller.signal }) : skipSearch,
+        canSearchArea("ecosystems") && animalCategories.includes("fish") ? api.get<{ aquariums: Array<Record<string, unknown>> }>("/aquariums", { signal: controller.signal }) : skipSearch,
+        canSearchArea("ecosystems") && animalCategories.includes("birds") ? api.get<{ aviaries: Array<Record<string, unknown>> }>("/aviaries", { signal: controller.signal }) : skipSearch,
+        canSearchArea("reproduction") && animalCategories.includes("birds") ? api.get<{ pairs: Array<Record<string, unknown>> }>("/bird-breeding-pairs?status=all", { signal: controller.signal }) : skipSearch,
+        canSearchArea("companion") && animalCategories.includes("dogs_cats") ? api.get<{ records: Array<Record<string, unknown>> }>("/companion-care", { signal: controller.signal }) : skipSearch,
       ]);
       if (!active || controller.signal.aborted) return;
-      const [animalResponse, taskResponse, documentResponse, cycleResponse, feedingResponse, inventoryResponse, financeResponse, geneticsResponse] = requests;
+      const [animalResponse, taskResponse, documentResponse, cycleResponse, feedingResponse, inventoryResponse, financeResponse, geneticsResponse, aquariumResponse, aviaryResponse, birdPairResponse, companionCareResponse] = requests;
       const results = [
         ...(animalResponse.status === "fulfilled" && animalResponse.value ? animalResponse.value.animals.map((item) => ({
           id: getString(item, "id"), title: getString(item, "name"), subtitle: getString(item, "species"), group: t("navAnimals"), path: "/animals/" + getString(item, "id")
@@ -430,6 +435,26 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
           .filter((gene) => [getString(gene, "name"), getString(gene, "symbol"), getString(gene, "species")].some((value) => value.toLocaleLowerCase().includes(query.toLocaleLowerCase())))
           .slice(0, 5).map((gene) => ({
             id: getString(gene, "id"), title: getString(gene, "name"), subtitle: getString(gene, "species") + " · " + getString(gene, "symbol"), group: t("navGenetics"), path: "/genetics"
+          })) : []),
+        ...(aquariumResponse.status === "fulfilled" && aquariumResponse.value ? aquariumResponse.value.aquariums
+          .filter((item) => [getString(item, "name"), getString(item, "waterType")].some((value) => value.toLocaleLowerCase().includes(query.toLocaleLowerCase())))
+          .slice(0, 5).map((item) => ({
+            id: getString(item, "id"), title: getString(item, "name"), subtitle: getString(item, "waterType") || (locale === "it" ? "Acquario" : "Aquarium"), group: t("navAquariums"), path: "/aquariums?id=" + encodeURIComponent(getString(item, "id"))
+          })) : []),
+        ...(aviaryResponse.status === "fulfilled" && aviaryResponse.value ? aviaryResponse.value.aviaries
+          .filter((item) => [getString(item, "name"), getString(item, "environment")].some((value) => value.toLocaleLowerCase().includes(query.toLocaleLowerCase())))
+          .slice(0, 5).map((item) => ({
+            id: getString(item, "id"), title: getString(item, "name"), subtitle: locale === "it" ? "Voliera" : "Aviary", group: t("navAviaries"), path: "/aviaries?id=" + encodeURIComponent(getString(item, "id"))
+          })) : []),
+        ...(birdPairResponse.status === "fulfilled" && birdPairResponse.value ? birdPairResponse.value.pairs
+          .filter((item) => [getString(item.female, "name"), getString(item.male, "name"), getString(item, "status")].some((value) => value.toLocaleLowerCase().includes(query.toLocaleLowerCase())))
+          .slice(0, 5).map((item) => ({
+            id: getString(item, "id"), title: [getString(item.female, "name"), getString(item.male, "name")].filter(Boolean).join(" × "), subtitle: getString(item, "status"), group: t("navAviaries"), path: "/aviaries?section=pairs"
+          })) : []),
+        ...(companionCareResponse.status === "fulfilled" && companionCareResponse.value ? companionCareResponse.value.records
+          .filter((item) => [getString(item.animal, "name"), getString(item, "kind"), getString(item, "title"), getString(item, "provider"), getString(item, "clinic")].some((value) => value.toLocaleLowerCase().includes(query.toLocaleLowerCase())))
+          .slice(0, 5).map((item) => ({
+            id: getString(item, "id"), title: getString(item.animal, "name") || (locale === "it" ? "Evento sanitario" : "Care record"), subtitle: getString(item, "kind") || getString(item, "title"), group: t("navCompanionCare"), path: "/companion-care?animalId=" + encodeURIComponent(getString(item, "animalId"))
           })) : []),
       ].filter((item) => item.id && item.title);
       const groupCounts = new Map<string, number>();
@@ -479,16 +504,7 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
     </button>;
   }
 
-  const mobileNavigationItems = [
-    { path: "/today", label: "navToday", shortLabel: "navTodayShort", icon: "home", area: "home" },
-    { path: "/animals", label: "navAnimals", shortLabel: "navAnimalsShort", icon: "snake", area: "animals" },
-    { path: "/feeding", label: "navFeeding", shortLabel: "navFeedingShort", icon: "feed", area: "care" },
-    { path: "/tasks", label: "navTasks", shortLabel: "navTasksShort", icon: "check", area: "tasks" },
-  ].filter((item) => {
-    if (!activeWorkspaceContext) return false;
-    if (activeWorkspaceContext.isPersonalWorkspace) return true;
-    return canReadWorkspaceArea(item.area, activeWorkspaceContext);
-  });
+  const mobileNavigationItems = getMobileNavigationItems(animalCategories, activeWorkspaceContext);
 
 
   return <div className={`app-shell ${collapsed ? "sidebar-collapsed" : ""}`}>

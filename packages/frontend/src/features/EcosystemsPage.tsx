@@ -118,6 +118,14 @@ export function EcosystemsPage({ locale, path, navigate }: { locale: Locale; pat
 
   useEffect(() => {
     const query = new URLSearchParams(path.includes("?") ? path.slice(path.indexOf("?")) : "");
+    const requestedId = query.get("id");
+    if (requestedId) {
+      if (loading) return;
+      const collection = aquariumMode ? aquariums : aviaries;
+      if (collection.some((item) => item.id === requestedId)) setSelectedId(requestedId);
+      navigate(aquariumMode ? "/aquariums" : "/aviaries");
+      return;
+    }
     if (query.get("create") === "1") {
       setEditingSelected(false);
       if (aquariumMode) {
