@@ -106,7 +106,7 @@ async function currentPrivateStorageBytes(tx: Prisma.TransactionClient, userId: 
     tx.document.aggregate({ where: privateDocumentStorageWhere(userId), _sum: { sizeBytes: true } }),
     tx.animal.aggregate({ where: { userId, photoKey: { not: null } }, _sum: { photoSizeBytes: true } }),
     tx.egg.aggregate({
-      where: { photoKey: { not: null }, clutch: { is: { cycle: { is: { userId } } } },
+      where: { photoKey: { not: null }, clutch: { is: { cycle: { is: { userId } } } } },
       _sum: { photoSizeBytes: true },
     }),
   ]);
@@ -129,7 +129,7 @@ export async function getUserEntitlements(
     prisma.document.aggregate({ where: privateDocumentStorageWhere(userId), _sum: { sizeBytes: true } }),
     prisma.animal.aggregate({ where: { userId, photoKey: { not: null } }, _sum: { photoSizeBytes: true } }),
     prisma.egg.aggregate({
-      where: { photoKey: { not: null }, clutch: { is: { cycle: { is: { userId } } } },
+      where: { photoKey: { not: null }, clutch: { is: { cycle: { is: { userId } } } } },
       _sum: { photoSizeBytes: true },
     }),
   ]);
