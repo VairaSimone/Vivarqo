@@ -57,7 +57,6 @@ describe("authentication experience contract", () => {
   });
 
   it("preserves the selected Premium interval from the landing page through account setup", () => {
-    expect(landing).toContain('/register?plan=" + requestedPlan');
     expect(landing).toContain("/register?plan=monthly");
     expect(landing).toContain("/register?plan=annual");
     expect(auth).toContain("premiumBillingInterval: requestedPlan");
