@@ -1,4 +1,4 @@
-const FIRST_VISIT_OVERLAY_TIMEOUT_MS = 5_000;
+const FIRST_VISIT_OVERLAY_TIMEOUT_MS = 15_000;
 
 /**
  * Close first-visit overlays in their visual stacking order.
@@ -9,18 +9,21 @@ const FIRST_VISIT_OVERLAY_TIMEOUT_MS = 5_000;
  */
 export async function dismissFirstVisitOverlays(page) {
   const onboardingBackdrop = page.locator(".onboarding-backdrop");
+  const onboardingCompleted = await page.evaluate(() => {
+    try {
+      return window.localStorage.getItem("vivarqo:onboarding:v2") === "completed";
+    } catch {
+      return false;
+    }
+  });
 
-  try {
+  if (!onboardingCompleted) {
+    // The test fixtures always enable at least one animal category. Wait for
+    // AppShell to finish loading them and render the first-visit tour.
     await onboardingBackdrop.waitFor({
       state: "visible",
       timeout: FIRST_VISIT_OVERLAY_TIMEOUT_MS,
     });
-  } catch (error) {
-    // Returning users may already have completed the tour in this context.
-    if (error?.name !== "TimeoutError") throw error;
-  }
-
-  if (await onboardingBackdrop.isVisible()) {
     await page.getByRole("button", {
       name: /^(Salta il tutorial|Skip tutorial)$/,
     }).click();
