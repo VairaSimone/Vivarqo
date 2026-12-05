@@ -41,6 +41,15 @@ function storage(value: number | null, locale: Locale): string {
   return new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(amount) + " " + unit;
 }
 
+function price(value: number, locale: Locale): string {
+  return new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency: "EUR",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  }).format(value);
+}
+
 function providerMessage(reason: unknown, locale: Locale, fallback: string): string {
   if (!(reason instanceof ApiError)) return reason instanceof Error && reason.message ? reason.message : fallback;
   const messages: Record<string, { it: string; en: string }> = {
@@ -70,7 +79,7 @@ function providerMessage(reason: unknown, locale: Locale, fallback: string): str
 }
 
 export function BillingPage({ locale }: { locale: Locale }) {
-  const t = (key: string) => translate(locale, key);
+  const t = (key: string, values?: Record<string, string | number>) => translate(locale, key, values);
   const resource = useResource<BillingResponse>("/billing/subscription");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -253,12 +262,12 @@ export function BillingPage({ locale }: { locale: Locale }) {
             </div>
           </article>
 
-          <article className={"billing-plan-card billing-premium-card" + (monthlyActive ? " is-current" : "")}>
+          <article className={"billing-plan-card billing-premium-card billing-premium-monthly-card" + (monthlyActive ? " is-current" : "")}>
             <div className="billing-plan-card-top">
               <span className="eyebrow">{t("billingPremiumMonthly")}</span>
               {monthlyActive && <Badge tone="success">{t("billingCurrent")}</Badge>}
             </div>
-            <div className="billing-plan-price"><strong>4,99 €</strong><span>{t("billingPerMonth")}</span></div>
+            <div className="billing-plan-price billing-plan-price-prominent"><strong>{price(4.99, locale)}</strong><span>{t("billingPerMonth")}</span></div>
             <p>{t("billingPremiumDescription")}</p>
             <ul>
               <li>{t("billingUnlimitedAnimals")}</li>
@@ -278,12 +287,14 @@ export function BillingPage({ locale }: { locale: Locale }) {
             </div>
           </article>
 
-          <article className={"billing-plan-card billing-premium-card" + (annualActive ? " is-current" : "")}>
+          <article className={"billing-plan-card billing-premium-card billing-premium-annual-card" + (annualActive ? " is-current" : "")}>
             <div className="billing-plan-card-top">
               <span className="eyebrow">{t("billingPremiumAnnual")}</span>
               {annualActive && <Badge tone="success">{t("billingCurrent")}</Badge>}
             </div>
-            <div className="billing-plan-price"><strong>49,99 €</strong><span>{t("billingPerYear")}</span></div>
+            <div className="billing-plan-savings"><span>{t("billingAnnualSaving")}</span></div>
+            <div className="billing-plan-price billing-plan-price-prominent"><strong>{price(49.99, locale)}</strong><span>{t("billingPerYear")}</span></div>
+            <p className="billing-annual-equivalent">{t("billingAnnualEquivalent", { price: price(49.99 / 12, locale) })}</p>
             <p>{t("billingPremiumDescription")}</p>
             <ul>
               <li>{t("billingUnlimitedAnimals")}</li>
@@ -291,7 +302,6 @@ export function BillingPage({ locale }: { locale: Locale }) {
               <li>{t("billingPremiumStorage")}: <strong>{storage(currentPremiumLimits?.maxStorageBytes ?? null, locale)}</strong></li>
               <li>{t("billingPremiumCollaborators")}: <strong>{quota(currentPremiumLimits?.maxCollaborators ?? 2, locale)}</strong></li>
               <li>{t("billingRecurringAnnual")}</li>
-              <li>{t("billingAnnualSaving")}</li>
             </ul>
             <div className="billing-plan-card-footer">
               <Button
@@ -353,7 +363,7 @@ export function BillingPage({ locale }: { locale: Locale }) {
               <p>{t("billingStripeCheckoutHint")}</p>
               <div className="billing-stripe-order">
                 <strong>{pendingAction.plan === "monthly" ? t("billingPremiumMonthly") : t("billingPremiumAnnual")}</strong>
-                <span>{pendingAction.plan === "monthly" ? "4,99 € / " + t("billingPerMonth") : "49,99 € / " + t("billingPerYear")}</span>
+                <span>{price(pendingAction.plan === "monthly" ? 4.99 : 49.99, locale)} / {pendingAction.plan === "monthly" ? t("billingPerMonth") : t("billingPerYear")}</span>
               </div>
               <p>{t("billingStripePriceCheck")}</p>
             </>
