@@ -24,6 +24,7 @@
 .billing-premium-annual-card .billing-plan-price-prominent strong { font-size: clamp(40px, 3.7vw, 48px); }
 .billing-plan-price span { color: var(--muted); font-size: 13px; font-weight: 650; }
 .billing-plan-card > p { min-height: 40px; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.billing-plan-card > .billing-annual-equivalent { min-height: 0; margin: -8px 0 0; color: var(--forest-2); font-size: 13px; font-weight: 750; line-height: 1.4; }
 .billing-plan-card ul { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
 .billing-plan-card li { position: relative; padding-left: 19px; color: var(--text); font-size: 13px; line-height: 1.5; }
 .billing-plan-card li::before { position: absolute; top: 0; left: 0; color: var(--forest-2); content: "✓"; font-weight: 800; }
