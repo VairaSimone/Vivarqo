@@ -276,3 +276,12 @@
 @media (prefers-reduced-motion: reduce) {
   .landing-page *, .landing-page *::before, .landing-page *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+
+.lp-plan-actions { display: grid; gap: 9px; margin-top: 18px; }
+.lp-plan-actions .lp-button { width: 100%; }
+.lp-category-details-link { width: fit-content; margin: 18px auto 0; justify-content: center; }
+.lp-header .lp-main-nav a[href="/help"] { color: var(--lp-forest); font-weight: 800; }
+@media (max-width: 760px) {
+  .lp-category-details-link { width: 100%; }
+}
