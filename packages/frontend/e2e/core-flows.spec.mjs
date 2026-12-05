@@ -252,7 +252,12 @@ test("ghost action hover contrast remains accessible in light and dark themes", 
     await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
     await page.mouse.move(0, 0);
     await ghost.hover();
-    expect(await readHoverContrast(), theme + " ghost action hover contrast").toBeGreaterThanOrEqual(4.5);
+    // Theme changes animate the foreground color. Poll until the CSS transition
+    // settles, while still failing if the final computed contrast is below AA.
+    await expect.poll(
+      readHoverContrast,
+      { message: theme + " ghost action hover contrast after transition", timeout: 2_000 }
+    ).toBeGreaterThanOrEqual(4.5);
   }
 });
 
