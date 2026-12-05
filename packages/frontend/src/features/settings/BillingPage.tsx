@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../../lib/api";
 import { formatDate } from "../../lib/domain";
 import type { Locale } from "../../lib/domain";
@@ -85,6 +85,9 @@ export function BillingPage({ locale }: { locale: Locale }) {
   const [error, setError] = useState("");
   const [lastAction, setLastAction] = useState<StripeAction | null>(null);
   const [pendingAction, setPendingAction] = useState<StripeAction | null>(null);
+  const searchPlan = new URLSearchParams(window.location.search).get("plan");
+  const requestedCheckoutPlan = searchPlan === "monthly" || searchPlan === "annual" ? searchPlan : null;
+  const autoPromptedPlan = useRef(false);
   const checkout = new URLSearchParams(window.location.search).get("checkout");
 
   const data = resource.data;
@@ -150,6 +153,20 @@ export function BillingPage({ locale }: { locale: Locale }) {
   const currentPremiumLimits = data?.plans.premiumLimits;
   const monthlyActive = entitlements?.plan === "paid" && entitlements.billingInterval === "monthly";
   const annualActive = entitlements?.plan === "paid" && entitlements.billingInterval === "annual";
+
+  useEffect(() => {
+    if (!data || !requestedCheckoutPlan || autoPromptedPlan.current) return;
+    autoPromptedPlan.current = true;
+    const available = requestedCheckoutPlan === "monthly" ? monthlyAvailable : annualAvailable;
+    if (!hasActiveSubscription && available) {
+      setPendingAction({ type: "checkout", plan: requestedCheckoutPlan });
+    }
+    // The preference has now been consumed. Keep refreshes from reopening the
+    // confirmation modal after the user deliberately dismisses it.
+    const url = new URL(window.location.href);
+    url.searchParams.delete("plan");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+  }, [data, requestedCheckoutPlan, hasActiveSubscription, monthlyAvailable, annualAvailable]);
 
   return <div className="page-stack billing-page">
     <PageHeader
