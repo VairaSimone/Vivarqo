@@ -2278,7 +2278,7 @@ CREATE INDEX IF NOT EXISTS "companion_reproductions_male_mated_idx"
   ON "companion_reproductions"("male_animal_id", "mated_at" DESC);
 
 -- ---------------------------------------------------------------------------
--- CREATE TABLE "companion_litters" (
+CREATE TABLE "companion_litters" (
   "id" UUID NOT NULL DEFAULT gen_random_uuid(),
   "user_id" UUID NOT NULL,
   "reproduction_id" UUID NOT NULL,
