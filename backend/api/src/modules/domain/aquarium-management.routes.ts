@@ -213,7 +213,22 @@ export function createAquariumManagementRouter() {
   router.post("/aquariums/:id/reproductions", requireSession, async (req, res) => {
     const auth = res.locals.auth as AuthContext; await requireFishCategory(auth.userId);
     const aquarium = await ownedAquarium(auth.userId, parseUuid(req.params.id)); const v = parse(reproductionSchema, req.body);
-    const record = await prisma.aquariumReproduction.create({ data: { aquariumId: aquarium.id, ...v, startedAt: new Date(v.startedAt), spawnedAt: asDate(v.spawnedAt), hatchedAt: asDate(v.hatchedAt) } });
+    const record = await prisma.$transaction(async (tx) => {
+      const created = await tx.aquariumReproduction.create({ data: {
+        aquariumId: aquarium.id, ...v, startedAt: new Date(v.startedAt),
+        spawnedAt: asDate(v.spawnedAt), hatchedAt: asDate(v.hatchedAt),
+      } });
+      const fryCount = v.survivingCount ?? v.hatchedCount ?? 0;
+      if (v.hatchedAt && fryCount > 0) {
+        await tx.aquariumFryBatch.create({ data: {
+          aquariumId: aquarium.id, reproductionId: created.id,
+          speciesKey: created.speciesKey, commonName: created.commonName,
+          hatchedAt: new Date(v.hatchedAt), initialCount: fryCount, currentCount: fryCount,
+          stage: "larvae",
+        } });
+      }
+      return created;
+    });
     res.status(201).json({ reproduction: record });
   });
 

@@ -76,6 +76,9 @@ describe.skipIf(!enabled)("Remaining domain modules PostgreSQL integration", () 
     await prisma.auditEvent.deleteMany({ where: { userId: ids } });
     await prisma.animalGeneticTrait.deleteMany({ where: { animalId: { in: animalIds } } });
     await prisma.animalGeneticTrait.deleteMany({ where: { sourceAnimalId: { in: animalIds } } });
+    await prisma.aquariumFryIndividual.deleteMany({ where: { batch: { aquarium: { userId: ids } } } });
+    await prisma.aquariumPopulationIndividual.deleteMany({ where: { population: { aquarium: { userId: ids } } } });
+    await prisma.aquarium.deleteMany({ where: { userId: ids } });
     await prisma.animal.deleteMany({ where: { userId: ids } });
     await prisma.user.deleteMany({ where: { id: ids } });
     await prisma.$disconnect();
@@ -814,6 +817,70 @@ describe.skipIf(!enabled)("Remaining domain modules PostgreSQL integration", () 
     await owner.agent.delete("/api/v1/inventory/suppliers/" + supplierId)
       .set("Origin", origin).set("X-CSRF-Token", owner.csrf).expect(204);
     expect((await prisma.inventoryLot.findUniqueOrThrow({ where: { id: secondLot } })).supplierId).toBeNull();
+  });
+
+  it("records fish feedings by aquarium or population and tracks fry growth, losses and individual conversion", async () => {
+    const owner = await account(["fish"]);
+    const other = await account(["fish"]);
+    const aquariumResponse = await owner.agent.post("/api/v1/aquariums")
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+      .send({ name: "Fry nursery", waterType: "freshwater", volumeLiters: 80 })
+      .expect(201);
+    const aquariumId = aquariumResponse.body.aquarium.id as string;
+
+    await owner.agent.post(`/api/v1/aquariums/${aquariumId}/population-movements`)
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+      .send({ movementType: "introduction", speciesKey: "poecilia-reticulata", commonName: "Guppy", scientificName: "Poecilia reticulata", quantity: 20, occurredAt: "2026-12-01T10:00:00.000Z" })
+      .expect(201);
+    const population = await prisma.aquariumPopulation.findFirstOrThrow({ where: { aquariumId, speciesKey: "poecilia-reticulata" } });
+
+    const feed = await owner.agent.post(`/api/v1/aquariums/${aquariumId}/feeding-records`)
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+      .send({ populationId: population.id, performedAt: "2026-12-02T08:00:00.000Z", feedType: "Artemia", quantity: 2.5, unit: "g", notes: "Morning feeding" })
+      .expect(201);
+    expect(feed.body.record.population.id).toBe(population.id);
+    expect((await owner.agent.get(`/api/v1/aquariums/${aquariumId}/feeding-records`).expect(200)).body.records).toHaveLength(1);
+    await other.agent.get(`/api/v1/aquariums/${aquariumId}/feeding-records`).expect(404);
+
+    const reproduction = await owner.agent.post(`/api/v1/aquariums/${aquariumId}/reproductions`)
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+      .send({
+        speciesKey: "poecilia-reticulata", commonName: "Guppy",
+        startedAt: "2026-11-20T08:00:00.000Z", spawnedAt: "2026-11-25T08:00:00.000Z",
+        hatchedAt: "2026-12-01T08:00:00.000Z", eggsCount: 20, hatchedCount: 16,
+        survivingCount: 12, notes: "First fry batch",
+      })
+      .expect(201);
+    const reproductionId = reproduction.body.reproduction.id as string;
+    const batchesResponse = await owner.agent.get(`/api/v1/aquariums/${aquariumId}/fry-batches`).expect(200);
+    expect(batchesResponse.body.batches).toHaveLength(1);
+    const batchId = batchesResponse.body.batches[0].id as string;
+    expect(batchesResponse.body.batches[0]).toMatchObject({ reproductionId, initialCount: 12, currentCount: 12, stage: "larvae" });
+
+    await owner.agent.post(`/api/v1/aquariums/${aquariumId}/fry-batches/${batchId}/observations`)
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+      .send({ recordedAt: "2026-12-03T08:00:00.000Z", averageLengthMm: 5.2, averageWeightG: 0.03, notes: "First growth check" })
+      .expect(201);
+    await owner.agent.post(`/api/v1/aquariums/${aquariumId}/fry-batches/${batchId}/losses`)
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+      .send({ lostAt: "2026-12-03T09:00:00.000Z", count: 2, reason: "Natural losses" })
+      .expect(201);
+    const conversion = await owner.agent.post(`/api/v1/aquariums/${aquariumId}/fry-batches/${batchId}/convert`)
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+      .send({ count: 3, namePrefix: "Guppy fry" })
+      .expect(201);
+    expect(conversion.body.convertedCount).toBe(3);
+    expect(conversion.body.animals).toHaveLength(3);
+
+    const finalBatch = (await owner.agent.get(`/api/v1/aquariums/${aquariumId}/fry-batches`).expect(200)).body.batches[0];
+    expect(finalBatch).toMatchObject({ initialCount: 12, currentCount: 7, lostCount: 2, convertedCount: 3 });
+    expect(finalBatch.observations).toHaveLength(1);
+    expect(finalBatch.losses).toHaveLength(1);
+    expect(finalBatch.individuals).toHaveLength(3);
+    await other.agent.patch(`/api/v1/aquariums/${aquariumId}/fry-batches/${batchId}`)
+      .set("Origin", origin).set("X-CSRF-Token", other.csrf)
+      .send({ stage: "juvenile" })
+      .expect(404);
   });
 
   it("creates persistent idempotent inventory notifications for low stock and expiry", async () => {

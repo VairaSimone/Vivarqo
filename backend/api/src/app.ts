@@ -44,6 +44,7 @@ import { createDomainImportRouter } from "./modules/domain/domain-import.routes.
 import { createGeneticTraitsRouter } from "./modules/domain/genetic-traits.routes.js";
 import { createEcosystemRouter } from "./modules/domain/ecosystems.routes.js";
 import { createAquariumManagementRouter } from "./modules/domain/aquarium-management.routes.js";
+import { createAquariumCareRouter } from "./modules/domain/aquarium-care.routes.js";
 import { createBirdManagementRouter } from "./modules/domain/bird-management.routes.js";
 import { createCompanionCareRouter } from "./modules/domain/companion-care.routes.js";
 import { createCompanionReproductionRouter } from "./modules/domain/companion-reproduction.routes.js";
@@ -139,6 +140,7 @@ export function createApp(dependencies: AppDependencies = {}): Express {
   app.use("/api/v1", createGeneticTraitsRouter());
   app.use("/api/v1", createEcosystemRouter());
   app.use("/api/v1", createAquariumManagementRouter());
+  app.use("/api/v1", createAquariumCareRouter());
   app.use("/api/v1", createBirdManagementRouter());
   app.use("/api/v1", createCompanionCareRouter());
   app.use("/api/v1", createCompanionReproductionRouter());
