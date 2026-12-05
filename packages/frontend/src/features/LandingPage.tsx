@@ -105,7 +105,7 @@ const copy: Record<Locale, LandingCopy> = {
       },
       popular: "PIÙ SPAZIO PER CRESCERE",
       taxNote: "Prezzi di riferimento in EUR. Importo finale, eventuali imposte, periodicità e condizioni sono mostrati nel checkout prima della conferma.",
-      ctaNote: "La registrazione crea prima un account Free. Dopo la verifica email e la configurazione iniziale, potrai confermare il piano scelto dalla pagina Abbonamento."
+      ctaNote: "La registrazione crea un account Free. Dopo la verifica email e la configurazione iniziale, Vivarqo apre Abbonamento con il periodo Premium scelto. Il pagamento parte solo dopo la tua conferma nel checkout."
     },
     faq: {
       eyebrow: "DOMANDE FREQUENTI",
@@ -114,6 +114,7 @@ const copy: Record<Locale, LandingCopy> = {
       items: [
         { question: "Posso usare Vivarqo gratuitamente?", answer: "Sì. Il piano Free costa 0 € e include fino a 15 animali, 30 documenti attivi e 512 MiB di spazio privato. Le principali funzioni gestionali sono disponibili anche senza Premium." },
         { question: "Cosa cambia con Premium?", answer: "Premium rimuove i limiti numerici su animali e documenti, include 2 GiB di spazio privato e consente di aggiungere fino a 2 collaboratori. È disponibile a 4,99 € al mese o 49,99 € all'anno." },
+        { question: "Come attivo Premium dopo la registrazione?", answer: "Scegli mensile o annuale dalla landing, crea l'account e verifica l'email. Dopo la configurazione iniziale, Vivarqo apre Abbonamento con il periodo scelto e ti chiede di confermare il checkout. Nessun pagamento parte dalla registrazione." },
         { question: "Quali animali posso gestire?", answer: "Puoi configurare una o più categorie tra rettili, pesci, uccelli e cani e gatti. I moduli mostrati nell'app dipendono dalle categorie selezionate." },
         { question: "Posso importare i dati che ho in Excel?", answer: "Sì. L'importazione guidata supporta file CSV e XLSX: puoi verificare la mappatura delle colonne e controllare l'anteprima prima di confermare." },
         { question: "Posso condividere la gestione con altre persone?", answer: "Sì. Con Premium il proprietario può invitare fino a 2 collaboratori aggiuntivi nel proprio workspace, assegnando ruoli e permessi." },
@@ -220,7 +221,7 @@ const copy: Record<Locale, LandingCopy> = {
       },
       popular: "MORE ROOM TO GROW",
       taxNote: "Reference prices in EUR. The final amount, applicable taxes, billing interval and terms are shown at checkout before confirmation.",
-      ctaNote: "Registration first creates a Free account. After email verification and initial setup, you can confirm your selected plan from the Subscription page."
+      ctaNote: "Registration creates a Free account. After email verification and initial setup, Vivarqo opens Subscription with your chosen Premium billing period. Payment starts only after you confirm checkout."
     },
     faq: {
       eyebrow: "FREQUENTLY ASKED QUESTIONS",
@@ -229,6 +230,7 @@ const copy: Record<Locale, LandingCopy> = {
       items: [
         { question: "Can I use Vivarqo for free?", answer: "Yes. Free costs €0 and includes up to 15 animals, 30 active documents and 512 MiB of private storage. Core management features are available without Premium." },
         { question: "What do I get with Premium?", answer: "Premium removes animal-count and document-count limits, includes 2 GiB of private storage and lets you add up to 2 collaborators. It costs €4.99 per month or €49.99 per year." },
+        { question: "How do I activate Premium after registering?", answer: "Choose monthly or annual on the landing page, create your account and verify your email. After initial setup, Vivarqo opens Subscription with your selected period and asks you to confirm checkout. Registration itself does not start a payment." },
         { question: "Which animals can I manage?", answer: "You can configure one or more categories: reptiles, fish, birds, and dogs and cats. The modules shown in the app depend on the categories you select." },
         { question: "Can I import my Excel data?", answer: "Yes. The guided import supports CSV and XLSX files. You can review column mapping and check the preview before confirming." },
         { question: "Can I share management with other people?", answer: "Yes. With Premium, the workspace owner can invite up to 2 additional collaborators and assign roles and permissions." },
@@ -481,7 +483,7 @@ export function LandingPage({ locale, onNavigate, onLocaleChange }: {
               <p>{c.footer.tagline}</p>
             </div>
             <div className="lp-footer-column"><strong>{c.footer.product}</strong><a href="#funzioni">{c.nav.features}</a><a href="#categorie">{c.nav.categories}</a><a href="#prezzi">{c.nav.pricing}</a></div>
-            <div className="lp-footer-column"><strong>{c.footer.resources}</strong><a href="#faq">{c.nav.faq}</a><a href="/help">{c.footer.help}</a><button type="button" onClick={() => onNavigate("/register?plan=free")}>{c.nav.signUp}</button><button type="button" onClick={() => onNavigate("/login")}>{c.nav.signIn}</button></div>
+            <div className="lp-footer-column"><strong>{c.footer.resources}</strong><a href="#faq">{c.nav.faq}</a><a href="/help">{c.footer.help}</a><a href="/help#contatti">{c.footer.contact}</a><button type="button" onClick={() => onNavigate("/register?plan=free")}>{c.nav.signUp}</button><button type="button" onClick={() => onNavigate("/login")}>{c.nav.signIn}</button></div>
             <div className="lp-footer-column"><strong>{c.footer.legal}</strong><a href="/legal/privacy">{english ? "Privacy notice" : "Privacy"}</a><a href="/legal/cookies">{english ? "Cookie notice" : "Cookie"}</a><a href="/legal/terms">{english ? "Terms and conditions" : "Termini e condizioni"}</a><a href="/legal/accessibility">{english ? "Accessibility" : "Accessibilità"}</a></div>
           </div>
           <div className="lp-footer-bottom"><span>© {new Date().getFullYear()} Vivarqo. {c.footer.rights}</span><button type="button" onClick={() => onLocaleChange(english ? "it" : "en")}><Icon name="globe" size={15} />{english ? "English · Switch to Italian" : "Italiano · Switch to English"}</button></div>
