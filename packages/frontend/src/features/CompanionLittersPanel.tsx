@@ -107,7 +107,8 @@ export function CompanionLittersPanel({ locale }: { locale: Locale }) {
 
   async function saveProfile(event: FormEvent<HTMLFormElement>, puppy: LitterPuppy) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const data = new FormData(form);
     const birthWeight = textValue(data, "birthWeightG");
     setSavingPuppyId(puppy.id);
     setError("");
@@ -132,7 +133,8 @@ export function CompanionLittersPanel({ locale }: { locale: Locale }) {
 
   async function addWeight(event: FormEvent<HTMLFormElement>, puppy: LitterPuppy) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const data = new FormData(form);
     const measuredAt = textValue(data, "measuredAt");
     const weightG = Number(textValue(data, "weightG"));
     if (!measuredAt || !Number.isFinite(weightG) || weightG <= 0) return;
@@ -144,7 +146,7 @@ export function CompanionLittersPanel({ locale }: { locale: Locale }) {
         weightG,
         notes: textValue(data, "notes") || null,
       });
-      event.currentTarget.reset();
+      form.reset();
       await refresh();
       show(it ? "Pesata registrata." : "Weight recorded.");
     } catch (reason) {
@@ -156,7 +158,8 @@ export function CompanionLittersPanel({ locale }: { locale: Locale }) {
 
   async function addEvent(event: FormEvent<HTMLFormElement>, puppy: LitterPuppy) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const data = new FormData(form);
     const occurredAt = textValue(data, "occurredAt");
     const title = textValue(data, "title");
     if (!occurredAt || !title) return;
@@ -171,7 +174,7 @@ export function CompanionLittersPanel({ locale }: { locale: Locale }) {
         details: textValue(data, "details") || null,
         notes: textValue(data, "notes") || null,
       });
-      event.currentTarget.reset();
+      form.reset();
       await refresh();
       show(it ? "Evento aggiunto allo storico." : "Event added to history.");
     } catch (reason) {
@@ -371,7 +374,7 @@ export function CompanionLittersPanel({ locale }: { locale: Locale }) {
                 </div>}
 
                 {puppy.animal ? <div className="companion-litter-converted">
-                  <Badge color="success" variant="soft">{it ? "Scheda animale collegata" : "Animal profile linked"}</Badge>
+                  <Badge tone="success">{it ? "Scheda animale collegata" : "Animal profile linked"}</Badge>
                   <span>{puppy.animal.name} · {puppy.animal.id}</span>
                 </div> : <Button size="sm" variant="primary" disabled={savingPuppyId === puppy.id || puppy.status !== "active"} onClick={() => void convertPuppy(puppy)}>
                   {it ? "Crea scheda animale individuale" : "Create individual animal profile"}

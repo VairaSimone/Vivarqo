@@ -8,6 +8,7 @@ import {
   Input, LoadingState, Modal, PageHeader, Panel, PanelHeader, Select, Textarea, useToast
 } from "../components/ui";
 import { requestConfirmation } from "../components/GlobalDialogHost";
+import { CompanionLittersPanel } from "./CompanionLittersPanel";
 
 type AnimalOption = { id: string; name: string; species: string; sex: string };
 type ReproductionStatus = "mated" | "pregnant" | "delivered" | "unsuccessful" | "cancelled";
@@ -403,6 +404,8 @@ export function CompanionReproductionPage({ locale }: { locale: Locale }) {
           action={<Button size="sm" onClick={startCreate}><Icon name="plus" size={14} />{it ? "Registra un accoppiamento" : "Record a mating"}</Button>}
         />}
     </Panel>
+
+    <CompanionLittersPanel locale={locale} />
 
     {editorOpen && <Modal
       className="companion-reproduction-modal"

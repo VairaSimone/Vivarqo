@@ -1044,3 +1044,52 @@
 }
 
 
+
+
+/* Companion litters: individual development profiles within the parent reproduction. */
+.companion-litters-panel { display:grid; gap:16px; }
+.companion-litter-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:12px; }
+.companion-litter-summary { display:grid; gap:12px; min-width:0; padding:14px; border:1px solid var(--border); border-radius:14px; background:var(--surface); }
+.companion-litter-summary.is-selected { border-color:var(--forest-700); }
+.companion-litter-summary-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+.companion-litter-summary-heading > div { display:grid; gap:4px; min-width:0; }
+.companion-litter-summary-heading strong { color:var(--text); font-size:14px; overflow-wrap:anywhere; }
+.companion-litter-summary-heading span { color:var(--muted); font-size:12px; }
+.companion-litter-counts { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px; }
+.companion-litter-counts > div { display:grid; gap:3px; min-width:0; padding:8px; border-radius:9px; background:var(--surface-soft); }
+.companion-litter-counts span { color:var(--muted); font-size:11px; }
+.companion-litter-counts strong { color:var(--text); font-size:18px; font-variant-numeric:tabular-nums; }
+.companion-litter-puppy-chips { display:flex; flex-wrap:wrap; gap:6px; }
+.companion-litter-puppy-chips span { padding:4px 8px; border:1px solid var(--border); border-radius:999px; color:var(--text); font-size:12px; }
+.companion-litter-detail { display:grid; gap:14px; padding-top:16px; border-top:1px solid var(--border); }
+.companion-litter-detail-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.companion-litter-detail-heading h3 { margin:0; color:var(--text); font-size:16px; }
+.companion-litter-detail-heading p { margin:4px 0 0; color:var(--muted); font-size:12px; }
+.companion-litter-puppy-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.companion-litter-puppy-card { display:grid; align-content:start; gap:12px; min-width:0; padding:14px; border:1px solid var(--border); border-radius:14px; background:var(--surface); }
+.companion-litter-puppy-card > header { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+.companion-litter-puppy-card > header > div { display:grid; gap:4px; min-width:0; }
+.companion-litter-puppy-card > header strong { color:var(--text); font-size:14px; overflow-wrap:anywhere; }
+.companion-litter-puppy-card > header span { color:var(--muted); font-size:12px; }
+.companion-litter-puppy-meta { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+.companion-litter-puppy-meta > div { display:grid; gap:3px; min-width:0; padding:8px; border-radius:9px; background:var(--surface-soft); }
+.companion-litter-puppy-meta span { color:var(--muted); font-size:11px; }
+.companion-litter-puppy-meta strong { color:var(--text); font-size:13px; overflow-wrap:anywhere; }
+.companion-litter-form-disclosure { display:grid; gap:11px; padding:10px 11px; border:1px solid var(--border); border-radius:10px; }
+.companion-litter-form-disclosure > summary { color:var(--forest-700); cursor:pointer; font-size:13px; font-weight:650; }
+.companion-litter-form-disclosure[open] > summary { margin-bottom:3px; }
+.companion-litter-form-disclosure .form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.companion-litter-history { display:grid; gap:8px; padding-top:10px; border-top:1px solid var(--border); }
+.companion-litter-history h4 { margin:0; font-size:13px; color:var(--text); }
+.companion-litter-history-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:3px 8px; font-size:12px; }
+.companion-litter-history-row > span { min-width:0; color:var(--text); overflow-wrap:anywhere; }
+.companion-litter-history-row time { color:var(--muted); font-size:11px; text-align:right; }
+.companion-litter-history-row small { grid-column:1 / -1; color:var(--muted); overflow-wrap:anywhere; }
+.companion-litter-converted { display:grid; justify-items:start; gap:6px; }
+.companion-litter-converted > span { color:var(--muted); font-size:11px; overflow-wrap:anywhere; }
+@media (max-width:760px) { .companion-litter-puppy-grid { grid-template-columns:minmax(0,1fr); } }
+@media (max-width:520px) {
+  .companion-litter-counts { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .companion-litter-form-disclosure .form-grid { grid-template-columns:minmax(0,1fr); }
+  .companion-litter-summary-heading { flex-direction:column; }
+}
