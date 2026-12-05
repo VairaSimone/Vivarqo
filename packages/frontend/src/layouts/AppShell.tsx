@@ -47,7 +47,7 @@ function requiredWorkspaceAreas(path: string): string[] | "owner-only" | null {
   if (/^\/animals\/[^/]+\/health-records$/.test(path) || starts("/health-records")) return ["health"];
   if (/^\/animals\/[^/]+\/(?:weights|sheds|notes|feeding-summary|measurements|weight-growth)$/.test(path) ||
       ["/care-records", "/feeding-sessions", "/feeding-entries", "/feeding", "/weights", "/sheds", "/animal-notes"].some(starts)) return ["care"];
-  if ([ "/animals", "/animal-productivity" ].some(starts)) return ["animals"];
+  if (/^\/animals\/[^/]+$/.test(path) || [ "/animals", "/animal-productivity" ].some(starts)) return ["animals"];
   if ([ "/tasks", "/reminder-rules" ].some(starts)) return ["tasks"];
   if (starts("/home") || starts("/today")) return ["home"];
   if (starts("/calendar")) return ["calendar"];
@@ -282,8 +282,12 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
       setCurrentAnimalName("");
       return;
     }
+    if (!categoriesReady || workspaceContextFailed || !canReadWorkspaceArea("animals", activeWorkspaceContext)) {
+      setCurrentAnimalName("");
+      return;
+    }
     const controller = new AbortController();
-    api.get<{ animal: AnimalDto }>(`/animals/${encodeURIComponent(match[1]!)}`, { signal: controller.signal })
+    api.get<{ animal: AnimalDto }>(\`/animals/\${encodeURIComponent(match[1]!)}\`, { signal: controller.signal })
       .then((response) => {
         if (!controller.signal.aborted) setCurrentAnimalName(getString(response.animal, "name"));
       })
@@ -291,7 +295,7 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
         if (!controller.signal.aborted) setCurrentAnimalName("");
       });
     return () => controller.abort();
-  }, [route]);
+  }, [route, categoriesReady, workspaceContextFailed, activeWorkspaceContext]);
 
   const breadcrumbPageTitle = isAnimalDetailRoute
     ? currentAnimalName || t("animalDetailTitle")
@@ -475,6 +479,17 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
     </button>;
   }
 
+  const mobileNavigationItems = [
+    { path: "/today", label: "navToday", shortLabel: "navTodayShort", icon: "home", area: "home" },
+    { path: "/animals", label: "navAnimals", shortLabel: "navAnimalsShort", icon: "snake", area: "animals" },
+    { path: "/feeding", label: "navFeeding", shortLabel: "navFeedingShort", icon: "feed", area: "care" },
+    { path: "/tasks", label: "navTasks", shortLabel: "navTasksShort", icon: "check", area: "tasks" },
+  ].filter((item) => {
+    if (!activeWorkspaceContext || activeWorkspaceContext.isPersonalWorkspace) return true;
+    return canReadWorkspaceArea(item.area, activeWorkspaceContext);
+  });
+
+
   return <div className={`app-shell ${collapsed ? "sidebar-collapsed" : ""}`}>
     <a className="skip-link" href="#main-content">{locale === "en" ? "Skip to main content" : "Vai al contenuto principale"}</a>
     <aside id="application-sidebar" className={`sidebar ${mobileMenu ? "mobile-open" : ""}`} aria-label={locale === "it" ? "Navigazione principale" : "Main navigation"} role={mobileMenu ? "dialog" : undefined} aria-modal={mobileMenu || undefined} tabIndex={mobileMenu ? -1 : undefined}>
@@ -570,12 +585,7 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
       <footer className="app-footer"><span>Vivarqo · {new Date().getFullYear()}</span><nav aria-label={locale === "it" ? "Informazioni legali" : "Legal information"}><button type="button" onClick={() => onNavigate("/settings/privacy")}>{locale === "it" ? "Centro privacy" : "Privacy centre"}</button><button type="button" onClick={() => onNavigate("/legal/privacy")}>Privacy</button><button type="button" onClick={() => onNavigate("/legal/cookies")}>Cookie</button><button type="button" onClick={openCookiePreferences}>{locale === "it" ? "Preferenze cookie" : "Cookie preferences"}</button><button type="button" onClick={() => onNavigate("/legal/terms")}>{locale === "it" ? "Termini" : "Terms"}</button><button type="button" onClick={() => onNavigate("/legal/accessibility")}>{locale === "it" ? "Accessibilità" : "Accessibility"}</button></nav></footer>
     </div>
     <nav className="mobile-bottom-nav" aria-label={t("navWorkspace")} inert={mobileMenu}>
-      {[
-        { path: "/today", label: "navToday", shortLabel: "navTodayShort", icon: "home" as const },
-        { path: "/animals", label: "navAnimals", shortLabel: "navAnimalsShort", icon: "snake" as const },
-        { path: "/feeding", label: "navFeeding", shortLabel: "navFeedingShort", icon: "feed" as const },
-        { path: "/tasks", label: "navTasks", shortLabel: "navTasksShort", icon: "check" as const }
-      ].map((item) => {
+      {mobileNavigationItems.map((item) => {
         const active = route === item.path || route.startsWith(item.path + "/");
         return <button
           type="button"

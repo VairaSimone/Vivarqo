@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { api } from "../lib/api";
 import type { Locale } from "../lib/domain";
 import { PageHeader } from "../components/ui";
 import "./HelpCenterPage.css";
@@ -623,16 +624,26 @@ function matchesSearch(query: string, values: string[]): boolean {
 
 export function HelpCenterPage({ locale, navigate }: { locale: Locale; navigate: (path: string) => void }) {
   const [search, setSearch] = useState("");
+  const [personalWorkspace, setPersonalWorkspace] = useState(false);
+  useEffect(() => {
+    let active = true;
+    api.get<{ isPersonalWorkspace: boolean }>("/collaborators/context")
+      .then((context) => { if (active) setPersonalWorkspace(context.isPersonalWorkspace); })
+      .catch(() => { if (active) setPersonalWorkspace(false); });
+    return () => { active = false; };
+  }, []);
   const query = normalizeSearch(search.trim());
   const text = copy[locale];
 
   const visibleQuickStart = quickStart[locale].filter((item) =>
+    (personalWorkspace || item.path !== "/exports") &&
     matchesSearch(query, [item.title, item.description, item.path, ...item.keywords])
   );
   const visibleGroups = guideGroups[locale]
     .map((group) => ({
       ...group,
       items: group.items.filter((item) =>
+        (personalWorkspace || item.path !== "/exports") &&
         matchesSearch(query, [group.title, item.title, item.description, item.path, ...item.keywords])
       )
     }))

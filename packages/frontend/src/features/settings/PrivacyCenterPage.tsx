@@ -1,10 +1,19 @@
-import type { MouseEvent } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
+import { api } from "../../lib/api";
 import { Alert, Button, Icon, PageHeader, Panel, PanelHeader } from "../../components/ui";
 import type { Locale } from "../../lib/domain";
 import "./PrivacyCenterPage.css";
 
 export function PrivacyCenterPage({ locale, navigate }: { locale: Locale; navigate: (path: string) => void }) {
   const it = locale === "it";
+  const [personalWorkspace, setPersonalWorkspace] = useState(false);
+  useEffect(() => {
+    let active = true;
+    api.get<{ isPersonalWorkspace: boolean }>("/collaborators/context")
+      .then((context) => { if (active) setPersonalWorkspace(context.isPersonalWorkspace); })
+      .catch(() => { if (active) setPersonalWorkspace(false); });
+    return () => { active = false; };
+  }, []);
   const openDocument = (path: string) => (event: MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault();
     navigate(path);
@@ -51,12 +60,18 @@ export function PrivacyCenterPage({ locale, navigate }: { locale: Locale; naviga
               <p className="privacy-center-muted">{it
                 ? "Lo stato riguarda solo la generazione e il download dell’archivio: non è lo stato di una richiesta GDPR e non certifica che sia stata gestita una richiesta formale."
                 : "This status applies only to archive generation and download. It is not the status of a GDPR request and does not certify that a formal request has been handled."}</p>
-              <div className="privacy-center-actions">
-                <Button onClick={() => navigate("/exports")}>
-                  <Icon name="download" size={16} />
-                  {it ? "Apri esportazione dati" : "Open data export"}
-                </Button>
-              </div>
+              {personalWorkspace
+                ? <div className="privacy-center-actions">
+                    <Button onClick={() => navigate("/exports")}>
+                      <Icon name="download" size={16} />
+                      {it ? "Apri esportazione dati" : "Open data export"}
+                    </Button>
+                  </div>
+                : <Alert tone="info">
+                    {it
+                      ? "L'esportazione completa non è disponibile nel workspace condiviso. Per esportare i dati del tuo account personale, torna prima al workspace personale da Impostazioni → Collaboratori e workspace."
+                      : "Full exports are not available in a shared workspace. To export your personal account data, first switch back to your personal workspace in Settings → Collaborators and workspaces."}
+                  </Alert>}
             </div>
           </Panel>
         </section>
