@@ -246,6 +246,21 @@ La Home e il calendario sono collegati alle API. Il worker controlla le attivit�
 
 Le rotte private richiedono una sessione valida e il token CSRF per le richieste mutative.
 
+### Gestione acquari, alimentazione e avannotti
+
+La categoria `fish` dispone di schede acquario, popolazioni aggregate, registri dei parametri dell'acqua, cambi, manutenzione, quarantene, trattamenti e riproduzioni.
+
+- `GET/POST /api/v1/aquariums/:id/feeding-records`: registra un pasto riferito all'intero acquario oppure a una popolazione specifica, con data, alimento, quantità, unità e note.
+- `PATCH/DELETE /api/v1/aquariums/:id/feeding-records/:recordId`: modifica o elimina il registro.
+- `GET /api/v1/aquariums/:id/fry-batches`: elenca i lotti collegati alle riproduzioni, con storico di crescita, perdite e pesci individualizzati.
+- `POST /api/v1/aquariums/:id/fry-batches`: crea un lotto da una riproduzione già registrata. Quando una nuova riproduzione include data di schiusa e un conteggio positivo di avannotti/sopravvissuti, il lotto viene creato automaticamente nella stessa transazione.
+- `PATCH /api/v1/aquariums/:id/fry-batches/:batchId`: aggiorna la fase (`larvae`, `free_swimming`, `juvenile`, `grow_out`, `completed`), il nome e le note.
+- `POST /api/v1/aquariums/:id/fry-batches/:batchId/observations`: registra lunghezza e/o peso medi, con data e note.
+- `POST /api/v1/aquariums/:id/fry-batches/:batchId/losses`: registra una perdita; la quantità residua e il totale delle perdite vengono aggiornati atomicamente.
+- `POST /api/v1/aquariums/:id/fry-batches/:batchId/convert`: trasforma una quantità scelta di avannotti in schede individuali di categoria `fish`, rispettando il limite animali del piano e conservando il collegamento al lotto di origine.
+
+La consistenza dei conteggi è verificata dal database: `initialCount = currentCount + lostCount + convertedCount`. I record sono privati, filtrati per account e disponibili solo quando la categoria pesci è abilitata. L'alimentazione aggregata non richiede la creazione preventiva di una scheda per ogni pesce.
+
 ### Riproduzioni
 
 | Metodo | Endpoint | Funzione |
