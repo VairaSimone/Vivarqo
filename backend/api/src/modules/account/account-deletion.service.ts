@@ -139,6 +139,8 @@ export async function deleteUserAccount(userId: string, currentPassword: string)
     await tx.stockMovement.deleteMany({ where: { item: { is: { userId } } } });
     await tx.inventoryLot.deleteMany({ where: { item: { is: { userId } } } });
     await tx.inventoryItem.deleteMany({ where: { userId } });
+    await tx.companionLitter.deleteMany({ where: { userId } });
+    await tx.companionReproduction.deleteMany({ where: { userId } });
     await tx.animal.deleteMany({ where: { userId } });
     await tx.animalLocationMove.deleteMany({ where: { userId } });
     // Locations form a self-referencing tree with RESTRICT parent links. Delete

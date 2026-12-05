@@ -1,4 +1,5 @@
 import { Router } from "express";
+import type { Prisma } from "../../generated/prisma/client.js";
 import { z } from "zod";
 import { prisma } from "../../db/prisma.js";
 import { AppError } from "../../errors/app-error.js";
@@ -126,6 +127,68 @@ async function ownedParents(userId: string, femaleAnimalId: string, maleAnimalId
   return { female, male };
 }
 
+async function syncCompanionLitter(
+  tx: Prisma.TransactionClient,
+  record: {
+    id: string;
+    userId: string;
+    status: string;
+    deliveredAt: Date | null;
+    totalBorn: number | null;
+    liveBorn: number | null;
+    stillborn: number | null;
+  },
+): Promise<void> {
+  if (record.status !== "delivered" || !record.deliveredAt || record.totalBorn == null || record.liveBorn == null) return;
+
+  const existing = await tx.companionLitter.findUnique({
+    where: { reproductionId: record.id },
+    include: { puppies: { select: { ordinal: true } } },
+  });
+  const existingOrdinals = new Set((existing?.puppies ?? []).map((puppy) => puppy.ordinal));
+  if ([...existingOrdinals].some((ordinal) => ordinal > record.liveBorn!)) {
+    throw new AppError(409, "COMPANION_LITTER_COUNT_BELOW_TRACKED_PUPPIES", "The live-born count cannot be lower than the number of puppies already tracked");
+  }
+
+  const litter = existing
+    ? await tx.companionLitter.update({
+        where: { id: existing.id },
+        data: {
+          bornAt: record.deliveredAt,
+          totalBorn: record.totalBorn,
+          liveBorn: record.liveBorn,
+          stillborn: record.stillborn ?? 0,
+        },
+      })
+    : await tx.companionLitter.create({
+        data: {
+          userId: record.userId,
+          reproductionId: record.id,
+          bornAt: record.deliveredAt,
+          totalBorn: record.totalBorn,
+          liveBorn: record.liveBorn,
+          stillborn: record.stillborn ?? 0,
+        },
+      });
+
+  const missingOrdinals = Array.from({ length: record.liveBorn }, (_, index) => index + 1)
+    .filter((ordinal) => !existingOrdinals.has(ordinal));
+  if (missingOrdinals.length) {
+    const user = await tx.user.findUnique({ where: { id: record.userId }, select: { locale: true } });
+    const label = user?.locale === "en" ? "Puppy" : "Cucciolo";
+    await tx.companionLitterPuppy.createMany({
+      data: missingOrdinals.map((ordinal) => ({
+        litterId: litter.id,
+        ordinal,
+        name: label + " " + String(ordinal).padStart(2, "0"),
+        sex: "unknown",
+        stage: "neonatal",
+        status: "active",
+      })),
+    });
+  }
+}
+
 export function createCompanionReproductionRouter() {
   const router = Router();
 
@@ -168,6 +231,7 @@ export function createCompanionReproductionRouter() {
           male: { select: { id: true, name: true, species: true, sex: true } },
         },
       });
+      await syncCompanionLitter(tx, created);
       await tx.auditEvent.create({
         data: {
           userId: auth.userId,
@@ -185,47 +249,58 @@ export function createCompanionReproductionRouter() {
     const auth = res.locals.auth as AuthContext;
     const id = parseRouteId(req.params.id);
     const input = parse(companionReproductionPatchSchema, req.body);
-    const existing = await prisma.companionReproduction.findFirst({ where: { id, userId: auth.userId } });
-    if (!existing) throw new AppError(404, "COMPANION_REPRODUCTION_NOT_FOUND", "Reproduction record not found");
+    const record = await prisma.$transaction(async (tx) => {
+      const existing = await tx.companionReproduction.findFirst({ where: { id, userId: auth.userId } });
+      if (!existing) throw new AppError(404, "COMPANION_REPRODUCTION_NOT_FOUND", "Reproduction record not found");
 
-    const merged = {
-      matedAt: input.matedAt ?? asDateOnly(existing.matedAt)!,
-      pregnancyConfirmedAt: input.pregnancyConfirmedAt !== undefined ? input.pregnancyConfirmedAt : asDateOnly(existing.pregnancyConfirmedAt),
-      expectedDueAt: input.expectedDueAt !== undefined ? input.expectedDueAt : asDateOnly(existing.expectedDueAt),
-      deliveredAt: input.deliveredAt !== undefined ? input.deliveredAt : asDateOnly(existing.deliveredAt),
-      status: input.status ?? (existing.status as typeof statuses[number]),
-      totalBorn: input.totalBorn !== undefined ? input.totalBorn : existing.totalBorn,
-      liveBorn: input.liveBorn !== undefined ? input.liveBorn : existing.liveBorn,
-      stillborn: input.stillborn !== undefined ? input.stillborn : existing.stillborn,
-    };
-    validateTimeline(merged);
+      const merged = {
+        matedAt: input.matedAt ?? asDateOnly(existing.matedAt)!,
+        pregnancyConfirmedAt: input.pregnancyConfirmedAt !== undefined ? input.pregnancyConfirmedAt : asDateOnly(existing.pregnancyConfirmedAt),
+        expectedDueAt: input.expectedDueAt !== undefined ? input.expectedDueAt : asDateOnly(existing.expectedDueAt),
+        deliveredAt: input.deliveredAt !== undefined ? input.deliveredAt : asDateOnly(existing.deliveredAt),
+        status: input.status ?? (existing.status as typeof statuses[number]),
+        totalBorn: input.totalBorn !== undefined ? input.totalBorn : existing.totalBorn,
+        liveBorn: input.liveBorn !== undefined ? input.liveBorn : existing.liveBorn,
+        stillborn: input.stillborn !== undefined ? input.stillborn : existing.stillborn,
+      };
+      validateTimeline(merged);
 
-    const record = await prisma.companionReproduction.update({
-      where: { id },
-      data: {
-        ...(input.matedAt !== undefined ? { matedAt: new Date(input.matedAt + "T00:00:00.000Z") } : {}),
-        ...(input.pregnancyConfirmedAt !== undefined ? { pregnancyConfirmedAt: asDate(input.pregnancyConfirmedAt) } : {}),
-        ...(input.expectedDueAt !== undefined ? { expectedDueAt: asDate(input.expectedDueAt) } : {}),
-        ...(input.deliveredAt !== undefined ? { deliveredAt: asDate(input.deliveredAt) } : {}),
-        ...(input.status !== undefined ? { status: input.status } : {}),
-        ...(input.totalBorn !== undefined ? { totalBorn: input.totalBorn } : {}),
-        ...(input.liveBorn !== undefined ? { liveBorn: input.liveBorn } : {}),
-        ...(input.stillborn !== undefined ? { stillborn: input.stillborn } : {}),
-        ...(input.notes !== undefined ? { notes: input.notes } : {}),
-      },
-      include: {
-        female: { select: { id: true, name: true, species: true, sex: true } },
-        male: { select: { id: true, name: true, species: true, sex: true } },
-      },
-    });
+      const updated = await tx.companionReproduction.update({
+        where: { id },
+        data: {
+          ...(input.matedAt !== undefined ? { matedAt: new Date(input.matedAt + "T00:00:00.000Z") } : {}),
+          ...(input.pregnancyConfirmedAt !== undefined ? { pregnancyConfirmedAt: asDate(input.pregnancyConfirmedAt) } : {}),
+          ...(input.expectedDueAt !== undefined ? { expectedDueAt: asDate(input.expectedDueAt) } : {}),
+          ...(input.deliveredAt !== undefined ? { deliveredAt: asDate(input.deliveredAt) } : {}),
+          ...(input.status !== undefined ? { status: input.status } : {}),
+          ...(input.totalBorn !== undefined ? { totalBorn: input.totalBorn } : {}),
+          ...(input.liveBorn !== undefined ? { liveBorn: input.liveBorn } : {}),
+          ...(input.stillborn !== undefined ? { stillborn: input.stillborn } : {}),
+          ...(input.notes !== undefined ? { notes: input.notes } : {}),
+        },
+        include: {
+          female: { select: { id: true, name: true, species: true, sex: true } },
+          male: { select: { id: true, name: true, species: true, sex: true } },
+        },
+      });
+      await syncCompanionLitter(tx, updated);
+      return updated;
+    }, { isolationLevel: "Serializable" });
     res.status(200).json({ record });
   });
 
   router.delete("/companion-reproductions/:id", requireSession, async (req, res) => {
     const auth = res.locals.auth as AuthContext;
     const id = parseRouteId(req.params.id);
-    const deleted = await prisma.companionReproduction.deleteMany({ where: { id, userId: auth.userId } });
-    if (deleted.count === 0) throw new AppError(404, "COMPANION_REPRODUCTION_NOT_FOUND", "Reproduction record not found");
+    const existing = await prisma.companionReproduction.findFirst({ where: { id, userId: auth.userId }, select: { id: true } });
+    if (!existing) throw new AppError(404, "COMPANION_REPRODUCTION_NOT_FOUND", "Reproduction record not found");
+    const convertedPuppies = await prisma.companionLitterPuppy.count({
+      where: { litter: { is: { reproductionId: id } }, animalId: { not: null } },
+    });
+    if (convertedPuppies > 0) {
+      throw new AppError(409, "COMPANION_LITTER_HAS_INDIVIDUAL_ANIMALS", "This litter has puppies already converted to animal records; archive or manage those animals before deleting the reproduction");
+    }
+    await prisma.companionReproduction.delete({ where: { id } });
     res.status(204).send();
   });
 
