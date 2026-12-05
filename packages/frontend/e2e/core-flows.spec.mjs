@@ -1,4 +1,3 @@
-import { dismissFirstVisitOverlays } from "./session-helpers.mjs";
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
@@ -25,7 +24,12 @@ async function signIn(page, account) {
   const response = await loginResponse;
   expect(response.status(), `E2E login failed: ${await response.text()}`).toBe(200);
   await page.waitForURL(/\/today(?:\?.*)?$/);
-  await dismissFirstVisitOverlays(page);
+  // Dismiss the required-only cookie acknowledgement so it cannot intercept
+  // clicks in the authenticated E2E flows.
+  const cookieNotice = page.getByRole("region", { name: "Informativa sui cookie" });
+  if (await cookieNotice.isVisible()) {
+    await cookieNotice.getByRole("button", { name: "Ho capito" }).click();
+  }
   await expect(page.getByRole("heading", { name: "Oggi", exact: true })).toBeVisible();
 }
 

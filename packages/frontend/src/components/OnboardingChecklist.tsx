@@ -149,7 +149,10 @@ export function OnboardingChecklist({ locale, onNavigate }: { locale: Locale; on
     <Button size="sm" variant="secondary" onClick={() => void refresh()}><Icon name="refresh" size={14} />{english ? "Retry" : "Riprova"}</Button>
   </section>;
 
-  const categories = progress.categories.filter((category) => category in stepsByCategory);
+  // Be defensive at this rendering boundary: a malformed/stale API response
+  // must not take down the entire dashboard.
+  const categories = (Array.isArray(progress.categories) ? progress.categories : [])
+    .filter((category): category is AnimalCategory => category in stepsByCategory);
   const isComplete = (category: AnimalCategory, key: string) => progress.completed[category]?.[key] === true;
   const totalCount = categories.reduce((count, category) => count + stepsByCategory[category].length, 0);
   const completedCount = categories.reduce((count, category) => count + stepsByCategory[category].filter((item) => isComplete(category, item.key)).length, 0);

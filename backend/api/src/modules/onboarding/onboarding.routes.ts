@@ -61,7 +61,11 @@ export function createOnboardingRouter() {
 
   router.get("/progress", requireSession, async (_req, res) => {
     const auth = res.locals.auth as AuthContext;
-    const [animals, feedings, weights, sheds, reminders, clutches, eggs, events] = await Promise.all([
+    const [configuration, animals, feedings, weights, sheds, reminders, clutches, eggs, events] = await Promise.all([
+      prisma.accountConfiguration.findUnique({
+        where: { userId: auth.userId },
+        select: { animalCategories: true },
+      }),
       prisma.animal.count({ where: { userId: auth.userId } }),
       prisma.feedingEntry.count({ where: { session: { is: { userId: auth.userId } }, animal: { is: { userId: auth.userId } } } }),
       prisma.weightMeasurement.count({ where: { animal: { is: { userId: auth.userId } } } }),
@@ -105,6 +109,7 @@ export function createOnboardingRouter() {
     }
 
     res.status(200).json({
+      categories: configuration?.animalCategories ?? [],
       current,
       completed: Object.fromEntries(milestones.map((key) => [key, historical.has(key) || current[key]])),
       dismissedSuggestions: suggestions.filter((key) => dismissed.has(key)),
