@@ -28,6 +28,7 @@ tags:
   - name: Billing
   - name: Onboarding
   - name: Ecosystems
+  - name: Support
 security:
   - sessionCookieDev: []
   - sessionCookieProd: []
@@ -280,6 +281,53 @@ paths:
               schema:
                 $ref: '#/components/schemas/AuthMeResponse'
         '401':
+          $ref: '#/components/responses/Error'
+  /api/v1/feedback/status:
+    get:
+      operationId: getFeedbackStatus
+      tags: [Support]
+      summary: Indica se l'invio del feedback è configurato
+      responses:
+        '200':
+          description: Stato di disponibilità del modulo feedback.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedbackStatusResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+  /api/v1/feedback:
+    post:
+      operationId: submitFeedback
+      tags: [Support]
+      summary: Invia un suggerimento o una segnalazione autenticata
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/feedback/feedback.routes.ts
+          symbol: feedbackSchema
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeedbackRequest'
+      responses:
+        '202':
+          description: Feedback consegnato al canale email di supporto.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '502':
+          $ref: '#/components/responses/Error'
+        '503':
           $ref: '#/components/responses/Error'
   /api/v1/account:
     patch:
@@ -9377,6 +9425,20 @@ components:
           }
         }
       }
+    FeedbackRequest:
+      type: object
+      additionalProperties: false
+      required: [type, message]
+      properties:
+        type: { type: string, enum: [suggestion, bug, other] }
+        message: { type: string, minLength: 10, maxLength: 5000 }
+        page: { type: string, maxLength: 300 }
+    FeedbackStatusResponse:
+      type: object
+      additionalProperties: false
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
     MessageResponse:
       {
         "type": "object",
