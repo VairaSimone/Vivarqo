@@ -287,7 +287,7 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
       return;
     }
     const controller = new AbortController();
-    api.get<{ animal: AnimalDto }>(\`/animals/\${encodeURIComponent(match[1]!)}\`, { signal: controller.signal })
+    api.get<{ animal: AnimalDto }>(`/animals/${encodeURIComponent(match[1]!)}`, { signal: controller.signal })
       .then((response) => {
         if (!controller.signal.aborted) setCurrentAnimalName(getString(response.animal, "name"));
       })
