@@ -11324,7 +11324,7 @@ components:
       type: object
       required: [animal, ancestors, feedings, weights, sheds, documents, healthRecords, geneticTraits, publicShare, recordLimits]
       properties:
-        animal: { type: object, additionalProperties: true, description: Anagrafica, genealogia diretta e dati di provenienza registrati. }
+        animal: { type: object, additionalProperties: true, description: "Anagrafica, genealogia diretta e dati di provenienza registrati." }
         ancestors:
           type: array
           description: Antenati registrati fino a sei generazioni; non vengono dedotti dati mancanti.
