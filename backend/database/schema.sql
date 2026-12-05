@@ -198,10 +198,11 @@ CREATE TABLE tasks (
     id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id             UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     animal_id           UUID REFERENCES animals(id) ON DELETE RESTRICT,
+    assigned_to_user_id UUID REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE,
     title               VARCHAR(160) NOT NULL,
     description         TEXT,
     category            VARCHAR(30) NOT NULL
-                        CHECK (category IN ('feeding', 'weighing', 'shed_check', 'cleaning', 'reproduction', 'document', 'inventory', 'custom')),
+                        CHECK (category IN ('feeding', 'weighing', 'shed_check', 'cleaning', 'reproduction', 'incubation', 'document', 'inventory', 'health', 'custom')),
     due_at              TIMESTAMPTZ NOT NULL,
     status              VARCHAR(16) NOT NULL DEFAULT 'open'
                         CHECK (status IN ('open', 'completed', 'dismissed')),
@@ -211,6 +212,8 @@ CREATE TABLE tasks (
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE INDEX tasks_assignee_status_due_idx ON tasks(assigned_to_user_id, status, due_at);
 
 CREATE TABLE notification_preferences (
     id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -1479,6 +1482,7 @@ CREATE TABLE IF NOT EXISTS workspace_memberships (
   owner_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE,
   collaborator_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE,
   role VARCHAR(24) NOT NULL CHECK (role IN ('admin', 'operator', 'breeding', 'viewer')),
+  permissions JSONB,
   created_at TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   revoked_at TIMESTAMPTZ(6),
