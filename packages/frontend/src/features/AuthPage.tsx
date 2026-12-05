@@ -40,14 +40,14 @@ export function AuthPage({ mode, locale, onSuccess, navigate, onLocaleChange }: 
   // A verification link can be opened in a different browser from the one
   // used for registration. Rehydrate the selected plan from that link.
   useEffect(() => {
-    if (!requestedPlan) return;
+    if (mode !== "verify" || !requestedPlan) return;
     try {
       window.localStorage.setItem("vivarqo:pending-billing-plan", requestedPlan);
     } catch {
       // The verification link still carries the plan and the login link below
       // forwards it when browser storage is unavailable.
     }
-  }, [requestedPlan]);
+  }, [mode, requestedPlan]);
 
   function goToAuth(path: string) {
     // Preserve the email for the next step, but never keep a password in a different flow.
@@ -82,6 +82,13 @@ export function AuthPage({ mode, locale, onSuccess, navigate, onLocaleChange }: 
           displayName, email, password, locale, termsAccepted: true, termsVersion: "2026-11-14",
           ...(requestedPlan ? { premiumBillingInterval: requestedPlan } : {})
         });
+        if (requestedPlan) {
+          try {
+            window.localStorage.setItem("vivarqo:pending-billing-plan", requestedPlan);
+          } catch {
+            // The verification email also carries the selected plan.
+          }
+        }
         setPassword("");
         setNotice(t("registrationSent"));
       } else if (mode === "forgot") {
