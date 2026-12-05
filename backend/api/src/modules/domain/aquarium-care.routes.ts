@@ -31,7 +31,6 @@ export const aquariumFryBatchInputSchema = z.object({
   reproductionId: uuid,
   name: z.string().trim().max(120).nullable().optional(),
   hatchedAt: dateTime.nullable().optional(),
-  initialCount: z.coerce.number().int().positive().max(1000000).optional(),
   notes: z.string().trim().max(10000).nullable().optional(),
 }).strict();
 
@@ -207,15 +206,12 @@ export function createAquariumCareRouter() {
     });
     if (!reproduction) throw new AppError(404, "AQUARIUM_REPRODUCTION_NOT_FOUND", "Reproduction record not found in this aquarium");
     const availableCount = reproduction.survivingCount ?? reproduction.hatchedCount ?? 0;
-    const initialCount = input.initialCount ?? availableCount;
+    const initialCount = availableCount;
     const hatchedAt = input.hatchedAt ?? (reproduction.hatchedAt ? reproduction.hatchedAt.toISOString() : null);
     if (!reproduction.hatchedCount || reproduction.hatchedCount <= 0 || availableCount <= 0) {
       throw new AppError(409, "FRY_BATCH_NOT_READY", "Record a positive hatched and surviving count before creating a fry batch");
     }
     if (!hatchedAt) throw new AppError(400, "FRY_HATCH_DATE_REQUIRED", "A hatching date is required");
-    if (initialCount <= 0 || initialCount > availableCount) {
-      throw new AppError(400, "FRY_BATCH_COUNT_INVALID", "Initial fry count cannot exceed the surviving count recorded for the reproduction");
-    }
     const existing = await prisma.aquariumFryBatch.findUnique({ where: { reproductionId: reproduction.id }, select: { id: true } });
     if (existing) throw new AppError(409, "FRY_BATCH_ALREADY_EXISTS", "A fry batch already exists for this reproduction record");
     const batch = await prisma.aquariumFryBatch.create({

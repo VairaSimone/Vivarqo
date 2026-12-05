@@ -67,7 +67,7 @@ export function AquariumManagementPanel({
   const [reproduction, setReproduction] = useState({ speciesKey: "", commonName: "", startedAt: nowLocal(), spawnedAt: "", hatchedAt: "", eggsCount: "", hatchedCount: "", survivingCount: "", notes: "" });
   const [compatibility, setCompatibility] = useState({ speciesAKey: "", speciesBKey: "", compatibility: "caution", notes: "" });
   const [feeding, setFeeding] = useState({ populationId: "", performedAt: nowLocal(), feedType: "Artemia", quantity: "", unit: "g", notes: "" });
-  const [fryBatchDraft, setFryBatchDraft] = useState({ reproductionId: "", initialCount: "", name: "" });
+  const [fryBatchDraft, setFryBatchDraft] = useState({ reproductionId: "", name: "" });
   const [fryObservationDraft, setFryObservationDraft] = useState({ batchId: "", recordedAt: nowLocal(), averageLengthMm: "", averageWeightG: "", notes: "" });
   const [fryLossDraft, setFryLossDraft] = useState({ batchId: "", lostAt: nowLocal(), count: "1", reason: "", notes: "" });
   const [fryConversionDraft, setFryConversionDraft] = useState({ batchId: "", count: "1", namePrefix: "" });
@@ -344,17 +344,16 @@ export function AquariumManagementPanel({
           <form className="form-grid" onSubmit={(event) => void submit(event, async () => {
             await api.post(path + "/fry-batches", {
               reproductionId: fryBatchDraft.reproductionId,
-              initialCount: fryBatchDraft.initialCount ? Number(fryBatchDraft.initialCount) : undefined,
               name: fryBatchDraft.name || null,
             });
-            setFryBatchDraft({ reproductionId: "", initialCount: "", name: "" });
+            setFryBatchDraft({ reproductionId: "", name: "" });
           })}>
             {select(it ? "Riproduzione" : "Reproduction", fryBatchDraft.reproductionId, (value) => setFryBatchDraft((current) => ({ ...current, reproductionId: value })), [
               ["", it ? "Seleziona una riproduzione" : "Select a reproduction"],
               ...availableFryReproductions.map((row) => [String(row.id), String(row.commonName || row.speciesKey) + " · " + dateLabel(row.hatchedAt, it)] as [string, string]),
             ])}
             {field(it ? "Nome lotto (facoltativo)" : "Batch name (optional)", fryBatchDraft.name, (value) => setFryBatchDraft((current) => ({ ...current, name: value })))}
-            {field(it ? "Numero iniziale (vuoto = sopravvissuti registrati)" : "Initial count (blank = recorded survivors)", fryBatchDraft.initialCount, (value) => setFryBatchDraft((current) => ({ ...current, initialCount: value })), "number", false, { min: "1", step: "1" })}
+            <p className="muted-note">{it ? "Il lotto include tutti gli avannotti sopravvissuti registrati nella riproduzione." : "The batch includes all surviving fry recorded for this reproduction."}</p>
             <div className="field-span-full"><Button type="submit" disabled={saving || !fryBatchDraft.reproductionId}>{it ? "Crea lotto" : "Create batch"}</Button></div>
           </form>
         </details>}
