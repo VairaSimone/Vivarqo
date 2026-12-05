@@ -833,6 +833,10 @@ export function HelpCenterPage({ locale, navigate, publicMode = false }: { local
       .catch(() => { if (active) setFeedbackEnabled(false); });
     return () => { active = false; };
   }, [publicMode]);
+  useEffect(() => {
+    if (!publicMode || window.location.hash !== "#contatti") return;
+    document.getElementById("contatti")?.scrollIntoView({ block: "start" });
+  }, [publicMode]);
   const query = normalizeSearch(search.trim());
   const text = copy[locale];
 
@@ -1073,7 +1077,7 @@ export function HelpCenterPage({ locale, navigate, publicMode = false }: { local
         </section>
       )}
 
-      <section className="help-v2-contact" aria-labelledby="help-v2-contact-title">
+      <section id="contatti" className="help-v2-contact" aria-labelledby="help-v2-contact-title">
         <div>
           <h2 id="help-v2-contact-title">{text.contactTitle}</h2>
           <p>{text.contactHint}</p>
