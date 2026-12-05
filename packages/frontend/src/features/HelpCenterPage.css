@@ -496,3 +496,53 @@
     white-space: normal;
   }
 }
+
+.help-v2-public-cta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 20px;
+  padding: 22px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface-soft);
+}
+.help-v2-public-cta h2 {
+  margin: 0 0 5px;
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 700;
+}
+.help-v2-public-cta p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.help-v2-public-cta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.help-v2-public-login {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--forest-700);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.help-v2-public-login:hover { text-decoration: underline; text-underline-offset: 3px; }
+.help-v2-public-cta-actions button:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--forest-700) 42%, transparent);
+  outline-offset: 3px;
+}
+@media (max-width: 760px) {
+  .help-v2-public-cta { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  .help-v2-public-cta-actions { flex-direction: column; align-items: stretch; }
+  .help-v2-public-cta-actions > button { width: 100%; }
+}
