@@ -158,6 +158,71 @@ const guideGroups: Record<Locale, HelpGuideGroup[]> = {
       ]
     },
     {
+      id: "aquariums",
+      title: "Acquari e gestione acquatica",
+      items: [
+        {
+          id: "aquarium-management",
+          title: "Gestione dell'acquario e qualità dell'acqua",
+          description: "Organizza vasche, misurazioni, intervalli di riferimento, popolazioni, alimentazioni, manutenzione, trattamenti e percorsi riproduttivi.",
+          path: "/aquariums",
+          keywords: ["acquario", "vasca", "pesci", "parametri", "temperatura", "pH", "ammoniaca", "nitriti", "nitrati", "popolazione", "cambi acqua", "trattamento", "avannotti"]
+        }
+      ]
+    },
+    {
+      id: "aviaries",
+      title: "Voliere e gestione degli uccelli",
+      items: [
+        {
+          id: "aviary-management",
+          title: "Voliera, assegnazioni e storico",
+          description: "Gestisci capienza, assegnazioni degli uccelli, spostamenti, coppie riproduttive, manutenzioni e annotazioni storiche.",
+          path: "/aviaries",
+          keywords: ["voliera", "uccelli", "aviario", "capienza", "assegnazione", "spostamento", "coppia", "riproduzione", "manutenzione"]
+        }
+      ]
+    },
+    {
+      id: "finance",
+      title: "Finanze",
+      items: [
+        {
+          id: "finance-register",
+          title: "Entrate, uscite e budget",
+          description: "Registra movimenti con data, importo e categoria; consulta riepiloghi e budget. Le finanze del workspace condiviso restano riservate al proprietario.",
+          path: "/finance",
+          keywords: ["finanze", "economia", "entrate", "uscite", "spese", "ricavi", "budget", "ricorrenza", "costi", "profitto"]
+        }
+      ]
+    },
+    {
+      id: "workspaces",
+      title: "Workspace e collaboratori",
+      items: [
+        {
+          id: "workspace-access",
+          title: "Inviti, ruoli e permessi",
+          description: "Il proprietario può invitare collaboratori, assegnare un ruolo e definire permessi di lettura o scrittura per le aree supportate.",
+          path: "/settings/collaborators",
+          keywords: ["workspace", "collaboratore", "collaboratori", "invito", "ruolo", "permesso", "accesso", "lettura", "scrittura", "condivisione"]
+        }
+      ]
+    },
+    {
+      id: "notifications",
+      title: "Notifiche",
+      items: [
+        {
+          id: "notification-settings",
+          title: "Notifiche interne e notifiche push",
+          description: "Gestisci categorie, dispositivi autorizzati e fasce silenziose. Le notifiche interne sono consultabili nell'app; Web Push è sperimentale e l'accodamento non garantisce la consegna al dispositivo.",
+          path: "/settings/notifications",
+          keywords: ["notifiche", "push", "web push", "dispositivi", "permesso browser", "fasce silenziose", "diagnostica", "consegna", "worker"]
+        }
+      ]
+    },
+    {
       id: "account",
       title: "Account",
       items: [
@@ -263,6 +328,71 @@ const guideGroups: Record<Locale, HelpGuideGroup[]> = {
           description: "Review uploaded documents and links to animals or cycles where available.",
           path: "/documents",
           keywords: ["documents", "files", "attachments", "archive", "CITES"]
+        }
+      ]
+    },
+    {
+      id: "aquariums",
+      title: "Aquariums and aquatic care",
+      items: [
+        {
+          id: "aquarium-management",
+          title: "Aquarium management and water quality",
+          description: "Organise tanks, measurements, reference ranges, populations, feeding, maintenance, treatments and breeding workflows.",
+          path: "/aquariums",
+          keywords: ["aquarium", "tank", "fish", "parameters", "temperature", "pH", "ammonia", "nitrite", "nitrate", "population", "water change", "treatment", "fry"]
+        }
+      ]
+    },
+    {
+      id: "aviaries",
+      title: "Aviaries and bird management",
+      items: [
+        {
+          id: "aviary-management",
+          title: "Aviary, assignments and history",
+          description: "Manage capacity, bird assignments, movements, breeding pairs, maintenance and historical notes.",
+          path: "/aviaries",
+          keywords: ["aviary", "birds", "capacity", "assignment", "movement", "pair", "breeding", "maintenance"]
+        }
+      ]
+    },
+    {
+      id: "finance",
+      title: "Finance",
+      items: [
+        {
+          id: "finance-register",
+          title: "Income, expenses and budgets",
+          description: "Record dated transactions with amounts and categories, then review summaries and budgets. Shared-workspace finances remain restricted to the owner.",
+          path: "/finance",
+          keywords: ["finance", "income", "expenses", "spending", "revenue", "budget", "recurrence", "costs", "profit"]
+        }
+      ]
+    },
+    {
+      id: "workspaces",
+      title: "Workspaces and collaborators",
+      items: [
+        {
+          id: "workspace-access",
+          title: "Invitations, roles and permissions",
+          description: "The workspace owner can invite collaborators, assign a role and configure read or write access for supported areas.",
+          path: "/settings/collaborators",
+          keywords: ["workspace", "collaborator", "invite", "role", "permission", "access", "read", "write", "sharing"]
+        }
+      ]
+    },
+    {
+      id: "notifications",
+      title: "Notifications",
+      items: [
+        {
+          id: "notification-settings",
+          title: "In-app and push notifications",
+          description: "Manage categories, authorised devices and quiet hours. In-app notifications remain available; Web Push is experimental and queueing a message does not guarantee delivery to a device.",
+          path: "/settings/notifications",
+          keywords: ["notifications", "push", "web push", "devices", "browser permission", "quiet hours", "diagnostics", "delivery", "worker"]
         }
       ]
     },
@@ -622,6 +752,10 @@ function matchesSearch(query: string, values: string[]): boolean {
   return query.split(/\s+/).filter(Boolean).every((term) => haystack.includes(term));
 }
 
+function requiresPersonalWorkspace(path: string): boolean {
+  return ["/exports", "/finance", "/settings/collaborators"].includes(path);
+}
+
 export function HelpCenterPage({ locale, navigate }: { locale: Locale; navigate: (path: string) => void }) {
   const [search, setSearch] = useState("");
   const [personalWorkspace, setPersonalWorkspace] = useState(false);
@@ -636,14 +770,14 @@ export function HelpCenterPage({ locale, navigate }: { locale: Locale; navigate:
   const text = copy[locale];
 
   const visibleQuickStart = quickStart[locale].filter((item) =>
-    (personalWorkspace || item.path !== "/exports") &&
+    (personalWorkspace || !requiresPersonalWorkspace(item.path)) &&
     matchesSearch(query, [item.title, item.description, item.path, ...item.keywords])
   );
   const visibleGroups = guideGroups[locale]
     .map((group) => ({
       ...group,
       items: group.items.filter((item) =>
-        (personalWorkspace || item.path !== "/exports") &&
+        (personalWorkspace || !requiresPersonalWorkspace(item.path)) &&
         matchesSearch(query, [group.title, item.title, item.description, item.path, ...item.keywords])
       )
     }))

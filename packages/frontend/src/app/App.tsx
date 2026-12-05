@@ -27,6 +27,7 @@ const LegalPage = lazy(() => import("../features/LegalPage").then((module) => ({
 import type { DisplayPreferences, Locale, WeightUnit, TemperatureUnit, DateFormat } from "../lib/domain";
 import { setDisplayPreferences as applyDisplayPreferences } from "../lib/domain";
 import { browserLocale, translate } from "../lib/i18n";
+import { applyPublicMetadata } from "../lib/public-metadata";
 import { getString } from "../lib/domain";
 import { useResource } from "../hooks/useResource";
 import { Alert, Button, Icon, LoadingState, NotFoundState } from "../components/ui";
@@ -108,7 +109,7 @@ export function App() {
 
   useEffect(() => {
     setApiLocale(locale);
-    document.documentElement.lang = locale;
+    applyPublicMetadata(locale);
   }, [locale]);
 
   useEffect(() => {
