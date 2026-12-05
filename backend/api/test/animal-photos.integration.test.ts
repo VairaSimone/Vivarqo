@@ -13,6 +13,9 @@ const mocks = vi.hoisted(() => ({
   storeObject: vi.fn(),
   deleteObject: vi.fn(),
   openObject: vi.fn(),
+  assertStorageCapacity: vi.fn(),
+  backfillLegacyPhotoSizes: vi.fn(),
+  lockPrivateStorageQuota: vi.fn(),
 }));
 
 vi.mock("../src/db/prisma.js", () => ({
@@ -31,6 +34,12 @@ vi.mock("../src/modules/domain/private-storage.js", () => ({
   storePrivateObject: mocks.storeObject,
   deletePrivateObject: mocks.deleteObject,
   openPrivateObjectStream: mocks.openObject,
+}));
+
+vi.mock("../src/modules/domain/billing-entitlements.js", () => ({
+  assertStorageCapacity: mocks.assertStorageCapacity,
+  backfillLegacyPhotoSizes: mocks.backfillLegacyPhotoSizes,
+  lockPrivateStorageQuota: mocks.lockPrivateStorageQuota,
 }));
 
 import { errorHandler } from "../src/middleware/error-handler.js";
@@ -176,7 +185,7 @@ describe("animal photo upload lifecycle", () => {
     expect(mocks.storeObject).toHaveBeenCalledWith("animal-photos", "jpg", uploadedBytes);
     expect(mocks.animalUpdate).toHaveBeenCalledWith({
       where: { id: animalId },
-      data: { photoKey: "animal-photos/new-photo.jpg" },
+      data: { photoKey: "animal-photos/new-photo.jpg", photoSizeBytes: BigInt(uploadedBytes.length) },
       select: { id: true, updatedAt: true },
     });
   });
@@ -212,8 +221,19 @@ describe("animal photo upload lifecycle", () => {
     expect(response.status).toBe(204);
     expect(mocks.animalUpdate).toHaveBeenCalledWith({
       where: { id: animalId },
-      data: { photoKey: null },
+      data: { photoKey: null, photoSizeBytes: null },
     });
     expect(mocks.deleteObject).toHaveBeenCalledWith("animal-photos/current-photo.jpg");
+  });
+
+  it("keeps the photo reference when physical deletion fails", async () => {
+    mocks.animalFindFirst.mockResolvedValue({ id: animalId, photoKey: "animal-photos/current-photo.jpg" });
+    mocks.deleteObject.mockRejectedValueOnce(new Error("storage unavailable"));
+
+    const response = await request(authenticatedApp()).delete("/animals/" + animalId + "/photo");
+
+    expect(response.status).toBe(500);
+    expect(mocks.deleteObject).toHaveBeenCalledWith("animal-photos/current-photo.jpg");
+    expect(mocks.animalUpdate).not.toHaveBeenCalled();
   });
 });
