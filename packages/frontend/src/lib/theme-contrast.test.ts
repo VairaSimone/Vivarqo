@@ -90,6 +90,15 @@ describe("WCAG AA theme contrast", () => {
     check(dark, "info", "info-bg");
   });
 
+  it("keeps ghost button hover text readable on light and dark surfaces", () => {
+    for (const tokens of [light, dark]) {
+      check(tokens, "forest-700", "surface-soft");
+    }
+    const hoverRule = styles.match(/\.btn-ghost:hover:not\(:disabled\)\s*\{([^}]*)\}/);
+    expect(hoverRule?.[1]).toContain("color: var(--forest-700);");
+    expect(hoverRule?.[1]).not.toContain("forest-900");
+  });
+
   it("keeps primary buttons readable in normal and hover states for both themes", () => {
     for (const tokens of [light, dark]) {
       check(tokens, "on-forest-fill", "forest-fill");

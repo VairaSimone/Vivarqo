@@ -432,7 +432,8 @@ label,
 }
 .btn-ghost:hover:not(:disabled) {
   background: var(--surface-soft);
-  color: var(--forest-900);
+  /* Use the theme-adaptive brand foreground, not the dark-only forest canvas token. */
+  color: var(--forest-700);
 }
 .btn-danger {
   border: 1px solid color-mix(in srgb, var(--danger) 38%, var(--border));
