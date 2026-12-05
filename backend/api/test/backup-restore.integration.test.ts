@@ -33,6 +33,12 @@ describe.skipIf(!enabled)("Full account ZIP backup restore integration", () => {
       const itemIds = items.map((row) => row.id);
       const sessions = await prisma.feedingSession.findMany({ where: { userId: users }, select: { id: true } });
       const sessionIds = sessions.map((row) => row.id);
+      await prisma.birdBreedingPair.deleteMany({ where: { userId: users } });
+      await prisma.companionReproduction.deleteMany({ where: { userId: users } });
+      await prisma.companionCareRecord.deleteMany({ where: { userId: users } });
+      await prisma.companionCareLog.deleteMany({ where: { userId: users } });
+      await prisma.aquarium.deleteMany({ where: { userId: users } });
+      await prisma.aviary.deleteMany({ where: { userId: users } });
       await prisma.financeEntry.deleteMany({ where: { userId: users } });
       await prisma.document.deleteMany({ where: { userId: users } });
       await prisma.publicShare.deleteMany({ where: { userId: users } });
@@ -121,6 +127,77 @@ describe.skipIf(!enabled)("Full account ZIP backup restore integration", () => {
         currency: "EUR", category: "food", description: "Backup linked expense", sourceStockMovementId: movement.id },
     });
 
+    await prisma.accountConfiguration.create({
+      data: { userId: source.userId, animalCategories: ["reptiles", "fish", "birds", "dogs_cats"] },
+    });
+
+    const aquarium = await prisma.aquarium.create({
+      data: { userId: source.userId, name: "Backup aquarium", waterType: "freshwater", volumeLiters: "72.00" },
+    });
+    const waterReading = await prisma.aquariumWaterReading.create({
+      data: { aquariumId: aquarium.id, measuredAt: new Date("2026-10-03T08:00:00.000Z"), temperatureC: "25.00", ph: "6.80" },
+    });
+    const population = await prisma.aquariumPopulation.create({
+      data: { aquariumId: aquarium.id, speciesKey: "poecilia-reticulata", commonName: "Guppy", quantity: 8 },
+    });
+    const quarantine = await prisma.aquariumQuarantine.create({
+      data: { aquariumId: aquarium.id, speciesKey: "poecilia-reticulata", quantity: 2, startedAt: new Date("2026-10-03T08:00:00.000Z"), status: "quarantine" },
+    });
+    const treatment = await prisma.aquariumTreatment.create({
+      data: { aquariumId: aquarium.id, startedAt: new Date("2026-10-04T08:00:00.000Z"), treatmentType: "medication", productName: "Backup treatment" },
+    });
+
+    const aviary = await prisma.aviary.create({
+      data: { userId: source.userId, name: "Backup aviary", environment: "indoor", capacity: 4 },
+    });
+    const femaleBird = await prisma.animal.create({
+      data: { userId: source.userId, name: "Backup female bird", species: "Melopsittacus undulatus", category: "birds", sex: "female" },
+    });
+    const maleBird = await prisma.animal.create({
+      data: { userId: source.userId, name: "Backup male bird", species: "Melopsittacus undulatus", category: "birds", sex: "male" },
+    });
+    await prisma.aviaryBird.create({ data: { aviaryId: aviary.id, animalId: femaleBird.id } });
+    const birdProfile = await prisma.birdProfile.create({
+      data: { userId: source.userId, animalId: femaleBird.id, ringType: "closed", ringNumber: "BKP-001" },
+    });
+    const aviaryMaintenance = await prisma.aviaryMaintenance.create({
+      data: { aviaryId: aviary.id, occurredAt: new Date("2026-10-05T08:00:00.000Z"), action: "cleaning" },
+    });
+    const birdCycle = await prisma.reproductionCycle.create({
+      data: { userId: source.userId, parentAAnimalId: femaleBird.id, parentBAnimalId: maleBird.id, name: "Backup bird cycle", startedOn: new Date("2026-10-05T00:00:00.000Z") },
+    });
+    const breedingPair = await prisma.birdBreedingPair.create({
+      data: { userId: source.userId, femaleAnimalId: femaleBird.id, maleAnimalId: maleBird.id, cycleId: birdCycle.id, pairedAt: new Date("2026-10-05T00:00:00.000Z") },
+    });
+
+    const femaleDog = await prisma.animal.create({
+      data: { userId: source.userId, name: "Backup female dog", species: "Labrador Retriever", category: "dogs_cats", sex: "female" },
+    });
+    const maleDog = await prisma.animal.create({
+      data: { userId: source.userId, name: "Backup male dog", species: "Labrador Retriever", category: "dogs_cats", sex: "male" },
+    });
+    const companionReproduction = await prisma.companionReproduction.create({
+      data: { userId: source.userId, femaleAnimalId: femaleDog.id, maleAnimalId: maleDog.id, matedAt: new Date("2026-10-06T00:00:00.000Z") },
+    });
+    const companionLitter = await prisma.companionLitter.create({
+      data: { userId: source.userId, reproductionId: companionReproduction.id, bornAt: new Date("2026-11-01T00:00:00.000Z"), totalBorn: 2, liveBorn: 2 },
+    });
+    const puppy = await prisma.companionLitterPuppy.create({
+      data: { litterId: companionLitter.id, ordinal: 1, name: "Backup puppy", sex: "female" },
+    });
+    const puppyWeight = await prisma.companionPuppyWeight.create({
+      data: { puppyId: puppy.id, measuredAt: new Date("2026-11-02T08:00:00.000Z"), weightG: "255.00" },
+    });
+    const puppyEvent = await prisma.companionPuppyEvent.create({
+      data: { puppyId: puppy.id, occurredAt: new Date("2026-11-03T08:00:00.000Z"), kind: "health", title: "First check" },
+    });
+    const companionCareRecord = await prisma.companionCareRecord.create({
+      data: { userId: source.userId, animalId: femaleDog.id, kind: "vaccination", title: "Backup vaccination", occurredAt: new Date("2026-10-06T08:00:00.000Z") },
+    });
+    const companionCareLog = await prisma.companionCareLog.create({
+      data: { userId: source.userId, animalId: femaleDog.id, kind: "walk", title: "Backup walk", occurredAt: new Date("2026-10-07T08:00:00.000Z") },
+    });
+
     const created = await source.agent.post("/api/v1/exports")
       .set("Origin", origin).set("X-CSRF-Token", source.csrf)
       .send({ includeDocuments: true, modules }).expect(202);
@@ -139,6 +216,12 @@ describe.skipIf(!enabled)("Full account ZIP backup restore integration", () => {
 
     // A UUID primary key cannot be duplicated while the original source rows still exist.
     // Simulate restoring onto a clean database by removing the source account after exporting.
+    await prisma.birdBreedingPair.deleteMany({ where: { userId: source.userId } });
+    await prisma.companionReproduction.deleteMany({ where: { userId: source.userId } });
+    await prisma.companionCareRecord.deleteMany({ where: { userId: source.userId } });
+    await prisma.companionCareLog.deleteMany({ where: { userId: source.userId } });
+    await prisma.aquarium.deleteMany({ where: { userId: source.userId } });
+    await prisma.aviary.deleteMany({ where: { userId: source.userId } });
     await prisma.financeEntry.deleteMany({ where: { userId: source.userId } });
     await prisma.stockMovement.deleteMany({ where: { itemId: item.id } });
     await prisma.inventoryLot.deleteMany({ where: { itemId: item.id } });
@@ -170,6 +253,20 @@ describe.skipIf(!enabled)("Full account ZIP backup restore integration", () => {
     expect(restoredFinance.reproductionCycleId).toBe(cycle.id);
     expect(restoredFinance.clutchId).toBe(clutch.id);
     expect((await prisma.clutch.findUniqueOrThrow({ where: { id: clutch.id } })).cycleId).toBe(cycle.id);
+    expect((await prisma.accountConfiguration.findUniqueOrThrow({ where: { userId: target.userId } })).animalCategories)
+      .toEqual(["reptiles", "fish", "birds", "dogs_cats"]);
+    expect((await prisma.aquariumWaterReading.findUniqueOrThrow({ where: { id: waterReading.id } })).aquariumId).toBe(aquarium.id);
+    expect((await prisma.aquariumPopulation.findUniqueOrThrow({ where: { id: population.id } })).aquariumId).toBe(aquarium.id);
+    expect((await prisma.aquariumQuarantine.findUniqueOrThrow({ where: { id: quarantine.id } })).aquariumId).toBe(aquarium.id);
+    expect((await prisma.aquariumTreatment.findUniqueOrThrow({ where: { id: treatment.id } })).aquariumId).toBe(aquarium.id);
+    expect((await prisma.birdProfile.findUniqueOrThrow({ where: { id: birdProfile.id } })).animalId).toBe(femaleBird.id);
+    expect((await prisma.aviaryMaintenance.findUniqueOrThrow({ where: { id: aviaryMaintenance.id } })).aviaryId).toBe(aviary.id);
+    expect((await prisma.birdBreedingPair.findUniqueOrThrow({ where: { id: breedingPair.id } })).cycleId).toBe(birdCycle.id);
+    expect((await prisma.companionLitterPuppy.findUniqueOrThrow({ where: { id: puppy.id } })).litterId).toBe(companionLitter.id);
+    expect((await prisma.companionPuppyWeight.findUniqueOrThrow({ where: { id: puppyWeight.id } })).puppyId).toBe(puppy.id);
+    expect((await prisma.companionPuppyEvent.findUniqueOrThrow({ where: { id: puppyEvent.id } })).puppyId).toBe(puppy.id);
+    expect((await prisma.companionCareRecord.findUniqueOrThrow({ where: { id: companionCareRecord.id } })).userId).toBe(target.userId);
+    expect((await prisma.companionCareLog.findUniqueOrThrow({ where: { id: companionCareLog.id } })).animalId).toBe(femaleDog.id);
 
     await target.agent.post("/api/v1/exports/restore")
       .set("Origin", origin).set("X-CSRF-Token", target.csrf)
