@@ -154,7 +154,6 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
   const tourDecisionMade = useRef(false);
   const [activeWorkspaceContext, setActiveWorkspaceContext] = useState<WorkspaceContext | null>(null);
   const [workspaceContextFailed, setWorkspaceContextFailed] = useState(false);
-  const hasLoadedWorkspaceContext = useRef(false);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -174,6 +173,7 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
 
   useEffect(() => {
     let active = true;
+    setCategoriesReady(false);
     api.get<{ categories: string[]; isPersonalWorkspace: boolean; ownerName: string; role: string | null; permissions: string[] | null }>("/collaborators/context")
       .then((configuration) => {
         if (!active) return;
@@ -184,18 +184,15 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
           role: configuration.role,
           permissions: configuration.permissions,
         });
-        hasLoadedWorkspaceContext.current = true;
         setWorkspaceContextFailed(false);
         setCategoriesReady(true);
       })
       .catch(() => {
         if (!active) return;
-        if (!hasLoadedWorkspaceContext.current) {
-          setAnimalCategories([]);
-          setActiveWorkspaceContext(null);
-          setWorkspaceContextFailed(true);
-          setCategoriesReady(true);
-        }
+        setAnimalCategories([]);
+        setActiveWorkspaceContext(null);
+        setWorkspaceContextFailed(true);
+        setCategoriesReady(true);
       });
     return () => { active = false; };
   }, [path]);

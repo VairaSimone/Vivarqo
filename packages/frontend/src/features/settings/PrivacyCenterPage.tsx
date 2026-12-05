@@ -32,9 +32,13 @@ export function PrivacyCenterPage({ locale, navigate }: { locale: Locale; naviga
       <Alert tone="info">
         <div className="privacy-center-alert-copy">
           <strong>{it ? "Cosa puoi fare qui" : "What you can do here"}</strong>
-          <p>{it
-            ? "Puoi esportare una copia dei dati disponibili, correggere le informazioni modificabili e raggiungere la procedura di cancellazione dell’account. Questa pagina non invia richieste formali e non apre pratiche."
-            : "You can export a copy of the available data, correct editable information and open the account deletion procedure. This page does not submit formal requests or create cases."}</p>
+          <p>{personalWorkspace
+            ? (it
+              ? "Puoi esportare una copia dei dati disponibili, correggere le informazioni modificabili e raggiungere la procedura di cancellazione dell’account. Questa pagina non invia richieste formali e non apre pratiche."
+              : "You can export a copy of the available data, correct editable information and open the account deletion procedure. This page does not submit formal requests or create cases.")
+            : (it
+              ? "Puoi correggere le informazioni modificabili e gestire la procedura relativa al tuo account personale. Per scaricare una copia dei tuoi dati personali devi prima tornare al workspace personale; i dati e gli export completi del workspace condiviso restano riservati al proprietario."
+              : "You can correct editable information and manage the procedure for your personal account. To download a copy of your personal data, first switch back to your personal workspace; data and full exports for the shared workspace remain owner-only.")}</p>
         </div>
       </Alert>
 
@@ -51,12 +55,20 @@ export function PrivacyCenterPage({ locale, navigate }: { locale: Locale; naviga
               <p>{it
                 ? "L’esportazione genera un archivio ZIP. Le tabelle dei dati sono in formato CSV; documenti e fotografie di animali e uova possono essere aggiunti come allegati."
                 : "The export creates a ZIP archive. Data tables are provided as CSV files; animal and egg documents and photos can be included as attachments."}</p>
-              <p>{it
-                ? "Puoi selezionare animali e schede, alimentazioni e registri di cura, riproduzione, finanze e inventario. Puoi includere o escludere gli allegati."
-                : "You can select animals and profiles, feeding and care records, reproduction, finances and inventory. Attachments can be included or excluded."}</p>
-              <p>{it
-                ? "La preparazione avviene in background: la pagina Esportazione mostra gli stati effettivi del job (in coda, in elaborazione, pronto, fallito o scaduto). Puoi avere al massimo due esportazioni in coda o in elaborazione."
-                : "The archive is prepared in the background. The Export page shows the actual job states (queued, processing, ready, failed or expired). You can have at most two exports queued or processing at a time."}</p>
+              <p>{personalWorkspace
+                ? (it
+                  ? "Puoi selezionare animali e schede, alimentazioni e registri di cura, riproduzione, finanze e inventario. Puoi includere o escludere gli allegati."
+                  : "You can select animals and profiles, feeding and care records, reproduction, finances and inventory. Attachments can be included or excluded.")
+                : (it
+                  ? "L'esportazione del workspace condiviso è riservata al proprietario. Per scaricare i dati del tuo account personale, passa al workspace personale prima di avviare l'export."
+                  : "Exports for the shared workspace are reserved for its owner. To download your personal account data, switch to your personal workspace before starting an export.")}</p>
+              <p>{personalWorkspace
+                ? (it
+                  ? "La preparazione avviene in background: la pagina Esportazione mostra gli stati effettivi del job (in coda, in elaborazione, pronto, fallito o scaduto). Puoi avere al massimo due esportazioni in coda o in elaborazione."
+                  : "The archive is prepared in the background. The Export page shows the actual job states (queued, processing, ready, failed or expired). You can have at most two exports queued or processing at a time.")
+                : (it
+                  ? "La pagina Esportazione completa è disponibile soltanto nel workspace personale o per il proprietario del workspace condiviso."
+                  : "The full Export page is available only in your personal workspace or to the owner of the shared workspace.")}</p>
               <p className="privacy-center-muted">{it
                 ? "Lo stato riguarda solo la generazione e il download dell’archivio: non è lo stato di una richiesta GDPR e non certifica che sia stata gestita una richiesta formale."
                 : "This status applies only to archive generation and download. It is not the status of a GDPR request and does not certify that a formal request has been handled."}</p>
