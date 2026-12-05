@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { isSubscriptionAccessExempt } from "../src/modules/domain/billing-entitlements.js";
 import {
   assertQuotaWithinLimit,
   assertStorageWithinLimit,
@@ -108,6 +109,23 @@ describe("billing entitlement policy", () => {
       plan: "free", paidSubscription: false, accessAllowed: true,
       maxAnimals: null, maxDocuments: null, maxStorageBytes: null,
     });
+  });
+
+  it("keeps companion reproduction and litter APIs available without a subscription", () => {
+    const exemptPaths = [
+      "/companion-care",
+      "/companion-reproductions",
+      "/companion-reproductions/00000000-0000-4000-8000-000000000001",
+      "/companion-litters",
+      "/companion-litters/00000000-0000-4000-8000-000000000001",
+      "/companion-litter-puppies/00000000-0000-4000-8000-000000000001",
+      "/companion-litter-puppies/00000000-0000-4000-8000-000000000001/weights",
+      "/companion-litter-puppies/00000000-0000-4000-8000-000000000001/events",
+      "/companion-litter-puppies/00000000-0000-4000-8000-000000000001/convert",
+    ];
+    for (const path of exemptPaths) {
+      expect(isSubscriptionAccessExempt(path), path).toBe(true);
+    }
   });
 });
 

@@ -13,6 +13,7 @@ const workspacePrefixes = [
   "/animals", "/animal-productivity", "/care-records", "/feeding-sessions", "/feeding-entries", "/feeding",
   "/aquariums", "/aviaries", "/birds", "/bird-breeding-pairs", "/aviary-maintenance",
   "/quarantines", "/aquarium-treatments", "/companion-care",
+  "/companion-reproductions", "/companion-litters", "/companion-litter-puppies",
   "/weights", "/sheds", "/animal-notes", "/health-records",
   "/tasks", "/reminder-rules", "/home", "/calendar",
   "/species-breeding-profiles", "/reproduction", "/reproduction-pairs",
@@ -22,6 +23,10 @@ const workspacePrefixes = [
   "/imports", "/exports", "/finance",
 ];
 const startsWithPath = (path: string, prefix: string) => path === prefix || path.startsWith(prefix + "/");
+export function isWorkspaceRoute(path: string): boolean {
+  return !personalPrefixes.some((prefix) => startsWithPath(path, prefix)) &&
+    workspacePrefixes.some((prefix) => startsWithPath(path, prefix));
+}
 const isWrite = (method: string, path = "") =>
   !["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase()) &&
   !(method.toUpperCase() === "POST" && ["/genetics/calculate", "/genetics/calculate-pairing"].includes(path));
@@ -33,6 +38,7 @@ function isGeneticPath(path: string): boolean {
 
 function permissionArea(path: string): string | null {
   if (isGeneticPath(path)) return "genetics";
+  // Companion mating, litter and puppy-development records are part of reproduction.
   if (isBreedingPath(path)) return "reproduction";
   if (/^\/animals\/[^/]+\/health-records$/.test(path)) return "health";
   if (/^\/animals\/[^/]+\/(?:weights|sheds|notes|feeding-summary|measurements|weight-growth)$/.test(path)) return "care";
@@ -54,7 +60,8 @@ function isBreedingPath(path: string): boolean {
     "/species-breeding-profiles", "/reproduction", "/reproduction-pairs",
     "/reproduction-statistics", "/reproduction-cycles", "/reproductive-events",
     "/incubators", "/incubation-logs", "/clutches", "/eggs", "/offspring-batches",
-    "/bird-breeding-pairs", "/genetics", "/genetic-traits",
+    "/bird-breeding-pairs", "/companion-reproductions", "/companion-litters",
+    "/companion-litter-puppies", "/genetics", "/genetic-traits",
   ].some((prefix) => startsWithPath(path, prefix)) ||
     (/^\/animals\/[^/]+\/(?:genetic-traits|genetic-history|pedigree|inbreeding|hatchling-care)$/.test(path));
 }
@@ -149,8 +156,7 @@ export function createWorkspaceAccessGuard(hasPremium: (ownerUserId: string) => 
   return async (req, res, next) => {
   try {
     const path = req.path;
-    if (personalPrefixes.some((prefix) => startsWithPath(path, prefix)) ||
-        !workspacePrefixes.some((prefix) => startsWithPath(path, prefix))) {
+    if (!isWorkspaceRoute(path)) {
       next();
       return;
     }

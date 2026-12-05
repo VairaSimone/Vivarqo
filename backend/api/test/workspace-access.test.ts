@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AppError } from "../src/errors/app-error.js";
-import { assertRolePermission } from "../src/modules/auth/workspace-access.js";
+import { assertRolePermission, isWorkspaceRoute } from "../src/modules/auth/workspace-access.js";
 
 function expectDeniedWithPermissions(role: string, method: string, path: string, permissions: string[], body?: unknown) {
   try {
@@ -63,6 +63,42 @@ describe("workspace role permissions", () => {
     expect(() => assertRolePermission("breeding", "PATCH", "/animals/123/genetic-traits")).not.toThrow();
     expectDenied("breeding", "PATCH", "/animals/123");
     expectDenied("breeding", "POST", "/feeding-sessions");
+  });
+
+  it("routes companion reproduction and litter APIs through shared-workspace authorization", () => {
+    const paths = [
+      "/companion-reproductions",
+      "/companion-reproductions/00000000-0000-4000-8000-000000000001",
+      "/companion-litters",
+      "/companion-litters/00000000-0000-4000-8000-000000000001",
+      "/companion-litter-puppies/00000000-0000-4000-8000-000000000001",
+      "/companion-litter-puppies/00000000-0000-4000-8000-000000000001/weights",
+      "/companion-litter-puppies/00000000-0000-4000-8000-000000000001/events",
+      "/companion-litter-puppies/00000000-0000-4000-8000-000000000001/convert",
+    ];
+    for (const path of paths) expect(isWorkspaceRoute(path), path).toBe(true);
+    expect(isWorkspaceRoute("/billing/subscription")).toBe(false);
+  });
+
+  it("assigns companion reproduction and litter management to reproduction permissions", () => {
+    const paths: Array<[string, string]> = [
+      ["GET", "/companion-reproductions"],
+      ["POST", "/companion-reproductions"],
+      ["PATCH", "/companion-reproductions/00000000-0000-4000-8000-000000000001"],
+      ["GET", "/companion-litters"],
+      ["GET", "/companion-litters/00000000-0000-4000-8000-000000000001"],
+      ["PATCH", "/companion-litter-puppies/00000000-0000-4000-8000-000000000001"],
+      ["POST", "/companion-litter-puppies/00000000-0000-4000-8000-000000000001/weights"],
+      ["POST", "/companion-litter-puppies/00000000-0000-4000-8000-000000000001/events"],
+      ["POST", "/companion-litter-puppies/00000000-0000-4000-8000-000000000001/convert"],
+    ];
+    for (const [method, path] of paths) {
+      expect(() => assertRolePermission("breeding", method, path)).not.toThrow();
+    }
+    expect(() => assertRolePermission("admin", "POST", "/companion-litter-puppies/00000000-0000-4000-8000-000000000001/events", undefined, ["reproduction:write"])).not.toThrow();
+    expectDeniedWithPermissions("admin", "POST", "/companion-litter-puppies/00000000-0000-4000-8000-000000000001/events", ["companion:write"]);
+    expectDenied("operator", "POST", "/companion-reproductions");
+    expectDenied("operator", "PATCH", "/companion-litter-puppies/00000000-0000-4000-8000-000000000001");
   });
 
   it("allows administrators to manage operational data but never finance or full exports", () => {
