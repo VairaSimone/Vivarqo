@@ -6,6 +6,8 @@ import { Alert, Badge, Button, Field, Input, PanelHeader, Select, Textarea } fro
 type Tank = { id: string; name: string; volumeLiters: string | number };
 type RecordRow = Record<string, unknown> & { id: string };
 type Data = {
+  feedingRecords: RecordRow[];
+  fryBatches: RecordRow[];
   waterChanges: RecordRow[];
   filterMaintenances: RecordRow[];
   productDosages: RecordRow[];
@@ -46,6 +48,7 @@ export function AquariumManagementPanel({
 }) {
   const it = locale === "it";
   const [data, setData] = useState<Data>({
+    feedingRecords: [], fryBatches: [],
     waterChanges: [], filterMaintenances: [], productDosages: [], populations: [],
     movements: [], quarantines: [], treatments: [], reproductions: [], compatibilityRules: [],
   });
@@ -63,6 +66,11 @@ export function AquariumManagementPanel({
   const [treatment, setTreatment] = useState({ startedAt: nowLocal(), treatmentType: "medication", productName: "", activeIngredient: "", doseAmount: "", doseUnit: "ml", targetSpecies: "", instructions: "" });
   const [reproduction, setReproduction] = useState({ speciesKey: "", commonName: "", startedAt: nowLocal(), spawnedAt: "", hatchedAt: "", eggsCount: "", hatchedCount: "", survivingCount: "", notes: "" });
   const [compatibility, setCompatibility] = useState({ speciesAKey: "", speciesBKey: "", compatibility: "caution", notes: "" });
+  const [feeding, setFeeding] = useState({ populationId: "", performedAt: nowLocal(), feedType: "Artemia", quantity: "", unit: "g", notes: "" });
+  const [fryBatchDraft, setFryBatchDraft] = useState({ reproductionId: "", initialCount: "", name: "" });
+  const [fryObservationDraft, setFryObservationDraft] = useState({ batchId: "", recordedAt: nowLocal(), averageLengthMm: "", averageWeightG: "", notes: "" });
+  const [fryLossDraft, setFryLossDraft] = useState({ batchId: "", lostAt: nowLocal(), count: "1", reason: "", notes: "" });
+  const [fryConversionDraft, setFryConversionDraft] = useState({ batchId: "", count: "1", namePrefix: "" });
   const [calculatedLiters, setCalculatedLiters] = useState<number | null>(null);
 
   const destinations = useMemo(() => aquariums.filter((item) => item.id !== aquarium.id), [aquariums, aquarium.id]);
@@ -72,7 +80,12 @@ export function AquariumManagementPanel({
     setLoading(true);
     setError("");
     try {
-      setData(await api.get<Data>(path + "/management"));
+      const [management, feedingResult, fryResult] = await Promise.all([
+        api.get<Omit<Data, "feedingRecords" | "fryBatches">>(path + "/management"),
+        api.get<{ records: RecordRow[] }>(path + "/feeding-records"),
+        api.get<{ batches: RecordRow[] }>(path + "/fry-batches"),
+      ]);
+      setData({ ...management, feedingRecords: feedingResult.records, fryBatches: fryResult.batches });
     } catch (reason) {
       setError(reason instanceof ApiError ? reason.message : (it ? "Impossibile caricare la gestione acquario." : "Could not load aquarium management."));
     } finally {
@@ -190,6 +203,8 @@ export function AquariumManagementPanel({
   };
 
   const pageTitle = section === "water" ? (it ? "Cambi d'acqua" : "Water changes")
+    : section === "feeding" ? (it ? "Alimentazione" : "Feeding")
+    : section === "fry" ? (it ? "Avannotti" : "Fry management")
     : section === "population" ? (it ? "Popolazione" : "Population")
     : section === "maintenance" ? (it ? "Manutenzione" : "Maintenance")
     : section === "health" ? (it ? "Quarantena e trattamenti" : "Quarantine and treatments")
@@ -208,6 +223,28 @@ export function AquariumManagementPanel({
       setNotice(it ? result.convertedCount + " schede individuali create e collegate alla popolazione." : result.convertedCount + " individual profiles created and linked to this population.");
     } catch (reason) {
       setError(reason instanceof ApiError ? reason.message : (it ? "Conversione non riuscita." : "Could not convert the population."));
+    } finally { setSaving(false); }
+  }
+
+  async function deleteFeedingRecord(recordId: string) {
+    setSaving(true); setError(""); setNotice("");
+    try {
+      await api.delete(path + "/feeding-records/" + encodeURIComponent(recordId));
+      await load();
+      setNotice(it ? "Alimentazione eliminata." : "Feeding record deleted.");
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : (it ? "Eliminazione non riuscita." : "Could not delete record."));
+    } finally { setSaving(false); }
+  }
+
+  async function updateFryStage(batchId: string, stage: string) {
+    setSaving(true); setError(""); setNotice("");
+    try {
+      await api.patch(path + "/fry-batches/" + encodeURIComponent(batchId), { stage });
+      await load();
+      setNotice(it ? "Fase di crescita aggiornata." : "Growth stage updated.");
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : (it ? "Aggiornamento non riuscito." : "Could not update batch."));
     } finally { setSaving(false); }
   }
 
@@ -239,6 +276,12 @@ export function AquariumManagementPanel({
     }
   }
 
+  const availableFryReproductions = data.reproductions.filter((reproduction) => {
+    const alreadyTracked = data.fryBatches.some((batch) => batch.reproductionId === reproduction.id);
+    return !alreadyTracked && Number(reproduction.hatchedCount) > 0 &&
+      Number(reproduction.survivingCount ?? reproduction.hatchedCount) > 0;
+  });
+
   function records(rows: RecordRow[], render: (row: RecordRow) => ReactNode, empty: string) {
     return rows.length
       ? <div className="ecosys-history aquarium-operation-history">{rows.map((row) => <article className="ecosys-reading aquarium-operation-record" key={row.id}>{render(row)}</article>)}</div>
@@ -250,6 +293,186 @@ export function AquariumManagementPanel({
     {error && <Alert tone="danger">{error}</Alert>}
     {notice && <Alert tone="success">{notice}</Alert>}
     {loading ? <p>{it ? "Caricamento…" : "Loading…"}</p> : <>
+      {section === "feeding" && <>
+        <p className="muted-note">{it
+          ? "Registra ogni pasto per l'intero acquario oppure per una singola popolazione, senza dover creare una scheda per ogni pesce."
+          : "Log each feeding for the whole aquarium or a selected population without creating an individual record for every fish."}</p>
+        <details className="aquarium-form-disclosure" open={data.feedingRecords.length === 0}>
+          <summary>{it ? "Registra alimentazione" : "Record feeding"}</summary>
+          <form className="form-grid" onSubmit={(event) => void submit(event, async () => {
+            await api.post(path + "/feeding-records", {
+              populationId: feeding.populationId || null,
+              performedAt: iso(feeding.performedAt),
+              feedType: feeding.feedType,
+              quantity: Number(feeding.quantity),
+              unit: feeding.unit,
+              notes: feeding.notes || null,
+            });
+            setFeeding({ populationId: "", performedAt: nowLocal(), feedType: "Artemia", quantity: "", unit: "g", notes: "" });
+          })}>
+            {field(it ? "Data e ora" : "Date and time", feeding.performedAt, (value) => setFeeding((current) => ({ ...current, performedAt: value })), "datetime-local", true)}
+            {select(it ? "Destinatari" : "Target", feeding.populationId, (value) => setFeeding((current) => ({ ...current, populationId: value })), [
+              ["", it ? "Intero acquario" : "Whole aquarium"],
+              ...data.populations.map((row) => [String(row.id), String(row.commonName || row.speciesKey)] as [string, string]),
+            ])}
+            {field(it ? "Alimento" : "Feed type", feeding.feedType, (value) => setFeeding((current) => ({ ...current, feedType: value })), "text", true)}
+            {field(it ? "Quantità" : "Quantity", feeding.quantity, (value) => setFeeding((current) => ({ ...current, quantity: value })), "number", true, { min: "0.001", step: "any" })}
+            {select(it ? "Unità" : "Unit", feeding.unit, (value) => setFeeding((current) => ({ ...current, unit: value })), [
+              ["g", "g"], ["kg", "kg"], ["ml", "ml"], ["l", "l"], ["portion", it ? "Porzioni" : "Portions"], ["pieces", it ? "Pezzi" : "Pieces"],
+            ])}
+            {textarea(it ? "Note" : "Notes", feeding.notes, (value) => setFeeding((current) => ({ ...current, notes: value })))}
+            <div className="field-span-full"><Button type="submit" disabled={saving || !feeding.feedType.trim() || !feeding.quantity || Number(feeding.quantity) <= 0}>{it ? "Registra pasto" : "Save feeding"}</Button></div>
+          </form>
+        </details>
+        {records(data.feedingRecords, (row) => <>
+          <div className="aquarium-record-heading">
+            <strong>{rowText(row, "feedType")} · {rowText(row, "quantity")} {rowText(row, "unit")}</strong>
+            <Badge tone="neutral">{row.population && typeof row.population === "object" ? rowText(row.population as RecordRow, "commonName", rowText(row.population as RecordRow, "speciesKey")) : (it ? "Intero acquario" : "Whole aquarium")}</Badge>
+          </div>
+          <span>{dateLabel(row.performedAt, it)}</span>
+          {row.notes != null && <small>{String(row.notes)}</small>}
+          <div className="inline-actions"><Button size="sm" variant="secondary" disabled={saving} onClick={() => void deleteFeedingRecord(row.id)}>{it ? "Elimina" : "Delete"}</Button></div>
+        </>, it ? "Nessuna alimentazione registrata." : "No feeding records yet.")}
+      </>}
+
+      {section === "fry" && <>
+        <p className="muted-note">{it
+          ? "Ogni lotto resta collegato alla riproduzione da cui proviene. Registra la crescita media, le perdite e promuovi gli esemplari che vuoi gestire singolarmente."
+          : "Each batch stays linked to its source reproduction. Record average growth, losses and promote selected fish to individual records."}</p>
+        {availableFryReproductions.length > 0 && <details className="aquarium-form-disclosure">
+          <summary>{it ? "Avvia un lotto da una riproduzione già registrata" : "Start a batch from an existing reproduction"}</summary>
+          <form className="form-grid" onSubmit={(event) => void submit(event, async () => {
+            await api.post(path + "/fry-batches", {
+              reproductionId: fryBatchDraft.reproductionId,
+              initialCount: fryBatchDraft.initialCount ? Number(fryBatchDraft.initialCount) : undefined,
+              name: fryBatchDraft.name || null,
+            });
+            setFryBatchDraft({ reproductionId: "", initialCount: "", name: "" });
+          })}>
+            {select(it ? "Riproduzione" : "Reproduction", fryBatchDraft.reproductionId, (value) => setFryBatchDraft((current) => ({ ...current, reproductionId: value })), [
+              ["", it ? "Seleziona una riproduzione" : "Select a reproduction"],
+              ...availableFryReproductions.map((row) => [String(row.id), String(row.commonName || row.speciesKey) + " · " + dateLabel(row.hatchedAt, it)] as [string, string]),
+            ])}
+            {field(it ? "Nome lotto (facoltativo)" : "Batch name (optional)", fryBatchDraft.name, (value) => setFryBatchDraft((current) => ({ ...current, name: value })))}
+            {field(it ? "Numero iniziale (vuoto = sopravvissuti registrati)" : "Initial count (blank = recorded survivors)", fryBatchDraft.initialCount, (value) => setFryBatchDraft((current) => ({ ...current, initialCount: value })), "number", false, { min: "1", step: "1" })}
+            <div className="field-span-full"><Button type="submit" disabled={saving || !fryBatchDraft.reproductionId}>{it ? "Crea lotto" : "Create batch"}</Button></div>
+          </form>
+        </details>}
+
+        {data.fryBatches.length > 0 ? <div className="aquarium-population-grid">
+          {data.fryBatches.map((row) => {
+            const observations = Array.isArray(row.observations) ? row.observations as RecordRow[] : [];
+            const losses = Array.isArray(row.losses) ? row.losses as RecordRow[] : [];
+            const individuals = Array.isArray(row.individuals) ? row.individuals as RecordRow[] : [];
+            const remaining = Number(row.currentCount);
+            const stage = rowText(row, "stage");
+            const stageLabels: Record<string, string> = {
+              larvae: it ? "Larve" : "Larvae",
+              free_swimming: it ? "Nuoto libero" : "Free swimming",
+              juvenile: it ? "Giovanili" : "Juveniles",
+              grow_out: it ? "Accrescimento" : "Grow-out",
+              completed: it ? "Completato" : "Completed",
+            };
+            const reproduction = row.reproduction && typeof row.reproduction === "object" ? row.reproduction as RecordRow : null;
+            return <article className="aquarium-population-card" key={row.id}>
+              <div className="aquarium-record-heading">
+                <strong>{rowText(row, "name", rowText(row, "commonName", rowText(row, "speciesKey")))}</strong>
+                <Badge tone={stage === "completed" ? "success" : "info"}>{stageLabels[stage] ?? stage}</Badge>
+              </div>
+              <span>{it ? "Schiusa" : "Hatched"}: {dateLabel(row.hatchedAt, it)} · {it ? "Deposizione" : "Spawning"}: {dateLabel(reproduction?.spawnedAt, it)}</span>
+              <strong>{remaining} / {rowText(row, "initialCount")} {it ? "avannotti presenti" : "fry remaining"}</strong>
+              <small>{it ? "Perdite" : "Losses"}: {rowText(row, "lostCount", "0")} · {it ? "Convertiti in schede" : "Converted to profiles"}: {rowText(row, "convertedCount", "0")}</small>
+              <Field label={it ? "Fase di crescita" : "Growth stage"}>
+                <Select value={stage} onChange={(event) => void updateFryStage(row.id, event.target.value)}>
+                  <option value="larvae">{it ? "Larve" : "Larvae"}</option>
+                  <option value="free_swimming">{it ? "Nuoto libero" : "Free swimming"}</option>
+                  <option value="juvenile">{it ? "Giovanili" : "Juveniles"}</option>
+                  <option value="grow_out">{it ? "Accrescimento" : "Grow-out"}</option>
+                  <option value="completed" disabled={remaining > 0}>{it ? "Completato" : "Completed"}</option>
+                </Select>
+              </Field>
+              {observations.length > 0 && <div className="aquarium-operation-block">
+                <h3>{it ? "Crescita registrata" : "Growth history"}</h3>
+                {observations.map((observation) => <div className="aquarium-record-heading" key={observation.id}>
+                  <span>{dateLabel(observation.recordedAt, it)} · {observation.averageLengthMm == null ? "—" : String(observation.averageLengthMm) + " mm"} · {observation.averageWeightG == null ? "—" : String(observation.averageWeightG) + " g"}</span>
+                </div>)}
+              </div>}
+              {losses.length > 0 && <small>{it ? "Ultime perdite registrate" : "Recent recorded losses"}: {losses.map((loss) => String(loss.count) + " × " + dateLabel(loss.lostAt, it)).join(" · ")}</small>}
+              {individuals.length > 0 && <div className="aquarium-operation-block">
+                <h3>{it ? "Esemplari individualizzati" : "Individual fish"}</h3>
+                {individuals.map((link) => {
+                  const animal = link.animal && typeof link.animal === "object" ? link.animal as RecordRow : null;
+                  return <div key={link.id}><span>{animal ? rowText(animal, "name") + " · " + rowText(animal, "species") : link.id}</span></div>;
+                })}
+              </div>}
+            </article>;
+          })}
+        </div> : <p className="ecosys-empty">{it ? "Non ci sono ancora lotti di avannotti. Registra una riproduzione con data di schiusa e numero di sopravvissuti: il lotto verrà creato automaticamente." : "No fry batches yet. Record a reproduction with a hatch date and survivor count to create a batch automatically."}</p>}
+
+        {data.fryBatches.length > 0 && <>
+          <div className="aquarium-operation-block">
+            <h3>{it ? "Registra crescita" : "Record growth"}</h3>
+            <form className="form-grid" onSubmit={(event) => void submit(event, async () => {
+              await api.post(path + "/fry-batches/" + encodeURIComponent(fryObservationDraft.batchId) + "/observations", {
+                recordedAt: iso(fryObservationDraft.recordedAt),
+                averageLengthMm: fryObservationDraft.averageLengthMm ? Number(fryObservationDraft.averageLengthMm) : null,
+                averageWeightG: fryObservationDraft.averageWeightG ? Number(fryObservationDraft.averageWeightG) : null,
+                notes: fryObservationDraft.notes || null,
+              });
+              setFryObservationDraft({ batchId: "", recordedAt: nowLocal(), averageLengthMm: "", averageWeightG: "", notes: "" });
+            })}>
+              {select(it ? "Lotto" : "Batch", fryObservationDraft.batchId, (value) => setFryObservationDraft((current) => ({ ...current, batchId: value })), [
+                ["", it ? "Seleziona lotto" : "Select batch"],
+                ...data.fryBatches.filter((row) => Number(row.currentCount) > 0).map((row) => [String(row.id), rowText(row, "name", rowText(row, "commonName", rowText(row, "speciesKey")))] as [string, string]),
+              ])}
+              {field(it ? "Data e ora" : "Date and time", fryObservationDraft.recordedAt, (value) => setFryObservationDraft((current) => ({ ...current, recordedAt: value })), "datetime-local", true)}
+              {field(it ? "Lunghezza media (mm)" : "Average length (mm)", fryObservationDraft.averageLengthMm, (value) => setFryObservationDraft((current) => ({ ...current, averageLengthMm: value })), "number", false, { min: "0.01", step: "any" })}
+              {field(it ? "Peso medio (g)" : "Average weight (g)", fryObservationDraft.averageWeightG, (value) => setFryObservationDraft((current) => ({ ...current, averageWeightG: value })), "number", false, { min: "0.001", step: "any" })}
+              {textarea(it ? "Note" : "Notes", fryObservationDraft.notes, (value) => setFryObservationDraft((current) => ({ ...current, notes: value })))}
+              <div className="field-span-full"><Button type="submit" disabled={saving || !fryObservationDraft.batchId || (!fryObservationDraft.averageLengthMm && !fryObservationDraft.averageWeightG)}>{it ? "Salva misurazione" : "Save measurement"}</Button></div>
+            </form>
+          </div>
+          <div className="aquarium-operation-block">
+            <h3>{it ? "Registra perdite" : "Record losses"}</h3>
+            <form className="form-grid" onSubmit={(event) => void submit(event, async () => {
+              await api.post(path + "/fry-batches/" + encodeURIComponent(fryLossDraft.batchId) + "/losses", {
+                lostAt: iso(fryLossDraft.lostAt), count: Number(fryLossDraft.count),
+                reason: fryLossDraft.reason || null, notes: fryLossDraft.notes || null,
+              });
+              setFryLossDraft({ batchId: "", lostAt: nowLocal(), count: "1", reason: "", notes: "" });
+            })}>
+              {select(it ? "Lotto" : "Batch", fryLossDraft.batchId, (value) => setFryLossDraft((current) => ({ ...current, batchId: value })), [
+                ["", it ? "Seleziona lotto" : "Select batch"],
+                ...data.fryBatches.filter((row) => Number(row.currentCount) > 0).map((row) => [String(row.id), rowText(row, "name", rowText(row, "commonName", rowText(row, "speciesKey")))] as [string, string]),
+              ])}
+              {field(it ? "Data e ora" : "Date and time", fryLossDraft.lostAt, (value) => setFryLossDraft((current) => ({ ...current, lostAt: value })), "datetime-local", true)}
+              {field(it ? "Numero perdite" : "Number lost", fryLossDraft.count, (value) => setFryLossDraft((current) => ({ ...current, count: value })), "number", true, { min: "1", step: "1" })}
+              {field(it ? "Motivo" : "Reason", fryLossDraft.reason, (value) => setFryLossDraft((current) => ({ ...current, reason: value })))}
+              {textarea(it ? "Note" : "Notes", fryLossDraft.notes, (value) => setFryLossDraft((current) => ({ ...current, notes: value })))}
+              <div className="field-span-full"><Button type="submit" disabled={saving || !fryLossDraft.batchId || Number(fryLossDraft.count) < 1}>{it ? "Registra perdite" : "Save losses"}</Button></div>
+            </form>
+          </div>
+          <div className="aquarium-operation-block">
+            <h3>{it ? "Crea schede individuali" : "Create individual profiles"}</h3>
+            <form className="form-grid" onSubmit={(event) => void submit(event, async () => {
+              const result = await api.post<{ convertedCount: number }>(path + "/fry-batches/" + encodeURIComponent(fryConversionDraft.batchId) + "/convert", {
+                count: Number(fryConversionDraft.count), namePrefix: fryConversionDraft.namePrefix || null,
+              });
+              setNotice(it ? result.convertedCount + " schede individuali create." : result.convertedCount + " individual profiles created.");
+              setFryConversionDraft({ batchId: "", count: "1", namePrefix: "" });
+            })}>
+              {select(it ? "Lotto" : "Batch", fryConversionDraft.batchId, (value) => setFryConversionDraft((current) => ({ ...current, batchId: value })), [
+                ["", it ? "Seleziona lotto" : "Select batch"],
+                ...data.fryBatches.filter((row) => Number(row.currentCount) > 0).map((row) => [String(row.id), rowText(row, "name", rowText(row, "commonName", rowText(row, "speciesKey")))] as [string, string]),
+              ])}
+              {field(it ? "Numero da individualizzare" : "Number to convert", fryConversionDraft.count, (value) => setFryConversionDraft((current) => ({ ...current, count: value })), "number", true, { min: "1", step: "1" })}
+              {field(it ? "Prefisso nome" : "Name prefix", fryConversionDraft.namePrefix, (value) => setFryConversionDraft((current) => ({ ...current, namePrefix: value })))}
+              <div className="field-span-full"><Button type="submit" disabled={saving || !fryConversionDraft.batchId || Number(fryConversionDraft.count) < 1}>{it ? "Crea schede e aggiorna lotto" : "Create profiles and update batch"}</Button></div>
+            </form>
+          </div>
+        </>}
+      </>}
+
       {section === "water" && <>
         <p className="muted-note">{it ? "Registro degli interventi sull'acqua, distinto dalle misurazioni dei parametri." : "Log of water interventions, separate from parameter readings."}</p>
         <details className="aquarium-form-disclosure">

@@ -46,7 +46,7 @@ export function EcosystemsPage({ locale, path, navigate }: { locale: Locale; pat
   const [showAviaryModal, setShowAviaryModal] = useState(false);
   const [showAquariumModal, setShowAquariumModal] = useState(false);
   const [showReadingModal, setShowReadingModal] = useState(false);
-  const [aquariumSection, setAquariumSection] = useState<"water" | "population" | "maintenance" | "health" | "breeding" | "history">("water");
+  const [aquariumSection, setAquariumSection] = useState<"water" | "population" | "feeding" | "maintenance" | "health" | "breeding" | "fry" | "history">("water");
   const [chartWindow, setChartWindow] = useState<"7d" | "30d" | "90d" | "all">("30d");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -442,9 +442,11 @@ export function EcosystemsPage({ locale, path, navigate }: { locale: Locale; pat
           {([
             ["water", italian ? "Acqua" : "Water"],
             ["population", italian ? "Popolazione" : "Population"],
+            ["feeding", italian ? "Alimentazione" : "Feeding"],
             ["maintenance", italian ? "Manutenzione" : "Maintenance"],
             ["health", italian ? "Quarantena e trattamenti" : "Quarantine and treatments"],
             ["breeding", italian ? "Riproduzione" : "Breeding"],
+            ["fry", italian ? "Avannotti" : "Fry"],
             ["history", italian ? "Storico" : "History"],
           ] as const).map(([key, label]) => <Button key={key} size="sm" variant={aquariumSection === key ? "primary" : "secondary"} aria-selected={aquariumSection === key} role="tab" onClick={() => setAquariumSection(key)}>{label}</Button>)}
         </nav>

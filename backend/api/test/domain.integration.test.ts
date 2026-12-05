@@ -76,8 +76,8 @@ describe.skipIf(!enabled)("Remaining domain modules PostgreSQL integration", () 
     await prisma.auditEvent.deleteMany({ where: { userId: ids } });
     await prisma.animalGeneticTrait.deleteMany({ where: { animalId: { in: animalIds } } });
     await prisma.animalGeneticTrait.deleteMany({ where: { sourceAnimalId: { in: animalIds } } });
-    await prisma.aquariumFryIndividual.deleteMany({ where: { batch: { aquarium: { userId: ids } } } });
-    await prisma.aquariumPopulationIndividual.deleteMany({ where: { population: { aquarium: { userId: ids } } } });
+    await prisma.aquariumFryIndividual.deleteMany({ where: { batch: { is: { aquarium: { is: { userId: ids } } } } } });
+    await prisma.aquariumPopulationIndividual.deleteMany({ where: { population: { is: { aquarium: { is: { userId: ids } } } } } });
     await prisma.aquarium.deleteMany({ where: { userId: ids } });
     await prisma.animal.deleteMany({ where: { userId: ids } });
     await prisma.user.deleteMany({ where: { id: ids } });
