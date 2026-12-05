@@ -382,7 +382,7 @@ export function LandingPage({ locale, onNavigate, onLocaleChange }: {
               <article className="lp-category-card" key={item.title}>
                 <span className="lp-category-emoji" aria-hidden="true">{item.emoji}</span>
                 <div><h3>{item.title}</h3><p>{item.description}</p></div>
-                <Icon name="arrow-up-right" size={17} />
+                <Icon name="external" size={17} />
               </article>
             ))}
           </div>
@@ -401,7 +401,7 @@ export function LandingPage({ locale, onNavigate, onLocaleChange }: {
             <article className="lp-difference-card lp-difference-old">
               <span className="lp-difference-card-label">{english ? "THE OLD WAY" : "IL METODO DI SEMPRE"}</span>
               <h3>{c.difference.oldTitle}</h3>
-              <ul>{c.difference.oldItems.map((item) => <li key={item}><Icon name="minus" size={16} />{item}</li>)}</ul>
+              <ul>{c.difference.oldItems.map((item) => <li key={item}><Icon name="close" size={16} />{item}</li>)}</ul>
             </article>
             <article className="lp-difference-card lp-difference-new">
               <span className="lp-difference-card-label">{english ? "A MORE ORGANISED WAY" : "UN MODO PIÙ ORDINATO"}</span>
@@ -448,7 +448,6 @@ export function LandingPage({ locale, onNavigate, onLocaleChange }: {
             <span className="lp-eyebrow">{c.faq.eyebrow}</span>
             <h2>{c.faq.title}</h2>
             <p>{c.faq.description}</p>
-            <button type="button" className="lp-text-button" onClick={() => onNavigate("/help")}>{c.footer.help}<Icon name="arrow" size={15} /></button>
           </div>
           <div className="lp-faq-list">
             {c.faq.items.map((item) => <details key={item.question} className="lp-faq-item">
@@ -477,7 +476,7 @@ export function LandingPage({ locale, onNavigate, onLocaleChange }: {
               <p>{c.footer.tagline}</p>
             </div>
             <div className="lp-footer-column"><strong>{c.footer.product}</strong><a href="#funzioni">{c.nav.features}</a><a href="#categorie">{c.nav.categories}</a><a href="#prezzi">{c.nav.pricing}</a></div>
-            <div className="lp-footer-column"><strong>{c.footer.resources}</strong><button type="button" onClick={() => onNavigate("/help")}>{c.footer.help}</button><a href="#faq">{c.nav.faq}</a><button type="button" onClick={() => onNavigate("/register")}>{c.nav.signUp}</button></div>
+            <div className="lp-footer-column"><strong>{c.footer.resources}</strong><a href="#faq">{c.nav.faq}</a><button type="button" onClick={() => onNavigate("/register")}>{c.nav.signUp}</button><button type="button" onClick={() => onNavigate("/login")}>{c.nav.signIn}</button></div>
             <div className="lp-footer-column"><strong>{c.footer.legal}</strong><a href="/legal/privacy">{english ? "Privacy notice" : "Privacy"}</a><a href="/legal/cookies">{english ? "Cookie notice" : "Cookie"}</a><a href="/legal/terms">{english ? "Terms and conditions" : "Termini e condizioni"}</a><a href="/legal/accessibility">{english ? "Accessibility" : "Accessibilità"}</a></div>
           </div>
           <div className="lp-footer-bottom"><span>© {new Date().getFullYear()} Vivarqo. {c.footer.rights}</span><button type="button" onClick={() => onLocaleChange(english ? "it" : "en")}><Icon name="globe" size={15} />{english ? "English · Switch to Italian" : "Italiano · Switch to English"}</button></div>
