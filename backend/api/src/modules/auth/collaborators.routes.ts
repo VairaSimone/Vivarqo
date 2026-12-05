@@ -232,7 +232,8 @@ export function createCollaboratorRouter(sender?: EmailSender, hasPremium: (owne
     } catch (error) {
       if (isUniqueViolation(error)) throw new AppError(409, "INVITATION_ALREADY_PENDING", "An invitation for this email is already pending");
       throw error;
-    }    const url = new URL("/settings/collaborators", env.APP_ORIGIN);
+    }
+    const url = new URL("/settings/collaborators", env.APP_ORIGIN);
     url.hash = "invite=" + encodeURIComponent(token);
     const isEnglish = auth.locale === "en";
     try {
