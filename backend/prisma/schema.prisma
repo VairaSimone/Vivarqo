@@ -40,6 +40,7 @@ model User {
   aviaries                Aviary[]
   companionCareRecords    CompanionCareRecord[]
   companionReproductions  CompanionReproduction[]
+  companionLitters        CompanionLitter[]
   companionCareLogs       CompanionCareLog[]
   companionPolicies       CompanionPolicy[]
   pushSubscriptions       PushSubscription[]
@@ -226,6 +227,7 @@ model Animal {
   companionCareRecords   CompanionCareRecord[]
   companionReproductionsAsFemale CompanionReproduction[] @relation("CompanionReproductionFemale")
   companionReproductionsAsMale   CompanionReproduction[] @relation("CompanionReproductionMale")
+  companionLitterPuppy            CompanionLitterPuppy?
   companionCareLogs      CompanionCareLog[]
   companionPolicies      CompanionPolicy[]
   customFieldValues      AnimalCustomFieldValue[]
@@ -1417,10 +1419,79 @@ model CompanionReproduction {
   user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   female                Animal   @relation("CompanionReproductionFemale", fields: [femaleAnimalId], references: [id], onDelete: Restrict)
   male                  Animal   @relation("CompanionReproductionMale", fields: [maleAnimalId], references: [id], onDelete: Restrict)
+  litter                CompanionLitter?
   @@index([userId, status, matedAt(sort: Desc)], map: "companion_reproductions_user_status_mated_idx")
   @@index([femaleAnimalId, matedAt(sort: Desc)], map: "companion_reproductions_female_mated_idx")
   @@index([maleAnimalId, matedAt(sort: Desc)], map: "companion_reproductions_male_mated_idx")
   @@map("companion_reproductions")
+}
+
+model CompanionLitter {
+  id              String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String                @map("user_id") @db.Uuid
+  reproductionId  String                @unique(map: "companion_litters_reproduction_id_key") @map("reproduction_id") @db.Uuid
+  bornAt          DateTime              @map("born_at") @db.Date
+  totalBorn       Int                   @map("total_born")
+  liveBorn        Int                   @map("live_born")
+  stillborn       Int                   @default(0)
+  notes           String?
+  createdAt       DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user            User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reproduction    CompanionReproduction @relation(fields: [reproductionId], references: [id], onDelete: Cascade)
+  puppies         CompanionLitterPuppy[]
+  @@index([userId, bornAt(sort: Desc)], map: "companion_litters_user_born_idx")
+  @@map("companion_litters")
+}
+
+model CompanionLitterPuppy {
+  id           String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  litterId     String               @map("litter_id") @db.Uuid
+  animalId     String?              @unique(map: "companion_litter_puppies_animal_id_key") @map("animal_id") @db.Uuid
+  ordinal      Int
+  name         String               @db.VarChar(120)
+  sex          String               @default("unknown") @db.VarChar(12)
+  coat         String?              @db.VarChar(120)
+  stage        String               @default("neonatal") @db.VarChar(24)
+  status       String               @default("active") @db.VarChar(16)
+  birthWeightG Decimal?             @map("birth_weight_g") @db.Decimal(10, 2)
+  notes        String?
+  createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  litter       CompanionLitter      @relation(fields: [litterId], references: [id], onDelete: Cascade)
+  animal       Animal?              @relation(fields: [animalId], references: [id], onDelete: SetNull)
+  weights      CompanionPuppyWeight[]
+  events       CompanionPuppyEvent[]
+  @@unique([litterId, ordinal], map: "companion_litter_puppies_litter_ordinal_key")
+  @@index([litterId, status, ordinal], map: "companion_litter_puppies_litter_status_ordinal_idx")
+  @@map("companion_litter_puppies")
+}
+
+model CompanionPuppyWeight {
+  id         String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  puppyId    String               @map("puppy_id") @db.Uuid
+  measuredAt DateTime             @map("measured_at") @db.Timestamptz(6)
+  weightG    Decimal              @map("weight_g") @db.Decimal(10, 2)
+  notes      String?
+  createdAt  DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  puppy      CompanionLitterPuppy @relation(fields: [puppyId], references: [id], onDelete: Cascade)
+  @@index([puppyId, measuredAt(sort: Desc)], map: "companion_puppy_weights_puppy_measured_idx")
+  @@map("companion_puppy_weights")
+}
+
+model CompanionPuppyEvent {
+  id         String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  puppyId    String               @map("puppy_id") @db.Uuid
+  occurredAt DateTime             @map("occurred_at") @db.Timestamptz(6)
+  kind       String               @db.VarChar(24)
+  title      String               @db.VarChar(160)
+  provider   String?              @db.VarChar(160)
+  details    String?
+  notes      String?
+  createdAt  DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  puppy      CompanionLitterPuppy @relation(fields: [puppyId], references: [id], onDelete: Cascade)
+  @@index([puppyId, occurredAt(sort: Desc)], map: "companion_puppy_events_puppy_occurred_idx")
+  @@map("companion_puppy_events")
 }
 
 model CompanionCareLog {
