@@ -109,6 +109,29 @@ function ImportPage({ locale }: { locale: Locale }) {
     fileColumnFallback: "Campo",
     fileUploadFailed: "Impossibile caricare il file.",
     tooLarge: "Il file supera il limite API di 5 MB.",
+    scopeTitle: "Ambito e limiti dell'importazione",
+    scopeIntro: "Questa funzione importa un tipo di dati per volta da CSV o XLSX. Non è una migrazione completa del gestionale precedente né un ripristino di backup.",
+    scopeBadge: "Importazione parziale",
+    scopeAvailableTitle: "Già importabile",
+    scopeAvailable: [
+      { title: "Schede animali", description: "Dati anagrafici e profilo di categoria in JSON per rettili, pesci, uccelli, cani e gatti, limitatamente alle categorie abilitate nell'account." },
+      { title: "Registri di cura generici", description: "Pesate in grammi, mute, note e alimentazioni, collegate a un animale già presente nell'account." },
+      { title: "Finanze e inventario", description: "Movimenti economici e articoli con giacenza iniziale; non viene ricostruito lo storico completo dei movimenti di magazzino." },
+      { title: "Riproduzione", description: "Cicli, eventi, covate, uova, registri di incubazione e gruppi di piccoli registrati come conteggio aggregato." }
+    ],
+    scopeUnavailableTitle: "Non ancora importabile",
+    scopeUnavailable: [
+      { title: "Acquari", description: "Vasche, popolazioni, parametri dell'acqua, cambi, filtri, dosaggi, trattamenti, quarantene e riproduzioni acquatiche." },
+      { title: "Voliere e gestione dedicata degli uccelli", description: "Registri delle voliere, movimenti, manutenzioni, profili dedicati e coppie riproduttive." },
+      { title: "Registri dedicati a cani e gatti", description: "Cartelle sanitarie, visite e cure dedicate, riproduzioni, cucciolate e registri dei singoli cuccioli. Le sole schede anagrafiche e il profilo cane/gatto sono importabili." }
+    ],
+    scopeRulesTitle: "Vincoli da conoscere prima di iniziare",
+    scopeRules: [
+      "Sono accettati CSV e XLSX fino a 5 MB per file. Ogni importazione riguarda una sola entità; nei file XLSX si seleziona un foglio alla volta.",
+      "L'importazione crea nuovi record: non aggiorna, non unisce e non sovrascrive quelli esistenti. I duplicati presenti nel file possono richiedere una conferma esplicita.",
+      "I collegamenti devono riferirsi a record già presenti nello stesso account. Importa prima gli animali, poi i relativi registri e cicli; importa un ciclo prima di eventi e covate, e una covata prima di uova e registri di incubazione.",
+      "Non vengono importati automaticamente database, backup o registri proprietari di altri gestionali: i dati vanno adattati ai campi del modello CSV/XLSX e verificati nel report."
+    ],
     startOver: "Nuova importazione"
   } : {
     stepsLabel: "Import steps",
@@ -196,6 +219,29 @@ function ImportPage({ locale }: { locale: Locale }) {
     fileColumnFallback: "Field",
     fileUploadFailed: "The file could not be uploaded.",
     tooLarge: "The file exceeds the API 5 MB limit.",
+    scopeTitle: "Import scope and limitations",
+    scopeIntro: "This feature imports one data type at a time from CSV or XLSX. It is not a complete migration from another management system or a backup restore.",
+    scopeBadge: "Partial import",
+    scopeAvailableTitle: "Currently supported",
+    scopeAvailable: [
+      { title: "Animal profiles", description: "Core animal data and category profile in JSON for reptiles, fish, birds, dogs and cats, limited to categories enabled in the account." },
+      { title: "General care records", description: "Weights in grams, sheds, notes and feedings, linked to an animal already in the account." },
+      { title: "Finance and inventory", description: "Financial entries and inventory items with opening quantity; the full stock movement history is not reconstructed." },
+      { title: "Reproduction", description: "Cycles, events, clutches, eggs, incubation logs and offspring groups recorded as aggregate counts." }
+    ],
+    scopeUnavailableTitle: "Not supported yet",
+    scopeUnavailable: [
+      { title: "Aquariums", description: "Tanks, populations, water parameters, water changes, filters, product dosing, treatments, quarantine and aquatic reproduction." },
+      { title: "Aviaries and dedicated bird management", description: "Aviary records, movements, maintenance, dedicated bird profiles and breeding pairs." },
+      { title: "Dedicated dog and cat records", description: "Health records, visits and dedicated care, reproduction, litters and individual puppy records. Only the core dog/cat profile and category profile can currently be imported." }
+    ],
+    scopeRulesTitle: "Important constraints",
+    scopeRules: [
+      "CSV and XLSX files up to 5 MB each are accepted. Each import handles one entity; XLSX imports read one selected worksheet at a time.",
+      "Import creates new records only: it does not update, merge or overwrite existing records. Duplicate rows within a file may require explicit confirmation.",
+      "Relations must point to records already present in the same account. Import animals before their care records and cycles; import a cycle before its events and clutches, and a clutch before its eggs and incubation logs.",
+      "Databases, backups and proprietary exports from other management systems are not imported automatically: adapt the data to the CSV/XLSX template and review the import report."
+    ],
     startOver: "Start a new import"
   };
 
@@ -550,6 +596,26 @@ function ImportPage({ locale }: { locale: Locale }) {
 
   return <div className="page-stack import-wizard">
     <PageHeader eyebrow={t("navAdmin")} title={t("importTitle")} description={t("importGuidedDescription")} />
+    <Panel className="import-scope-panel">
+      <div className="import-scope-heading">
+        <div><h2>{copy.scopeTitle}</h2><p>{copy.scopeIntro}</p></div>
+        <Badge tone="warning">{copy.scopeBadge}</Badge>
+      </div>
+      <div className="import-scope-grid">
+        <section className="import-scope-column">
+          <h3><Icon name="checkCircle" size={16} />{copy.scopeAvailableTitle}</h3>
+          <ul>{copy.scopeAvailable.map((item) => <li key={item.title}><strong>{item.title}</strong><span>{item.description}</span></li>)}</ul>
+        </section>
+        <section className="import-scope-column">
+          <h3><Icon name="alert" size={16} />{copy.scopeUnavailableTitle}</h3>
+          <ul>{copy.scopeUnavailable.map((item) => <li key={item.title}><strong>{item.title}</strong><span>{item.description}</span></li>)}</ul>
+        </section>
+      </div>
+      <div className="import-scope-rules">
+        <strong>{copy.scopeRulesTitle}</strong>
+        <ul>{copy.scopeRules.map((rule) => <li key={rule}>{rule}</li>)}</ul>
+      </div>
+    </Panel>
     <nav className="import-progress" aria-label={copy.stepsLabel}>
       <ol>
         {stepLabels.map((label, index) => {
