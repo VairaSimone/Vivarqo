@@ -47,6 +47,7 @@ const environmentSchema = z.object({
   RESEND_API_KEY: optionalString,
   BREVO_API_KEY: optionalString,
   EMAIL_FROM: optionalEmail,
+  SUPPORT_INBOX_EMAIL: optionalEmail,
   STRIPE_SECRET_KEY: optionalString,
   STRIPE_WEBHOOK_SECRET: optionalString,
   STRIPE_PRICE_MONTHLY_ID: optionalString,

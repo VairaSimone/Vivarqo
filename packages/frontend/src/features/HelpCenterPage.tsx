@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../lib/api";
 import type { Locale } from "../lib/domain";
 import { PageHeader } from "../components/ui";
@@ -687,6 +687,19 @@ const copy: Record<Locale, {
   contactHint: string;
   contactUnavailable: string;
   contactSafety: string;
+  feedbackTitle: string;
+  feedbackHint: string;
+  feedbackType: string;
+  feedbackSuggestion: string;
+  feedbackBug: string;
+  feedbackOther: string;
+  feedbackMessage: string;
+  feedbackPlaceholder: string;
+  feedbackSend: string;
+  feedbackSending: string;
+  feedbackSent: string;
+  feedbackUnavailable: string;
+  feedbackFailure: string;
 }> = {
   it: {
     eyebrow: "CENTRO ASSISTENZA",
@@ -712,7 +725,20 @@ const copy: Record<Locale, {
     contactTitle: "Hai ancora bisogno di aiuto?",
     contactHint: "Per assistenza su account o funzionalità, consulta le guide e le FAQ. Il recapito email compare qui quando viene configurato per l’ambiente.",
     contactUnavailable: "Recapito email non configurato",
-    contactSafety: "Non inviare password, codici di verifica o altri dati di accesso."
+    contactSafety: "Non inviare password, codici di verifica o altri dati di accesso.",
+    feedbackTitle: "Invia un suggerimento o una segnalazione",
+    feedbackHint: "Aiutaci a migliorare Vivarqo: descrivi una funzione che manca o un problema che hai incontrato.",
+    feedbackType: "Tipo di feedback",
+    feedbackSuggestion: "Suggerimento",
+    feedbackBug: "Segnalazione di un problema",
+    feedbackOther: "Altro",
+    feedbackMessage: "Messaggio",
+    feedbackPlaceholder: "Descrivi il contesto e, per un problema, i passaggi per riprodurlo. Non inserire password o codici.",
+    feedbackSend: "Invia feedback",
+    feedbackSending: "Invio in corso…",
+    feedbackSent: "Grazie, il tuo feedback è stato inviato al team.",
+    feedbackUnavailable: "L'invio diretto non è configurato in questo ambiente. Puoi usare il recapito email mostrato qui sotto.",
+    feedbackFailure: "Non è stato possibile inviare il feedback. Riprova più tardi."
   },
   en: {
     eyebrow: "HELP CENTER",
@@ -738,7 +764,20 @@ const copy: Record<Locale, {
     contactTitle: "Still need help?",
     contactHint: "For help with your account or a feature, consult the guides and FAQs. The support mailbox appears here when it is configured for this environment.",
     contactUnavailable: "Support email not configured",
-    contactSafety: "Do not send passwords, verification codes or other sign-in credentials."
+    contactSafety: "Do not send passwords, verification codes or other sign-in credentials.",
+    feedbackTitle: "Send a suggestion or report a problem",
+    feedbackHint: "Help us improve Vivarqo: tell us which feature is missing or describe an issue you encountered.",
+    feedbackType: "Feedback type",
+    feedbackSuggestion: "Suggestion",
+    feedbackBug: "Report a problem",
+    feedbackOther: "Other",
+    feedbackMessage: "Message",
+    feedbackPlaceholder: "Describe the context and, for an issue, the steps to reproduce it. Do not include passwords or codes.",
+    feedbackSend: "Send feedback",
+    feedbackSending: "Sending…",
+    feedbackSent: "Thanks, your feedback has been sent to the team.",
+    feedbackUnavailable: "Direct feedback submission is not configured in this environment. You can use the support email shown below.",
+    feedbackFailure: "Your feedback could not be sent. Please try again later."
   }
 };
 
@@ -759,11 +798,20 @@ function requiresPersonalWorkspace(path: string): boolean {
 export function HelpCenterPage({ locale, navigate }: { locale: Locale; navigate: (path: string) => void }) {
   const [search, setSearch] = useState("");
   const [personalWorkspace, setPersonalWorkspace] = useState(false);
+  const [feedbackEnabled, setFeedbackEnabled] = useState(false);
+  const [feedbackType, setFeedbackType] = useState<"suggestion" | "bug" | "other">("suggestion");
+  const [feedbackMessage, setFeedbackMessage] = useState("");
+  const [feedbackSending, setFeedbackSending] = useState(false);
+  const [feedbackNotice, setFeedbackNotice] = useState("");
+  const [feedbackError, setFeedbackError] = useState("");
   useEffect(() => {
     let active = true;
     api.get<{ isPersonalWorkspace: boolean }>("/collaborators/context")
       .then((context) => { if (active) setPersonalWorkspace(context.isPersonalWorkspace); })
       .catch(() => { if (active) setPersonalWorkspace(false); });
+    api.get<{ enabled: boolean }>("/feedback/status")
+      .then((status) => { if (active) setFeedbackEnabled(status.enabled === true); })
+      .catch(() => { if (active) setFeedbackEnabled(false); });
     return () => { active = false; };
   }, []);
   const query = normalizeSearch(search.trim());
@@ -792,6 +840,27 @@ export function HelpCenterPage({ locale, navigate }: { locale: Locale; navigate:
     + visibleGroups.reduce((total, group) => total + group.items.length, 0)
     + visibleFaqs.length
     + visibleRecords.length;
+
+  async function submitFeedback(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!feedbackEnabled || feedbackSending) return;
+    setFeedbackSending(true);
+    setFeedbackNotice("");
+    setFeedbackError("");
+    try {
+      await api.post("/feedback", {
+        type: feedbackType,
+        message: feedbackMessage.trim(),
+        page: window.location.pathname,
+      });
+      setFeedbackMessage("");
+      setFeedbackNotice(text.feedbackSent);
+    } catch {
+      setFeedbackError(text.feedbackFailure);
+    } finally {
+      setFeedbackSending(false);
+    }
+  }
 
   return (
     <div className="help-v2 page-stack">
@@ -925,6 +994,48 @@ export function HelpCenterPage({ locale, navigate }: { locale: Locale; navigate:
           )}
         </>
       )}
+
+      <section className="help-v2-feedback" aria-labelledby="help-v2-feedback-title">
+        <div className="help-v2-section-heading">
+          <div>
+            <h2 id="help-v2-feedback-title">{text.feedbackTitle}</h2>
+            <p>{text.feedbackHint}</p>
+          </div>
+        </div>
+        {feedbackEnabled ? (
+          <form className="help-v2-feedback-form" onSubmit={(event) => void submitFeedback(event)}>
+            <label>
+              <span>{text.feedbackType}</span>
+              <select value={feedbackType} onChange={(event) => setFeedbackType(event.target.value as "suggestion" | "bug" | "other")}>
+                <option value="suggestion">{text.feedbackSuggestion}</option>
+                <option value="bug">{text.feedbackBug}</option>
+                <option value="other">{text.feedbackOther}</option>
+              </select>
+            </label>
+            <label>
+              <span>{text.feedbackMessage}</span>
+              <textarea
+                value={feedbackMessage}
+                onChange={(event) => setFeedbackMessage(event.target.value)}
+                placeholder={text.feedbackPlaceholder}
+                minLength={10}
+                maxLength={5000}
+                rows={5}
+                required
+              />
+            </label>
+            <div className="help-v2-feedback-actions">
+              <button type="submit" className="help-v2-feedback-submit" disabled={feedbackSending || feedbackMessage.trim().length < 10}>
+                {feedbackSending ? text.feedbackSending : text.feedbackSend}
+              </button>
+              {feedbackNotice && <p className="help-v2-feedback-success" role="status">{feedbackNotice}</p>}
+              {feedbackError && <p className="help-v2-feedback-error" role="alert">{feedbackError}</p>}
+            </div>
+          </form>
+        ) : (
+          <p className="help-v2-feedback-unavailable" role="status">{text.feedbackUnavailable}</p>
+        )}
+      </section>
 
       <section className="help-v2-contact" aria-labelledby="help-v2-contact-title">
         <div>
