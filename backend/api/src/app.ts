@@ -48,6 +48,7 @@ import { createAquariumCareRouter } from "./modules/domain/aquarium-care.routes.
 import { createBirdManagementRouter } from "./modules/domain/bird-management.routes.js";
 import { createCompanionCareRouter } from "./modules/domain/companion-care.routes.js";
 import { createCompanionReproductionRouter } from "./modules/domain/companion-reproduction.routes.js";
+import { createCompanionLitterRouter } from "./modules/domain/companion-litter.routes.js";
 import { createCompanionCareExtrasRouter } from "./modules/domain/companion-care-extras.routes.js";
 import { animalDomainAccessGuard } from "./modules/domain/animal-domain-access.js";
 
@@ -144,6 +145,7 @@ export function createApp(dependencies: AppDependencies = {}): Express {
   app.use("/api/v1", createBirdManagementRouter());
   app.use("/api/v1", createCompanionCareRouter());
   app.use("/api/v1", createCompanionReproductionRouter());
+  app.use("/api/v1", createCompanionLitterRouter());
   app.use("/api/v1", createCompanionCareExtrasRouter());
   app.use("/api/v1", createFinanceRouter());
   app.use("/api/v1", createNotificationRouter());

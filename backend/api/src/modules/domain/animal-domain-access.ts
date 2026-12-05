@@ -8,7 +8,7 @@ const categoryRoutes: Array<{ prefixes: string[]; category: string }> = [
   { prefixes: ["/aviaries", "/birds", "/bird-breeding-pairs", "/aviary-maintenance"], category: "birds" },
   { prefixes: ["/quarantines", "/aquarium-treatments"], category: "fish" },
   { prefixes: ["/sheds"], category: "reptiles" },
-  { prefixes: ["/companion-care", "/companion-reproductions"], category: "dogs_cats" },
+  { prefixes: ["/companion-care", "/companion-reproductions", "/companion-litters", "/companion-litter-puppies"], category: "dogs_cats" },
   {
     prefixes: [
       "/reproduction", "/reproduction-pairs", "/species-breeding-profiles",
