@@ -7,7 +7,7 @@ import { prisma } from "../../db/prisma.js";
 import { requireSession, type AuthContext } from "../auth/session.js";
 import { persistentRateLimit } from "../../middleware/persistent-rate-limit.js";
 import { deletePrivateObject, openPrivateObjectStream, storePrivateObject, validatePrivateImage } from "./private-storage.js";
-import { assertStorageCapacity, backfillLegacyPhotoSizes } from "./billing-entitlements.js";
+import { assertStorageCapacity, backfillLegacyPhotoSizes, lockPrivateStorageQuota } from "./billing-entitlements.js";
 
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 const uploadBody = raw({ type: ["image/jpeg", "image/png", "image/webp", "application/octet-stream"], limit: "5mb" });
@@ -76,26 +76,24 @@ export function createEggPhotoRouter() {
     const storageKey = await storePrivateObject("egg-photos", detected.extension, req.body);
     try {
       const updated = await prisma.$transaction(async (tx) => {
+        await lockPrivateStorageQuota(tx, auth.userId);
         const existing = await tx.egg.findFirst({
           where: { id: eggId, clutch: { is: { cycle: { is: { userId: auth.userId } } } } },
           select: { id: true, photoKey: true, photoSizeBytes: true },
         });
         if (!existing) throw new AppError(404, "EGG_NOT_FOUND", "Egg not found");
         await assertStorageCapacity(tx, auth.userId, BigInt(req.body.length), existing.photoSizeBytes ?? 0n);
+        if (existing.photoKey) await deletePrivateObject(existing.photoKey);
         const egg = await tx.egg.update({
           where: { id: eggId },
           data: { photoKey: storageKey, photoSizeBytes: BigInt(req.body.length) },
           select: { id: true, updatedAt: true },
         });
         await tx.auditEvent.create({ data: { userId: auth.userId, action: existing.photoKey ? "egg.photo_replaced" : "egg.photo_uploaded", entityType: "egg", entityId: eggId, metadata: { mimeType: detected.mimeType, sizeBytes: req.body.length } } });
-        return { egg, previousPhotoKey: existing.photoKey };
-      });
-      if (updated.previousPhotoKey && updated.previousPhotoKey !== storageKey) {
-        try { await deletePrivateObject(updated.previousPhotoKey); }
-        catch (error) { logger.error({ eggId, storageKey: updated.previousPhotoKey, error }, "Failed to delete replaced egg photo"); }
-      }
+        return egg;
+      }, { maxWait: 10_000, timeout: 30_000 });
       res.setHeader("Cache-Control", "no-store");
-      res.status(200).json({ photoUrl: photoUrl(eggId, updated.egg.updatedAt) });
+      res.status(200).json({ photoUrl: photoUrl(eggId, updated.updatedAt) });
     } catch (error) {
       try { await deletePrivateObject(storageKey); }
       catch (cleanupError) { logger.error({ eggId, storageKey, error: cleanupError }, "Failed to clean up egg photo after unsuccessful update"); }
@@ -106,21 +104,18 @@ export function createEggPhotoRouter() {
   router.delete("/eggs/:id/photo", requireSession, async (req, res) => {
     const auth = res.locals.auth as AuthContext;
     const eggId = parseEggId(req.params.id);
-    const result = await prisma.$transaction(async (tx) => {
+    await prisma.$transaction(async (tx) => {
+      await lockPrivateStorageQuota(tx, auth.userId);
       const existing = await tx.egg.findFirst({
         where: { id: eggId, clutch: { is: { cycle: { is: { userId: auth.userId } } } } },
         select: { id: true, photoKey: true, photoSizeBytes: true },
       });
       if (!existing) throw new AppError(404, "EGG_NOT_FOUND", "Egg not found");
-      if (!existing.photoKey) return { photoKey: null };
+      if (!existing.photoKey) return;
+      await deletePrivateObject(existing.photoKey);
       await tx.egg.update({ where: { id: eggId }, data: { photoKey: null, photoSizeBytes: null } });
       await tx.auditEvent.create({ data: { userId: auth.userId, action: "egg.photo_deleted", entityType: "egg", entityId: eggId } });
-      return { photoKey: existing.photoKey };
-    });
-    if (result.photoKey) {
-      try { await deletePrivateObject(result.photoKey); }
-      catch (error) { logger.error({ eggId, storageKey: result.photoKey, error }, "Failed to delete egg photo after removing its reference"); }
-    }
+    }, { maxWait: 10_000, timeout: 30_000 });
     res.setHeader("Cache-Control", "no-store");
     res.status(204).end();
   });

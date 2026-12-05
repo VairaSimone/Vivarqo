@@ -146,6 +146,11 @@ async function lockQuota(tx: Prisma.TransactionClient, userId: string) {
   // Row lock serializes all document and photo uploads for this account across replicas.
   await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
 }
+
+/** Serializes storage mutations without blocking cleanup when an account is already over quota. */
+export async function lockPrivateStorageQuota(tx: Prisma.TransactionClient, userId: string): Promise<void> {
+  await lockQuota(tx, userId);
+}
 async function transactionEntitlements(tx: Prisma.TransactionClient, userId: string) {
   const subscription = await tx.subscription.findUnique({ where: { userId }, select: subscriptionSelect });
   return resolveBillingEntitlements(subscription, policy());

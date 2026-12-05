@@ -7,7 +7,7 @@ import { prisma } from "../../db/prisma.js";
 import { env } from "../../config/env.js";
 import { logger } from "../../logger.js";
 import { deletePrivateObject } from "../domain/private-storage.js";
-import { assertAnimalCapacity } from "../domain/billing-entitlements.js";
+import { assertAnimalCapacity, lockPrivateStorageQuota } from "../domain/billing-entitlements.js";
 import { requireSession, type AuthContext } from "../auth/session.js";
 import { persistAnimalProductivityData } from "./animal-productivity.service.js";
 import { bulkAnimalsSchema, createAnimalSchema, mergeAnimalDomainProfile, pageQuerySchema, patchAnimalSchema } from "./animals.schemas.js";
@@ -1080,14 +1080,16 @@ export function createAnimalRouter() {
         linkedRecords: linkedCount,
       });
     }
-    await prisma.animal.delete({ where: { id } });
-    if (animal.photoKey) {
-      try {
-        await deletePrivateObject(animal.photoKey);
-      } catch (error) {
-        logger.error({ animalId: id, storageKey: animal.photoKey, error }, "Failed to delete an animal photo after deleting its animal record");
-      }
-    }
+    await prisma.$transaction(async (tx) => {
+      await lockPrivateStorageQuota(tx, auth.userId);
+      const current = await tx.animal.findFirst({
+        where: { id, userId: auth.userId },
+        select: { photoKey: true },
+      });
+      if (!current) throw new AppError(404, "ANIMAL_NOT_FOUND", "Animal not found");
+      if (current.photoKey) await deletePrivateObject(current.photoKey);
+      await tx.animal.delete({ where: { id } });
+    }, { maxWait: 10_000, timeout: 30_000 });
     res.status(204).send();
   });
 

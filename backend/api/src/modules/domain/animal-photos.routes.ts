@@ -7,7 +7,7 @@ import { prisma } from "../../db/prisma.js";
 import { requireSession, type AuthContext } from "../auth/session.js";
 import { persistentRateLimit } from "../../middleware/persistent-rate-limit.js";
 import { deletePrivateObject, openPrivateObjectStream, storePrivateObject, validatePrivateImage } from "./private-storage.js";
-import { assertStorageCapacity, backfillLegacyPhotoSizes } from "./billing-entitlements.js";
+import { assertStorageCapacity, backfillLegacyPhotoSizes, lockPrivateStorageQuota } from "./billing-entitlements.js";
 
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 const uploadBody = raw({
@@ -132,12 +132,14 @@ export function createAnimalPhotoRouter() {
 
       try {
         const updated = await prisma.$transaction(async (tx) => {
+          await lockPrivateStorageQuota(tx, auth.userId);
           const existing = await tx.animal.findFirst({
             where: { id: animalId, userId: auth.userId },
             select: { id: true, photoKey: true, photoSizeBytes: true },
           });
           if (!existing) throw new AppError(404, "ANIMAL_NOT_FOUND", "Animal not found");
           await assertStorageCapacity(tx, auth.userId, BigInt(req.body.length), existing.photoSizeBytes ?? 0n);
+          if (existing.photoKey) await deletePrivateObject(existing.photoKey);
           const animal = await tx.animal.update({
             where: { id: animalId },
             data: { photoKey: storageKey, photoSizeBytes: BigInt(req.body.length) },
@@ -153,18 +155,11 @@ export function createAnimalPhotoRouter() {
               metadata: { mimeType: detected.mimeType, sizeBytes: req.body.length },
             },
           });
-          return { animal, previousPhotoKey: existing.photoKey };
-        });
+          return animal;
+        }, { maxWait: 10_000, timeout: 30_000 });
 
-        if (updated.previousPhotoKey && updated.previousPhotoKey !== storageKey) {
-          try {
-            await deletePrivateObject(updated.previousPhotoKey);
-          } catch (error) {
-            logger.error({ animalId, storageKey: updated.previousPhotoKey, error }, "Failed to delete the replaced animal photo");
-          }
-        }
         res.setHeader("Cache-Control", "no-store");
-        res.status(200).json({ photoUrl: privatePhotoUrl(animalId, updated.animal.updatedAt) });
+        res.status(200).json({ photoUrl: privatePhotoUrl(animalId, updated.updatedAt) });
       } catch (error) {
         try {
           await deletePrivateObject(storageKey);
@@ -179,13 +174,15 @@ export function createAnimalPhotoRouter() {
   router.delete("/animals/:id/photo", requireSession, async (req, res) => {
     const auth = res.locals.auth as AuthContext;
     const animalId = parseAnimalId(req.params.id);
-    const result = await prisma.$transaction(async (tx) => {
+    await prisma.$transaction(async (tx) => {
+      await lockPrivateStorageQuota(tx, auth.userId);
       const existing = await tx.animal.findFirst({
         where: { id: animalId, userId: auth.userId },
         select: { id: true, photoKey: true, photoSizeBytes: true },
       });
       if (!existing) throw new AppError(404, "ANIMAL_NOT_FOUND", "Animal not found");
-      if (!existing.photoKey) return { photoKey: null };
+      if (!existing.photoKey) return;
+      await deletePrivateObject(existing.photoKey);
       await tx.animal.update({ where: { id: animalId }, data: { photoKey: null, photoSizeBytes: null } });
       await tx.auditEvent.create({
         data: {
@@ -196,16 +193,7 @@ export function createAnimalPhotoRouter() {
           requestId: typeof res.locals.requestId === "string" ? res.locals.requestId : "unknown",
         },
       });
-      return { photoKey: existing.photoKey };
-    });
-
-    if (result.photoKey) {
-      try {
-        await deletePrivateObject(result.photoKey);
-      } catch (error) {
-        logger.error({ animalId, storageKey: result.photoKey, error }, "Failed to delete an animal photo after removing its database reference");
-      }
-    }
+    }, { maxWait: 10_000, timeout: 30_000 });
     res.setHeader("Cache-Control", "no-store");
     res.status(204).end();
   });
