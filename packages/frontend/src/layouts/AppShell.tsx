@@ -60,7 +60,8 @@ function requiredWorkspaceAreas(path: string): string[] | "owner-only" | null {
 }
 
 function canReadWorkspaceArea(area: string, context: WorkspaceContext | null): boolean {
-  if (!context || context.isPersonalWorkspace) return true;
+  if (!context) return false;
+  if (context.isPersonalWorkspace) return true;
   if (area === "finance" || area === "exports") return false;
   if (context.permissions !== null) {
     return context.permissions.includes(area + ":read") || context.permissions.includes(area + ":write");
@@ -71,16 +72,18 @@ function canReadWorkspaceArea(area: string, context: WorkspaceContext | null): b
 }
 
 function canWriteWorkspaceArea(area: string, context: WorkspaceContext | null): boolean {
-  if (!context || context.isPersonalWorkspace) return true;
+  if (!context) return false;
+  if (context.isPersonalWorkspace) return true;
   if (context.permissions !== null) return context.permissions.includes(area + ":write");
   return (roleWriteAreas[context.role ?? ""] ?? []).includes(area);
 }
 
 function filterNavigationItem(item: NavItem, context: WorkspaceContext | null): NavItem | null {
   const sharedWorkspace = !context || !context.isPersonalWorkspace;
-  if (!sharedWorkspace) return item;
   const required = requiredWorkspaceAreas(item.path);
   if (required === "owner-only") return null;
+  if (!context && required) return null;
+  if (!sharedWorkspace) return item;
   if (!required) return item;
   if (required.some((area) => !canReadWorkspaceArea(area, context))) return null;
   return required.length === 1
@@ -182,7 +185,7 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
           isPersonalWorkspace: configuration.isPersonalWorkspace,
           ownerName: configuration.ownerName,
           role: configuration.role,
-          permissions: configuration.permissions,
+          permissions: Array.isArray(configuration.permissions) ? configuration.permissions : null,
         });
         setWorkspaceContextFailed(false);
         setCategoriesReady(true);
@@ -482,7 +485,8 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
     { path: "/feeding", label: "navFeeding", shortLabel: "navFeedingShort", icon: "feed", area: "care" },
     { path: "/tasks", label: "navTasks", shortLabel: "navTasksShort", icon: "check", area: "tasks" },
   ].filter((item) => {
-    if (!activeWorkspaceContext || activeWorkspaceContext.isPersonalWorkspace) return true;
+    if (!activeWorkspaceContext) return false;
+    if (activeWorkspaceContext.isPersonalWorkspace) return true;
     return canReadWorkspaceArea(item.area, activeWorkspaceContext);
   });
 
