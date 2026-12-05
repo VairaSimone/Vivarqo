@@ -646,7 +646,7 @@ export function createBackupRestoreRouter() {
         }
         await tx.auditEvent.create({ data: {
           userId: auth.userId, action: "account.backup_restored", entityType: "account",
-          metadata: { sourceAccountId: manifest.accountId as string, restoredRecords: restored, formatVersion: 2 },
+          metadata: { sourceAccountId: manifest.accountId as string, restoredRecords: restored, formatVersion },
         } });
         return { restoredRecords: restored };
       }, { maxWait: 10_000, timeout: 120_000 });
