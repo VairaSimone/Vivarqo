@@ -36,16 +36,25 @@ type User = { id: string; displayName: string; email: string; locale: Locale; ti
 type AccountPreferences = { preferences: Record<string, unknown> };
 const pendingBillingPlanKey = "vivarqo:pending-billing-plan";
 
-function consumePendingBillingPlan(fallback?: string | null): "monthly" | "annual" | null {
+function readPendingBillingPlan(fallback?: string | null): "monthly" | "annual" | null {
   let stored: string | null = null;
   try {
     stored = window.localStorage.getItem(pendingBillingPlanKey);
-    window.localStorage.removeItem(pendingBillingPlanKey);
   } catch {
     // The verification link also carries the selected plan as a URL fallback.
   }
   const value = stored ?? fallback;
   return value === "monthly" || value === "annual" ? value : null;
+}
+
+function consumePendingBillingPlan(fallback?: string | null): "monthly" | "annual" | null {
+  const selected = readPendingBillingPlan(fallback);
+  try {
+    window.localStorage.removeItem(pendingBillingPlanKey);
+  } catch {
+    // The URL fallback keeps the selected interval available when storage is disabled.
+  }
+  return selected;
 }
 
 function currentPath(): string {
@@ -128,9 +137,16 @@ export function App() {
   useEffect(() => {
     if (!authRoute || !user) return;
     let active = true;
+    const fallbackPlan = new URLSearchParams(window.location.search).get("plan");
     api.get("/auth/me").then(async () => {
       const configuration = await api.get<{ categories: string[]; configuredAt: string | null }>("/onboarding/configuration");
-      if (active) navigate(configuration.configuredAt ? "/today" : "/setup");
+      if (!active) return;
+      const selectedPlan = readPendingBillingPlan(fallbackPlan);
+      if (selectedPlan) {
+        navigate(configuration.configuredAt ? "/billing?plan=" + selectedPlan : "/setup?plan=" + selectedPlan);
+      } else {
+        navigate(configuration.configuredAt ? "/today" : "/setup");
+      }
     }).catch((reason: unknown) => {
       if (!active) return;
       if (reason instanceof ApiError && reason.status === 401) {
@@ -138,7 +154,8 @@ export function App() {
         setUser(null);
       } else {
         setAuthError(reason instanceof ApiError ? reason.message : t("operationFailed"));
-        navigate("/setup");
+        const selectedPlan = readPendingBillingPlan(fallbackPlan);
+        navigate(selectedPlan ? "/setup?plan=" + selectedPlan : "/setup");
       }
     });
     return () => { active = false; };
