@@ -80,11 +80,12 @@ export function createCollaboratorRouter(sender?: EmailSender, hasPremium: (owne
     });
     const ownerUserId = session?.activeWorkspaceOwnerId ?? auth.userId;
     let role: string | null = null;
+    let permissions: string[] | null = null;
     let ownerName = auth.displayName;
     if (ownerUserId !== auth.userId) {
       const membership = await prisma.workspaceMembership.findFirst({
         where: { ownerUserId, collaboratorUserId: auth.userId, revokedAt: null },
-        select: { role: true, owner: { select: { displayName: true } } },
+        select: { role: true, permissions: true, owner: { select: { displayName: true } } },
       });
       if (!membership) {
         await prisma.userSession.updateMany({
@@ -94,6 +95,9 @@ export function createCollaboratorRouter(sender?: EmailSender, hasPremium: (owne
         throw new AppError(403, "WORKSPACE_ACCESS_REVOKED", "Access to this workspace is no longer available");
       }
       role = membership.role;
+      permissions = Array.isArray(membership.permissions)
+        ? membership.permissions.filter((value): value is string => typeof value === "string")
+        : null;
       ownerName = membership.owner.displayName;
     }
     // Keep this context endpoint available when the workspace owner's Premium
@@ -110,6 +114,7 @@ export function createCollaboratorRouter(sender?: EmailSender, hasPremium: (owne
       categories: configuration?.animalCategories ?? [],
       activeWorkspaceOwnerId: session?.activeWorkspaceOwnerId ?? null,
       role,
+      permissions,
       ownerName,
       isPersonalWorkspace: ownerUserId === auth.userId,
       workspacePremiumEnabled,

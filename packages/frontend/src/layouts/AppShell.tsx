@@ -4,7 +4,7 @@ import type { DocumentDto } from "@vivarqo/contracts/inventory";
 import type { ReproductionCycleSummaryDto } from "@vivarqo/contracts/reproduction";
 import type { TaskDto } from "@vivarqo/contracts/operations";
 import { api } from "../lib/api";
-import { Icon, IconButton, Input, Modal } from "../components/ui";
+import { Button, Icon, IconButton, Input, LoadingState, Modal } from "../components/ui";
 import { getString, queryString } from "../lib/domain";
 import type { Locale } from "../lib/domain";
 import { translate } from "../lib/i18n";
@@ -17,45 +17,121 @@ type BeforeInstallPromptEvent = Event & {
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
 };
 type User = { displayName: string; email: string; locale: Locale };
-type NavItem = { path: string; label: string; icon: string };
+type NavItem = { path: string; label: string; icon: string; readOnly?: boolean };
+type WorkspaceContext = { isPersonalWorkspace: boolean; ownerName: string; role: string | null; permissions: string[] | null };
 type NavGroup = { title: string; items: NavItem[]; resourceItems?: NavItem[] };
 type GlobalSearchResult = { id: string; title: string; subtitle: string; group: string; path: string };
 
-function groupsForCategories(categories: string[], sharedWorkspace = false): NavGroup[] {
+const roleWriteAreas: Record<string, string[]> = {
+  admin: ["animals", "care", "health", "tasks", "reproduction", "genetics", "ecosystems", "companion", "inventory", "documents", "imports"],
+  operator: ["animals", "care", "health", "tasks", "ecosystems", "companion"],
+  breeding: ["reproduction", "genetics"],
+  viewer: [],
+};
+
+function requiredWorkspaceAreas(path: string): string[] | "owner-only" | null {
+  const starts = (prefix: string) => path === prefix || path.startsWith(prefix + "/");
+  if (starts("/finance") || starts("/exports")) return "owner-only";
+  if (starts("/genetics") || starts("/genetic-traits") ||
+      /^\/animals\/[^/]+\/(?:genetic-traits|genetic-history|pedigree|inbreeding)$/.test(path)) return ["genetics"];
+  if ([
+    "/species-breeding-profiles", "/reproduction", "/reproduction-cycles", "/reproduction-pairs",
+    "/reproduction-statistics", "/reproductive-events", "/incubators", "/incubation-logs",
+    "/clutches", "/eggs", "/offspring-batches", "/bird-breeding-pairs",
+    "/companion-reproductions", "/companion-litters", "/companion-litter-puppies",
+    "/companion-reproduction",
+  ].some(starts)) return ["reproduction"];
+  if (/^\/animals\/[^/]+\/(?:dossier|history)$/.test(path)) {
+    return ["animals", "care", "health", "reproduction", "genetics", "documents"];
+  }
+  if (/^\/animals\/[^/]+\/health-records$/.test(path) || starts("/health-records")) return ["health"];
+  if (/^\/animals\/[^/]+\/(?:weights|sheds|notes|feeding-summary|measurements|weight-growth)$/.test(path) ||
+      ["/care-records", "/feeding-sessions", "/feeding-entries", "/feeding", "/weights", "/sheds", "/animal-notes"].some(starts)) return ["care"];
+  if ([ "/animals", "/animal-productivity" ].some(starts)) return ["animals"];
+  if ([ "/tasks", "/reminder-rules" ].some(starts)) return ["tasks"];
+  if (starts("/home") || starts("/today")) return ["home"];
+  if (starts("/calendar")) return ["calendar"];
+  if ([ "/aquariums", "/aviaries", "/birds", "/aviary-maintenance", "/quarantines", "/aquarium-treatments" ].some(starts)) return ["ecosystems"];
+  if (starts("/companion-care")) return ["companion"];
+  if (starts("/inventory")) return ["inventory"];
+  if ([ "/documents", "/document-deletions" ].some(starts)) return ["documents"];
+  if (starts("/imports")) return ["imports"];
+  return null;
+}
+
+function canReadWorkspaceArea(area: string, context: WorkspaceContext | null): boolean {
+  if (!context || context.isPersonalWorkspace) return true;
+  if (area === "finance" || area === "exports") return false;
+  if (context.permissions !== null) {
+    return context.permissions.includes(area + ":read") || context.permissions.includes(area + ":write");
+  }
+  // With role defaults, every collaborator can read workspace data. Roles differ
+  // on write access; the backend remains the authority for each mutation.
+  return ["admin", "operator", "breeding", "viewer"].includes(context.role ?? "");
+}
+
+function canWriteWorkspaceArea(area: string, context: WorkspaceContext | null): boolean {
+  if (!context || context.isPersonalWorkspace) return true;
+  if (context.permissions !== null) return context.permissions.includes(area + ":write");
+  return (roleWriteAreas[context.role ?? ""] ?? []).includes(area);
+}
+
+function filterNavigationItem(item: NavItem, context: WorkspaceContext | null): NavItem | null {
+  const sharedWorkspace = !context || !context.isPersonalWorkspace;
+  if (!sharedWorkspace) return item;
+  const required = requiredWorkspaceAreas(item.path);
+  if (required === "owner-only") return null;
+  if (!required) return item;
+  if (required.some((area) => !canReadWorkspaceArea(area, context))) return null;
+  return required.length === 1
+    ? { ...item, readOnly: !canWriteWorkspaceArea(required[0]!, context) }
+    : { ...item, readOnly: true };
+}
+
+function groupsForCategories(categories: string[], context: WorkspaceContext | null): NavGroup[] {
   const has = (category: string) => categories.includes(category);
-  const animalItems: NavItem[] = [
+  const sharedWorkspace = !context || !context.isPersonalWorkspace;
+  const filterItems = (items: NavItem[]) => items
+    .map((item) => filterNavigationItem(item, context))
+    .filter((item): item is NavItem => item !== null);
+  const animalItems = filterItems([
     { path: "/animals", label: "navAnimals", icon: "snake" },
     { path: "/feeding", label: "navFeeding", icon: "feed" },
-  ];
-  if (has("reptiles")) animalItems.push({ path: "/reproduction", label: "navBreeding", icon: "egg" });
-  if (has("reptiles")) animalItems.push({ path: "/genetics", label: "navGenetics", icon: "grid" });
-  if (has("fish")) animalItems.push({ path: "/aquariums", label: "navAquariums", icon: "box" });
-  if (has("birds")) animalItems.push({ path: "/aviaries", label: "navAviaries", icon: "leaf" });
-  if (has("dogs_cats")) animalItems.push({ path: "/companion-care", label: "navCompanionCare", icon: "checkCircle" });
-  if (has("dogs_cats")) animalItems.push({ path: "/companion-reproduction", label: "navBreeding", icon: "repeat" });
-  return [
-    { title: "navWorkspace", items: [
+    ...(has("reptiles") ? [
+      { path: "/reproduction", label: "navBreeding", icon: "egg" },
+      { path: "/genetics", label: "navGenetics", icon: "grid" },
+    ] : []),
+    ...(has("fish") ? [{ path: "/aquariums", label: "navAquariums", icon: "box" }] : []),
+    ...(has("birds") ? [{ path: "/aviaries", label: "navAviaries", icon: "leaf" }] : []),
+    ...(has("dogs_cats") ? [
+      { path: "/companion-care", label: "navCompanionCare", icon: "checkCircle" },
+      { path: "/companion-reproduction", label: "navBreeding", icon: "repeat" },
+    ] : []),
+  ]);
+  const groups: NavGroup[] = [
+    { title: "navWorkspace", items: filterItems([
       { path: "/today", label: "navToday", icon: "home" },
       { path: "/calendar", label: "navCalendar", icon: "calendar" },
-      { path: "/tasks", label: "navTasks", icon: "check" }
-    ] },
+      { path: "/tasks", label: "navTasks", icon: "check" },
+    ]) },
     { title: "navAnimals", items: animalItems },
-    { title: "navManagement", items: [
+    { title: "navManagement", items: filterItems([
       { path: "/inventory", label: "navInventory", icon: "archive" },
       { path: "/documents", label: "navDocuments", icon: "file" },
-      { path: "/finance", label: "navFinance", icon: "wallet" }
-    ], resourceItems: [
+      { path: "/finance", label: "navFinance", icon: "wallet" },
+    ]), resourceItems: filterItems([
       { path: "/imports", label: "navImports", icon: "upload" },
-      { path: "/exports", label: "navExports", icon: "download" }
-    ] },
+      { path: "/exports", label: "navExports", icon: "download" },
+    ]) },
     { title: "navAccount", items: [
       { path: "/help", label: "navHelp", icon: "help" },
       { path: "/notifications", label: "navNotifications", icon: "bell" },
       { path: "/billing", label: "navBilling", icon: "link" },
       ...(!sharedWorkspace ? [{ path: "/settings/categories", label: "navCategories", icon: "sliders" }] : []),
-      { path: "/settings", label: "navSettings", icon: "settings" }
-    ] }
+      { path: "/settings", label: "navSettings", icon: "settings" },
+    ] },
   ];
+  return groups.filter((group) => group.items.length > 0 || (group.resourceItems?.length ?? 0) > 0);
 }
 
 const routeTitles: Record<string, string> = {
@@ -76,8 +152,9 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
   const [animalCategories, setAnimalCategories] = useState<string[]>([]);
   const [categoriesReady, setCategoriesReady] = useState(false);
   const tourDecisionMade = useRef(false);
-  const [sharedWorkspace, setSharedWorkspace] = useState(false);
-  const [activeWorkspaceContext, setActiveWorkspaceContext] = useState<{ isPersonalWorkspace: boolean; ownerName: string; role: string | null } | null>(null);
+  const [activeWorkspaceContext, setActiveWorkspaceContext] = useState<WorkspaceContext | null>(null);
+  const [workspaceContextFailed, setWorkspaceContextFailed] = useState(false);
+  const hasLoadedWorkspaceContext = useRef(false);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -97,25 +174,28 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
 
   useEffect(() => {
     let active = true;
-    setCategoriesReady(false);
-    api.get<{ categories: string[]; isPersonalWorkspace: boolean; ownerName: string; role: string | null }>("/collaborators/context")
+    api.get<{ categories: string[]; isPersonalWorkspace: boolean; ownerName: string; role: string | null; permissions: string[] | null }>("/collaborators/context")
       .then((configuration) => {
         if (!active) return;
         setAnimalCategories(configuration.categories);
-        setCategoriesReady(true);
-        setSharedWorkspace(!configuration.isPersonalWorkspace);
         setActiveWorkspaceContext({
           isPersonalWorkspace: configuration.isPersonalWorkspace,
           ownerName: configuration.ownerName,
           role: configuration.role,
+          permissions: configuration.permissions,
         });
+        hasLoadedWorkspaceContext.current = true;
+        setWorkspaceContextFailed(false);
+        setCategoriesReady(true);
       })
       .catch(() => {
         if (!active) return;
-        setAnimalCategories([]);
-        setCategoriesReady(true);
-        setSharedWorkspace(false);
-        setActiveWorkspaceContext(null);
+        if (!hasLoadedWorkspaceContext.current) {
+          setAnimalCategories([]);
+          setActiveWorkspaceContext(null);
+          setWorkspaceContextFailed(true);
+          setCategoriesReady(true);
+        }
       });
     return () => { active = false; };
   }, [path]);
@@ -178,6 +258,13 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
     }
   }
   const route = path.split("?")[0] || "/today";
+  const routePermissions = requiredWorkspaceAreas(route);
+  const routeRequiresWorkspaceContext = routePermissions !== null;
+  const isSharedWorkspace = activeWorkspaceContext !== null && !activeWorkspaceContext.isPersonalWorkspace;
+  const routeAccessDenied = isSharedWorkspace && (
+    routePermissions === "owner-only" ||
+    (Array.isArray(routePermissions) && routePermissions.some((area) => !canReadWorkspaceArea(area, activeWorkspaceContext)))
+  );
   const titleKey = Object.entries(routeTitles).find(([prefix]) => route === prefix || route.startsWith(prefix + "/"))?.[1] ?? "navToday";
   const routeGroupKey = route === "/today" || route === "/calendar" || route === "/tasks" || route.startsWith("/tasks/")
     ? "navWorkspace"
@@ -283,7 +370,7 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
 
   useEffect(() => {
     const query = searchTerm.trim();
-    if (!searchOpen || query.length < 2) {
+    if (!searchOpen || query.length < 2 || !categoriesReady) {
       setSearchResults([]);
       setSearchLoading(false);
       setSearchFailed(false);
@@ -294,44 +381,48 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
     const timeout = window.setTimeout(async () => {
       setSearchLoading(true);
       setSearchFailed(false);
+      const sharedWorkspace = !activeWorkspaceContext || !activeWorkspaceContext.isPersonalWorkspace;
+      const canSearchArea = (area: string) => !workspaceContextFailed &&
+        (!sharedWorkspace || canReadWorkspaceArea(area, activeWorkspaceContext));
+      const skipSearch = Promise.resolve(null);
       const requests = await Promise.allSettled([
-        api.get<{ animals: AnimalDto[] }>("/animals" + queryString({ page: 1, pageSize: 5, status: "all", q: query }), { signal: controller.signal }),
-        api.get<{ tasks: TaskDto[] }>("/tasks" + queryString({ page: 1, pageSize: 5, status: "all", q: query }), { signal: controller.signal }),
-        api.get<{ documents: DocumentDto[] }>("/documents" + queryString({ page: 1, pageSize: 5, q: query }), { signal: controller.signal }),
-        api.get<{ cycles: ReproductionCycleSummaryDto[] }>("/reproduction-cycles" + queryString({ page: 1, pageSize: 5, status: "all", q: query }), { signal: controller.signal }),
-        api.get<{ sessions: Array<Record<string, unknown>> }>("/feeding-sessions" + queryString({ page: 1, pageSize: 5, q: query }), { signal: controller.signal }),
-        api.get<{ items: Array<Record<string, unknown>> }>("/inventory/items" + queryString({ page: 1, pageSize: 5, active: "all", q: query }), { signal: controller.signal }),
-        api.get<{ entries: Array<Record<string, unknown>> }>("/finance/entries" + queryString({ page: 1, pageSize: 5, q: query }), { signal: controller.signal }),
-        api.get<{ genes: Array<Record<string, unknown>> }>("/genetics/catalog", { signal: controller.signal }),
+        canSearchArea("animals") ? api.get<{ animals: AnimalDto[] }>("/animals" + queryString({ page: 1, pageSize: 5, status: "all", q: query }), { signal: controller.signal }) : skipSearch,
+        canSearchArea("tasks") ? api.get<{ tasks: TaskDto[] }>("/tasks" + queryString({ page: 1, pageSize: 5, status: "all", q: query }), { signal: controller.signal }) : skipSearch,
+        canSearchArea("documents") ? api.get<{ documents: DocumentDto[] }>("/documents" + queryString({ page: 1, pageSize: 5, q: query }), { signal: controller.signal }) : skipSearch,
+        canSearchArea("reproduction") ? api.get<{ cycles: ReproductionCycleSummaryDto[] }>("/reproduction-cycles" + queryString({ page: 1, pageSize: 5, status: "all", q: query }), { signal: controller.signal }) : skipSearch,
+        canSearchArea("care") ? api.get<{ sessions: Array<Record<string, unknown>> }>("/feeding-sessions" + queryString({ page: 1, pageSize: 5, q: query }), { signal: controller.signal }) : skipSearch,
+        canSearchArea("inventory") ? api.get<{ items: Array<Record<string, unknown>> }>("/inventory/items" + queryString({ page: 1, pageSize: 5, active: "all", q: query }), { signal: controller.signal }) : skipSearch,
+        !sharedWorkspace ? api.get<{ entries: Array<Record<string, unknown>> }>("/finance/entries" + queryString({ page: 1, pageSize: 5, q: query }), { signal: controller.signal }) : skipSearch,
+        canSearchArea("genetics") ? api.get<{ genes: Array<Record<string, unknown>> }>("/genetics/catalog", { signal: controller.signal }) : skipSearch,
       ]);
       if (!active || controller.signal.aborted) return;
       const [animalResponse, taskResponse, documentResponse, cycleResponse, feedingResponse, inventoryResponse, financeResponse, geneticsResponse] = requests;
       const results = [
-        ...(animalResponse.status === "fulfilled" ? animalResponse.value.animals.map((item) => ({
+        ...(animalResponse.status === "fulfilled" && animalResponse.value ? animalResponse.value.animals.map((item) => ({
           id: getString(item, "id"), title: getString(item, "name"), subtitle: getString(item, "species"), group: t("navAnimals"), path: "/animals/" + getString(item, "id")
         })) : []),
-        ...(taskResponse.status === "fulfilled" ? taskResponse.value.tasks.map((item) => ({
+        ...(taskResponse.status === "fulfilled" && taskResponse.value ? taskResponse.value.tasks.map((item) => ({
           id: getString(item, "id"), title: getString(item, "title"), subtitle: getString(item.animal, "name") || getString(item, "status"), group: t("navTasks"), path: "/tasks/" + getString(item, "id")
         })) : []),
-        ...(documentResponse.status === "fulfilled" ? documentResponse.value.documents.map((item) => ({
+        ...(documentResponse.status === "fulfilled" && documentResponse.value ? documentResponse.value.documents.map((item) => ({
           id: getString(item, "id"), title: getString(item, "originalFilename"), subtitle: getString(item, "category"), group: t("navDocuments"), path: "/documents?q=" + encodeURIComponent(query)
         })) : []),
-        ...(cycleResponse.status === "fulfilled" ? cycleResponse.value.cycles.map((item) => ({
+        ...(cycleResponse.status === "fulfilled" && cycleResponse.value ? cycleResponse.value.cycles.map((item) => ({
           id: getString(item, "id"), title: getString(item, "name") || t("cycles"), subtitle: getString(item, "status"), group: t("navBreeding"), path: "/reproduction-cycles/" + getString(item, "id")
         })) : []),
-        ...(feedingResponse.status === "fulfilled" ? feedingResponse.value.sessions.map((item) => {
+        ...(feedingResponse.status === "fulfilled" && feedingResponse.value ? feedingResponse.value.sessions.map((item) => {
           const entries = Array.isArray(item.entries) ? item.entries as Array<Record<string, unknown>> : [];
           const firstEntry = entries[0];
           const animal = firstEntry?.animal;
           return { id: getString(item, "id"), title: entries.length === 1 ? getString(animal, "name") : (locale === "it" ? "Sessione di alimentazione" : "Feeding session"), subtitle: getString(firstEntry, "foodType") || getString(item, "performedAt"), group: t("navFeeding"), path: "/feeding?q=" + encodeURIComponent(query) };
         }) : []),
-        ...(inventoryResponse.status === "fulfilled" ? inventoryResponse.value.items.map((item) => ({
+        ...(inventoryResponse.status === "fulfilled" && inventoryResponse.value ? inventoryResponse.value.items.map((item) => ({
           id: getString(item, "id"), title: getString(item, "name"), subtitle: getString(item, "category"), group: t("navInventory"), path: "/inventory?q=" + encodeURIComponent(query)
         })) : []),
-        ...(financeResponse.status === "fulfilled" ? financeResponse.value.entries.map((item) => ({
+        ...(financeResponse.status === "fulfilled" && financeResponse.value ? financeResponse.value.entries.map((item) => ({
           id: getString(item, "id"), title: getString(item, "description") || getString(item, "category"), subtitle: getString(item, "occurredOn"), group: t("navFinance"), path: "/finance?q=" + encodeURIComponent(query)
         })) : []),
-        ...(geneticsResponse.status === "fulfilled" ? geneticsResponse.value.genes
+        ...(geneticsResponse.status === "fulfilled" && geneticsResponse.value ? geneticsResponse.value.genes
           .filter((gene) => [getString(gene, "name"), getString(gene, "symbol"), getString(gene, "species")].some((value) => value.toLocaleLowerCase().includes(query.toLocaleLowerCase())))
           .slice(0, 5).map((gene) => ({
             id: getString(gene, "id"), title: getString(gene, "name"), subtitle: getString(gene, "species") + " · " + getString(gene, "symbol"), group: t("navGenetics"), path: "/genetics"
@@ -355,7 +446,7 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [searchOpen, searchTerm, locale, searchRetry]);
+  }, [searchOpen, searchTerm, locale, searchRetry, categoriesReady, activeWorkspaceContext, workspaceContextFailed]);
 
   function closeSearch() {
     setSearchOpen(false);
@@ -375,9 +466,11 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
   function renderItem(item: NavItem) {
     const active = route === item.path || (item.path !== "/today" && route.startsWith(item.path + "/"))
       || (item.path === "/reproduction" && (route.startsWith("/reproduction-cycles") || route.startsWith("/clutches")));
-    return <button key={item.path} className={`nav-item ${active ? "active" : ""}`} aria-label={t(item.label)} onClick={() => { onNavigate(item.path); setMobileMenu(false); }} title={t(item.label)} aria-current={active ? "page" : undefined}>
+    const accessLabel = item.readOnly ? (locale === "it" ? "Sola lettura" : "Read only") : "";
+    return <button key={item.path} className={`nav-item ${active ? "active" : ""}`} aria-label={accessLabel ? `${t(item.label)} · ${accessLabel}` : t(item.label)} onClick={() => { onNavigate(item.path); setMobileMenu(false); }} title={accessLabel ? `${t(item.label)} · ${accessLabel}` : t(item.label)} aria-current={active ? "page" : undefined}>
       <Icon name={item.icon} size={18} />
       <span>{t(item.label)}</span>
+      {item.readOnly && <small className="nav-item-access">{locale === "it" ? "Lettura" : "Read"}</small>}
       {item.path === "/notifications" && unreadCount > 0 && <i className="nav-count">{unreadCount > 9 ? "9+" : unreadCount}</i>}
     </button>;
   }
@@ -396,7 +489,7 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
         </div>
       )}
       <div className="nav-scroll">
-        {groupsForCategories(animalCategories, sharedWorkspace).map((group) => <div className="nav-section" key={group.title}>
+        {groupsForCategories(animalCategories, activeWorkspaceContext).map((group) => <div className="nav-section" key={group.title}>
           <span className="nav-caption">{t(group.title)}</span>
           {group.items.map(renderItem)}
           {group.resourceItems && group.resourceItems.length > 0 && (
@@ -445,7 +538,35 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
           <button className="topbar-avatar" onClick={() => onNavigate("/settings")} aria-label={t("profile")}>{user.displayName.trim().slice(0, 1).toUpperCase() || "S"}</button>
         </div>
       </header>
-      <main id="main-content" className="page-content" tabIndex={-1}>{children}</main>
+      <main id="main-content" className="page-content" tabIndex={-1}>
+        {routeRequiresWorkspaceContext && !categoriesReady
+          ? <LoadingState label={locale === "it" ? "Verifica delle autorizzazioni…" : "Checking workspace access…"} />
+          : routeRequiresWorkspaceContext && workspaceContextFailed
+            ? <section className="workspace-access-notice" role="status">
+                <Icon name="shield" size={28} />
+                <div>
+                  <span className="eyebrow">{locale === "it" ? "WORKSPACE" : "WORKSPACE"}</span>
+                  <h1>{locale === "it" ? "Impossibile verificare i permessi" : "Unable to verify permissions"}</h1>
+                  <p>{locale === "it" ? "Non è stato possibile recuperare il contesto del workspace. Ricarica la pagina prima di accedere ai dati condivisi." : "The workspace context could not be loaded. Reload the page before accessing shared data."}</p>
+                </div>
+                <Button onClick={() => window.location.reload()}>{locale === "it" ? "Riprova" : "Retry"}</Button>
+              </section>
+            : routeAccessDenied
+              ? <section className="workspace-access-notice" role="status">
+                  <Icon name="lock" size={28} />
+                  <div>
+                    <span className="eyebrow">{locale === "it" ? "ACCESSO LIMITATO" : "RESTRICTED ACCESS"}</span>
+                    <h1>{routePermissions === "owner-only"
+                      ? (locale === "it" ? "Funzione riservata al proprietario" : "Owner-only feature")
+                      : (locale === "it" ? "Permesso di lettura non disponibile" : "Read permission unavailable")}</h1>
+                    <p>{routePermissions === "owner-only"
+                      ? (locale === "it" ? "Finanze ed esportazioni complete sono riservate al proprietario del workspace. Il ruolo di collaboratore non può abilitarle." : "Finance and full data exports are reserved for the workspace owner. Collaborator roles cannot enable them.")
+                      : (locale === "it" ? "Il tuo ruolo o i permessi personalizzati non includono la lettura di questa sezione. Chiedi al proprietario di aggiornare le autorizzazioni." : "Your role or custom permissions do not include read access to this section. Ask the owner to update your access.")}</p>
+                  </div>
+                  <Button onClick={() => onNavigate("/today")}>{locale === "it" ? "Torna a Oggi" : "Back to Today"}</Button>
+                </section>
+              : children}
+      </main>
       <footer className="app-footer"><span>Vivarqo · {new Date().getFullYear()}</span><nav aria-label={locale === "it" ? "Informazioni legali" : "Legal information"}><button type="button" onClick={() => onNavigate("/settings/privacy")}>{locale === "it" ? "Centro privacy" : "Privacy centre"}</button><button type="button" onClick={() => onNavigate("/legal/privacy")}>Privacy</button><button type="button" onClick={() => onNavigate("/legal/cookies")}>Cookie</button><button type="button" onClick={openCookiePreferences}>{locale === "it" ? "Preferenze cookie" : "Cookie preferences"}</button><button type="button" onClick={() => onNavigate("/legal/terms")}>{locale === "it" ? "Termini" : "Terms"}</button><button type="button" onClick={() => onNavigate("/legal/accessibility")}>{locale === "it" ? "Accessibilità" : "Accessibility"}</button></nav></footer>
     </div>
     <nav className="mobile-bottom-nav" aria-label={t("navWorkspace")} inert={mobileMenu}>

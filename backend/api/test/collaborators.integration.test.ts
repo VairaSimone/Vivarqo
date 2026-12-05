@@ -148,6 +148,9 @@ describe.skipIf(!enabled)("Premium workspace collaboration PostgreSQL integratio
       .set("Origin", origin).set("X-CSRF-Token", collaborator.csrf)
       .send({ ownerUserId: owner.id }).expect(200);
 
+    const initialContext = await collaborator.agent.get("/api/v1/collaborators/context").expect(200);
+    expect(initialContext.body).toMatchObject({ isPersonalWorkspace: false, role: "viewer", permissions: null });
+
     const sharedAnimals = await collaborator.agent.get("/api/v1/animals").expect(200);
     expect(sharedAnimals.body.animals.map((item: { id: string }) => item.id)).toContain(animal.id);
     await collaborator.agent.post("/api/v1/animals")
@@ -165,6 +168,8 @@ describe.skipIf(!enabled)("Premium workspace collaboration PostgreSQL integratio
       .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
       .send({ permissions: ["animals:read", "tasks:read"] }).expect(200);
     await collaborator.agent.get("/api/v1/animals").expect(200);
+    const customContext = await collaborator.agent.get("/api/v1/collaborators/context").expect(200);
+    expect(customContext.body.permissions).toEqual(["animals:read", "tasks:read"]);
     await collaborator.agent.get(`/api/v1/animals/${animal.id}/dossier`).expect(403);
     await collaborator.agent.post("/api/v1/tasks")
       .set("Origin", origin).set("X-CSRF-Token", collaborator.csrf)
@@ -181,7 +186,10 @@ describe.skipIf(!enabled)("Premium workspace collaboration PostgreSQL integratio
         name: "Operator animal", species: "Python regius", category: "reptiles",
         domainProfile: { brumation: "not_applicable" },
       }).expect(201);
+    const resetContext = await collaborator.agent.get("/api/v1/collaborators/context").expect(200);
+    expect(resetContext.body.permissions).toBeNull();
     await collaborator.agent.get("/api/v1/finance/entries").expect(403);
+    await collaborator.agent.get("/api/v1/exports").expect(403);
 
     const assigned = await collaborator.agent.post("/api/v1/tasks")
       .set("Origin", origin).set("X-CSRF-Token", collaborator.csrf)
