@@ -5,6 +5,7 @@ import { env } from "../../config/env.js";
 import { prisma } from "../../db/prisma.js";
 import { AppError } from "../../errors/app-error.js";
 import { assertQuotaWithinLimit, assertStorageWithinLimit, PlanLimitExceededError, resolveBillingEntitlements } from "./billing-policy.js";
+import { getPrivateObjectSize } from "./private-storage.js";
 
 const subscriptionSelect = { status: true, stripePriceId: true, currentPeriodEnd: true } as const;
 function configuredPriceIds(): string[] {
@@ -18,6 +19,7 @@ function policy(expectedPriceIds: readonly string[] = configuredPriceIds(), annu
     freeMaxAnimals: env.BILLING_FREE_MAX_ANIMALS,
     freeMaxDocuments: env.BILLING_FREE_MAX_DOCUMENTS,
     freeMaxStorageBytes: env.BILLING_FREE_MAX_STORAGE_BYTES,
+    premiumMaxStorageBytes: env.BILLING_PREMIUM_MAX_STORAGE_BYTES,
     expectedPriceIds,
     annualPriceId,
   };
@@ -28,22 +30,104 @@ export async function hasPaidSubscriptionEntitlement(userId: string): Promise<bo
   return resolveBillingEntitlements(subscription, policy()).features.includes("paidSubscription");
 }
 
-export async function getUserEntitlements(userId: string, expectedPriceIds: readonly string[] = configuredPriceIds(), annualPriceId = env.STRIPE_PRICE_ANNUAL_ID): Promise<BillingEntitlementsDto> {
-  const [subscription, animalsUsed, documentsUsed, storage] = await Promise.all([
+type LegacyPhotoReference = { id: string; photoKey: string | null };
+
+/**
+ * Older releases stored only the private object key for animal and egg photos.
+ * Persist their exact size once so quota reads and uploads count existing files,
+ * including objects already living in S3.
+ */
+async function backfillPhotoBatch<T extends LegacyPhotoReference>(
+  rows: T[],
+  persist: (row: T, sizeBytes: bigint) => Promise<unknown>,
+): Promise<void> {
+  for (let offset = 0; offset < rows.length; offset += 8) {
+    const sizes = await Promise.all(rows.slice(offset, offset + 8).map(async (row) => ({
+      row,
+      sizeBytes: await getPrivateObjectSize(row.photoKey!),
+    })));
+    await Promise.all(sizes.map(({ row, sizeBytes }) => persist(row, sizeBytes)));
+  }
+}
+
+export async function backfillLegacyPhotoSizes(userId: string): Promise<void> {
+  const backfillAnimals = async () => {
+    while (true) {
+      const rows = await prisma.animal.findMany({
+        where: { userId, photoKey: { not: null }, photoSizeBytes: null },
+        orderBy: { id: "asc" }, take: 100,
+        select: { id: true, photoKey: true },
+      });
+      if (!rows.length) break;
+      await backfillPhotoBatch(rows, (row, sizeBytes) => prisma.animal.updateMany({
+        where: { id: row.id, userId, photoKey: row.photoKey, photoSizeBytes: null },
+        data: { photoSizeBytes: sizeBytes },
+      }));
+    }
+  };
+  const backfillEggs = async () => {
+    while (true) {
+      const rows = await prisma.egg.findMany({
+        where: {
+          photoKey: { not: null }, photoSizeBytes: null,
+          clutch: { is: { cycle: { is: { userId } } } },
+        },
+        orderBy: { id: "asc" }, take: 100,
+        select: { id: true, photoKey: true },
+      });
+      if (!rows.length) break;
+      await backfillPhotoBatch(rows, (row, sizeBytes) => prisma.egg.updateMany({
+        where: { id: row.id, photoKey: row.photoKey, photoSizeBytes: null },
+        data: { photoSizeBytes: sizeBytes },
+      }));
+    }
+  };
+  await Promise.all([backfillAnimals(), backfillEggs()]);
+}
+
+async function currentPrivateStorageBytes(tx: Prisma.TransactionClient, userId: string): Promise<bigint> {
+  const [documents, animalPhotos, eggPhotos] = await Promise.all([
+    tx.document.aggregate({ where: { userId, deletedAt: null }, _sum: { sizeBytes: true } }),
+    tx.animal.aggregate({ where: { userId, photoKey: { not: null } }, _sum: { photoSizeBytes: true } }),
+    tx.egg.aggregate({
+      where: { photoKey: { not: null }, clutch: { is: { cycle: { is: { userId } } } },
+      _sum: { photoSizeBytes: true },
+    }),
+  ]);
+  return (documents._sum.sizeBytes ?? 0n) +
+    (animalPhotos._sum.photoSizeBytes ?? 0n) +
+    (eggPhotos._sum.photoSizeBytes ?? 0n);
+}
+
+export async function getUserEntitlements(
+  userId: string,
+  expectedPriceIds: readonly string[] = configuredPriceIds(),
+  annualPriceId = env.STRIPE_PRICE_ANNUAL_ID,
+): Promise<BillingEntitlementsDto> {
+  await backfillLegacyPhotoSizes(userId);
+  const [subscription, animalsUsed, documentsUsed, documentsStorage, animalPhotoStorage, eggPhotoStorage] = await Promise.all([
     prisma.subscription.findUnique({ where: { userId }, select: subscriptionSelect }),
     // Archived animals still consume a slot because their care history is retained.
     prisma.animal.count({ where: { userId } }),
     prisma.document.count({ where: { userId, deletedAt: null } }),
     prisma.document.aggregate({ where: { userId, deletedAt: null }, _sum: { sizeBytes: true } }),
+    prisma.animal.aggregate({ where: { userId, photoKey: { not: null } }, _sum: { photoSizeBytes: true } }),
+    prisma.egg.aggregate({
+      where: { photoKey: { not: null }, clutch: { is: { cycle: { is: { userId } } } },
+      _sum: { photoSizeBytes: true },
+    }),
   ]);
+  const storageBytesUsed = (documentsStorage._sum.sizeBytes ?? 0n) +
+    (animalPhotoStorage._sum.photoSizeBytes ?? 0n) +
+    (eggPhotoStorage._sum.photoSizeBytes ?? 0n);
   return {
     ...resolveBillingEntitlements(subscription, policy(expectedPriceIds, annualPriceId)),
-    animalsUsed, documentsUsed, storageBytesUsed: (storage._sum.sizeBytes ?? 0n).toString(),
+    animalsUsed, documentsUsed, storageBytesUsed: storageBytesUsed.toString(),
   };
 }
+
 async function lockQuota(tx: Prisma.TransactionClient, userId: string) {
-  // Row lock returns a UUID (not PostgreSQL void) and serializes quota checks for this account
-  // across API and worker replicas until the surrounding write transaction commits.
+  // Row lock serializes all document and photo uploads for this account across replicas.
   await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
 }
 async function transactionEntitlements(tx: Prisma.TransactionClient, userId: string) {
@@ -58,25 +142,41 @@ function quotaError(check: () => void) {
     throw error;
   }
 }
-export async function assertAnimalCapacity(tx: Prisma.TransactionClient, userId: string, requested: number) {
-  if (requested <= 0) return;
+
+/** Enforces the combined document + animal-photo + egg-photo storage allowance. */
+export async function assertStorageCapacity(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  requestedBytes: bigint,
+  replacedBytes = 0n,
+) {
   await lockQuota(tx, userId);
   const entitlements = await transactionEntitlements(tx, userId);
-  if (entitlements.maxAnimals === null) return;
-  const current = await tx.animal.count({ where: { userId } });
-  quotaError(() => assertQuotaWithinLimit("animals", current, requested, entitlements.maxAnimals, entitlements.plan));
+  if (entitlements.maxStorageBytes === null) return;
+  const current = await currentPrivateStorageBytes(tx, userId);
+  const retained = current > replacedBytes ? current - replacedBytes : 0n;
+  quotaError(() => assertStorageWithinLimit(retained, requestedBytes, entitlements.maxStorageBytes, entitlements.plan));
 }
-export async function assertDocumentCapacity(tx: Prisma.TransactionClient, userId: string, requestedBytes: bigint) {
+
+/**
+ * Checks the active-document count and the combined private-storage allowance.
+ * requestedDocuments defaults to one for a normal upload and can be larger for restore.
+ */
+export async function assertDocumentCapacity(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  requestedBytes: bigint,
+  requestedDocuments = 1,
+) {
   await lockQuota(tx, userId);
   const entitlements = await transactionEntitlements(tx, userId);
-  const where = { userId, deletedAt: null };
   if (entitlements.maxDocuments !== null) {
-    const count = await tx.document.count({ where });
-    quotaError(() => assertQuotaWithinLimit("documents", count, 1, entitlements.maxDocuments, entitlements.plan));
+    const count = await tx.document.count({ where: { userId, deletedAt: null } });
+    quotaError(() => assertQuotaWithinLimit("documents", count, requestedDocuments, entitlements.maxDocuments, entitlements.plan));
   }
   if (entitlements.maxStorageBytes !== null) {
-    const usage = await tx.document.aggregate({ where, _sum: { sizeBytes: true } });
-    quotaError(() => assertStorageWithinLimit(usage._sum.sizeBytes ?? 0n, requestedBytes, entitlements.maxStorageBytes, entitlements.plan));
+    const current = await currentPrivateStorageBytes(tx, userId);
+    quotaError(() => assertStorageWithinLimit(current, requestedBytes, entitlements.maxStorageBytes, entitlements.plan));
   }
 }
 export const isSubscriptionAccessExempt = (path: string) =>

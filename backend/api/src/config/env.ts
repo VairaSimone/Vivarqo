@@ -58,6 +58,9 @@ const environmentSchema = z.object({
   BILLING_FREE_MAX_ANIMALS: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER).default(15),
   BILLING_FREE_MAX_DOCUMENTS: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER).default(30),
   BILLING_FREE_MAX_STORAGE_BYTES: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER).default(536_870_912),
+  // Premium removes record-count quotas but retains a finite private-storage allowance.
+  BILLING_PREMIUM_MAX_STORAGE_BYTES: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER).default(5_368_709_120),
+  BILLING_PREMIUM_MAX_COLLABORATORS: z.coerce.number().int().min(0).max(100).default(2),
   VAPID_PUBLIC_KEY: optionalString,
   VAPID_PRIVATE_KEY: optionalString,
   VAPID_SUBJECT: optionalString,

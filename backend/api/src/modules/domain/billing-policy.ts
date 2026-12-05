@@ -11,6 +11,7 @@ export interface BillingPolicy {
   freeMaxAnimals: number;
   freeMaxDocuments: number;
   freeMaxStorageBytes: number;
+  premiumMaxStorageBytes: number;
   expectedPriceIds?: readonly string[];
   expectedPriceId?: string;
   annualPriceId?: string;
@@ -68,7 +69,7 @@ export function resolveBillingEntitlements(
     gracePeriodEndsAt: gracePeriodEndsAt?.toISOString() ?? null,
     maxAnimals: paidSubscription ? null : limit(policy.freeMaxAnimals),
     maxDocuments: paidSubscription ? null : limit(policy.freeMaxDocuments),
-    maxStorageBytes: paidSubscription ? null : limit(policy.freeMaxStorageBytes),
+    maxStorageBytes: limit(paidSubscription ? policy.premiumMaxStorageBytes : policy.freeMaxStorageBytes),
     features: paidSubscription ? ["paidSubscription"] : [],
   };
 }

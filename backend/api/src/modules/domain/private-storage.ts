@@ -66,7 +66,7 @@ function keyUrl(config: S3Config, key: string): URL {
 }
 function signedHeaders(
   config: S3Config,
-  method: "PUT" | "GET" | "DELETE",
+  method: "PUT" | "GET" | "DELETE" | "HEAD",
   key: string,
   payload: Buffer,
   payloadHashOverride?: string,
@@ -364,4 +364,48 @@ export async function deletePrivateObject(key: string): Promise<void> {
     return;
   }
   await rm(absolutePath(key), { force: true });
+}
+
+/**
+ * Returns the exact byte size of a stored object. HEAD avoids downloading
+ * existing photos just to backfill quota metadata on older database rows.
+ * A missing object contributes zero bytes; storage-provider errors fail closed.
+ */
+export async function getPrivateObjectSize(key: string): Promise<bigint> {
+  const config = s3Config();
+  if (config) {
+    const signed = signedHeaders(config, "HEAD", key, Buffer.alloc(0));
+    let response: Response;
+    try {
+      response = await fetch(signed.url, {
+        method: "HEAD",
+        headers: signed.headers,
+        signal: AbortSignal.timeout(30_000),
+        redirect: "error",
+      });
+    } catch {
+      throw new AppError(503, "PRIVATE_STORAGE_UNAVAILABLE", "Private object storage is unavailable");
+    }
+    if (response.status === 404) return 0n;
+    if (!response.ok) {
+      throw new AppError(503, "PRIVATE_STORAGE_UNAVAILABLE", "Private object storage could not report the stored file size", {
+        providerStatus: response.status,
+      });
+    }
+    const contentLength = response.headers.get("content-length");
+    if (!contentLength || !/^\d+$/.test(contentLength)) {
+      throw new AppError(503, "PRIVATE_STORAGE_SIZE_UNAVAILABLE", "Private object storage did not provide a reliable file size");
+    }
+    return BigInt(contentLength);
+  }
+
+  try {
+    const fileInfo = await stat(absolutePath(key));
+    return fileInfo.isFile() ? BigInt(fileInfo.size) : 0n;
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "code" in error && (error as { code?: string }).code === "ENOENT") {
+      return 0n;
+    }
+    throw error;
+  }
 }
