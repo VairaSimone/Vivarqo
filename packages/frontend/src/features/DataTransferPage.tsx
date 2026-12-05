@@ -28,7 +28,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     steps: ["File", "Foglio", "Mappatura", "Controllo", "Conferma", "Esito"],
     chooseData: "1. Scegli i dati e il file",
     chooseDataHint: "Seleziona il modulo Vivarqo e carica il file sorgente.",
-    fileHint: "Formati supportati: CSV e XLSX. Dimensione massima: 5 MB.",
+    fileHint: "Formati: CSV e XLSX. Massimo 5 MB per file; una sola entità per importazione.",
     selectedFile: "File selezionato",
     chooseSheet: "2. Seleziona il foglio",
     chooseSheetHint: "Il file contiene più fogli. Scegli quello da cui leggere intestazioni e righe.",
@@ -121,9 +121,9 @@ function ImportPage({ locale }: { locale: Locale }) {
     ],
     scopeUnavailableTitle: "Non ancora importabile",
     scopeUnavailable: [
-      { title: "Acquari", description: "Vasche, popolazioni, parametri dell'acqua, cambi, filtri, dosaggi, trattamenti, quarantene e riproduzioni acquatiche." },
+      { title: "Acquari", description: "Vasche, popolazioni, parametri dell'acqua, cambi, filtri, dosaggi, trattamenti, quarantene e registri riproduttivi specifici dell'acquario." },
       { title: "Voliere e gestione dedicata degli uccelli", description: "Registri delle voliere, movimenti, manutenzioni, schede ornitologiche dedicate (anello/CITES) e coppie riproduttive." },
-      { title: "Registri dedicati a cani e gatti", description: "Registri clinici strutturati (visite, cure e somministrazioni vaccinali), riproduzioni, cucciolate e registri dei singoli cuccioli. I dati descrittivi del profilo (ad esempio veterinario, allergie e stato vaccinale) restano importabili nella scheda animale." }
+      { title: "Registri dedicati a cani e gatti", description: "Registri clinici strutturati (visite, cure e somministrazioni vaccinali), registri riproduttivi specifici del modulo, cucciolate e registri dei singoli cuccioli. I dati descrittivi del profilo (ad esempio veterinario, allergie e stato vaccinale) restano importabili nella scheda animale." }
     ],
     scopeRulesTitle: "Vincoli da conoscere prima di iniziare",
     scopeRules: [
@@ -138,7 +138,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     steps: ["File", "Sheet", "Mapping", "Review", "Confirm", "Status"],
     chooseData: "1. Choose data and file",
     chooseDataHint: "Select the Vivarqo module and upload the source file.",
-    fileHint: "Supported formats: CSV and XLSX. Maximum size: 5 MB.",
+    fileHint: "CSV and XLSX; maximum 5 MB per file and one entity per import.",
     selectedFile: "Selected file",
     chooseSheet: "2. Select worksheet",
     chooseSheetHint: "The workbook contains multiple sheets. Choose the one to read.",
@@ -231,9 +231,9 @@ function ImportPage({ locale }: { locale: Locale }) {
     ],
     scopeUnavailableTitle: "Not supported yet",
     scopeUnavailable: [
-      { title: "Aquariums", description: "Tanks, populations, water parameters, water changes, filters, product dosing, treatments, quarantine and aquatic reproduction." },
+      { title: "Aquariums", description: "Tanks, populations, water parameters, water changes, filters, product dosing, treatments, quarantine and aquarium-specific reproduction records." },
       { title: "Aviaries and dedicated bird management", description: "Aviary records, movements, maintenance, dedicated ornithological profile records (ring/CITES) and breeding pairs." },
-      { title: "Dedicated dog and cat records", description: "Structured clinical records (visits, treatments and vaccine administrations), reproduction, litters and individual puppy records. Descriptive profile data (such as veterinarian, allergies and vaccination status) can still be imported in the animal profile." }
+      { title: "Dedicated dog and cat records", description: "Structured clinical records (visits, treatments and vaccine administrations), module-specific reproductive records, litters and individual puppy records. Descriptive profile data (such as veterinarian, allergies and vaccination status) can still be imported in the animal profile." }
     ],
     scopeRulesTitle: "Important constraints",
     scopeRules: [
