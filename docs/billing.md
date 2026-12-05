@@ -15,7 +15,7 @@ Private-storage usage is the sum of:
 - Main animal photos.
 - Egg photos.
 
-Replacing a photo subtracts the old file before checking the new one; deleting a document or photo frees its recorded size. Existing photos created before size tracking are measured from local storage or with an S3-compatible HEAD request and their byte size is persisted before quota checks. Temporary generated export archives are not part of the account allowance because they expire automatically.
+Replacing a photo subtracts the old file before checking the new one; deleting a photo frees its recorded size immediately. A soft-deleted document continues to consume storage until the background deletion worker confirms that the private object has been removed. Existing photos created before size tracking are measured from local storage or with an S3-compatible HEAD request and their byte size is persisted before quota checks. Temporary generated export archives are not part of the account allowance because they expire automatically.
 
 The 512 MiB Free allowance is shared across documents and photos. The 30-document quota and the 10 MiB per-document upload ceiling remain independent; photo uploads have a 5 MiB per-image ceiling. Feeding, weight, shed, health, reproduction, reminder, finance and other business-history records remain unlimited and do not consume private-file storage.
 

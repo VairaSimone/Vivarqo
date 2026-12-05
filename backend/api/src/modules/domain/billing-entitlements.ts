@@ -85,9 +85,25 @@ export async function backfillLegacyPhotoSizes(userId: string): Promise<void> {
   await Promise.all([backfillAnimals(), backfillEggs()]);
 }
 
+function privateDocumentStorageWhere(userId: string) {
+  return {
+    userId,
+    OR: [
+      { deletedAt: null },
+      {
+        deletedAt: { not: null },
+        OR: [
+          { deletionJob: { is: null } },
+          { deletionJob: { is: { status: { not: "completed" } } } },
+        ],
+      },
+    ],
+  };
+}
+
 async function currentPrivateStorageBytes(tx: Prisma.TransactionClient, userId: string): Promise<bigint> {
   const [documents, animalPhotos, eggPhotos] = await Promise.all([
-    tx.document.aggregate({ where: { userId, deletedAt: null }, _sum: { sizeBytes: true } }),
+    tx.document.aggregate({ where: privateDocumentStorageWhere(userId), _sum: { sizeBytes: true } }),
     tx.animal.aggregate({ where: { userId, photoKey: { not: null } }, _sum: { photoSizeBytes: true } }),
     tx.egg.aggregate({
       where: { photoKey: { not: null }, clutch: { is: { cycle: { is: { userId } } } },
@@ -110,7 +126,7 @@ export async function getUserEntitlements(
     // Archived animals still consume a slot because their care history is retained.
     prisma.animal.count({ where: { userId } }),
     prisma.document.count({ where: { userId, deletedAt: null } }),
-    prisma.document.aggregate({ where: { userId, deletedAt: null }, _sum: { sizeBytes: true } }),
+    prisma.document.aggregate({ where: privateDocumentStorageWhere(userId), _sum: { sizeBytes: true } }),
     prisma.animal.aggregate({ where: { userId, photoKey: { not: null } }, _sum: { photoSizeBytes: true } }),
     prisma.egg.aggregate({
       where: { photoKey: { not: null }, clutch: { is: { cycle: { is: { userId } } } },
