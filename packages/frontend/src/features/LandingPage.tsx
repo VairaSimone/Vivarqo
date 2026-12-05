@@ -8,7 +8,7 @@ type Faq = { question: string; answer: string };
 type Plan = { name: string; description: string; features: string[]; action: string };
 
 type LandingCopy = {
-  nav: { features: string; categories: string; pricing: string; faq: string; signIn: string; signUp: string };
+  nav: { features: string; categories: string; pricing: string; faq: string; help: string; signIn: string; signUp: string };
   hero: { eyebrow: string; title: string; accent: string; description: string; primary: string; secondary: string; reassurance: string };
   preview: { label: string; today: string; greeting: string; subtitle: string; active: string; due: string; tasks: string; recent: string; taskOne: string; taskTwo: string; taskThree: string; dataNote: string };
   proof: string[];
@@ -23,7 +23,7 @@ type LandingCopy = {
 
 const copy: Record<Locale, LandingCopy> = {
   it: {
-    nav: { features: "Funzionalità", categories: "Categorie", pricing: "Prezzi", faq: "FAQ", signIn: "Accedi", signUp: "Crea account gratuito" },
+    nav: { features: "Funzionalità", categories: "Categorie", pricing: "Prezzi", faq: "FAQ", help: "Centro assistenza", signIn: "Accedi", signUp: "Crea account gratuito" },
     hero: {
       eyebrow: "IL GESTIONALE PER CHI ALLEVA E GESTISCE ANIMALI",
       title: "Meno fogli. Più controllo.",
@@ -105,7 +105,7 @@ const copy: Record<Locale, LandingCopy> = {
       },
       popular: "PIÙ SPAZIO PER CRESCERE",
       taxNote: "Prezzi di riferimento in EUR. Importo finale, eventuali imposte, periodicità e condizioni sono mostrati nel checkout prima della conferma.",
-      ctaNote: "Puoi creare un account gratuito senza attivare Premium."
+      ctaNote: "La registrazione crea prima un account Free. Dopo la verifica email e la configurazione iniziale, potrai confermare il piano scelto dalla pagina Abbonamento."
     },
     faq: {
       eyebrow: "DOMANDE FREQUENTI",
@@ -138,7 +138,7 @@ const copy: Record<Locale, LandingCopy> = {
     }
   },
   en: {
-    nav: { features: "Features", categories: "Categories", pricing: "Pricing", faq: "FAQ", signIn: "Sign in", signUp: "Create free account" },
+    nav: { features: "Features", categories: "Categories", pricing: "Pricing", faq: "FAQ", help: "Help centre", signIn: "Sign in", signUp: "Create free account" },
     hero: {
       eyebrow: "THE MANAGEMENT WORKSPACE FOR ANIMAL KEEPERS",
       title: "Less paperwork. More control.",
@@ -220,7 +220,7 @@ const copy: Record<Locale, LandingCopy> = {
       },
       popular: "MORE ROOM TO GROW",
       taxNote: "Reference prices in EUR. The final amount, applicable taxes, billing interval and terms are shown at checkout before confirmation.",
-      ctaNote: "You can create a free account without activating Premium."
+      ctaNote: "Registration first creates a Free account. After email verification and initial setup, you can confirm your selected plan from the Subscription page."
     },
     faq: {
       eyebrow: "FREQUENTLY ASKED QUESTIONS",
@@ -275,13 +275,14 @@ export function LandingPage({ locale, onNavigate, onLocaleChange }: {
             <a href="#categorie">{c.nav.categories}</a>
             <a href="#prezzi">{c.nav.pricing}</a>
             <a href="#faq">{c.nav.faq}</a>
+            <a href="/help">{c.nav.help}</a>
           </nav>
           <div className="lp-header-actions">
             <button type="button" className="lp-language" onClick={() => onLocaleChange(english ? "it" : "en")} aria-label={english ? "Switch to Italian" : "Passa all'inglese"}>
               <Icon name="globe" size={16} /> {english ? "EN" : "IT"}
             </button>
             <button type="button" className="lp-login" onClick={() => onNavigate("/login")}>{c.nav.signIn}</button>
-            <button type="button" className="lp-button lp-button-small" onClick={() => onNavigate("/register")}>{c.nav.signUp}</button>
+            <button type="button" className="lp-button lp-button-small" onClick={() => onNavigate("/register?plan=free")}>{c.nav.signUp}</button>
           </div>
         </div>
       </header>
@@ -293,7 +294,7 @@ export function LandingPage({ locale, onNavigate, onLocaleChange }: {
             <h1>{c.hero.title}<br /><em>{c.hero.accent}</em></h1>
             <p className="lp-hero-description">{c.hero.description}</p>
             <div className="lp-hero-actions">
-              <button type="button" className="lp-button" onClick={() => onNavigate("/register")}>{c.hero.primary}<Icon name="arrow" size={17} /></button>
+              <button type="button" className="lp-button" onClick={() => onNavigate("/register?plan=free")}>{c.hero.primary}<Icon name="arrow" size={17} /></button>
               <a className="lp-secondary-link" href="#funzioni">{c.hero.secondary}<Icon name="arrow" size={15} /></a>
             </div>
             <p className="lp-reassurance"><Icon name="checkCircle" size={16} />{c.hero.reassurance}</p>
@@ -387,6 +388,7 @@ export function LandingPage({ locale, onNavigate, onLocaleChange }: {
             ))}
           </div>
           <p className="lp-category-note">{english ? "Choose only the categories you need. You can change your selection later in account settings." : "Seleziona soltanto le categorie che ti servono. Potrai modificare la scelta in seguito dalle impostazioni dell'account."}</p>
+          <a className="lp-secondary-link lp-category-details-link" href="/help">{english ? "Explore the help centre and feature guides" : "Consulta il Centro assistenza e le guide alle funzionalità"}<Icon name="arrow" size={15} /></a>
         </div>
       </section>
 
@@ -425,7 +427,7 @@ export function LandingPage({ locale, onNavigate, onLocaleChange }: {
               <div className="lp-plan-price"><strong>{c.pricing.freePrice}</strong><span>{c.pricing.forever}</span></div>
               <p>{c.pricing.free.description}</p>
               <ul>{c.pricing.free.features.map((feature) => <li key={feature}><Icon name="check" size={16} />{feature}</li>)}</ul>
-              <button type="button" className="lp-button lp-button-outline" onClick={() => onNavigate("/register")}>{c.pricing.free.action}<Icon name="arrow" size={16} /></button>
+              <button type="button" className="lp-button lp-button-outline" onClick={() => onNavigate("/register?plan=free")}>{c.pricing.free.action}<Icon name="arrow" size={16} /></button>
             </article>
             <article className="lp-plan-card lp-plan-premium">
               <div className="lp-plan-ribbon">{c.pricing.popular}</div>
@@ -434,7 +436,10 @@ export function LandingPage({ locale, onNavigate, onLocaleChange }: {
               <div className="lp-plan-annual"><strong>{c.pricing.premiumAnnual}</strong> {c.pricing.perYear}</div>
               <p>{c.pricing.premium.description}</p>
               <ul>{c.pricing.premium.features.map((feature) => <li key={feature}><Icon name="check" size={16} />{feature}</li>)}</ul>
-              <button type="button" className="lp-button" onClick={() => onNavigate("/register")}>{c.pricing.premium.action}<Icon name="arrow" size={16} /></button>
+              <div className="lp-plan-actions">
+                <button type="button" className="lp-button" onClick={() => onNavigate("/register?plan=monthly")}>{english ? "Choose monthly" : "Scegli mensile"}<Icon name="arrow" size={16} /></button>
+                <button type="button" className="lp-button lp-button-outline" onClick={() => onNavigate("/register?plan=annual")}>{english ? "Choose annual" : "Scegli annuale"}<Icon name="arrow" size={16} /></button>
+              </div>
             </article>
           </div>
           <p className="lp-pricing-note">{c.pricing.taxNote}</p>
@@ -462,7 +467,7 @@ export function LandingPage({ locale, onNavigate, onLocaleChange }: {
         <div className="lp-container lp-final-cta-inner">
           <div><span className="lp-eyebrow">{c.cta.eyebrow}</span><h2>{c.cta.title}</h2><p>{c.cta.description}</p></div>
           <div className="lp-final-actions">
-            <button type="button" className="lp-button lp-button-light" onClick={() => onNavigate("/register")}>{c.cta.primary}<Icon name="arrow" size={16} /></button>
+            <button type="button" className="lp-button lp-button-light" onClick={() => onNavigate("/register?plan=free")}>{c.cta.primary}<Icon name="arrow" size={16} /></button>
             <button type="button" className="lp-cta-login" onClick={() => onNavigate("/login")}>{c.cta.secondary}</button>
           </div>
         </div>
@@ -476,7 +481,7 @@ export function LandingPage({ locale, onNavigate, onLocaleChange }: {
               <p>{c.footer.tagline}</p>
             </div>
             <div className="lp-footer-column"><strong>{c.footer.product}</strong><a href="#funzioni">{c.nav.features}</a><a href="#categorie">{c.nav.categories}</a><a href="#prezzi">{c.nav.pricing}</a></div>
-            <div className="lp-footer-column"><strong>{c.footer.resources}</strong><a href="#faq">{c.nav.faq}</a><button type="button" onClick={() => onNavigate("/register")}>{c.nav.signUp}</button><button type="button" onClick={() => onNavigate("/login")}>{c.nav.signIn}</button></div>
+            <div className="lp-footer-column"><strong>{c.footer.resources}</strong><a href="#faq">{c.nav.faq}</a><a href="/help">{c.footer.help}</a><button type="button" onClick={() => onNavigate("/register?plan=free")}>{c.nav.signUp}</button><button type="button" onClick={() => onNavigate("/login")}>{c.nav.signIn}</button></div>
             <div className="lp-footer-column"><strong>{c.footer.legal}</strong><a href="/legal/privacy">{english ? "Privacy notice" : "Privacy"}</a><a href="/legal/cookies">{english ? "Cookie notice" : "Cookie"}</a><a href="/legal/terms">{english ? "Terms and conditions" : "Termini e condizioni"}</a><a href="/legal/accessibility">{english ? "Accessibility" : "Accessibilità"}</a></div>
           </div>
           <div className="lp-footer-bottom"><span>© {new Date().getFullYear()} Vivarqo. {c.footer.rights}</span><button type="button" onClick={() => onLocaleChange(english ? "it" : "en")}><Icon name="globe" size={15} />{english ? "English · Switch to Italian" : "Italiano · Switch to English"}</button></div>
