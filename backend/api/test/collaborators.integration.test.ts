@@ -81,6 +81,45 @@ describe.skipIf(!enabled)("Premium workspace collaboration PostgreSQL integratio
     expect(response.body.code).toBe("PREMIUM_REQUIRED");
   });
 
+  it("reserves at most two Premium collaborator seats across active members and pending invitations", async () => {
+    const owner = await account("collaborator-cap-owner");
+    const first = await account("collaborator-cap-first");
+    const second = await account("collaborator-cap-second");
+    const third = await account("collaborator-cap-third");
+    premiumOwners.add(owner.id);
+
+    await owner.agent.post("/api/v1/collaborators/invitations")
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+      .send({ email: first.email, role: "viewer" }).expect(201);
+    const firstToken = invitationToken();
+    await owner.agent.post("/api/v1/collaborators/invitations")
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+      .send({ email: second.email, role: "viewer" }).expect(201);
+    const secondToken = invitationToken();
+
+    const usage = await owner.agent.get("/api/v1/collaborators").expect(200);
+    expect(usage.body).toMatchObject({ collaboratorLimit: 2, collaboratorSlotsUsed: 2 });
+
+    const full = await owner.agent.post("/api/v1/collaborators/invitations")
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+      .send({ email: third.email, role: "viewer" }).expect(403);
+    expect(full.body.code).toBe("COLLABORATOR_LIMIT_REACHED");
+
+    await first.agent.post("/api/v1/collaborators/accept")
+      .set("Origin", origin).set("X-CSRF-Token", first.csrf)
+      .send({ token: firstToken }).expect(200);
+    await second.agent.post("/api/v1/collaborators/accept")
+      .set("Origin", origin).set("X-CSRF-Token", second.csrf)
+      .send({ token: secondToken }).expect(200);
+
+    const fullWithActiveMembers = await owner.agent.post("/api/v1/collaborators/invitations")
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+      .send({ email: third.email, role: "viewer" }).expect(403);
+    expect(fullWithActiveMembers.body.code).toBe("COLLABORATOR_LIMIT_REACHED");
+    const activeUsage = await owner.agent.get("/api/v1/collaborators").expect(200);
+    expect(activeUsage.body).toMatchObject({ collaboratorLimit: 2, collaboratorSlotsUsed: 2 });
+  });
+
   it("accepts email-bound invitations, switches workspace and enforces role permissions and revocation", async () => {
     const owner = await account("workspace-owner");
     const collaborator = await account("workspace-collaborator");

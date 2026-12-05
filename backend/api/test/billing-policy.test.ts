@@ -15,6 +15,7 @@ const policy: BillingPolicy = {
   freeMaxAnimals: 10,
   freeMaxDocuments: 25,
   freeMaxStorageBytes: 1_000_000,
+  premiumMaxStorageBytes: 5 * 1024 * 1024 * 1024,
   expectedPriceId: "price_vivarqo_paid",
 };
 
@@ -26,7 +27,29 @@ describe("billing entitlement policy", () => {
       }, policy, now);
       expect(result).toMatchObject({ plan: "paid", paidSubscription: true, accessAllowed: true });
       expect(result.maxAnimals).toBeNull();
+      expect(result.maxDocuments).toBeNull();
+      expect(result.maxStorageBytes).toBe(5 * 1024 * 1024 * 1024);
     }
+  });
+
+  it("keeps Premium storage finite while removing animal and document count quotas", () => {
+    const result = resolveBillingEntitlements({
+      status: "active",
+      stripePriceId: policy.expectedPriceId,
+      currentPeriodEnd: new Date("2026-12-01T00:00:00.000Z"),
+    }, policy, now);
+    expect(result).toMatchObject({
+      plan: "paid",
+      maxAnimals: null,
+      maxDocuments: null,
+      maxStorageBytes: 5 * 1024 * 1024 * 1024,
+    });
+    const unlimited = resolveBillingEntitlements({
+      status: "active",
+      stripePriceId: policy.expectedPriceId,
+      currentPeriodEnd: new Date("2026-12-01T00:00:00.000Z"),
+    }, { ...policy, premiumMaxStorageBytes: 0 }, now);
+    expect(unlimited.maxStorageBytes).toBeNull();
   });
 
   it("recognizes the annual Stripe Price as Premium and reports its cadence", () => {
@@ -103,7 +126,7 @@ describe("billing entitlement policy", () => {
 
   it("treats zero limits as unlimited and supports the initial free-first access mode", () => {
     const result = resolveBillingEntitlements(null, {
-      ...policy, accessMode: "unrestricted", freeMaxAnimals: 0, freeMaxDocuments: 0, freeMaxStorageBytes: 0,
+      ...policy, accessMode: "unrestricted", freeMaxAnimals: 0, freeMaxDocuments: 0, freeMaxStorageBytes: 0, premiumMaxStorageBytes: 0,
     }, now);
     expect(result).toMatchObject({
       plan: "free", paidSubscription: false, accessAllowed: true,

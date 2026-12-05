@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { validatePrivateImage } from "../src/modules/domain/private-storage.js";
+import { deletePrivateObject, getPrivateObjectSize, storePrivateObject, validatePrivateImage } from "../src/modules/domain/private-storage.js";
+
+describe("private object quota metadata", () => {
+  it("reports exact byte sizes for locally stored files", async () => {
+    const bytes = Buffer.from([0xff, 0xd8, 0xff, 0x00, 0x01, 0x02]);
+    const key = await storePrivateObject("animal-photos", "jpg", bytes);
+    try {
+      expect(await getPrivateObjectSize(key)).toBe(BigInt(bytes.length));
+    } finally {
+      await deletePrivateObject(key);
+    }
+  });
+});
 
 describe("private animal image validation", () => {
   it("accepts JPEG, PNG and WebP only when the file signature matches its MIME", () => {
