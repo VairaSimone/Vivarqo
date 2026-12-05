@@ -677,6 +677,11 @@ const copy: Record<Locale, {
   guidesTitle: string;
   guidesHint: string;
   open: string;
+  publicOpen: string;
+  publicCtaTitle: string;
+  publicCtaHint: string;
+  publicRegister: string;
+  publicLogin: string;
   faqTitle: string;
   faqHint: string;
   recordsTitle: string;
@@ -716,6 +721,11 @@ const copy: Record<Locale, {
     guidesTitle: "Guide per argomento",
     guidesHint: "Ogni voce apre direttamente la funzione corrispondente nell'app.",
     open: "Apri",
+    publicOpen: "Crea account",
+    publicCtaTitle: "Vuoi usare queste funzionalità?",
+    publicCtaHint: "Crea un account gratuito, configura le categorie che ti interessano e inizia a gestire i tuoi dati. Per Premium potrai confermare mensile o annuale dopo la verifica email e la configurazione iniziale.",
+    publicRegister: "Crea account gratuito",
+    publicLogin: "Hai già un account? Accedi",
     faqTitle: "Domande frequenti",
     faqHint: "Risposte rapide sui flussi e sulle funzioni più comuni.",
     recordsTitle: "Glossario e registri",
@@ -724,7 +734,7 @@ const copy: Record<Locale, {
     example: "Esempio di dati",
     contactTitle: "Hai ancora bisogno di aiuto?",
     contactHint: "Per assistenza su account o funzionalità, consulta le guide e le FAQ. Il recapito email compare qui quando viene configurato per l’ambiente.",
-    contactUnavailable: "Recapito email non configurato",
+    contactUnavailable: "Il recapito email di assistenza non è ancora configurato in questo ambiente.",
     contactSafety: "Non inviare password, codici di verifica o altri dati di accesso.",
     feedbackTitle: "Invia un suggerimento o una segnalazione",
     feedbackHint: "Aiutaci a migliorare Vivarqo: descrivi una funzione che manca o un problema che hai incontrato.",
@@ -755,6 +765,11 @@ const copy: Record<Locale, {
     guidesTitle: "Guides by topic",
     guidesHint: "Each item opens the corresponding feature in the app.",
     open: "Open",
+    publicOpen: "Create account",
+    publicCtaTitle: "Ready to use these features?",
+    publicCtaHint: "Create a free account, configure the categories you need and start managing your records. You can confirm Premium monthly or annual after email verification and initial setup.",
+    publicRegister: "Create free account",
+    publicLogin: "Already have an account? Sign in",
     faqTitle: "Frequently asked questions",
     faqHint: "Quick answers about common workflows and features.",
     recordsTitle: "Glossary and registers",
@@ -763,7 +778,7 @@ const copy: Record<Locale, {
     example: "Example information",
     contactTitle: "Still need help?",
     contactHint: "For help with your account or a feature, consult the guides and FAQs. The support mailbox appears here when it is configured for this environment.",
-    contactUnavailable: "Support email not configured",
+    contactUnavailable: "A support email address has not been configured for this environment yet.",
     contactSafety: "Do not send passwords, verification codes or other sign-in credentials.",
     feedbackTitle: "Send a suggestion or report a problem",
     feedbackHint: "Help us improve Vivarqo: tell us which feature is missing or describe an issue you encountered.",
@@ -795,7 +810,7 @@ function requiresPersonalWorkspace(path: string): boolean {
   return ["/exports", "/finance", "/settings/collaborators"].includes(path);
 }
 
-export function HelpCenterPage({ locale, navigate }: { locale: Locale; navigate: (path: string) => void }) {
+export function HelpCenterPage({ locale, navigate, publicMode = false }: { locale: Locale; navigate: (path: string) => void; publicMode?: boolean }) {
   const [search, setSearch] = useState("");
   const [personalWorkspace, setPersonalWorkspace] = useState(false);
   const [feedbackEnabled, setFeedbackEnabled] = useState(false);
@@ -805,6 +820,10 @@ export function HelpCenterPage({ locale, navigate }: { locale: Locale; navigate:
   const [feedbackNotice, setFeedbackNotice] = useState("");
   const [feedbackError, setFeedbackError] = useState("");
   useEffect(() => {
+    if (publicMode) {
+      setPersonalWorkspace(true);
+      return;
+    }
     let active = true;
     api.get<{ isPersonalWorkspace: boolean }>("/collaborators/context")
       .then((context) => { if (active) setPersonalWorkspace(context.isPersonalWorkspace); })
@@ -813,19 +832,19 @@ export function HelpCenterPage({ locale, navigate }: { locale: Locale; navigate:
       .then((status) => { if (active) setFeedbackEnabled(status.enabled === true); })
       .catch(() => { if (active) setFeedbackEnabled(false); });
     return () => { active = false; };
-  }, []);
+  }, [publicMode]);
   const query = normalizeSearch(search.trim());
   const text = copy[locale];
 
   const visibleQuickStart = quickStart[locale].filter((item) =>
-    (personalWorkspace || !requiresPersonalWorkspace(item.path)) &&
+    (publicMode || personalWorkspace || !requiresPersonalWorkspace(item.path)) &&
     matchesSearch(query, [item.title, item.description, item.path, ...item.keywords])
   );
   const visibleGroups = guideGroups[locale]
     .map((group) => ({
       ...group,
       items: group.items.filter((item) =>
-        (personalWorkspace || !requiresPersonalWorkspace(item.path)) &&
+        (publicMode || personalWorkspace || !requiresPersonalWorkspace(item.path)) &&
         matchesSearch(query, [group.title, item.title, item.description, item.path, ...item.keywords])
       )
     }))
@@ -908,8 +927,8 @@ export function HelpCenterPage({ locale, navigate }: { locale: Locale; navigate:
                       <h3>{item.title}</h3>
                       <p>{item.description}</p>
                     </div>
-                    <button type="button" className="help-v2-open" onClick={() => navigate(item.path)}>
-                      {text.open}
+                    <button type="button" className="help-v2-open" onClick={() => navigate(publicMode ? "/register?plan=free" : item.path)}>
+                      {publicMode ? text.publicOpen : text.open}
                     </button>
                   </article>
                 ))}
@@ -936,8 +955,8 @@ export function HelpCenterPage({ locale, navigate }: { locale: Locale; navigate:
                             <h4>{item.title}</h4>
                             <p>{item.description}</p>
                           </div>
-                          <button type="button" className="help-v2-open" onClick={() => navigate(item.path)}>
-                            {text.open}
+                          <button type="button" className="help-v2-open" onClick={() => navigate(publicMode ? "/register?plan=free" : item.path)}>
+                            {publicMode ? text.publicOpen : text.open}
                           </button>
                         </article>
                       ))}
@@ -995,47 +1014,64 @@ export function HelpCenterPage({ locale, navigate }: { locale: Locale; navigate:
         </>
       )}
 
-      <section className="help-v2-feedback" aria-labelledby="help-v2-feedback-title">
-        <div className="help-v2-section-heading">
-          <div>
-            <h2 id="help-v2-feedback-title">{text.feedbackTitle}</h2>
-            <p>{text.feedbackHint}</p>
-          </div>
-        </div>
-        {feedbackEnabled ? (
-          <form className="help-v2-feedback-form" onSubmit={(event) => void submitFeedback(event)}>
-            <label>
-              <span>{text.feedbackType}</span>
-              <select value={feedbackType} onChange={(event) => setFeedbackType(event.target.value as "suggestion" | "bug" | "other")}>
-                <option value="suggestion">{text.feedbackSuggestion}</option>
-                <option value="bug">{text.feedbackBug}</option>
-                <option value="other">{text.feedbackOther}</option>
-              </select>
-            </label>
-            <label>
-              <span>{text.feedbackMessage}</span>
-              <textarea
-                value={feedbackMessage}
-                onChange={(event) => setFeedbackMessage(event.target.value)}
-                placeholder={text.feedbackPlaceholder}
-                minLength={10}
-                maxLength={5000}
-                rows={5}
-                required
-              />
-            </label>
-            <div className="help-v2-feedback-actions">
-              <button type="submit" className="help-v2-feedback-submit" disabled={feedbackSending || feedbackMessage.trim().length < 10}>
-                {feedbackSending ? text.feedbackSending : text.feedbackSend}
-              </button>
-              {feedbackNotice && <p className="help-v2-feedback-success" role="status">{feedbackNotice}</p>}
-              {feedbackError && <p className="help-v2-feedback-error" role="alert">{feedbackError}</p>}
+      {!publicMode && (
+        <section className="help-v2-feedback" aria-labelledby="help-v2-feedback-title">
+          <div className="help-v2-section-heading">
+            <div>
+              <h2 id="help-v2-feedback-title">{text.feedbackTitle}</h2>
+              <p>{text.feedbackHint}</p>
             </div>
-          </form>
-        ) : (
-          <p className="help-v2-feedback-unavailable" role="status">{text.feedbackUnavailable}</p>
-        )}
-      </section>
+          </div>
+          {feedbackEnabled ? (
+            <form className="help-v2-feedback-form" onSubmit={(event) => void submitFeedback(event)}>
+              <label>
+                <span>{text.feedbackType}</span>
+                <select value={feedbackType} onChange={(event) => setFeedbackType(event.target.value as "suggestion" | "bug" | "other")}>
+                  <option value="suggestion">{text.feedbackSuggestion}</option>
+                  <option value="bug">{text.feedbackBug}</option>
+                  <option value="other">{text.feedbackOther}</option>
+                </select>
+              </label>
+              <label>
+                <span>{text.feedbackMessage}</span>
+                <textarea
+                  value={feedbackMessage}
+                  onChange={(event) => setFeedbackMessage(event.target.value)}
+                  placeholder={text.feedbackPlaceholder}
+                  minLength={10}
+                  maxLength={5000}
+                  rows={5}
+                  required
+                />
+              </label>
+              <div className="help-v2-feedback-actions">
+                <button type="submit" className="help-v2-feedback-submit" disabled={feedbackSending || feedbackMessage.trim().length < 10}>
+                  {feedbackSending ? text.feedbackSending : text.feedbackSend}
+                </button>
+                {feedbackNotice && <p className="help-v2-feedback-success" role="status">{feedbackNotice}</p>}
+                {feedbackError && <p className="help-v2-feedback-error" role="alert">{feedbackError}</p>}
+              </div>
+            </form>
+          ) : (
+            <p className="help-v2-feedback-unavailable" role="status">{text.feedbackUnavailable}</p>
+          )}
+        </section>
+  
+  
+      )}
+
+      {publicMode && (
+        <section className="help-v2-public-cta">
+          <div>
+            <h2>{text.publicCtaTitle}</h2>
+            <p>{text.publicCtaHint}</p>
+          </div>
+          <div className="help-v2-public-cta-actions">
+            <button type="button" className="help-v2-feedback-submit" onClick={() => navigate("/register?plan=free")}>{text.publicRegister}</button>
+            <button type="button" className="help-v2-public-login" onClick={() => navigate("/login")}>{text.publicLogin}</button>
+          </div>
+        </section>
+      )}
 
       <section className="help-v2-contact" aria-labelledby="help-v2-contact-title">
         <div>
