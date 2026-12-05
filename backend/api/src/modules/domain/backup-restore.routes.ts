@@ -7,6 +7,7 @@ import { prisma } from "../../db/prisma.js";
 import { persistentRateLimit } from "../../middleware/persistent-rate-limit.js";
 import { requireSession, type AuthContext } from "../auth/session.js";
 import { deletePrivateObject, storePrivateObject, validatePrivateFile } from "./private-storage.js";
+import { assertDocumentCapacity } from "./billing-entitlements.js";
 
 const MAX_ENTRIES = 20_000;
 const MAX_ROWS = 100_000;
@@ -489,6 +490,11 @@ export function createBackupRestoreRouter() {
             (SELECT count(*) FROM notification_preferences WHERE user_id = ${auth.userId}::uuid)
           ) AS count`;
         if (Number(existing[0]?.count ?? 0) > 0) fail("BACKUP_TARGET_NOT_EMPTY", "Restore is allowed only on an account without existing business data", 409);
+        const incomingPrivateBytes = [...attachmentKeys.keys()].reduce(
+          (total, archivePath) => total + BigInt(byName.get(archivePath)?.byteLength ?? 0),
+          0n,
+        );
+        await assertDocumentCapacity(tx, auth.userId, incomingPrivateBytes, documents.length);
         for (const spec of TABLES) {
           const rows = parsedTables.get(spec.table) ?? [];
           const ids = rows.map((row) => row.id);

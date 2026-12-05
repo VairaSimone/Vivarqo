@@ -7,6 +7,7 @@ import { prisma } from "../../db/prisma.js";
 import { requireSession, type AuthContext } from "../auth/session.js";
 import { persistentRateLimit } from "../../middleware/persistent-rate-limit.js";
 import { deletePrivateObject, openPrivateObjectStream, storePrivateObject, validatePrivateImage } from "./private-storage.js";
+import { assertStorageCapacity, backfillLegacyPhotoSizes } from "./billing-entitlements.js";
 
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 const uploadBody = raw({ type: ["image/jpeg", "image/png", "image/webp", "application/octet-stream"], limit: "5mb" });
@@ -71,15 +72,21 @@ export function createEggPhotoRouter() {
     if (!Buffer.isBuffer(req.body)) throw new AppError(400, "FILE_REQUIRED", "Upload image bytes as the request body");
     const declaredMime = (req.get("content-type") ?? "application/octet-stream").split(";")[0]!.trim();
     const detected = validatePrivateImage(req.body, declaredMime);
+    await backfillLegacyPhotoSizes(auth.userId);
     const storageKey = await storePrivateObject("egg-photos", detected.extension, req.body);
     try {
       const updated = await prisma.$transaction(async (tx) => {
         const existing = await tx.egg.findFirst({
           where: { id: eggId, clutch: { is: { cycle: { is: { userId: auth.userId } } } } },
-          select: { id: true, photoKey: true },
+          select: { id: true, photoKey: true, photoSizeBytes: true },
         });
         if (!existing) throw new AppError(404, "EGG_NOT_FOUND", "Egg not found");
-        const egg = await tx.egg.update({ where: { id: eggId }, data: { photoKey: storageKey }, select: { id: true, updatedAt: true } });
+        await assertStorageCapacity(tx, auth.userId, BigInt(req.body.length), existing.photoSizeBytes ?? 0n);
+        const egg = await tx.egg.update({
+          where: { id: eggId },
+          data: { photoKey: storageKey, photoSizeBytes: BigInt(req.body.length) },
+          select: { id: true, updatedAt: true },
+        });
         await tx.auditEvent.create({ data: { userId: auth.userId, action: existing.photoKey ? "egg.photo_replaced" : "egg.photo_uploaded", entityType: "egg", entityId: eggId, metadata: { mimeType: detected.mimeType, sizeBytes: req.body.length } } });
         return { egg, previousPhotoKey: existing.photoKey };
       });
@@ -102,11 +109,11 @@ export function createEggPhotoRouter() {
     const result = await prisma.$transaction(async (tx) => {
       const existing = await tx.egg.findFirst({
         where: { id: eggId, clutch: { is: { cycle: { is: { userId: auth.userId } } } } },
-        select: { id: true, photoKey: true },
+        select: { id: true, photoKey: true, photoSizeBytes: true },
       });
       if (!existing) throw new AppError(404, "EGG_NOT_FOUND", "Egg not found");
       if (!existing.photoKey) return { photoKey: null };
-      await tx.egg.update({ where: { id: eggId }, data: { photoKey: null } });
+      await tx.egg.update({ where: { id: eggId }, data: { photoKey: null, photoSizeBytes: null } });
       await tx.auditEvent.create({ data: { userId: auth.userId, action: "egg.photo_deleted", entityType: "egg", entityId: eggId } });
       return { photoKey: existing.photoKey };
     });

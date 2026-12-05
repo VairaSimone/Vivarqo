@@ -9,7 +9,7 @@ import { env } from "../../config/env.js";
 import { requireSession, type AuthContext } from "../auth/session.js";
 import { persistentRateLimit } from "../../middleware/persistent-rate-limit.js";
 import { deletePrivateObject, openPrivateObjectStream, storePrivateObject, validatePrivateFile } from "./private-storage.js";
-import { assertDocumentCapacity } from "./billing-entitlements.js";
+import { assertDocumentCapacity, backfillLegacyPhotoSizes } from "./billing-entitlements.js";
 
 const uploadBody = raw({
   type: ["application/pdf", "image/jpeg", "image/png", "image/webp", "application/octet-stream"],
@@ -169,6 +169,7 @@ export function createDocumentShareRouter() {
     const extensionMatch = ext === detected.extension || (ext === "jpeg" && detected.extension === "jpg");
     if (!extensionMatch) throw new AppError(400, "FILE_EXTENSION_MISMATCH", "Filename extension does not match detected content");
 
+    await backfillLegacyPhotoSizes(auth.userId);
     const storageKey = await storePrivateObject("documents", detected.extension as "pdf" | "jpg" | "png" | "webp", req.body);
     try {
       const document = await prisma.$transaction(async (tx) => {

@@ -7,6 +7,7 @@ import { prisma } from "../../db/prisma.js";
 import { requireSession, type AuthContext } from "../auth/session.js";
 import { persistentRateLimit } from "../../middleware/persistent-rate-limit.js";
 import { deletePrivateObject, openPrivateObjectStream, storePrivateObject, validatePrivateImage } from "./private-storage.js";
+import { assertStorageCapacity, backfillLegacyPhotoSizes } from "./billing-entitlements.js";
 
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 const uploadBody = raw({
@@ -126,18 +127,20 @@ export function createAnimalPhotoRouter() {
 
       const declaredMime = (req.get("content-type") ?? "application/octet-stream").split(";")[0]!.trim();
       const detected = validatePrivateImage(req.body, declaredMime);
+      await backfillLegacyPhotoSizes(auth.userId);
       const storageKey = await storePrivateObject("animal-photos", detected.extension, req.body);
 
       try {
         const updated = await prisma.$transaction(async (tx) => {
           const existing = await tx.animal.findFirst({
             where: { id: animalId, userId: auth.userId },
-            select: { id: true, photoKey: true },
+            select: { id: true, photoKey: true, photoSizeBytes: true },
           });
           if (!existing) throw new AppError(404, "ANIMAL_NOT_FOUND", "Animal not found");
+          await assertStorageCapacity(tx, auth.userId, BigInt(req.body.length), existing.photoSizeBytes ?? 0n);
           const animal = await tx.animal.update({
             where: { id: animalId },
-            data: { photoKey: storageKey },
+            data: { photoKey: storageKey, photoSizeBytes: BigInt(req.body.length) },
             select: { id: true, updatedAt: true },
           });
           await tx.auditEvent.create({
@@ -179,11 +182,11 @@ export function createAnimalPhotoRouter() {
     const result = await prisma.$transaction(async (tx) => {
       const existing = await tx.animal.findFirst({
         where: { id: animalId, userId: auth.userId },
-        select: { id: true, photoKey: true },
+        select: { id: true, photoKey: true, photoSizeBytes: true },
       });
       if (!existing) throw new AppError(404, "ANIMAL_NOT_FOUND", "Animal not found");
       if (!existing.photoKey) return { photoKey: null };
-      await tx.animal.update({ where: { id: animalId }, data: { photoKey: null } });
+      await tx.animal.update({ where: { id: animalId }, data: { photoKey: null, photoSizeBytes: null } });
       await tx.auditEvent.create({
         data: {
           userId: auth.userId,

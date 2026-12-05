@@ -78,6 +78,7 @@ CREATE TABLE animals (
                                 CHECK (status IN ('active', 'sold', 'transferred', 'deceased', 'archived')),
     notes                       TEXT,
     photo_key                   TEXT,
+    photo_size_bytes             BIGINT,
     origin_clutch_id            UUID,
     origin_offspring_batch_id   UUID,
     archived_at                 TIMESTAMPTZ,
@@ -317,6 +318,7 @@ CREATE TABLE eggs (
     code            VARCHAR(80),
     status          VARCHAR(20) NOT NULL DEFAULT 'unknown',
     notes           TEXT,
+    photo_size_bytes BIGINT,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

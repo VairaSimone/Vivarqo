@@ -178,6 +178,7 @@ model Animal {
   status                 String                @default("active") @db.VarChar(20)
   notes                  String?
   photoKey               String?               @map("photo_key")
+  photoSizeBytes         BigInt?                @map("photo_size_bytes")
   originClutchId         String?               @map("origin_clutch_id") @db.Uuid
   originOffspringBatchId String?               @map("origin_offspring_batch_id") @db.Uuid
   archivedAt             DateTime?             @map("archived_at") @db.Timestamptz(6)
@@ -662,6 +663,7 @@ model Egg {
   offspringAnimalId String? @unique @map("offspring_animal_id") @db.Uuid
   notes     String?
   photoKey  String?   @map("photo_key")
+  photoSizeBytes BigInt? @map("photo_size_bytes")
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   clutch    Clutch    @relation(fields: [clutchId], references: [id], onDelete: Restrict)
