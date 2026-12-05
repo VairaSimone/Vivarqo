@@ -34,6 +34,8 @@ type Data = {
   workspaces: Workspace[];
   activeWorkspaceOwnerId: string | null;
   premiumEnabled: boolean;
+  collaboratorLimit: number;
+  collaboratorSlotsUsed: number;
   activity: CollaborationActivity[];
   taskCounts: TaskCount[];
 };
@@ -135,6 +137,8 @@ const copy = {
     billingCta: "Vai a Abbonamento",
     inviteTitle: "Invita una persona",
     inviteDescription: "L'invito viene inviato via email, vale 7 giorni e assegna l'accesso al tuo workspace personale.",
+    collaboratorCapacity: "Posti riservati: {used}/{limit}. Anche gli inviti in attesa occupano un posto.",
+    collaboratorLimitReached: "Hai già riservato tutti i posti collaboratore inclusi in Premium. Revoca un invito o un collaboratore prima di aggiungerne un altro.",
     email: "Indirizzo email",
     role: "Ruolo iniziale",
     inviteSubmit: "Invia invito",
@@ -225,6 +229,8 @@ const copy = {
     billingCta: "Go to subscription",
     inviteTitle: "Invite someone",
     inviteDescription: "The invitation is emailed, remains valid for 7 days and grants access to your personal workspace.",
+    collaboratorCapacity: "Reserved seats: {used}/{limit}. Pending invitations also use a seat.",
+    collaboratorLimitReached: "All collaborator seats included in Premium are already reserved. Revoke a pending invitation or an existing collaborator before adding another.",
     email: "Email address",
     role: "Initial role",
     inviteSubmit: "Send invitation",
@@ -345,6 +351,10 @@ export function CollaboratorsPage({ locale, navigate }: { locale: Locale; naviga
     const normalizedEmail = email.trim().toLowerCase();
     if (!emailPattern.test(normalizedEmail) || !roleOptions.includes(role) || !data?.premiumEnabled) {
       setError(c.inviteValidation);
+      return;
+    }
+    if (data.collaboratorSlotsUsed >= data.collaboratorLimit) {
+      setError(c.collaboratorLimitReached);
       return;
     }
     setBusy(true);
@@ -528,11 +538,14 @@ export function CollaboratorsPage({ locale, navigate }: { locale: Locale; naviga
 
       <Panel>
         <PanelHeader title={c.inviteTitle} description={c.inviteDescription} />
+        <p className="muted-note">{c.collaboratorCapacity.replace("{used}", String(data.collaboratorSlotsUsed)).replace("{limit}", String(data.collaboratorLimit))}</p>
         {!data.premiumEnabled ? (
           <Alert tone="warning">
             <span>{c.premiumRequired}</span>
             <Button size="sm" variant="secondary" onClick={() => navigate("/billing")}>{c.billingCta}</Button>
           </Alert>
+        ) : data.collaboratorSlotsUsed >= data.collaboratorLimit ? (
+          <Alert tone="warning">{c.collaboratorLimitReached}</Alert>
         ) : (
           <form className="collaborator-invite-form" onSubmit={(event) => void invite(event)}>
             <Field label={c.email} required>
@@ -762,6 +775,10 @@ function errorMessage(reason: unknown, locale: Locale, fallback: string): string
     COLLABORATOR_ALREADY_ACTIVE: {
       it: "Questo account è già un collaboratore attivo.",
       en: "This account is already an active collaborator."
+    },
+    COLLABORATOR_LIMIT_REACHED: {
+      it: "Hai raggiunto il limite di 2 collaboratori Premium. Revoca un invito o un accesso prima di aggiungerne un altro.",
+      en: "You have reached the 2-collaborator Premium limit. Revoke an invitation or an existing membership before adding another."
     },
     INVITATION_ALREADY_PENDING: {
       it: "Esiste già un invito in attesa per questo indirizzo.",

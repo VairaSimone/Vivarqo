@@ -13,7 +13,7 @@ function quantity(value: number | null, locale: Locale): string {
 function storage(value: string | number | null, locale: Locale): string {
   if (value === null) return locale === "it" ? "Illimitato" : "Unlimited";
   const bytes = Math.max(0, Number(value) || 0);
-  const unit = bytes >= 1024 ** 3 ? "GB" : "MB";
+  const unit = bytes >= 1024 ** 3 ? "GiB" : "MiB";
   const amount = bytes >= 1024 ** 3 ? bytes / 1024 ** 3 : bytes / 1024 ** 2;
   return `${formatNumber(amount, locale, 1)} ${unit}`;
 }
@@ -21,8 +21,11 @@ function usage(used: number, max: number | null): number | null {
   if (max === null || max <= 0) return null;
   return Math.min(100, Math.max(0, used / max * 100));
 }
-function FeatureName({ locale }: { locale: Locale }) {
-  return <>{locale === "it" ? "Limiti rimossi per animali, documenti e spazio" : "Animal, document and storage limits removed"}</>;
+function FeatureName({ locale, maxStorageBytes }: { locale: Locale; maxStorageBytes: number | null }) {
+  const allowedStorage = storage(maxStorageBytes, locale);
+  return <>{locale === "it"
+    ? `Animali e documenti senza limiti di numero; spazio privato fino a ${allowedStorage}`
+    : `Unlimited animal and document counts; up to ${allowedStorage} of private storage`}</>;
 }
 
 export function PlanUsageSummary({ locale, compact = false, onNavigate }: { locale: Locale; compact?: boolean; onNavigate?: (path: string) => void }) {
@@ -50,7 +53,7 @@ export function PlanUsageSummary({ locale, compact = false, onNavigate }: { loca
     </div>
     <div className="plan-usage-features">
       <strong>{it ? "Funzioni incluse nel tuo piano" : "Features included in your plan"}</strong>
-      {e.paidSubscription ? <div className="plan-feature-list"><span><Icon name="check" size={13} /><FeatureName locale={locale} /></span></div>
+      {e.paidSubscription ? <div className="plan-feature-list"><span><Icon name="check" size={13} /><FeatureName locale={locale} maxStorageBytes={e.maxStorageBytes} /></span></div>
         : e.accessMode === "subscription_required" ? <p>{it ? "Le funzioni soggette ad abbonamento richiedono un piano attivo. Puoi continuare a usare le funzioni gratuite entro i limiti indicati." : "Features requiring a subscription need an active plan. You can keep using free features within the limits shown above."}</p>
         : <p>{it ? "Il tuo account usa la modalità ad accesso libero; i limiti mostrati sopra si applicano comunque." : "Your account uses unrestricted access mode; the limits above still apply."}</p>}
     </div>

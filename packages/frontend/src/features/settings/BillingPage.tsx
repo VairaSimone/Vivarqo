@@ -2,7 +2,7 @@ import { useState } from "react";
 import { api, ApiError } from "../../lib/api";
 import { formatDate } from "../../lib/domain";
 import type { Locale } from "../../lib/domain";
-import type { BillingEntitlementsDto, BillingFreeLimitsDto, BillingSubscriptionDto } from "@vivarqo/contracts/settings";
+import type { BillingEntitlementsDto, BillingFreeLimitsDto, BillingPremiumLimitsDto, BillingSubscriptionDto } from "@vivarqo/contracts/settings";
 import { translate } from "../../lib/i18n";
 import { PlanUsageSummary } from "../../components/PlanUsageSummary";
 import { useResource } from "../../hooks/useResource";
@@ -18,6 +18,7 @@ type BillingResponse = {
     monthly: boolean;
     annual: boolean;
     freeLimits: FreeLimits;
+    premiumLimits: BillingPremiumLimitsDto;
   };
   subscription: BillingSubscriptionDto | null;
   entitlements: BillingEntitlementsDto;
@@ -36,7 +37,7 @@ function quota(value: number | null, locale: Locale): string {
 function storage(value: number | null, locale: Locale): string {
   if (value === null) return locale === "it" ? "Illimitato" : "Unlimited";
   const amount = value >= 1024 ** 3 ? value / 1024 ** 3 : value / 1024 ** 2;
-  const unit = value >= 1024 ** 3 ? "GB" : "MB";
+  const unit = value >= 1024 ** 3 ? "GiB" : "MiB";
   return new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(amount) + " " + unit;
 }
 
@@ -137,6 +138,7 @@ export function BillingPage({ locale }: { locale: Locale }) {
   const monthlyAvailable = Boolean(data?.configured && data.plans.monthly);
   const annualAvailable = Boolean(data?.configured && data.plans.annual);
   const currentFreeLimits = data?.plans.freeLimits;
+  const currentPremiumLimits = data?.plans.premiumLimits;
   const monthlyActive = entitlements?.plan === "paid" && entitlements.billingInterval === "monthly";
   const annualActive = entitlements?.plan === "paid" && entitlements.billingInterval === "annual";
 
@@ -261,7 +263,8 @@ export function BillingPage({ locale }: { locale: Locale }) {
             <ul>
               <li>{t("billingUnlimitedAnimals")}</li>
               <li>{t("billingUnlimitedDocuments")}</li>
-              <li>{t("billingUnlimitedStorage")}</li>
+              <li>{t("billingPremiumStorage")}: <strong>{storage(currentPremiumLimits?.maxStorageBytes ?? null, locale)}</strong></li>
+              <li>{t("billingPremiumCollaborators")}: <strong>{quota(currentPremiumLimits?.maxCollaborators ?? 2, locale)}</strong></li>
               <li>{t("billingRecurringMonthly")}</li>
             </ul>
             <div className="billing-plan-card-footer">
@@ -285,7 +288,8 @@ export function BillingPage({ locale }: { locale: Locale }) {
             <ul>
               <li>{t("billingUnlimitedAnimals")}</li>
               <li>{t("billingUnlimitedDocuments")}</li>
-              <li>{t("billingUnlimitedStorage")}</li>
+              <li>{t("billingPremiumStorage")}: <strong>{storage(currentPremiumLimits?.maxStorageBytes ?? null, locale)}</strong></li>
+              <li>{t("billingPremiumCollaborators")}: <strong>{quota(currentPremiumLimits?.maxCollaborators ?? 2, locale)}</strong></li>
               <li>{t("billingRecurringAnnual")}</li>
               <li>{t("billingAnnualSaving")}</li>
             </ul>
