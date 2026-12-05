@@ -34,6 +34,17 @@ import { Alert, Button, Icon, LoadingState, NotFoundState } from "../components/
 
 type User = { id: string; displayName: string; email: string; locale: Locale; timezone: string; emailVerifiedAt?: string | null };
 type AccountPreferences = { preferences: Record<string, unknown> };
+const pendingBillingPlanKey = "vivarqo:pending-billing-plan";
+
+function consumePendingBillingPlan(): "monthly" | "annual" | null {
+  try {
+    const value = window.localStorage.getItem(pendingBillingPlanKey);
+    window.localStorage.removeItem(pendingBillingPlanKey);
+    return value === "monthly" || value === "annual" ? value : null;
+  } catch {
+    return null;
+  }
+}
 
 function currentPath(): string {
   return window.location.pathname + window.location.search;
@@ -222,6 +233,11 @@ export function App() {
     navigate("/login");
   }
 
+  function navigateAfterSetup() {
+    const selectedPlan = consumePendingBillingPlan();
+    navigate(selectedPlan ? "/billing?plan=" + selectedPlan : "/today");
+  }
+
   async function loginSuccess() {
     setAuthError("");
     try {
@@ -237,6 +253,11 @@ export function App() {
       const preferenceResult = await api.get<AccountPreferences>("/account/preferences").catch(() => null);
       if (inviteToken && routeOnly(window.location.pathname) === "/settings/collaborators") {
         navigate("/settings/collaborators#invite=" + encodeURIComponent(inviteToken));
+        return;
+      }
+      const selectedPlan = consumePendingBillingPlan();
+      if (selectedPlan) {
+        navigate("/billing?plan=" + selectedPlan);
         return;
       }
       const landing = getString(preferenceResult?.preferences, "defaultLandingPage", "today");
@@ -259,6 +280,12 @@ export function App() {
 
   if (!authReady) return <div className="app-boot"><span className="brand-mark"><Icon name="leaf" /></span><LoadingState /></div>;
 
+  if (!user && routeOnly(path) === "/help") {
+    return withCookieBanner(<Suspense fallback={<div className="app-boot" role="status"><LoadingState /></div>}>
+      <HelpCenterPage locale={locale} navigate={navigate} publicMode />
+    </Suspense>);
+  }
+
   if (!user && routeOnly(path) === "/") {
     return withCookieBanner(<Suspense fallback={<div className="app-boot" role="status"><LoadingState /></div>}>
       <LandingPage locale={locale} onNavigate={navigate} onLocaleChange={setLocale} />
@@ -277,7 +304,7 @@ export function App() {
   const matches = (base: string) => route === base || route.startsWith(base + "/");
   if (route === "/setup") {
     return withCookieBanner(<Suspense fallback={<div className="app-boot" role="status"><LoadingState /></div>}>
-      <AccountCategoriesPage locale={locale} mode="setup" onComplete={() => navigate("/today")} />
+      <AccountCategoriesPage locale={locale} mode="setup" onComplete={navigateAfterSetup} />
     </Suspense>);
   }
   let page;
