@@ -49,6 +49,8 @@ type Copy = {
   inAppDescription: string;
   push: string;
   pushDescription: string;
+  experimentalBadge: string;
+  experimentalNotice: string;
   enabled: string;
   disabled: string;
   unsupported: string;
@@ -110,13 +112,15 @@ type Copy = {
 const copy: Record<Locale, Copy> = {
   it: {
     title: "Preferenze notifiche",
-    description: "Scegli quali avvisi ricevere e su quali dispositivi. Le impostazioni Web Push sono separate dal Centro notifiche interno.",
+    description: "Gestisci separatamente il Centro notifiche interno e Web Push. Le notifiche interne restano disponibili nell'app; Web Push è una funzione sperimentale.",
     preferences: "Preferenze",
     preferencesDescription: "Decidi cosa viene registrato nell'app e quali categorie possono generare avvisi.",
     inApp: "Centro notifiche",
     inAppDescription: "Salva gli avvisi nella inbox interna di Vivarqo, consultabile dall'app.",
     push: "Notifiche push",
-    pushDescription: "Invia avvisi al browser o al dispositivo anche quando Vivarqo non è aperto. Il browser richiede il permesso durante l'attivazione.",
+    pushDescription: "Sperimentale: prova a inviare avvisi al browser o al dispositivo anche quando Vivarqo non è aperto. L'attivazione non garantisce che il provider consegni o che il dispositivo mostri la notifica.",
+    experimentalBadge: "Sperimentale",
+    experimentalNotice: "Web Push è disponibile in modalità sperimentale. Il server accoda e invia richieste cifrate al servizio push; una risposta positiva del provider non dimostra che la notifica sia arrivata o sia stata mostrata. Non usarlo come unico canale per avvisi importanti. Il Centro notifiche interno continua a funzionare separatamente.",
     enabled: "Attive",
     disabled: "Disattive",
     unsupported: "Non supportato",
@@ -180,13 +184,15 @@ const copy: Record<Locale, Copy> = {
   },
   en: {
     title: "Notification preferences",
-    description: "Choose which alerts you receive and on which devices. Web Push settings are separate from the in-app notification centre.",
+    description: "Manage the in-app notification centre and Web Push separately. In-app notifications remain available; Web Push is experimental.",
     preferences: "Preferences",
     preferencesDescription: "Choose what is saved in the app and which categories can generate alerts.",
     inApp: "Notification centre",
     inAppDescription: "Save alerts in Vivarqo's in-app inbox, available from the application.",
     push: "Push notifications",
-    pushDescription: "Send alerts to your browser or device even when Vivarqo is closed. Your browser asks for permission when you enable this feature.",
+    pushDescription: "Experimental: attempts to send alerts to your browser or device while Vivarqo is closed. Enabling it does not guarantee that the provider delivers or the device displays a notification.",
+    experimentalBadge: "Experimental",
+    experimentalNotice: "Web Push is available as an experimental feature. The server queues and sends encrypted requests to the push service; a successful provider response does not prove that the notification reached or was displayed by your device. Do not rely on it as the only channel for important alerts. The in-app notification centre continues to work independently.",
     enabled: "Enabled",
     disabled: "Disabled",
     unsupported: "Not supported",
@@ -614,6 +620,13 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
         description={text.description}
       />
 
+      <Alert tone="warning">
+        <div className="notification-push-experimental-notice">
+          <strong>{text.experimentalBadge}</strong>
+          <p>{text.experimentalNotice}</p>
+        </div>
+      </Alert>
+
       {prefs.error && <ErrorState message={prefs.error.message} retry={prefs.reload} />}
       {error && <Alert tone="danger">{error}</Alert>}
 
@@ -641,7 +654,7 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
 
               <label className="notification-switch-row">
                 <span className="notification-switch-copy">
-                  <strong>{text.push}</strong>
+                  <strong>{text.push} <Badge tone="warning">{text.experimentalBadge}</Badge></strong>
                   <small>{text.pushDescription}</small>
                 </span>
                 <span className="notification-switch-control">

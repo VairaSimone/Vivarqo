@@ -3,6 +3,21 @@
   min-width: 0;
 }
 
+.notification-push-experimental-notice {
+  display: grid;
+  gap: 4px;
+}
+
+.notification-push-experimental-notice > strong {
+  font-size: 14px;
+}
+
+.notification-push-experimental-notice > p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
 .notification-settings-panel {
   min-width: 0;
   padding: 20px 22px;

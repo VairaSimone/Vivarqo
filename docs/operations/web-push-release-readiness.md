@@ -1,0 +1,37 @@
+# Web Push — stato e criteri per il rilascio
+
+**Stato attuale: SPERIMENTALE.** Le notifiche interne di Vivarqo sono la modalità ordinaria e restano disponibili indipendentemente da Web Push.
+
+## Cosa è già implementato
+
+- La PWA richiede il permesso del browser su azione esplicita dell'utente, registra la sottoscrizione e la associa all'account.
+- Le preferenze distinguono notifiche in-app e push, categorie e fasce silenziose.
+- Il backend crea tentativi persistenti nell'outbox e il worker separato li elabora.
+- Il mittente costruisce l'autorizzazione VAPID, cifra il payload Web Push e contatta gli endpoint dei provider supportati.
+- Sono presenti retry, gestione delle sottoscrizioni scadute e diagnostica per tentativo.
+- La configurazione di produzione include il servizio worker e i secret VAPID.
+
+## Cosa non è dimostrato dal solo codice
+
+Uno stato `sent` significa che il provider ha accettato la richiesta HTTP. Non prova che il provider abbia consegnato il messaggio al browser, né che il sistema operativo abbia mostrato la notifica all'utente. Il test in-app verifica l'accodamento; non è una prova end-to-end di ricezione.
+
+Il repository contiene lo script `pnpm verify:web-push:live`. Lo script invia un payload cifrato a una sottoscrizione reale e controlla una risposta HTTP 2xx del provider, ma la ricezione deve essere confermata manualmente nel browser. La presenza dello script non equivale a una verifica già eseguita.
+
+## Criteri obbligatori prima di dichiarare Web Push disponibile
+
+1. Eseguire la prova su staging con chiavi VAPID e provider reali, usando una sottoscrizione temporanea dedicata; conservare esito, provider, browser, sistema operativo e data.
+2. Verificare la ricezione effettiva con Vivarqo chiuso o non in primo piano, non soltanto la risposta HTTP del provider.
+3. Eseguire la prova almeno sulle combinazioni browser/sistema operativo che si intendono supportare e documentare quelle non supportate.
+4. Verificare il percorso completo API → outbox PostgreSQL → worker → provider → service worker → visualizzazione, inclusi retry, timeout, revoca del permesso e sottoscrizioni non più valide.
+5. Verificare che il worker sia attivo e monitorato in produzione e che tentativi in coda, retry e fallimenti siano osservabili e producano allarmi operativi.
+6. Ripetere la verifica dopo modifiche a VAPID, service worker, provider, infrastruttura o processo di deployment.
+
+## Regola di prodotto fino al superamento dei criteri
+
+- Mostrare Web Push come **sperimentale** sia in italiano sia in inglese.
+- Consentire l'attivazione volontaria, ma esplicitare che consegna e visualizzazione non sono garantite.
+- Non presentare lo stato `sent` o il test accodato come prova di ricezione.
+- Non raccomandare Web Push come unico canale per avvisi importanti.
+- Mantenere il Centro notifiche interno indipendente e pienamente utilizzabile.
+
+Solo dopo aver raccolto le prove operative sopra indicate si potrà valutare la rimozione dell'etichetta sperimentale. Anche allora, non va promessa una garanzia assoluta di consegna: Web Push dipende dal provider, dal browser, dal sistema operativo e dalle autorizzazioni dell'utente.
