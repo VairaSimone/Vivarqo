@@ -9,6 +9,10 @@ describe("authentication experience contract", () => {
   const auth = read("src/features/AuthPage.tsx");
   const styles = read("src/styles.css");
   const i18n = read("src/lib/i18n.ts");
+  const landing = read("src/features/LandingPage.tsx");
+  const app = read("src/app/App.tsx");
+  const billing = read("src/features/settings/BillingPage.tsx");
+  const help = read("src/features/HelpCenterPage.tsx");
 
   it("keeps all six auth routes in one stateful flow and preserves the email", () => {
     for (const mode of ["login", "register", "forgot", "reset", "verify", "resend"]) {
@@ -50,5 +54,26 @@ describe("authentication experience contract", () => {
     expect(styles).toContain("padding: 20px 16px max(20px, env(safe-area-inset-bottom))");
     expect(styles).toContain("text-decoration: underline");
     expect(styles).not.toContain(".auth-card { position: sticky");
+  });
+
+  it("preserves the selected Premium interval from the landing page through account setup", () => {
+    expect(landing).toContain('/register?plan=" + requestedPlan');
+    expect(landing).toContain("/register?plan=monthly");
+    expect(landing).toContain("/register?plan=annual");
+    expect(auth).toContain("premiumBillingInterval: requestedPlan");
+    expect(auth).toContain("vivarqo:pending-billing-plan");
+    expect(app).toContain('navigate("/billing?plan=" + selectedPlan)');
+    expect(app).toContain('navigate(selectedPlan ? "/setup?plan=" + selectedPlan : "/setup")');
+    expect(billing).toContain("requestedCheckoutPlan");
+    expect(billing).toContain('setPendingAction({ type: "checkout", plan: requestedCheckoutPlan })');
+  });
+
+  it("makes the feature guides public without exposing the authenticated feedback endpoint", () => {
+    expect(landing).toContain('href="/help"');
+    expect(app).toContain('routeOnly(path) === "/help"');
+    expect(app).toContain("publicMode");
+    expect(help).toContain("publicMode = false");
+    expect(help).toContain("{!publicMode && (");
+    expect(help).toContain('navigate(publicMode ? "/register?plan=free" : item.path)');
   });
 });
