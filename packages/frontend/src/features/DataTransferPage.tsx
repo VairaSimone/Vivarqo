@@ -122,13 +122,13 @@ function ImportPage({ locale }: { locale: Locale }) {
     scopeUnavailableTitle: "Non ancora importabile",
     scopeUnavailable: [
       { title: "Acquari", description: "Vasche, popolazioni, parametri dell'acqua, cambi, filtri, dosaggi, trattamenti, quarantene e riproduzioni acquatiche." },
-      { title: "Voliere e gestione dedicata degli uccelli", description: "Registri delle voliere, movimenti, manutenzioni, profili dedicati e coppie riproduttive." },
-      { title: "Registri dedicati a cani e gatti", description: "Cartelle sanitarie, visite e cure dedicate, riproduzioni, cucciolate e registri dei singoli cuccioli. Le sole schede anagrafiche e il profilo cane/gatto sono importabili." }
+      { title: "Voliere e gestione dedicata degli uccelli", description: "Registri delle voliere, movimenti, manutenzioni, schede ornitologiche dedicate (anello/CITES) e coppie riproduttive." },
+      { title: "Registri dedicati a cani e gatti", description: "Registri clinici strutturati (visite, cure e somministrazioni vaccinali), riproduzioni, cucciolate e registri dei singoli cuccioli. I dati descrittivi del profilo (ad esempio veterinario, allergie e stato vaccinale) restano importabili nella scheda animale." }
     ],
     scopeRulesTitle: "Vincoli da conoscere prima di iniziare",
     scopeRules: [
       "Sono accettati CSV e XLSX fino a 5 MB per file. Ogni importazione riguarda una sola entità; nei file XLSX si seleziona un foglio alla volta.",
-      "L'importazione crea nuovi record: non aggiorna, non unisce e non sovrascrive quelli esistenti. I duplicati presenti nel file possono richiedere una conferma esplicita.",
+      "L'importazione crea nuovi record: non aggiorna, non unisce e non sovrascrive quelli esistenti. Il controllo dei duplicati varia per modulo e non garantisce di rilevare tutte le corrispondenze già presenti nell'account.",
       "I collegamenti devono riferirsi a record già presenti nello stesso account. Importa prima gli animali, poi i relativi registri e cicli; importa un ciclo prima di eventi e covate, e una covata prima di uova e registri di incubazione.",
       "Non vengono importati automaticamente database, backup o registri proprietari di altri gestionali: i dati vanno adattati ai campi del modello CSV/XLSX e verificati nel report."
     ],
@@ -232,13 +232,13 @@ function ImportPage({ locale }: { locale: Locale }) {
     scopeUnavailableTitle: "Not supported yet",
     scopeUnavailable: [
       { title: "Aquariums", description: "Tanks, populations, water parameters, water changes, filters, product dosing, treatments, quarantine and aquatic reproduction." },
-      { title: "Aviaries and dedicated bird management", description: "Aviary records, movements, maintenance, dedicated bird profiles and breeding pairs." },
-      { title: "Dedicated dog and cat records", description: "Health records, visits and dedicated care, reproduction, litters and individual puppy records. Only the core dog/cat profile and category profile can currently be imported." }
+      { title: "Aviaries and dedicated bird management", description: "Aviary records, movements, maintenance, dedicated ornithological profile records (ring/CITES) and breeding pairs." },
+      { title: "Dedicated dog and cat records", description: "Structured clinical records (visits, treatments and vaccine administrations), reproduction, litters and individual puppy records. Descriptive profile data (such as veterinarian, allergies and vaccination status) can still be imported in the animal profile." }
     ],
     scopeRulesTitle: "Important constraints",
     scopeRules: [
       "CSV and XLSX files up to 5 MB each are accepted. Each import handles one entity; XLSX imports read one selected worksheet at a time.",
-      "Import creates new records only: it does not update, merge or overwrite existing records. Duplicate rows within a file may require explicit confirmation.",
+      "Import creates new records only: it does not update, merge or overwrite existing records. Duplicate detection varies by module and does not guarantee that all matches already in the account will be found.",
       "Relations must point to records already present in the same account. Import animals before their care records and cycles; import a cycle before its events and clutches, and a clutch before its eggs and incubation logs.",
       "Databases, backups and proprietary exports from other management systems are not imported automatically: adapt the data to the CSV/XLSX template and review the import report."
     ],
