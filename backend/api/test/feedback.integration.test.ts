@@ -73,7 +73,7 @@ describe.skipIf(!enabled)("in-app feedback PostgreSQL integration", () => {
     expect(sentEmails[0]!.html).toContain("&lt;script&gt;");
     expect(sentEmails[0]!.html).not.toContain("<script>");
     expect(sentEmails[0]!.html).toContain("/settings/notifications");
-    expect(sentEmails[0]!.html).toContain("feedback tester");
+    expect(sentEmails[0]!.html).toContain("Feedback tester");
   });
 
   it("rejects feedback shorter than the minimum message length", async () => {
