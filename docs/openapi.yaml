@@ -6483,6 +6483,299 @@ paths:
           content:
             application/json:
               schema: { type: object, required: [quarantine], properties: { quarantine: { type: object } } }
+  /api/v1/aquariums/{id}/feeding-records:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: listAquariumFeedingRecords
+      tags: [Ecosystems]
+      summary: Elenca le alimentazioni registrate per un acquario
+      responses:
+        '200':
+          description: Registro alimentazioni dell'acquario.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [records]
+                properties:
+                  records: { type: array, items: { type: object } }
+    post:
+      operationId: createAquariumFeedingRecord
+      tags: [Ecosystems]
+      summary: Registra un'alimentazione per l'intero acquario o una popolazione
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/domain/aquarium-care.routes.ts
+          symbol: aquariumFeedingInputSchema
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [performedAt, feedType, quantity, unit]
+              properties:
+                populationId: { type: [string, 'null'], format: uuid }
+                performedAt: { type: string, format: date-time }
+                feedType: { type: string, minLength: 1, maxLength: 120 }
+                quantity: { type: number, exclusiveMinimum: 0 }
+                unit: { type: string, enum: [g, kg, ml, l, portion, pieces] }
+                notes: { type: [string, 'null'], maxLength: 10000 }
+      responses:
+        '201':
+          description: Alimentazione registrata.
+          content:
+            application/json:
+              schema: { type: object, required: [record], properties: { record: { type: object } } }
+  /api/v1/aquariums/{id}/feeding-records/{recordId}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: recordId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      operationId: updateAquariumFeedingRecord
+      tags: [Ecosystems]
+      summary: Modifica un record di alimentazione
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/domain/aquarium-care.routes.ts
+          symbol: aquariumFeedingPatchSchema
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                populationId: { type: [string, 'null'], format: uuid }
+                performedAt: { type: string, format: date-time }
+                feedType: { type: string, minLength: 1, maxLength: 120 }
+                quantity: { type: number, exclusiveMinimum: 0 }
+                unit: { type: string, enum: [g, kg, ml, l, portion, pieces] }
+                notes: { type: [string, 'null'], maxLength: 10000 }
+      responses:
+        '200':
+          description: Record aggiornato.
+          content:
+            application/json:
+              schema: { type: object, required: [record], properties: { record: { type: object } } }
+    delete:
+      operationId: deleteAquariumFeedingRecord
+      tags: [Ecosystems]
+      summary: Elimina un record di alimentazione
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '204':
+          description: Record eliminato.
+  /api/v1/aquariums/{id}/fry-batches:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: listAquariumFryBatches
+      tags: [Ecosystems]
+      summary: Elenca i lotti di avannotti e il relativo storico
+      responses:
+        '200':
+          description: Lotti avannotti, misurazioni, perdite e pesci individualizzati.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [batches]
+                properties:
+                  batches: { type: array, items: { type: object } }
+    post:
+      operationId: createAquariumFryBatch
+      tags: [Ecosystems]
+      summary: Crea un lotto di avannotti collegato a una riproduzione esistente
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/domain/aquarium-care.routes.ts
+          symbol: aquariumFryBatchInputSchema
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reproductionId]
+              properties:
+                reproductionId: { type: string, format: uuid }
+                name: { type: [string, 'null'], maxLength: 120 }
+                hatchedAt: { type: [string, 'null'], format: date-time }
+                initialCount: { type: integer, minimum: 1, maximum: 1000000 }
+                notes: { type: [string, 'null'], maxLength: 10000 }
+      responses:
+        '201':
+          description: Lotto creato.
+          content:
+            application/json:
+              schema: { type: object, required: [batch], properties: { batch: { type: object } } }
+  /api/v1/aquariums/{id}/fry-batches/{batchId}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: batchId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      operationId: updateAquariumFryBatch
+      tags: [Ecosystems]
+      summary: Aggiorna nome, fase di crescita e note del lotto
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/domain/aquarium-care.routes.ts
+          symbol: aquariumFryBatchPatchSchema
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                name: { type: [string, 'null'], maxLength: 120 }
+                stage: { type: string, enum: [larvae, free_swimming, juvenile, grow_out, completed] }
+                notes: { type: [string, 'null'], maxLength: 10000 }
+      responses:
+        '200':
+          description: Lotto aggiornato.
+          content:
+            application/json:
+              schema: { type: object, required: [batch], properties: { batch: { type: object } } }
+  /api/v1/aquariums/{id}/fry-batches/{batchId}/losses:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: batchId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      operationId: recordAquariumFryLoss
+      tags: [Ecosystems]
+      summary: Registra perdite e aggiorna in modo atomico il numero di avannotti
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/domain/aquarium-care.routes.ts
+          symbol: aquariumFryLossInputSchema
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lostAt, count]
+              properties:
+                lostAt: { type: string, format: date-time }
+                count: { type: integer, minimum: 1, maximum: 1000000 }
+                reason: { type: [string, 'null'], maxLength: 240 }
+                notes: { type: [string, 'null'], maxLength: 10000 }
+      responses:
+        '201':
+          description: Perdita registrata e quantità aggiornata.
+          content:
+            application/json:
+              schema: { type: object, required: [loss, batch], properties: { loss: { type: object }, batch: { type: object } } }
+  /api/v1/aquariums/{id}/fry-batches/{batchId}/observations:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: batchId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      operationId: recordAquariumFryGrowth
+      tags: [Ecosystems]
+      summary: Registra lunghezza e peso medi degli avannotti
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/domain/aquarium-care.routes.ts
+          symbol: aquariumFryObservationInputSchema
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [recordedAt]
+              anyOf:
+                - required: [averageLengthMm]
+                - required: [averageWeightG]
+              properties:
+                recordedAt: { type: string, format: date-time }
+                averageLengthMm: { type: [number, 'null'], exclusiveMinimum: 0 }
+                averageWeightG: { type: [number, 'null'], exclusiveMinimum: 0 }
+                notes: { type: [string, 'null'], maxLength: 10000 }
+      responses:
+        '201':
+          description: Misurazione di crescita registrata.
+          content:
+            application/json:
+              schema: { type: object, required: [observation], properties: { observation: { type: object } } }
+  /api/v1/aquariums/{id}/fry-batches/{batchId}/convert:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: batchId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      operationId: convertAquariumFryToIndividuals
+      tags: [Ecosystems]
+      summary: Crea schede individuali e aggiorna il lotto in un'unica transazione
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/domain/aquarium-care.routes.ts
+          symbol: aquariumFryConversionInputSchema
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [count]
+              properties:
+                count: { type: integer, minimum: 1, maximum: 10000 }
+                namePrefix: { type: [string, 'null'], maxLength: 100 }
+      responses:
+        '201':
+          description: Esemplari convertiti e collegati al lotto di origine.
+          content:
+            application/json:
+              schema: { type: object, required: [animals, population, batch, convertedCount], properties: { animals: { type: array, items: { type: object } }, population: { type: object }, batch: { type: object }, convertedCount: { type: integer } } }
   /api/v1/aquariums/{id}/reproductions:
     parameters:
       - name: id

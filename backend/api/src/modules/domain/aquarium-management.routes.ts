@@ -219,7 +219,7 @@ export function createAquariumManagementRouter() {
         spawnedAt: asDate(v.spawnedAt), hatchedAt: asDate(v.hatchedAt),
       } });
       const fryCount = v.survivingCount ?? v.hatchedCount ?? 0;
-      if (v.hatchedAt && fryCount > 0) {
+      if (v.hatchedAt && (v.hatchedCount ?? 0) > 0 && fryCount > 0) {
         await tx.aquariumFryBatch.create({ data: {
           aquariumId: aquarium.id, reproductionId: created.id,
           speciesKey: created.speciesKey, commonName: created.commonName,

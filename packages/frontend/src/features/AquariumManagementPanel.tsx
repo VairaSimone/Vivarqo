@@ -44,7 +44,7 @@ export function AquariumManagementPanel({
   aquarium: Tank;
   aquariums: Tank[];
   locale: Locale;
-  section: "water" | "population" | "maintenance" | "health" | "breeding" | "history";
+  section: "water" | "population" | "feeding" | "maintenance" | "health" | "breeding" | "fry" | "history";
 }) {
   const it = locale === "it";
   const [data, setData] = useState<Data>({
