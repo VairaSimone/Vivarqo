@@ -36,14 +36,16 @@ type User = { id: string; displayName: string; email: string; locale: Locale; ti
 type AccountPreferences = { preferences: Record<string, unknown> };
 const pendingBillingPlanKey = "vivarqo:pending-billing-plan";
 
-function consumePendingBillingPlan(): "monthly" | "annual" | null {
+function consumePendingBillingPlan(fallback?: string | null): "monthly" | "annual" | null {
+  let stored: string | null = null;
   try {
-    const value = window.localStorage.getItem(pendingBillingPlanKey);
+    stored = window.localStorage.getItem(pendingBillingPlanKey);
     window.localStorage.removeItem(pendingBillingPlanKey);
-    return value === "monthly" || value === "annual" ? value : null;
   } catch {
-    return null;
+    // The verification link also carries the selected plan as a URL fallback.
   }
+  const value = stored ?? fallback;
+  return value === "monthly" || value === "annual" ? value : null;
 }
 
 function currentPath(): string {
@@ -234,7 +236,7 @@ export function App() {
   }
 
   function navigateAfterSetup() {
-    const selectedPlan = consumePendingBillingPlan();
+    const selectedPlan = consumePendingBillingPlan(new URLSearchParams(window.location.search).get("plan"));
     navigate(selectedPlan ? "/billing?plan=" + selectedPlan : "/today");
   }
 
@@ -244,9 +246,10 @@ export function App() {
       const result = await api.get<{ user: User }>("/auth/me");
       setUser(result.user);
       setLocale(result.user.locale === "en" ? "en" : "it");
+      const selectedPlan = consumePendingBillingPlan(new URLSearchParams(window.location.search).get("plan"));
       const configuration = await api.get<{ categories: string[]; configuredAt: string | null }>("/onboarding/configuration");
       if (!configuration.configuredAt) {
-        navigate("/setup");
+        navigate(selectedPlan ? "/setup?plan=" + selectedPlan : "/setup");
         return;
       }
       const inviteToken = new URLSearchParams(window.location.hash.slice(1)).get("invite");
@@ -255,7 +258,6 @@ export function App() {
         navigate("/settings/collaborators#invite=" + encodeURIComponent(inviteToken));
         return;
       }
-      const selectedPlan = consumePendingBillingPlan();
       if (selectedPlan) {
         navigate("/billing?plan=" + selectedPlan);
         return;
