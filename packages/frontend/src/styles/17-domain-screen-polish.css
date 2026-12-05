@@ -1,0 +1,746 @@
+/* Vivarqo domain polish — clearer visual identity for breeding, stock, finance and account areas. */
+
+/* Reproduction: make lifecycle records read like structured dossiers. */
+.reproduction-cycle-card,
+.offspring-batch-card {
+  position: relative;
+  overflow: hidden;
+  border-color: color-mix(in srgb, var(--border) 76%, var(--sage));
+  border-radius: 17px;
+  background:
+    linear-gradient(115deg, color-mix(in srgb, var(--sage-100) 36%, var(--surface)), var(--surface) 44%);
+  transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+
+.reproduction-cycle-card::before,
+.offspring-batch-card::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: linear-gradient(180deg, var(--forest-700), var(--terracotta));
+  content: "";
+}
+
+.reproduction-cycle-card:hover,
+.offspring-batch-card:hover {
+  border-color: color-mix(in srgb, var(--forest-700) 42%, var(--border));
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--text) 7%, transparent);
+  transform: translateY(-1px);
+}
+
+.reproduction-cycle-title {
+  font-size: 18px;
+  letter-spacing: -.025em;
+}
+
+.reproduction-cycle-period {
+  flex-wrap: wrap;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface) 76%, var(--surface-soft));
+}
+
+.reproduction-cycle-counts > div {
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--surface-soft) 64%, var(--surface));
+}
+
+.reproduction-cycle-counts strong {
+  font-size: 16px;
+}
+
+.reproduction-cycle-counts span {
+  font-size: 12px;
+}
+
+.offspring-batch-count {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 5px 10px;
+  border: 1px solid color-mix(in srgb, var(--forest-700) 22%, var(--border));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--sage-100) 58%, var(--surface));
+  color: var(--forest-2);
+}
+
+.offspring-batch-links {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface-soft) 52%, var(--surface));
+}
+
+.offspring-batch-links > div {
+  min-width: 0;
+}
+
+.reproduction-tabs button {
+  transition: color .16s ease, background .16s ease, border-color .16s ease;
+}
+
+.reproduction-tabs button:not([aria-selected="true"]):hover {
+  background: var(--surface-soft);
+  color: var(--text);
+}
+
+.reproduction-tabs button[aria-selected="true"] {
+  background: color-mix(in srgb, var(--sage-100) 74%, var(--surface));
+}
+
+/* Incubation and clutch details use distinct monitoring surfaces. */
+.clutch-overview-strip {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--sage-100) 46%, var(--surface)), var(--surface) 72%);
+}
+
+.clutch-overview-counts > div,
+.clutch-overview-meta > div {
+  min-width: 0;
+}
+
+.clutch-monitoring-panel {
+  border-top: 3px solid color-mix(in srgb, var(--forest-700) 64%, var(--sage));
+}
+
+.clutch-monitor-metrics > div {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface-soft) 58%, var(--surface));
+}
+
+.clutch-chart-card {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: linear-gradient(150deg, var(--surface), color-mix(in srgb, var(--surface-soft) 40%, var(--surface)));
+  transition: border-color .16s ease;
+}
+
+.clutch-chart-card:hover {
+  border-color: var(--border-strong);
+}
+
+.egg-outcome-strip {
+  padding: 11px 13px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-soft);
+}
+
+.clutch-detail-tabs [role="tab"] {
+  transition: color .16s ease, background .16s ease;
+}
+
+.clutch-detail-tabs [role="tab"][aria-selected="true"] {
+  background: color-mix(in srgb, var(--sage-100) 64%, var(--surface));
+  color: var(--forest-2);
+}
+
+/* Inventory: emphasize stock levels, expiry and movement direction. */
+.inventory-overview-card {
+  position: relative;
+  overflow: hidden;
+  border-color: color-mix(in srgb, var(--border) 78%, var(--sage));
+  border-radius: 16px;
+  background: linear-gradient(145deg, var(--surface), color-mix(in srgb, var(--surface-soft) 54%, var(--surface)));
+  transition: border-color .16s ease, transform .16s ease;
+}
+
+.inventory-overview-card::after {
+  position: absolute;
+  right: -25px;
+  bottom: -34px;
+  width: 88px;
+  height: 88px;
+  border: 1px solid color-mix(in srgb, var(--sage-500) 26%, transparent);
+  border-radius: 50%;
+  content: "";
+  pointer-events: none;
+}
+
+.inventory-overview-card:hover {
+  border-color: color-mix(in srgb, var(--forest-700) 38%, var(--border));
+  transform: translateY(-1px);
+}
+
+.inventory-overview-icon {
+  position: relative;
+  z-index: 1;
+  border: 1px solid color-mix(in srgb, var(--forest-700) 15%, var(--border));
+  border-radius: 12px;
+  background: linear-gradient(145deg, var(--sage-100), var(--surface-soft));
+}
+
+.inventory-overview-card strong {
+  font-size: 30px;
+  letter-spacing: -.04em;
+}
+
+.inventory-overview-card.is-warning {
+  border-color: color-mix(in srgb, var(--warning) 38%, var(--border));
+  background: linear-gradient(145deg, color-mix(in srgb, var(--warning-bg) 55%, var(--surface)), var(--surface));
+}
+
+.inventory-item-card {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: linear-gradient(150deg, var(--surface), color-mix(in srgb, var(--surface-soft) 42%, var(--surface)));
+  transition: border-color .17s ease, box-shadow .17s ease, transform .17s ease;
+}
+
+.inventory-item-card:hover {
+  border-color: color-mix(in srgb, var(--forest-700) 38%, var(--border));
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--text) 6%, transparent);
+  transform: translateY(-1px);
+}
+
+.inventory-stock-values .inventory-stock-current {
+  border-color: color-mix(in srgb, var(--forest-700) 32%, var(--border));
+  border-radius: 13px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--sage-100) 76%, var(--surface)), var(--surface));
+}
+
+.inventory-stock-current strong {
+  font-size: 24px;
+  letter-spacing: -.035em;
+}
+
+.inventory-stock-minimum {
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--surface-soft);
+}
+
+.inventory-lot-card {
+  border-radius: 14px;
+  background: linear-gradient(145deg, var(--surface), color-mix(in srgb, var(--surface-soft) 44%, var(--surface)));
+  transition: border-color .16s ease, background .16s ease;
+}
+
+.inventory-lot-card:hover {
+  border-color: var(--border-strong);
+}
+
+.inventory-lot-stock > div {
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-soft);
+}
+
+.inventory-lot-stock strong {
+  font-size: 19px;
+  letter-spacing: -.025em;
+}
+
+.inventory-insight-disclosure,
+.inventory-secondary-disclosure,
+.inventory-lot-details,
+.inventory-movement-history {
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--surface) 88%, var(--surface-soft));
+}
+
+.inventory-insight-disclosure > summary,
+.inventory-secondary-disclosure > summary,
+.inventory-lot-details > summary,
+.inventory-movement-history > summary {
+  min-height: 46px;
+  border-radius: 9px;
+  transition: color .15s ease, background .15s ease;
+}
+
+.inventory-insight-disclosure > summary:hover,
+.inventory-secondary-disclosure > summary:hover,
+.inventory-lot-details > summary:hover,
+.inventory-movement-history > summary:hover {
+  background: var(--surface-soft);
+  color: var(--forest-2);
+}
+
+.inventory-movement-row {
+  border-top-color: color-mix(in srgb, var(--border) 78%, transparent);
+  transition: background .15s ease, padding .15s ease;
+}
+
+.inventory-movement-row:hover {
+  padding-inline: 8px;
+  border-radius: 10px;
+  background: var(--surface-soft);
+}
+
+.inventory-movement-sign {
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  border-radius: 10px;
+}
+
+/* Documents: document type, preview and expiry become easier to scan. */
+.document-card {
+  overflow: hidden;
+  border-color: color-mix(in srgb, var(--border) 78%, var(--sage));
+  border-radius: 15px;
+  background: linear-gradient(145deg, var(--surface), color-mix(in srgb, var(--surface-soft) 42%, var(--surface)));
+  transition: border-color .17s ease, box-shadow .17s ease, transform .17s ease;
+}
+
+.document-card:hover {
+  border-color: color-mix(in srgb, var(--forest-700) 40%, var(--border));
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--text) 7%, transparent);
+  transform: translateY(-1px);
+}
+
+.document-card-preview {
+  border-radius: 12px;
+  background: linear-gradient(150deg, var(--surface-soft), color-mix(in srgb, var(--sage-100) 48%, var(--surface)));
+}
+
+.document-card-preview.is-pdf {
+  border-color: color-mix(in srgb, var(--terracotta) 22%, var(--border));
+  background: linear-gradient(145deg, color-mix(in srgb, var(--accent-clay-bg) 78%, var(--surface)), var(--surface));
+}
+
+.document-card-preview.is-image {
+  border-color: color-mix(in srgb, var(--forest-700) 22%, var(--border));
+}
+
+.document-card-preview .document-file-type {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 10px;
+}
+
+.document-card-content h3 {
+  font-size: 15px;
+  letter-spacing: -.015em;
+}
+
+.document-card-actions {
+  margin-top: auto;
+  border-top-color: color-mix(in srgb, var(--border) 82%, transparent);
+}
+
+.document-selected-file {
+  border-color: color-mix(in srgb, var(--forest-700) 24%, var(--border));
+  border-radius: 12px;
+  background: linear-gradient(110deg, color-mix(in srgb, var(--sage-100) 62%, var(--surface)), var(--surface));
+}
+
+.document-upload-summary {
+  border-color: color-mix(in srgb, var(--forest-700) 22%, var(--border));
+  border-radius: 13px;
+  background: linear-gradient(145deg, var(--surface-soft), color-mix(in srgb, var(--surface) 70%, var(--surface-soft)));
+}
+
+.document-deletion-disclosure {
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--surface) 88%, var(--surface-soft));
+}
+
+.document-deletion-row {
+  border-radius: 12px;
+  transition: border-color .15s ease, background .15s ease;
+}
+
+.document-deletion-row:hover {
+  border-color: var(--border-strong);
+  background: var(--surface);
+}
+
+/* Finance: separate inflows, outflows and planning from the generic panel language. */
+.finance-period-panel {
+  border-top: 3px solid var(--forest-700);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--sage-100) 42%, var(--surface)), var(--surface) 48%);
+}
+
+.finance-period-presets button {
+  min-height: 36px;
+  padding-inline: 11px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  transition: border-color .15s ease, color .15s ease, background .15s ease;
+}
+
+.finance-period-presets button:hover {
+  border-color: var(--forest-700);
+  color: var(--forest-2);
+}
+
+.finance-kpi-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 15px;
+  background: linear-gradient(145deg, var(--surface), color-mix(in srgb, var(--surface-soft) 48%, var(--surface)));
+  transition: border-color .16s ease, transform .16s ease, box-shadow .16s ease;
+}
+
+.finance-kpi-card::after {
+  position: absolute;
+  right: -30px;
+  bottom: -40px;
+  width: 96px;
+  height: 96px;
+  border: 1px solid color-mix(in srgb, var(--sage-500) 23%, transparent);
+  border-radius: 50%;
+  content: "";
+  pointer-events: none;
+}
+
+.finance-kpi-card:hover {
+  border-color: color-mix(in srgb, var(--forest-700) 36%, var(--border));
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--text) 6%, transparent);
+  transform: translateY(-1px);
+}
+
+.finance-kpi-icon {
+  position: relative;
+  z-index: 1;
+  border: 1px solid color-mix(in srgb, currentColor 15%, var(--border));
+  border-radius: 12px;
+}
+
+.finance-kpi-card > div {
+  position: relative;
+  z-index: 1;
+}
+
+.finance-kpi-card.is-income {
+  border-top: 3px solid var(--success);
+}
+
+.finance-kpi-card.is-expense {
+  border-top: 3px solid var(--warning);
+}
+
+.finance-kpi-card.is-balance {
+  border-top: 3px solid var(--forest-700);
+}
+
+.finance-tabs {
+  padding: 6px;
+  border-radius: 13px;
+}
+
+.finance-tabs > button {
+  min-height: 44px;
+  border-radius: 9px;
+  transition: background .15s ease, color .15s ease, border-color .15s ease;
+}
+
+.finance-tabs > button:not(.is-active):hover {
+  background: color-mix(in srgb, var(--surface) 68%, transparent);
+  color: var(--text);
+}
+
+.finance-tabs > button.is-active {
+  border-color: color-mix(in srgb, var(--forest-700) 20%, var(--border));
+  background: var(--surface);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+.finance-entry-card {
+  border-radius: 13px;
+  background: linear-gradient(100deg, var(--surface), color-mix(in srgb, var(--surface-soft) 40%, var(--surface)));
+  transition: border-color .15s ease, background .15s ease, transform .15s ease;
+}
+
+.finance-entry-card:hover {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  transform: translateX(2px);
+}
+
+.finance-entry-amount {
+  font-size: 17px;
+  letter-spacing: -.02em;
+}
+
+.finance-entry-amount.is-income {
+  color: var(--success);
+}
+
+.finance-entry-amount.is-expense {
+  color: var(--text);
+}
+
+.finance-category-track {
+  height: 10px;
+  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+}
+
+.finance-category-track > span {
+  transition: width .25s ease;
+}
+
+.finance-budget-card,
+.finance-recurrence-card {
+  border-radius: 14px;
+  background: linear-gradient(145deg, var(--surface), color-mix(in srgb, var(--surface-soft) 42%, var(--surface)));
+  transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+
+.finance-budget-card:hover,
+.finance-recurrence-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: 0 7px 18px color-mix(in srgb, var(--text) 5%, transparent);
+  transform: translateY(-1px);
+}
+
+.finance-budget-card.is-over {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--danger-bg) 38%, var(--surface)), var(--surface));
+}
+
+.finance-budget-progress {
+  border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+}
+
+.finance-budget-progress > span {
+  transition: width .25s ease;
+}
+
+.finance-recurrence-overview > div {
+  border-radius: 12px;
+  background: linear-gradient(145deg, var(--surface), var(--surface-soft));
+}
+
+.finance-analysis-panel {
+  border-top: 3px solid color-mix(in srgb, var(--terracotta) 78%, var(--forest-700));
+}
+
+.finance-analysis-grid > section,
+.finance-profit-columns > section,
+.finance-overhead-section {
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--surface-soft) 42%, var(--surface));
+}
+
+/* Billing and account settings: premium structure, not loud decoration. */
+.billing-current-panel {
+  border-top: 3px solid var(--forest-700);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--sage-100) 42%, var(--surface)), var(--surface) 52%);
+}
+
+.billing-current-state > div {
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 68%, var(--surface-soft));
+}
+
+.billing-plan-card {
+  border-radius: 17px;
+  background: linear-gradient(155deg, var(--surface), color-mix(in srgb, var(--surface-soft) 38%, var(--surface)));
+  transition: border-color .17s ease, transform .17s ease, box-shadow .17s ease;
+}
+
+.billing-plan-card:hover {
+  border-color: color-mix(in srgb, var(--forest-700) 40%, var(--border));
+  box-shadow: 0 9px 22px color-mix(in srgb, var(--text) 7%, transparent);
+  transform: translateY(-2px);
+}
+
+.billing-plan-card.is-current {
+  border-width: 2px;
+  background: linear-gradient(155deg, color-mix(in srgb, var(--sage-100) 54%, var(--surface)), var(--surface) 66%);
+}
+
+.billing-premium-annual-card {
+  border-width: 2px;
+  background: linear-gradient(155deg, color-mix(in srgb, var(--sage-100) 62%, var(--surface)), var(--surface) 58%);
+}
+
+.billing-plan-savings {
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--sage-100) 72%, var(--surface));
+}
+
+.account-settings-index {
+  border-radius: 15px;
+  background: linear-gradient(155deg, var(--surface), color-mix(in srgb, var(--surface-soft) 48%, var(--surface)));
+}
+
+.account-settings-index-links a,
+.account-settings-shortcuts a {
+  min-height: 44px;
+  border: 1px solid transparent;
+  transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+
+.account-settings-index-links a:hover,
+.account-settings-shortcuts a:hover {
+  border-color: var(--border);
+  background: var(--surface-soft);
+}
+
+.account-settings-index-links a.is-active {
+  border-color: color-mix(in srgb, var(--forest-700) 22%, var(--border));
+  background: color-mix(in srgb, var(--sage-100) 68%, var(--surface));
+}
+
+.account-settings-section {
+  scroll-margin-top: 92px;
+}
+
+.account-settings-panel {
+  border-radius: 16px;
+}
+
+.account-settings-saved {
+  border-radius: 10px;
+}
+
+/* Shared mobile and reduced-motion safeguards for this layer. */
+@media (max-width: 1024px) {
+  .billing-plan-cards {
+    gap: 11px;
+  }
+
+  .billing-plan-card {
+    padding: 17px;
+  }
+
+  .finance-kpi-grid {
+    gap: 9px;
+  }
+}
+
+@media (max-width: 760px) {
+  .reproduction-cycle-card,
+  .offspring-batch-card {
+    padding: 14px 14px 14px 17px;
+  }
+
+  .reproduction-cycle-counts {
+    gap: 7px;
+  }
+
+  .reproduction-cycle-counts > div {
+    flex: 1 1 110px;
+  }
+
+  .offspring-batch-links {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .inventory-overview-card {
+    padding: 13px;
+  }
+
+  .inventory-item-card:hover,
+  .inventory-overview-card:hover,
+  .document-card:hover,
+  .finance-kpi-card:hover,
+  .finance-budget-card:hover,
+  .finance-recurrence-card:hover,
+  .billing-plan-card:hover {
+    transform: none;
+  }
+
+  .document-card {
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 10px;
+    padding: 11px;
+  }
+
+  .document-card-preview {
+    min-height: 100px;
+  }
+
+  .finance-entry-card:hover {
+    transform: none;
+  }
+
+  .finance-kpi-card {
+    padding: 12px;
+  }
+
+  .billing-plan-card {
+    padding: 16px;
+  }
+
+  .account-settings-index {
+    position: static;
+  }
+}
+
+@media (max-width: 420px) {
+  .clutch-overview-strip {
+    border-radius: 12px;
+  }
+
+  .document-card {
+    grid-template-columns: 58px minmax(0, 1fr);
+  }
+
+  .document-card-preview {
+    min-height: 82px;
+    gap: 6px;
+  }
+
+  .finance-kpi-card {
+    grid-template-columns: 32px minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .finance-kpi-icon {
+    width: 32px;
+    height: 32px;
+  }
+
+  .finance-kpi-card > .badge {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .billing-plan-card > p {
+    min-height: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reproduction-cycle-card,
+  .offspring-batch-card,
+  .reproduction-tabs button,
+  .inventory-overview-card,
+  .inventory-item-card,
+  .inventory-lot-card,
+  .inventory-insight-disclosure > summary,
+  .inventory-secondary-disclosure > summary,
+  .inventory-lot-details > summary,
+  .inventory-movement-history > summary,
+  .inventory-movement-row,
+  .document-card,
+  .document-deletion-row,
+  .finance-kpi-card,
+  .finance-tabs > button,
+  .finance-entry-card,
+  .finance-budget-card,
+  .finance-budget-progress > span,
+  .finance-recurrence-card,
+  .billing-plan-card,
+  .account-settings-index-links a,
+  .account-settings-shortcuts a {
+    transition: none;
+  }
+
+  .reproduction-cycle-card:hover,
+  .offspring-batch-card:hover,
+  .inventory-overview-card:hover,
+  .inventory-item-card:hover,
+  .document-card:hover,
+  .finance-kpi-card:hover,
+  .finance-budget-card:hover,
+  .finance-recurrence-card:hover,
+  .billing-plan-card:hover {
+    transform: none;
+  }
+}
