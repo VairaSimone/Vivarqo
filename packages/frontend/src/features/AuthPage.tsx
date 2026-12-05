@@ -21,7 +21,17 @@ export function AuthPage({ mode, locale, onSuccess, navigate, onLocaleChange }: 
   const [password, setPassword] = useState("");
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const feedbackRef = useRef<HTMLDivElement>(null);
-  const token = new URLSearchParams(window.location.search).get("token") ?? "";
+  const searchParams = new URLSearchParams(window.location.search);
+  const token = searchParams.get("token") ?? "";
+  const requestedPlan = searchParams.get("plan") === "monthly" || searchParams.get("plan") === "annual"
+    ? searchParams.get("plan") as "monthly" | "annual"
+    : null;
+  const requestedPlanLabel = requestedPlan === "annual"
+    ? (locale === "it" ? "Premium annuale" : "Premium annual")
+    : (locale === "it" ? "Premium mensile" : "Premium monthly");
+  const premiumNextStep = locale === "it"
+    ? "La registrazione crea prima un account Free. Dopo la verifica email e la configurazione iniziale, Vivarqo aprirà Abbonamento con il periodo scelto già selezionato. Nessun pagamento parte dalla registrazione: il checkout Stripe richiede la tua conferma."
+    : "Registration first creates a Free account. After email verification and initial setup, Vivarqo will open Subscription with your selected billing period ready. Registration does not charge you: Stripe checkout requires your confirmation.";
 
   useEffect(() => {
     if (notice || error) feedbackRef.current?.focus();
@@ -59,6 +69,7 @@ export function AuthPage({ mode, locale, onSuccess, navigate, onLocaleChange }: 
         await api.post("/auth/register", {
           displayName, email, password, locale, termsAccepted: true, termsVersion: "2026-11-14"
         });
+        if (requestedPlan) window.localStorage.setItem("vivarqo:pending-billing-plan", requestedPlan);
         setPassword("");
         setNotice(t("registrationSent"));
       } else if (mode === "forgot") {
@@ -153,11 +164,26 @@ export function AuthPage({ mode, locale, onSuccess, navigate, onLocaleChange }: 
           {error
             ? <Alert tone="danger">{error}</Alert>
             : <Alert tone={noticeTone}>{notice}</Alert>}
+          {!error && notice && mode === "register" && requestedPlan && (
+            <p className="auth-plan-next-step">
+              {locale === "it"
+                ? "Hai scelto " + requestedPlanLabel + ". " + premiumNextStep
+                : "You selected " + requestedPlanLabel + ". " + premiumNextStep}
+            </p>
+          )}
         </div>}
 
         {tokenIssue && <div className="auth-feedback auth-token-issue">
           <Alert tone="danger">{tokenIssue}</Alert>
         </div>}
+
+        {mode === "register" && requestedPlan && (
+          <Alert tone="info">
+            {locale === "it"
+              ? "Hai scelto " + requestedPlanLabel + ". " + premiumNextStep
+              : "You selected " + requestedPlanLabel + ". " + premiumNextStep}
+          </Alert>
+        )}
 
         {showForm && <form onSubmit={submit} className="form-stack">
           {mode === "register" && <Field label={t("displayName")}>
