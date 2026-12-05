@@ -14,6 +14,8 @@ export const registerSchema = z.object({
   termsAccepted: z.literal(true),
   termsVersion: z.literal("2026-11-14"),
   locale: z.enum(["it", "en"]).optional(),
+  // Carries the landing-page choice through email verification; it is an intent, not a payment.
+  premiumBillingInterval: z.enum(["monthly", "annual"]).optional(),
 });
 
 export const verifyEmailSchema = z.object({ token: tokenSchema });
