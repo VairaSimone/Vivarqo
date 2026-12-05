@@ -1,0 +1,504 @@
+/* Vivarqo guidance polish — make first-run actions and help content easier to scan. */
+
+/* Help centre: separate the search, quick actions and reference material into clear layers. */
+.help-v2-search {
+  border-color: color-mix(in srgb, var(--forest-700) 16%, var(--border));
+  border-radius: 16px;
+  background: linear-gradient(132deg, color-mix(in srgb, var(--sage-100) 52%, var(--surface)), var(--surface) 72%);
+  box-shadow: var(--shadow-card);
+}
+
+.help-v2-search-control input {
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--surface) 94%, var(--surface-soft));
+  transition: border-color .16s ease, box-shadow .16s ease, background .16s ease;
+}
+
+.help-v2-search-control input:focus-visible {
+  border-color: var(--forest-700);
+  background: var(--surface);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--forest-700) 13%, transparent);
+}
+
+.help-v2-clear {
+  border-radius: 10px;
+  transition: border-color .16s ease, background .16s ease, color .16s ease;
+}
+
+.help-v2-clear:hover {
+  border-color: color-mix(in srgb, var(--forest-700) 34%, var(--border));
+  background: var(--surface);
+  color: var(--forest-2);
+}
+
+.help-v2-section-heading {
+  display: grid;
+  gap: 5px;
+}
+
+.help-v2-section-heading h2 {
+  letter-spacing: -.035em;
+}
+
+.help-v2-quick-row {
+  border-color: color-mix(in srgb, var(--border) 82%, var(--sage));
+  border-left-width: 3px;
+  border-radius: 13px;
+  background: linear-gradient(110deg, color-mix(in srgb, var(--sage-100) 34%, var(--surface)), var(--surface) 65%);
+  transition: border-color .16s ease, background .16s ease, transform .16s ease;
+}
+
+.help-v2-quick-row:hover {
+  border-color: color-mix(in srgb, var(--forest-700) 34%, var(--border));
+  border-left-color: var(--forest-700);
+  background: linear-gradient(110deg, color-mix(in srgb, var(--sage-100) 52%, var(--surface)), var(--surface) 70%);
+  transform: translateY(-1px);
+}
+
+.help-v2-open {
+  border-radius: 10px;
+  transition: border-color .16s ease, background .16s ease, color .16s ease, transform .16s ease;
+}
+
+.help-v2-open:hover {
+  transform: translateY(-1px);
+}
+
+.help-v2-guide-groups {
+  gap: 14px;
+}
+
+.help-v2-guide-group {
+  padding: 15px 16px 8px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: linear-gradient(145deg, var(--surface), color-mix(in srgb, var(--surface-soft) 48%, var(--surface)));
+}
+
+.help-v2-guide-group > h3 {
+  margin-bottom: 11px;
+  font-size: 15px;
+}
+
+.help-v2-guide-list {
+  border-top: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+}
+
+.help-v2-guide-row {
+  padding: 13px 9px;
+  border-bottom-color: color-mix(in srgb, var(--border) 78%, transparent);
+  border-radius: 9px;
+  transition: background .15s ease, padding .15s ease;
+}
+
+.help-v2-guide-row:hover {
+  padding-inline: 12px;
+  background: color-mix(in srgb, var(--sage-100) 42%, var(--surface));
+}
+
+.help-v2-row-copy h3,
+.help-v2-row-copy h4 {
+  letter-spacing: -.02em;
+}
+
+.help-v2-faq-list {
+  display: grid;
+  gap: 8px;
+  border-top: 0;
+}
+
+.help-v2-faq-item {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  transition: border-color .15s ease, background .15s ease;
+}
+
+.help-v2-faq-item[open] {
+  border-color: color-mix(in srgb, var(--forest-700) 28%, var(--border));
+  background: color-mix(in srgb, var(--sage-100) 18%, var(--surface));
+}
+
+.help-v2-faq-item summary {
+  min-height: 56px;
+  padding-inline: 14px 42px;
+  transition: background .15s ease, color .15s ease;
+}
+
+.help-v2-faq-item summary:hover {
+  background: color-mix(in srgb, var(--surface-soft) 72%, var(--surface));
+}
+
+.help-v2-faq-item[open] summary {
+  color: var(--forest-2);
+  font-weight: 720;
+}
+
+.help-v2-faq-item summary::after {
+  right: 17px;
+}
+
+.help-v2-faq-item > p {
+  padding-inline: 14px 42px;
+}
+
+.help-v2-record-list {
+  display: grid;
+  gap: 9px;
+  border-top: 0;
+}
+
+.help-v2-record-row {
+  padding: 15px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: linear-gradient(145deg, var(--surface), color-mix(in srgb, var(--surface-soft) 42%, var(--surface)));
+}
+
+.help-v2-record-row > h3 {
+  letter-spacing: -.02em;
+}
+
+.help-v2-record-detail > strong {
+  letter-spacing: .01em;
+}
+
+.help-v2-contact {
+  margin-top: 6px;
+  padding: 21px;
+  border: 1px solid color-mix(in srgb, var(--forest-700) 22%, var(--border));
+  border-radius: 15px;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--sage-100) 44%, var(--surface)), var(--surface) 78%);
+}
+
+.help-v2-contact-link {
+  min-height: 48px;
+  border-radius: 10px;
+  box-shadow: 0 3px 9px color-mix(in srgb, var(--forest-900) 13%, transparent);
+  transition: background .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+
+.help-v2-contact-link:hover {
+  box-shadow: 0 6px 15px color-mix(in srgb, var(--forest-900) 17%, transparent);
+  transform: translateY(-1px);
+}
+
+/* First-run checklist: turn the progress into a visible, reassuring sequence. */
+.onboarding-checklist.panel {
+  border-color: color-mix(in srgb, var(--forest-700) 21%, var(--border));
+  border-radius: 17px;
+  background: linear-gradient(125deg, color-mix(in srgb, var(--sage-100) 42%, var(--surface)), var(--surface) 68%);
+  box-shadow: var(--shadow-card);
+}
+
+.onboarding-checklist-heading {
+  align-items: center;
+}
+
+.onboarding-checklist-heading h2 {
+  letter-spacing: -.035em;
+}
+
+.onboarding-checklist-heading p {
+  max-width: 66ch;
+  line-height: 1.6;
+}
+
+.onboarding-checklist-progress {
+  min-width: 82px;
+  padding: 9px 11px;
+  border: 1px solid color-mix(in srgb, var(--forest-700) 18%, var(--border));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 78%, var(--sage-100));
+}
+
+.onboarding-checklist-progress strong {
+  color: var(--forest-2);
+  font-size: 23px;
+}
+
+.onboarding-checklist-track {
+  height: 8px;
+  margin: 16px 0 7px;
+  border: 1px solid color-mix(in srgb, var(--forest-700) 10%, transparent);
+  background: color-mix(in srgb, var(--surface-soft) 80%, var(--surface));
+}
+
+.onboarding-checklist-track span {
+  background: linear-gradient(90deg, var(--forest-700), var(--sage-500));
+}
+
+.onboarding-checklist-items li {
+  padding: 14px 10px;
+  border-radius: 12px;
+  transition: background .15s ease;
+}
+
+.onboarding-checklist-items li:hover {
+  background: color-mix(in srgb, var(--surface) 76%, var(--sage-100));
+}
+
+.onboarding-checklist-items li.is-complete {
+  background: color-mix(in srgb, var(--success-bg) 50%, var(--surface));
+}
+
+.onboarding-checklist-icon {
+  border: 1px solid color-mix(in srgb, var(--forest-700) 14%, var(--border));
+  background: linear-gradient(145deg, var(--sage-100), var(--surface-soft));
+}
+
+.onboarding-checklist-copy strong {
+  color: var(--text);
+  font-size: 14px;
+  letter-spacing: -.01em;
+}
+
+.onboarding-checklist-copy p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.onboarding-checklist-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 4px 9px;
+  border: 1px solid color-mix(in srgb, var(--success) 22%, var(--border));
+  border-radius: 999px;
+  background: var(--success-bg);
+  color: var(--success);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.onboarding-checklist-footnote {
+  margin: 10px 0 0;
+  padding: 12px 12px 0;
+  border-top: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.onboarding-contextual-card {
+  border-color: color-mix(in srgb, var(--sage-500) 28%, var(--border));
+  border-radius: 15px;
+  background: linear-gradient(112deg, color-mix(in srgb, var(--sage-100) 44%, var(--surface)), var(--surface) 70%);
+}
+
+.onboarding-contextual-card .onboarding-checklist-icon {
+  flex: 0 0 38px;
+}
+
+.onboarding-suggestion-dismiss {
+  border: 1px solid transparent;
+  transition: border-color .15s ease, background .15s ease, color .15s ease;
+}
+
+.onboarding-suggestion-dismiss:hover {
+  border-color: var(--border);
+  background: var(--surface);
+}
+
+/* Guided tour: keep the current step and its main action visually obvious. */
+.onboarding-dialog {
+  border-color: color-mix(in srgb, var(--sage-500) 32%, var(--border));
+  border-radius: 22px;
+}
+
+.onboarding-header {
+  background: linear-gradient(100deg, color-mix(in srgb, var(--sage-100) 38%, var(--surface)), var(--surface));
+}
+
+.onboarding-progress {
+  gap: 6px;
+}
+
+.onboarding-progress span {
+  height: 5px;
+  background: color-mix(in srgb, var(--border-strong) 72%, var(--surface));
+}
+
+.onboarding-progress span.done {
+  background: linear-gradient(90deg, var(--forest-700), var(--sage-500));
+}
+
+.onboarding-icon {
+  border: 1px solid color-mix(in srgb, var(--forest-700) 17%, var(--border));
+  background: linear-gradient(145deg, var(--sage-100), var(--surface));
+  color: var(--forest-2);
+  box-shadow: 0 0 0 7px color-mix(in srgb, var(--sage-100) 48%, transparent);
+}
+
+.onboarding-body h2 {
+  letter-spacing: -.04em;
+}
+
+.onboarding-open-section {
+  display: inline-flex;
+  align-items: center;
+  min-height: 42px;
+  gap: 8px;
+  padding: 0 13px;
+  border: 1px solid color-mix(in srgb, var(--forest-700) 20%, var(--border));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--sage-100) 50%, var(--surface));
+  color: var(--forest-2);
+  text-decoration: none;
+  transition: border-color .15s ease, background .15s ease, transform .15s ease;
+}
+
+.onboarding-open-section:hover {
+  border-color: var(--forest-700);
+  background: var(--sage-100);
+  text-decoration: none;
+  transform: translateY(-1px);
+}
+
+.onboarding-tip {
+  border-color: color-mix(in srgb, var(--sage-500) 34%, var(--border));
+  border-left: 3px solid var(--sage-500);
+  background: color-mix(in srgb, var(--sage-100) 44%, var(--surface));
+}
+
+.onboarding-footer {
+  background: color-mix(in srgb, var(--surface) 92%, var(--surface-soft));
+}
+
+.onboarding-skip {
+  border-radius: 9px;
+  transition: background .15s ease, color .15s ease;
+}
+
+.onboarding-skip:hover {
+  background: var(--surface-soft);
+  color: var(--text);
+}
+
+.onboarding-actions .btn {
+  min-height: 44px;
+}
+
+/* Keyboard and touch feedback remain visible without relying on hover. */
+.help-v2 :where(button, a, input, summary):focus-visible,
+.onboarding-checklist :where(button, a):focus-visible,
+.onboarding-dialog :where(button, a):focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--forest-700) 48%, transparent);
+  outline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+  .help-v2-guide-group {
+    padding: 13px 13px 7px;
+  }
+
+  .help-v2-record-row {
+    padding: 13px;
+  }
+
+  .help-v2-contact {
+    padding: 16px;
+  }
+
+  .onboarding-checklist-heading {
+    align-items: flex-start;
+  }
+
+  .onboarding-checklist-items li {
+    padding-inline: 7px;
+  }
+}
+
+@media (max-width: 600px) {
+  .help-v2-quick-row {
+    padding: 13px;
+  }
+
+  .help-v2-quick-row:hover,
+  .help-v2-guide-row:hover,
+  .help-v2-contact-link:hover,
+  .onboarding-open-section:hover {
+    transform: none;
+  }
+
+  .help-v2-faq-item summary {
+    padding-inline: 12px 38px;
+  }
+
+  .help-v2-faq-item summary::after {
+    right: 14px;
+  }
+
+  .help-v2-faq-item > p {
+    padding-inline: 12px 18px;
+  }
+
+  .onboarding-checklist-heading {
+    flex-direction: column;
+  }
+
+  .onboarding-checklist-heading-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .onboarding-checklist-items li {
+    grid-template-columns: 34px minmax(0, 1fr);
+    gap: 9px;
+  }
+
+  .onboarding-checklist-items li > button,
+  .onboarding-checklist-done {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .onboarding-footer {
+    align-items: stretch;
+    flex-wrap: wrap;
+  }
+
+  .onboarding-actions {
+    margin-left: auto;
+  }
+}
+
+@media (max-width: 360px) {
+  .help-v2-guide-group {
+    padding-inline: 10px;
+  }
+
+  .onboarding-footer {
+    gap: 8px;
+    padding: 14px;
+  }
+
+  .onboarding-actions {
+    width: 100%;
+  }
+
+  .onboarding-actions .btn {
+    flex: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .help-v2-quick-row,
+  .help-v2-open,
+  .help-v2-guide-row,
+  .help-v2-contact-link,
+  .onboarding-checklist-items li,
+  .onboarding-open-section {
+    transition: none;
+  }
+
+  .help-v2-quick-row:hover,
+  .help-v2-open:hover,
+  .help-v2-contact-link:hover,
+  .onboarding-open-section:hover {
+    transform: none;
+  }
+}
