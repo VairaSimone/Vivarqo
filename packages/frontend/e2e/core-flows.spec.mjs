@@ -1,4 +1,5 @@
 import { dismissFirstVisitOverlays } from "./session-helpers.mjs";
+import { enableAllAnimalCategories } from "./category-helpers.mjs";
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
@@ -29,15 +30,7 @@ async function signIn(page, account) {
   await expect(page.getByRole("heading", { name: "Oggi", exact: true })).toBeVisible();
 }
 
-async function enableAllAnimalCategories(page) {
-  await page.goto("/settings/categories");
-  for (const name of ["Pesci", "Uccelli", "Cani e gatti"]) {
-    const category = page.getByRole("button", { name: new RegExp(name) });
-    if (await category.getAttribute("aria-pressed") !== "true") await category.click();
-  }
-  await page.getByRole("button", { name: "Conferma selezione" }).click();
-  await page.waitForURL(/\/settings(?:\?.*)?$/);
-}
+
 
 // The editor is a three-step wizard. Most API-focused flows still create a real
 // animal through the UI, but intentionally skip optional housing and details.
