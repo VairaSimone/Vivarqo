@@ -275,6 +275,23 @@
 }
 .import-job-message { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
 .import-job-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.import-scope-panel { display: grid; gap: 16px; }
+.import-scope-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.import-scope-heading > div { min-width: 0; }
+.import-scope-heading h2 { margin: 0 0 5px; font-size: 16px; }
+.import-scope-heading p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.import-scope-heading .badge { flex: 0 0 auto; }
+.import-scope-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.import-scope-column { min-width: 0; border: 1px solid var(--border); border-radius: 12px; padding: 13px; }
+.import-scope-column h3 { display: flex; align-items: center; gap: 7px; margin: 0 0 10px; font-size: 14px; }
+.import-scope-column ul, .import-scope-rules ul { display: grid; gap: 9px; margin: 0; padding-left: 18px; }
+.import-scope-column li { padding-left: 2px; font-size: 12px; line-height: 1.45; }
+.import-scope-column li strong, .import-scope-column li span { display: block; }
+.import-scope-column li strong { margin-bottom: 2px; font-size: 12px; }
+.import-scope-column li span { color: var(--muted); }
+.import-scope-rules { border-top: 1px solid var(--border); padding-top: 12px; }
+.import-scope-rules > strong { display: block; margin-bottom: 8px; font-size: 13px; }
+.import-scope-rules li { padding-left: 2px; color: var(--muted); font-size: 12px; line-height: 1.45; }
 @media (max-width: 760px) {
   .import-wizard { gap: 14px; }
   .import-progress { top: 4px; padding: 8px 6px; }
@@ -404,6 +421,9 @@
 .export-restore-confirm { display: grid; gap: 12px; padding-top: 16px; border-top: 1px solid var(--border); }
 .export-restore-confirm .btn { width: fit-content; }
 @media (max-width: 760px) {
+  .import-scope-heading { flex-direction: column; }
+  .import-scope-grid { grid-template-columns: minmax(0, 1fr); }
+  .import-scope-panel { gap: 12px; }
   .export-wizard { gap: 14px; }
   .export-section-heading { min-width: 0; max-width: 100%; }
   .export-section-heading > div { min-width: 0; flex: 1 1 0; }
