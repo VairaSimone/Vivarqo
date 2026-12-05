@@ -86,6 +86,8 @@ describe.skipIf(!enabled)("Remaining domain modules PostgreSQL integration", () 
       });
     }
     await prisma.aquarium.deleteMany({ where: { userId: ids } });
+    await prisma.companionLitter.deleteMany({ where: { userId: ids } });
+    await prisma.companionReproduction.deleteMany({ where: { userId: ids } });
     await prisma.animal.deleteMany({ where: { userId: ids } });
     await prisma.user.deleteMany({ where: { id: ids } });
     await prisma.$disconnect();
@@ -888,6 +890,51 @@ describe.skipIf(!enabled)("Remaining domain modules PostgreSQL integration", () 
       .set("Origin", origin).set("X-CSRF-Token", other.csrf)
       .send({ stage: "juvenile" })
       .expect(404);
+  });
+
+  it("creates and tracks individual puppies from a completed companion delivery", async () => {
+    const owner = await account(["dogs_cats"]);
+    const other = await account(["dogs_cats"]);
+    const mother = await prisma.animal.create({ data: { userId: owner.userId, name: "Mother", species: "Labrador", category: "dogs_cats", sex: "female" }, select: { id: true } });
+    const father = await prisma.animal.create({ data: { userId: owner.userId, name: "Father", species: "Labrador", category: "dogs_cats", sex: "male" }, select: { id: true } });
+    const response = await owner.agent.post("/api/v1/companion-reproductions")
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+      .send({ femaleAnimalId: mother.id, maleAnimalId: father.id, matedAt: "2026-08-01", pregnancyConfirmedAt: "2026-09-01", deliveredAt: "2026-11-03", status: "delivered", totalBorn: 2, liveBorn: 2, stillborn: 0 })
+      .expect(201);
+    const reproductionId = response.body.record.id as string;
+    const listed = await owner.agent.get("/api/v1/companion-litters").expect(200);
+    expect(listed.body.litters).toHaveLength(1);
+    const litterId = listed.body.litters[0].id as string;
+    const puppies = listed.body.litters[0].puppies;
+    expect(puppies).toHaveLength(2);
+    await other.agent.get("/api/v1/companion-litters/" + litterId).expect(404);
+    const puppyId = puppies[0].id as string;
+    await owner.agent.patch("/api/v1/companion-litter-puppies/" + puppyId)
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+      .send({ name: "Luna", sex: "female", stage: "socialization", birthWeightG: 380 })
+      .expect(200);
+    await owner.agent.post("/api/v1/companion-litter-puppies/" + puppyId + "/weights")
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+      .send({ measuredAt: "2026-11-10T08:00:00.000Z", weightG: 920 })
+      .expect(201);
+    await owner.agent.post("/api/v1/companion-litter-puppies/" + puppyId + "/events")
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+      .send({ occurredAt: "2026-11-12T10:00:00.000Z", kind: "vet_visit", title: "First visit" })
+      .expect(201);
+    const converted = await owner.agent.post("/api/v1/companion-litter-puppies/" + puppyId + "/convert")
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+      .send({})
+      .expect(201);
+    expect(converted.body.animal).toMatchObject({ name: "Luna", category: "dogs_cats", sex: "female", motherAnimalId: mother.id, fatherAnimalId: father.id });
+    await owner.agent.post("/api/v1/companion-litter-puppies/" + puppyId + "/convert")
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf).send({}).expect(409);
+    await owner.agent.patch("/api/v1/companion-reproductions/" + reproductionId)
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+      .send({ liveBorn: 0 }).expect(409);
+    const detail = await owner.agent.get("/api/v1/companion-litters/" + litterId).expect(200);
+    expect(detail.body.litter.puppies[0].animal.id).toBe(converted.body.animal.id);
+    expect(detail.body.litter.puppies[0].weights).toHaveLength(1);
+    expect(detail.body.litter.puppies[0].events).toHaveLength(1);
   });
 
   it("creates persistent idempotent inventory notifications for low stock and expiry", async () => {
