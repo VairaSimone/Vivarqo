@@ -164,6 +164,15 @@ function quotaError(check: () => void) {
   }
 }
 
+export async function assertAnimalCapacity(tx: Prisma.TransactionClient, userId: string, requested: number) {
+  if (requested <= 0) return;
+  await lockQuota(tx, userId);
+  const entitlements = await transactionEntitlements(tx, userId);
+  if (entitlements.maxAnimals === null) return;
+  const current = await tx.animal.count({ where: { userId } });
+  quotaError(() => assertQuotaWithinLimit("animals", current, requested, entitlements.maxAnimals, entitlements.plan));
+}
+
 /** Enforces the combined document + animal-photo + egg-photo storage allowance. */
 export async function assertStorageCapacity(
   tx: Prisma.TransactionClient,
