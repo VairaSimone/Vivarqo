@@ -253,7 +253,9 @@ export function AuthPage({ mode, locale, onSuccess, navigate, onLocaleChange }: 
 
       <footer className="auth-legal">
         <span>Vivarqo · {new Date().getFullYear()}</span>
-        <nav aria-label={locale === "it" ? "Informazioni legali" : "Legal information"}>
+        <nav aria-label={locale === "it" ? "Informazioni e risorse" : "Information and resources"}>
+          <a href="/help">{locale === "it" ? "Centro assistenza" : "Help centre"}</a>
+          <a href="/help#contatti">{locale === "it" ? "Contatti" : "Contact"}</a>
           <a href="/legal/privacy">{locale === "it" ? "Privacy" : "Privacy"}</a>
           <a href="/legal/cookies">{locale === "it" ? "Cookie" : "Cookies"}</a>
           <a href="/legal/terms">{locale === "it" ? "Termini" : "Terms"}</a>
