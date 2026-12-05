@@ -261,6 +261,18 @@ La categoria `fish` dispone di schede acquario, popolazioni aggregate, registri 
 
 La consistenza dei conteggi è verificata dal database: `initialCount = currentCount + lostCount + convertedCount`. I record sono privati, filtrati per account e disponibili solo quando la categoria pesci è abilitata. L'alimentazione aggregata non richiede la creazione preventiva di una scheda per ogni pesce.
 
+### Cucciolate di cani e gatti
+
+La categoria `dogs_cats` gestisce cucciolate collegate ai registri di accoppiamento, gravidanza e parto. Quando una riproduzione viene salvata come parto completato con data, totale nati e conteggio dei nati vivi, il sistema crea la cucciolata e una scheda iniziale per ogni piccolo vivo. Le schede possono essere completate e seguite prima di occupare uno slot del piano animali.
+
+- `GET /api/v1/companion-litters` e `GET /api/v1/companion-litters/:id`: elencano le cucciolate e recuperano i singoli piccoli con storico di peso ed eventi.
+- `PATCH /api/v1/companion-litter-puppies/:id`: aggiorna nome, sesso, mantello, peso alla nascita, fase di sviluppo, stato e note.
+- `POST /api/v1/companion-litter-puppies/:id/weights`: registra le pesate individuali in grammi.
+- `POST /api/v1/companion-litter-puppies/:id/events`: registra alimentazione, svezzamento, visite veterinarie, vaccinazioni, sverminazioni, socializzazione e altre tappe.
+- `POST /api/v1/companion-litter-puppies/:id/convert`: crea la scheda animale standard con specie, sesso, data di nascita e genitori; trasferisce pesate ed eventi nello storico standard e rispetta la quota animali del piano.
+
+La sincronizzazione del parto non elimina le schede o lo storico già creati: il numero dei nati vivi non può essere ridotto sotto il numero dei piccoli già tracciati. I record restano privati per account e disponibili solo quando la categoria cani e gatti è abilitata.
+
 ### Riproduzioni
 
 | Metodo | Endpoint | Funzione |

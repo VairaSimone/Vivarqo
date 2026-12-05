@@ -5527,6 +5527,184 @@ paths:
         '404':
           $ref: '#/components/responses/Error'
 
+  /api/v1/companion-litters:
+    get:
+      operationId: listCompanionLitters
+      tags: [Reproduction]
+      summary: Elenca le cucciolate con le schede dei piccoli
+      responses:
+        '200':
+          description: Cucciolate e profili individuali dei piccoli.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [litters]
+                properties:
+                  litters: { type: array, items: { type: object } }
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+  /api/v1/companion-litters/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getCompanionLitter
+      tags: [Reproduction]
+      summary: Recupera la cucciolata con lo storico completo di ogni piccolo
+      responses:
+        '200':
+          description: Cucciolata con pesi, eventi e collegamenti agli animali individuali.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [litter]
+                properties:
+                  litter: { type: object }
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /api/v1/companion-litter-puppies/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      operationId: updateCompanionLitterPuppy
+      tags: [Reproduction]
+      summary: Aggiorna anagrafica, sesso, mantello, sviluppo e stato del piccolo
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/domain/companion-litter.routes.ts
+          symbol: companionLitterPuppyPatchSchema
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompanionLitterPuppyPatchRequest'
+      responses:
+        '200':
+          description: Profilo del piccolo aggiornato.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [puppy]
+                properties:
+                  puppy: { type: object }
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /api/v1/companion-litter-puppies/{id}/weights:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: createCompanionPuppyWeight
+      tags: [Reproduction]
+      summary: Registra una pesata del singolo cucciolo
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/domain/companion-litter.routes.ts
+          symbol: companionPuppyWeightCreateSchema
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompanionPuppyWeightCreateRequest'
+      responses:
+        '201':
+          description: Pesata registrata.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [weight]
+                properties:
+                  weight: { type: object }
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /api/v1/companion-litter-puppies/{id}/events:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: createCompanionPuppyEvent
+      tags: [Reproduction]
+      summary: Aggiunge un evento allo storico di sviluppo e cura del piccolo
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/domain/companion-litter.routes.ts
+          symbol: companionPuppyEventCreateSchema
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompanionPuppyEventCreateRequest'
+      responses:
+        '201':
+          description: Evento aggiunto allo storico.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [event]
+                properties:
+                  event: { type: object }
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /api/v1/companion-litter-puppies/{id}/convert:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: convertCompanionLitterPuppy
+      tags: [Reproduction]
+      summary: Crea la scheda animale del piccolo conservando genealogia e storico
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '201':
+          description: Animale creato e collegato alla cucciolata.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [animal, puppy]
+                properties:
+                  animal: { type: object }
+                  puppy: { type: object }
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
   /api/v1/companion-care:
     get:
       operationId: listCompanionCareRecords
@@ -7249,6 +7427,37 @@ components:
         email: { type: string, format: email, maxLength: 254 }
         currentPassword: { type: string, minLength: 1, maxLength: 128 }
         newPassword: { type: string, minLength: 12, maxLength: 128 }
+    CompanionLitterPuppyPatchRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        sex: { type: string, enum: [unknown, male, female] }
+        coat: { type: [string, 'null'], maxLength: 120 }
+        stage: { type: string, enum: [neonatal, transitional, socialization, weaning, juvenile, ready] }
+        status: { type: string, enum: [active, deceased, placed] }
+        birthWeightG: { type: [number, 'null'], exclusiveMinimum: 0 }
+        notes: { type: [string, 'null'], maxLength: 10000 }
+    CompanionPuppyWeightCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [measuredAt, weightG]
+      properties:
+        measuredAt: { type: string, format: date-time }
+        weightG: { type: number, exclusiveMinimum: 0 }
+        notes: { type: [string, 'null'], maxLength: 5000 }
+    CompanionPuppyEventCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [occurredAt, kind, title]
+      properties:
+        occurredAt: { type: string, format: date-time }
+        kind: { type: string, enum: [feeding, weaning, vet_visit, vaccination, deworming, socialization, behavior, milestone, other] }
+        title: { type: string, minLength: 1, maxLength: 160 }
+        provider: { type: [string, 'null'], maxLength: 160 }
+        details: { type: [string, 'null'], maxLength: 5000 }
+        notes: { type: [string, 'null'], maxLength: 5000 }
     CompanionReproductionCreateRequest:
       type: object
       additionalProperties: false
