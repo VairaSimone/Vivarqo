@@ -107,6 +107,22 @@ describe.skipIf(!integrationEnabled)("Self-service account deletion PostgreSQL i
       })),
     });
 
+    const aquarium = await prisma.aquarium.create({
+      data: { userId: user.id, name: "Deletion fixture aquarium", waterType: "freshwater", volumeLiters: 80 },
+      select: { id: true },
+    });
+    await prisma.aquariumPopulationMovement.create({
+      data: {
+        toAquariumId: aquarium.id,
+        speciesKey: "poecilia-reticulata",
+        commonName: "Guppy",
+        scientificName: "Poecilia reticulata",
+        movementType: "introduction",
+        quantity: 5,
+        occurredAt: new Date(),
+      },
+    });
+
     const agent = request.agent(app);
     const csrf = (await agent.get("/api/v1/auth/csrf").expect(200)).body.csrfToken as string;
     const login = await agent
@@ -153,6 +169,9 @@ describe.skipIf(!integrationEnabled)("Self-service account deletion PostgreSQL i
     expect(await prisma.inventoryItem.count({ where: { userId: user.id } })).toBe(0);
     expect(await prisma.birdBreedingPair.count({ where: { userId: user.id } })).toBe(0);
     expect(await prisma.animalLocation.count({ where: { userId: user.id } })).toBe(0);
+    expect(await prisma.aquariumPopulationMovement.count({
+      where: { OR: [{ fromAquariumId: aquarium.id }, { toAquariumId: aquarium.id }] },
+    })).toBe(0);
     await expect(readPrivateObject(photoKey)).rejects.toMatchObject({ statusCode: 404 });
   }, 45_000);
 });
