@@ -11,7 +11,7 @@ import { dispatchExportJob } from "../src/modules/domain/data-jobs-worker.js";
 const enabled = process.env.RUN_DB_INTEGRATION === "true";
 const origin = "http://localhost:5173";
 const password = "Correct-Horse-Battery-42!";
-const modules = ["animals", "feedings", "reproduction", "finance", "inventory"];
+const modules = ["animals", "feedings", "reproduction", "aquariums", "aviaries", "companion", "finance", "inventory"];
 
 describe.skipIf(!enabled)("Full account ZIP backup restore integration", () => {
   let app: Express;

@@ -93,7 +93,7 @@ async function* csvChunks(
 }
 
 const EMPTY_HEADERS: Record<string, string[]> = {
-        "account.csv": ["id", "email", "displayName", "locale", "timezone", "emailVerifiedAt", "createdAt"],
+        "account.csv": ["id", "email", "displayName", "locale", "timezone", "emailVerifiedAt", "createdAt", "animalCategories", "configuredAt"],
         "subscriptions.csv": ["id", "userId", "stripeCustomerId", "stripeSubscriptionId", "stripePriceId", "status", "currentPeriodStart", "currentPeriodEnd", "cancelAtPeriodEnd", "createdAt", "updatedAt"],
         "animal_locations.csv": ["id", "userId", "parentId", "kind", "name", "sortOrder", "createdAt", "updatedAt"],
         "animal_location_moves.csv": ["id", "userId", "animalId", "fromLocationId", "toLocationId", "movedAt", "reason"],
@@ -140,6 +140,72 @@ const EMPTY_HEADERS: Record<string, string[]> = {
         "documents.csv": ["id", "animalId", "cycleId", "originalFilename", "mimeType", "sizeBytes", "category", "note", "createdAt", "archivePath"],
 };
 
+type ExtendedExportTable = { name: string; table: string; module: string; where: string; user: boolean; emptyHeaders: string[] };
+
+const EXTENDED_EXPORT_TABLES: ExtendedExportTable[] = [
+  { name: "species_templates.csv", table: "species_templates", module: "animals", where: "user_id = $1", user: true, emptyHeaders: ["id","userId","name","category","species","speciesId","defaults","createdAt","updatedAt"] },
+  { name: "custom_field_definitions.csv", table: "custom_field_definitions", module: "animals", where: "user_id = $1", user: true, emptyHeaders: ["id","userId","category","speciesTemplateId","key","label","fieldType","options","unit","isSearchable","isRequired","sortOrder","createdAt","updatedAt"] },
+  { name: "animal_custom_field_values.csv", table: "animal_custom_field_values", module: "animals", where: "user_id = $1", user: true, emptyHeaders: ["id","userId","animalId","fieldId","value","createdAt","updatedAt"] },
+  { name: "animal_tags.csv", table: "animal_tags", module: "animals", where: "user_id = $1", user: true, emptyHeaders: ["id","userId","name","slug","color","createdAt","updatedAt"] },
+  { name: "animal_tag_assignments.csv", table: "animal_tag_assignments", module: "animals", where: "user_id = $1", user: true, emptyHeaders: ["id","userId","animalId","tagId","createdAt"] },
+  { name: "animal_identifiers.csv", table: "animal_identifiers", module: "animals", where: "user_id = $1", user: true, emptyHeaders: ["id","animalId","userId","identifierType","value","note","createdAt","updatedAt"] },
+  { name: "animal_measurements.csv", table: "animal_measurements", module: "animals", where: "animal_id IN (SELECT id FROM animals WHERE user_id = $1)", user: false, emptyHeaders: ["id","animalId","measurementType","value","unit","measuredAt","notes","createdAt","updatedAt"] },
+  { name: "species_breeding_profiles.csv", table: "species_breeding_profiles", module: "animals", where: "user_id = $1", user: true, emptyHeaders: ["id","userId","species","femaleMinAgeMonths","maleMinAgeMonths","femaleMinWeightG","maleMinWeightG","notes","createdAt","updatedAt"] },
+  { name: "reptile_fasting_periods.csv", table: "reptile_fasting_periods", module: "animals", where: "animal_id IN (SELECT id FROM animals WHERE user_id = $1)", user: false, emptyHeaders: ["id","animalId","periodType","startedAt","endedAt","lastAcceptedMealAt","refusedMealsCount","reason","startWeightG","endWeightG","notes","createdAt","updatedAt"] },
+  { name: "reptile_brumation_periods.csv", table: "reptile_brumation_periods", module: "animals", where: "animal_id IN (SELECT id FROM animals WHERE user_id = $1)", user: false, emptyHeaders: ["id","animalId","startedAt","endedAt","startWeightG","endWeightG","temperatureC","humidityPct","conditions","notes","createdAt","updatedAt"] },
+  { name: "aquariums.csv", table: "aquariums", module: "aquariums", where: "user_id = $1", user: true, emptyHeaders: ["id","userId","name","waterType","volumeLiters","setupDate","location","notes","archivedAt","createdAt","updatedAt"] },
+  { name: "aquarium_parameter_ranges.csv", table: "aquarium_parameter_ranges", module: "aquariums", where: "aquarium_id IN (SELECT id FROM aquariums WHERE user_id = $1)", user: false, emptyHeaders: ["id","aquariumId","parameter","minValue","maxValue","createdAt","updatedAt"] },
+  { name: "aquarium_water_readings.csv", table: "aquarium_water_readings", module: "aquariums", where: "aquarium_id IN (SELECT id FROM aquariums WHERE user_id = $1)", user: false, emptyHeaders: ["id","aquariumId","measuredAt","temperatureC","ph","ghDkh","khDkh","ammoniaMgL","nitriteMgL","nitrateMgL","salinityPpt","tdsPpm","notes","createdAt"] },
+  { name: "aquarium_water_changes.csv", table: "aquarium_water_changes", module: "aquariums", where: "aquarium_id IN (SELECT id FROM aquariums WHERE user_id = $1)", user: false, emptyHeaders: ["id","aquariumId","occurredAt","volumeLiters","percentage","waterSource","conditioner","temperatureC","notes","createdAt"] },
+  { name: "aquarium_filter_maintenances.csv", table: "aquarium_filter_maintenances", module: "aquariums", where: "aquarium_id IN (SELECT id FROM aquariums WHERE user_id = $1)", user: false, emptyHeaders: ["id","aquariumId","occurredAt","filterName","action","material","materialChanged","nextDueAt","notes","createdAt"] },
+  { name: "aquarium_product_dosages.csv", table: "aquarium_product_dosages", module: "aquariums", where: "aquarium_id IN (SELECT id FROM aquariums WHERE user_id = $1)", user: false, emptyHeaders: ["id","aquariumId","occurredAt","productName","productType","doseAmount","doseUnit","targetVolumeL","reason","notes","createdAt"] },
+  { name: "aquarium_populations.csv", table: "aquarium_populations", module: "aquariums", where: "aquarium_id IN (SELECT id FROM aquariums WHERE user_id = $1)", user: false, emptyHeaders: ["id","aquariumId","speciesKey","commonName","scientificName","quantity","notes","createdAt","updatedAt"] },
+  { name: "aquarium_population_individuals.csv", table: "aquarium_population_individuals", module: "aquariums", where: "population_id IN (SELECT p.id FROM aquarium_populations p JOIN aquariums a ON a.id = p.aquarium_id WHERE a.user_id = $1)", user: false, emptyHeaders: ["id","populationId","animalId","convertedAt"] },
+  { name: "aquarium_population_movements.csv", table: "aquarium_population_movements", module: "aquariums", where: "from_aquarium_id IN (SELECT id FROM aquariums WHERE user_id = $1) OR to_aquarium_id IN (SELECT id FROM aquariums WHERE user_id = $1)", user: false, emptyHeaders: ["id","fromAquariumId","toAquariumId","speciesKey","commonName","scientificName","movementType","quantity","occurredAt","reason","notes","createdAt"] },
+  { name: "aquarium_quarantines.csv", table: "aquarium_quarantines", module: "aquariums", where: "aquarium_id IN (SELECT id FROM aquariums WHERE user_id = $1)", user: false, emptyHeaders: ["id","aquariumId","speciesKey","commonName","scientificName","quantity","startedAt","endedAt","source","status","observations","createdAt"] },
+  { name: "aquarium_treatments.csv", table: "aquarium_treatments", module: "aquariums", where: "aquarium_id IN (SELECT id FROM aquariums WHERE user_id = $1)", user: false, emptyHeaders: ["id","aquariumId","startedAt","endedAt","treatmentType","productName","activeIngredient","doseAmount","doseUnit","targetSpecies","instructions","outcome","createdAt"] },
+  { name: "aquarium_reproductions.csv", table: "aquarium_reproductions", module: "aquariums", where: "aquarium_id IN (SELECT id FROM aquariums WHERE user_id = $1)", user: false, emptyHeaders: ["id","aquariumId","speciesKey","commonName","startedAt","spawnedAt","hatchedAt","eggsCount","hatchedCount","survivingCount","notes","createdAt","fryBatch"] },
+  { name: "aquarium_feeding_records.csv", table: "aquarium_feeding_records", module: "aquariums", where: "aquarium_id IN (SELECT id FROM aquariums WHERE user_id = $1)", user: false, emptyHeaders: ["id","aquariumId","populationId","performedAt","feedType","quantity","unit","notes","createdAt","updatedAt"] },
+  { name: "aquarium_fry_batches.csv", table: "aquarium_fry_batches", module: "aquariums", where: "aquarium_id IN (SELECT id FROM aquariums WHERE user_id = $1)", user: false, emptyHeaders: ["id","aquariumId","reproductionId","name","speciesKey","commonName","hatchedAt","initialCount","currentCount","lostCount","convertedCount","stage","notes","createdAt","updatedAt"] },
+  { name: "aquarium_fry_observations.csv", table: "aquarium_fry_observations", module: "aquariums", where: "batch_id IN (SELECT b.id FROM aquarium_fry_batches b JOIN aquariums a ON a.id = b.aquarium_id WHERE a.user_id = $1)", user: false, emptyHeaders: ["id","batchId","recordedAt","averageLengthMm","averageWeightG","notes","createdAt"] },
+  { name: "aquarium_fry_losses.csv", table: "aquarium_fry_losses", module: "aquariums", where: "batch_id IN (SELECT b.id FROM aquarium_fry_batches b JOIN aquariums a ON a.id = b.aquarium_id WHERE a.user_id = $1)", user: false, emptyHeaders: ["id","batchId","lostAt","count","reason","notes","createdAt"] },
+  { name: "aquarium_fry_individuals.csv", table: "aquarium_fry_individuals", module: "aquariums", where: "batch_id IN (SELECT b.id FROM aquarium_fry_batches b JOIN aquariums a ON a.id = b.aquarium_id WHERE a.user_id = $1)", user: false, emptyHeaders: ["id","batchId","animalId","createdAt"] },
+  { name: "aquarium_compatibility_rules.csv", table: "aquarium_compatibility_rules", module: "aquariums", where: "user_id = $1", user: true, emptyHeaders: ["id","userId","speciesAKey","speciesBKey","compatibility","notes","createdAt","updatedAt"] },
+  { name: "aviaries.csv", table: "aviaries", module: "aviaries", where: "user_id = $1", user: true, emptyHeaders: ["id","userId","name","environment","location","capacity","notes","archivedAt","createdAt","updatedAt"] },
+  { name: "aviary_birds.csv", table: "aviary_birds", module: "aviaries", where: "aviary_id IN (SELECT id FROM aviaries WHERE user_id = $1)", user: false, emptyHeaders: ["id","aviaryId","animalId","createdAt"] },
+  { name: "aviary_movements.csv", table: "aviary_movements", module: "aviaries", where: "animal_id IN (SELECT id FROM animals WHERE user_id = $1) OR from_aviary_id IN (SELECT id FROM aviaries WHERE user_id = $1) OR to_aviary_id IN (SELECT id FROM aviaries WHERE user_id = $1)", user: false, emptyHeaders: ["id","animalId","fromAviaryId","toAviaryId","occurredAt","notes"] },
+  { name: "aviary_notes.csv", table: "aviary_notes", module: "aviaries", where: "aviary_id IN (SELECT id FROM aviaries WHERE user_id = $1)", user: false, emptyHeaders: ["id","aviaryId","title","body","occurredAt","createdAt"] },
+  { name: "aviary_maintenance.csv", table: "aviary_maintenance", module: "aviaries", where: "aviary_id IN (SELECT id FROM aviaries WHERE user_id = $1)", user: false, emptyHeaders: ["id","aviaryId","occurredAt","action","area","products","nextDueAt","notes","createdAt"] },
+  { name: "bird_profiles.csv", table: "bird_profiles", module: "aviaries", where: "user_id = $1", user: true, emptyHeaders: ["id","userId","animalId","ringType","ringNumber","ringYear","citesNumber","citesAnnex","citesAuthority","citesIssuedAt","citesExpiresAt","notes","createdAt","updatedAt"] },
+  { name: "bird_breeding_pairs.csv", table: "bird_breeding_pairs", module: "aviaries", where: "user_id = $1", user: true, emptyHeaders: ["id","userId","femaleAnimalId","maleAnimalId","cycleId","pairedAt","separatedAt","status","notes","createdAt","updatedAt"] },
+  { name: "companion_reproductions.csv", table: "companion_reproductions", module: "companion", where: "user_id = $1", user: true, emptyHeaders: ["id","userId","femaleAnimalId","maleAnimalId","matedAt","pregnancyConfirmedAt","expectedDueAt","deliveredAt","status","totalBorn","liveBorn","stillborn","notes","createdAt","updatedAt","litter"] },
+  { name: "companion_litters.csv", table: "companion_litters", module: "companion", where: "user_id = $1", user: true, emptyHeaders: ["id","userId","reproductionId","bornAt","totalBorn","liveBorn","stillborn","notes","createdAt","updatedAt"] },
+  { name: "companion_litter_puppies.csv", table: "companion_litter_puppies", module: "companion", where: "litter_id IN (SELECT id FROM companion_litters WHERE user_id = $1)", user: false, emptyHeaders: ["id","litterId","animalId","ordinal","name","sex","coat","stage","status","birthWeightG","notes","createdAt","updatedAt"] },
+  { name: "companion_puppy_weights.csv", table: "companion_puppy_weights", module: "companion", where: "puppy_id IN (SELECT p.id FROM companion_litter_puppies p JOIN companion_litters l ON l.id = p.litter_id WHERE l.user_id = $1)", user: false, emptyHeaders: ["id","puppyId","measuredAt","weightG","notes","createdAt"] },
+  { name: "companion_puppy_events.csv", table: "companion_puppy_events", module: "companion", where: "puppy_id IN (SELECT p.id FROM companion_litter_puppies p JOIN companion_litters l ON l.id = p.litter_id WHERE l.user_id = $1)", user: false, emptyHeaders: ["id","puppyId","occurredAt","kind","title","provider","details","notes","createdAt"] },
+  { name: "companion_care_logs.csv", table: "companion_care_logs", module: "companion", where: "user_id = $1", user: true, emptyHeaders: ["id","userId","animalId","kind","occurredAt","title","foodType","quantity","quantityUnit","durationMinutes","distanceKm","mood","notes","createdAt","updatedAt"] },
+  { name: "companion_policies.csv", table: "companion_policies", module: "companion", where: "user_id = $1", user: true, emptyHeaders: ["id","userId","animalId","kind","title","provider","reference","startsAt","expiresAt","notes","reminderDays","reminderRuleId","taskId","createdAt","updatedAt"] },
+  { name: "companion_care_records.csv", table: "companion_care_records", module: "companion", where: "user_id = $1", user: true, emptyHeaders: ["id","userId","animalId","kind","title","occurredAt","nextDueAt","provider","dosage","frequency","notes","deletedAt","completedAt","createdAt","updatedAt","task","clinic","treatmentStartAt","treatmentEndAt","isOngoing","reminderRuleId"] },
+];
+
+function camelCaseDatabaseField(value: string): string {
+  return value.replace(/_([a-z0-9])/g, (_match, character: string) => character.toUpperCase());
+}
+
+function rawTableRows(table: string, where: string, userId: string): AsyncIterable<Record<string, unknown>> {
+  return paginateRows(async (cursor, take) => {
+    const cursorClause = cursor ? " AND id > $2::uuid" : "";
+    const limitParameter = cursor ? "$3" : "$2";
+    const sql = `SELECT * FROM "${table}" WHERE (${where})${cursorClause} ORDER BY id ASC LIMIT ${limitParameter}`;
+    const rows = cursor
+      ? await prisma.$queryRawUnsafe<Record<string, unknown>[]>(sql, userId, cursor, take)
+      : await prisma.$queryRawUnsafe<Record<string, unknown>[]>(sql, userId, take);
+    return rows.map((row) => Object.fromEntries(
+      Object.entries(row).map(([field, value]) => [camelCaseDatabaseField(field), value]),
+    ));
+  });
+}
+
 function exportTables(userId: string, includeDocuments: boolean, modules: string[]): ExportTable[] {
   const page = (cursor: string | undefined, take: number) => ({
     take,
@@ -150,11 +216,22 @@ function exportTables(userId: string, includeDocuments: boolean, modules: string
   const tables: ExportTable[] = [
     {
       name: "account.csv", emptyHeaders: EMPTY_HEADERS["account.csv"]!,
-      rows: () => paginateRows((cursor, take) => prisma.user.findMany({
-        where: { id: userId },
-        select: { id: true, email: true, displayName: true, locale: true, timezone: true, emailVerifiedAt: true, createdAt: true },
-        ...page(cursor, take),
-      })),
+      rows: () => mapRows(
+        paginateRows((cursor, take) => prisma.user.findMany({
+          where: { id: userId },
+          select: {
+            id: true, email: true, displayName: true, locale: true, timezone: true, emailVerifiedAt: true, createdAt: true,
+            accountConfiguration: { select: { animalCategories: true, configuredAt: true } },
+          },
+          ...page(cursor, take),
+        })),
+        (account) => ({
+          id: account.id, email: account.email, displayName: account.displayName, locale: account.locale,
+          timezone: account.timezone, emailVerifiedAt: account.emailVerifiedAt, createdAt: account.createdAt,
+          animalCategories: account.accountConfiguration?.animalCategories ?? [],
+          configuredAt: account.accountConfiguration?.configuredAt ?? null,
+        }),
+      ),
     },
     {
       name: "subscriptions.csv", emptyHeaders: EMPTY_HEADERS["subscriptions.csv"]!,
@@ -371,7 +448,16 @@ function exportTables(userId: string, includeDocuments: boolean, modules: string
     },
 
   ];
-  const fullBackup = ["animals", "feedings", "reproduction", "finance", "inventory"].every((module) => modules.includes(module));
+  for (const extended of EXTENDED_EXPORT_TABLES) {
+    tables.push({
+      name: extended.name,
+      emptyHeaders: extended.emptyHeaders,
+      rows: () => rawTableRows(extended.table, extended.where, userId),
+    });
+  }
+
+  const fullBackup = ["animals", "feedings", "reproduction", "aquariums", "aviaries", "companion", "finance", "inventory"]
+    .every((module) => modules.includes(module));
   const moduleByFile: Record<string, string> = {
     "animals.csv": "animals", "animal_locations.csv": "animals", "animal_location_moves.csv": "animals", "animal_transfers.csv": "animals", "saved_animal_filters.csv": "animals", "user_preferences.csv": "animals", "hatchling_care.csv": "animals", "animal_genetic_traits.csv": "animals", "animal_genetic_trait_history.csv": "animals", "genetic_genes.csv": "animals", "genetic_loci.csv": "animals", "genetic_alleles.csv": "animals", "public_shares.csv": "animals",
     "feeding_sessions.csv": "feedings", "feeding_entries.csv": "feedings", "weights.csv": "feedings",
@@ -383,9 +469,10 @@ function exportTables(userId: string, includeDocuments: boolean, modules: string
     "inventory_items.csv": "inventory", "inventory_suppliers.csv": "inventory", "inventory_lots.csv": "inventory",
     "stock_movements.csv": "inventory",
   };
+  for (const extended of EXTENDED_EXPORT_TABLES) moduleByFile[extended.name] = extended.module;
   return tables.filter((table) => {
     if (table.name === "account.csv" || table.name === "subscriptions.csv") return fullBackup;
-    if (table.name === "documents.csv") return modules.includes("animals") || modules.includes("reproduction");
+    if (table.name === "documents.csv") return modules.includes("animals") || modules.includes("reproduction") || modules.includes("companion");
     return modules.includes(moduleByFile[table.name] ?? "");
   });
 }
@@ -461,9 +548,9 @@ async function* exportEntries(
     }
   }
 
-  if (!includeDocuments || (!modules.includes("animals") && !modules.includes("reproduction"))) {
+  if (!includeDocuments || (!modules.includes("animals") && !modules.includes("reproduction") && !modules.includes("companion"))) {
     const manifest = {
-      format: "vivarqo-account-backup", formatVersion: 2, createdAt: createdAt.toISOString(),
+      format: "vivarqo-account-backup", formatVersion: 3, createdAt: createdAt.toISOString(),
       accountId: userId, modules, includeDocuments: false, checksums,
     };
     yield { name: "manifest.json", chunks: singleBufferChunk(Buffer.from(JSON.stringify(manifest, null, 2) + "\n", "utf8")) };
@@ -494,7 +581,7 @@ async function* exportEntries(
     yield { name: archiveName, chunks };
   }
   const manifest = {
-    format: "vivarqo-account-backup", formatVersion: 2, createdAt: createdAt.toISOString(),
+    format: "vivarqo-account-backup", formatVersion: 3, createdAt: createdAt.toISOString(),
     accountId: userId, modules, includeDocuments: true, checksums,
   };
   yield { name: "manifest.json", chunks: singleBufferChunk(Buffer.from(JSON.stringify(manifest, null, 2) + "\n", "utf8")) };
@@ -542,7 +629,7 @@ export function createExportRouter() {
     const auth = res.locals.auth as AuthContext;
     const input = z.object({
       includeDocuments: z.boolean().optional().default(false),
-      modules: z.array(z.enum(["animals", "feedings", "reproduction", "finance", "inventory"])).min(1).max(5).default(["animals", "feedings", "reproduction", "finance", "inventory"]),
+      modules: z.array(z.enum(["animals", "feedings", "reproduction", "aquariums", "aviaries", "companion", "finance", "inventory"])).min(1).max(8).default(["animals", "feedings", "reproduction", "aquariums", "aviaries", "companion", "finance", "inventory"]),
     }).strict().safeParse(req.body ?? {});
     if (!input.success) throw new AppError(400, "VALIDATION_ERROR", "Request validation failed");
 

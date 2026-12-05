@@ -12,7 +12,8 @@ import { assertDocumentCapacity } from "./billing-entitlements.js";
 const MAX_ENTRIES = 20_000;
 const MAX_ROWS = 100_000;
 const MAX_ENTRY_BYTES = env.EXPORT_MAX_ARCHIVE_BYTES;
-const FULL_MODULES = ["animals", "feedings", "reproduction", "finance", "inventory"];
+const FULL_MODULES_V2 = ["animals", "feedings", "reproduction", "finance", "inventory"];
+const FULL_MODULES_V3 = ["animals", "feedings", "reproduction", "aquariums", "aviaries", "companion", "finance", "inventory"];
 
 type ArchiveEntry = { name: string; bytes: Buffer };
 type CsvRow = Record<string, string>;
@@ -160,12 +161,15 @@ function parseCsv(bytes: Buffer): CsvRow[] {
 function sha256(bytes: Buffer): string { return createHash("sha256").update(bytes).digest("hex"); }
 function snakeCase(value: string): string { return value.replace(/[A-Z]/g, (letter) => "_" + letter.toLowerCase()); }
 
-type TableSpec = { file: string; table: string; user?: boolean; deferred?: readonly string[] };
+type TableSpec = { file: string; table: string; user?: boolean; deferred?: readonly string[]; formatVersion?: 3 };
 
 const TABLES: readonly TableSpec[] = [
   { file: "animal_locations.csv", table: "animal_locations", deferred: ["parentId"], user: true },
   { file: "incubators.csv", table: "incubators", user: true },
   { file: "genetic_genes.csv", table: "genetic_genes", user: true },
+  { file: "species_templates.csv", table: "species_templates", user: true, formatVersion: 3 },
+  { file: "custom_field_definitions.csv", table: "custom_field_definitions", user: true, formatVersion: 3 },
+  { file: "animal_tags.csv", table: "animal_tags", user: true, formatVersion: 3 },
   { file: "animals.csv", table: "animals", deferred: ["motherAnimalId", "fatherAnimalId", "originClutchId", "originOffspringBatchId"], user: true },
   { file: "animal_location_moves.csv", table: "animal_location_moves", user: true },
   { file: "animal_transfers.csv", table: "animal_transfers", user: true },
@@ -200,12 +204,52 @@ const TABLES: readonly TableSpec[] = [
   { file: "finance_budgets.csv", table: "finance_budgets", user: true },
   { file: "finance_entries.csv", table: "finance_entries", user: true },
   { file: "feeding_entries.csv", table: "feeding_entries" },
-  { file: "tasks.csv", table: "tasks", user: true },
+  { file: "tasks.csv", table: "tasks", user: true, deferred: ["companionCareRecordId"] },
   { file: "notifications.csv", table: "notifications", user: true },
   { file: "animal_genetic_traits.csv", table: "animal_genetic_traits" },
   { file: "animal_genetic_trait_history.csv", table: "animal_genetic_trait_history" },
   { file: "public_shares.csv", table: "public_shares", user: true },
   { file: "notification_preferences.csv", table: "notification_preferences", user: true },
+  { file: "animal_custom_field_values.csv", table: "animal_custom_field_values", user: true, formatVersion: 3 },
+  { file: "animal_tag_assignments.csv", table: "animal_tag_assignments", user: true, formatVersion: 3 },
+  { file: "animal_identifiers.csv", table: "animal_identifiers", user: true, formatVersion: 3 },
+  { file: "animal_measurements.csv", table: "animal_measurements", user: false, formatVersion: 3 },
+  { file: "species_breeding_profiles.csv", table: "species_breeding_profiles", user: true, formatVersion: 3 },
+  { file: "reptile_fasting_periods.csv", table: "reptile_fasting_periods", user: false, formatVersion: 3 },
+  { file: "reptile_brumation_periods.csv", table: "reptile_brumation_periods", user: false, formatVersion: 3 },
+  { file: "aquariums.csv", table: "aquariums", user: true, formatVersion: 3 },
+  { file: "aquarium_parameter_ranges.csv", table: "aquarium_parameter_ranges", user: false, formatVersion: 3 },
+  { file: "aquarium_water_readings.csv", table: "aquarium_water_readings", user: false, formatVersion: 3 },
+  { file: "aquarium_water_changes.csv", table: "aquarium_water_changes", user: false, formatVersion: 3 },
+  { file: "aquarium_filter_maintenances.csv", table: "aquarium_filter_maintenances", user: false, formatVersion: 3 },
+  { file: "aquarium_product_dosages.csv", table: "aquarium_product_dosages", user: false, formatVersion: 3 },
+  { file: "aquarium_populations.csv", table: "aquarium_populations", user: false, formatVersion: 3 },
+  { file: "aquarium_population_individuals.csv", table: "aquarium_population_individuals", user: false, formatVersion: 3 },
+  { file: "aquarium_population_movements.csv", table: "aquarium_population_movements", user: false, formatVersion: 3 },
+  { file: "aquarium_quarantines.csv", table: "aquarium_quarantines", user: false, formatVersion: 3 },
+  { file: "aquarium_treatments.csv", table: "aquarium_treatments", user: false, formatVersion: 3 },
+  { file: "aquarium_reproductions.csv", table: "aquarium_reproductions", user: false, formatVersion: 3 },
+  { file: "aquarium_feeding_records.csv", table: "aquarium_feeding_records", user: false, formatVersion: 3 },
+  { file: "aquarium_fry_batches.csv", table: "aquarium_fry_batches", user: false, formatVersion: 3 },
+  { file: "aquarium_fry_observations.csv", table: "aquarium_fry_observations", user: false, formatVersion: 3 },
+  { file: "aquarium_fry_losses.csv", table: "aquarium_fry_losses", user: false, formatVersion: 3 },
+  { file: "aquarium_fry_individuals.csv", table: "aquarium_fry_individuals", user: false, formatVersion: 3 },
+  { file: "aquarium_compatibility_rules.csv", table: "aquarium_compatibility_rules", user: true, formatVersion: 3 },
+  { file: "aviaries.csv", table: "aviaries", user: true, formatVersion: 3 },
+  { file: "aviary_birds.csv", table: "aviary_birds", user: false, formatVersion: 3 },
+  { file: "aviary_movements.csv", table: "aviary_movements", user: false, formatVersion: 3 },
+  { file: "aviary_notes.csv", table: "aviary_notes", user: false, formatVersion: 3 },
+  { file: "aviary_maintenance.csv", table: "aviary_maintenance", user: false, formatVersion: 3 },
+  { file: "bird_profiles.csv", table: "bird_profiles", user: true, formatVersion: 3 },
+  { file: "bird_breeding_pairs.csv", table: "bird_breeding_pairs", user: true, formatVersion: 3 },
+  { file: "companion_reproductions.csv", table: "companion_reproductions", user: true, formatVersion: 3 },
+  { file: "companion_litters.csv", table: "companion_litters", user: true, formatVersion: 3 },
+  { file: "companion_litter_puppies.csv", table: "companion_litter_puppies", user: false, formatVersion: 3 },
+  { file: "companion_puppy_weights.csv", table: "companion_puppy_weights", user: false, formatVersion: 3 },
+  { file: "companion_puppy_events.csv", table: "companion_puppy_events", user: false, formatVersion: 3 },
+  { file: "companion_care_logs.csv", table: "companion_care_logs", user: true, formatVersion: 3 },
+  { file: "companion_policies.csv", table: "companion_policies", user: true, formatVersion: 3 },
+  { file: "companion_care_records.csv", table: "companion_care_records", user: true, formatVersion: 3 },
 ];
 type ColumnInfo = { column_name: string; data_type: string; udt_name: string };
 
@@ -277,6 +321,8 @@ async function insertRows(
     for (const [field, rawValue] of Object.entries(row)) {
       if (field === "archivePath" || field === "photoArchivePath" || (spec.deferred ?? []).includes(field) ||
           (isPhotoTable && field === "photoSizeBytes")) continue;
+      if ((field === "speciesTemplateId" && !columnsByTable.has("species_templates")) ||
+          (field === "companionCareRecordId" && !columnsByTable.has("companion_care_records"))) continue;
       if (field === "changedBy" && rawValue !== sourceOwnerId) {
         fail("BACKUP_OWNER_MISMATCH", "Genetic history references a user outside the source account");
       }
@@ -289,6 +335,7 @@ async function insertRows(
       if (!column) fail("BACKUP_SCHEMA_MISMATCH", "Backup contains a field that is not supported by this database schema");
       names.push(columnName);
       if (field === "userId" || field === "changedBy") values.push(ownerId);
+      else if (field === "assignedToUserId" || ((spec.table === "animals" || spec.table === "species_templates") && field === "speciesId")) values.push(null);
       else values.push(normalizeCell(rawValue, column));
     }
     if (isPhotoTable) {
@@ -333,14 +380,19 @@ export function createBackupRestoreRouter() {
     let manifest: { format?: unknown; formatVersion?: unknown; accountId?: unknown; modules?: unknown; checksums?: unknown; includeDocuments?: unknown };
     try { manifest = JSON.parse(manifestBytes.toString("utf8")) as typeof manifest; }
     catch { return fail("BACKUP_MANIFEST_INVALID", "Backup manifest is not valid JSON"); }
-    if (manifest.format !== "vivarqo-account-backup" || manifest.formatVersion !== 2 ||
+    const formatVersion = manifest.formatVersion === 2 || manifest.formatVersion === 3 ? manifest.formatVersion : null;
+    const tableSpecs = formatVersion === 2
+      ? TABLES.filter((spec) => spec.formatVersion !== 3)
+      : TABLES;
+    const requiredModules = formatVersion === 2 ? FULL_MODULES_V2 : FULL_MODULES_V3;
+    if (manifest.format !== "vivarqo-account-backup" || !formatVersion ||
         typeof manifest.accountId !== "string" || !z.string().uuid().safeParse(manifest.accountId).success ||
-        !Array.isArray(manifest.modules) || !FULL_MODULES.every((module) => (manifest.modules as unknown[]).includes(module)) || manifest.includeDocuments !== true ||
+        !Array.isArray(manifest.modules) || !requiredModules.every((module) => (manifest.modules as unknown[]).includes(module)) || manifest.includeDocuments !== true ||
         typeof manifest.checksums !== "object" || manifest.checksums === null || Array.isArray(manifest.checksums)) {
-      fail("BACKUP_FORMAT_UNSUPPORTED", "Only complete Vivarqo account backups can be restored");
+      fail("BACKUP_FORMAT_UNSUPPORTED", "Only complete supported Vivarqo account backups can be restored");
     }
     const checksums = manifest.checksums as Record<string, unknown>;
-    const allowedFiles = new Set(["README.txt", "manifest.json", "account.csv", "subscriptions.csv", ...TABLES.map((spec) => spec.file)]);
+    const allowedFiles = new Set(["README.txt", "manifest.json", "account.csv", "subscriptions.csv", ...tableSpecs.map((spec) => spec.file)]);
     for (const entry of archive) {
       if (!allowedFiles.has(entry.name) && !entry.name.startsWith("documents/") &&
           !entry.name.startsWith("animal-photos/") && !entry.name.startsWith("egg-photos/")) {
@@ -352,7 +404,7 @@ export function createBackupRestoreRouter() {
         fail("BACKUP_FILE_MISSING", "Backup account metadata is incomplete");
       }
     }
-    for (const spec of TABLES) {
+    for (const spec of tableSpecs) {
       if (typeof checksums[spec.file] !== "string") fail("BACKUP_CHECKSUM_MISSING", "Backup is missing a required file checksum");
     }
     for (const entry of archive) {
@@ -370,7 +422,7 @@ export function createBackupRestoreRouter() {
     }
     const parsedTables = new Map<string, CsvRow[]>();
     let totalRows = 0;
-    for (const spec of TABLES) {
+    for (const spec of tableSpecs) {
       const bytes = byName.get(spec.file);
       if (!bytes) fail("BACKUP_FILE_MISSING", `Backup is missing ${spec.file}`);
       const rows = parseCsv(bytes);
@@ -428,12 +480,12 @@ export function createBackupRestoreRouter() {
         }
       }
       const columnsByTable = new Map<string, ColumnInfo[]>();
-      for (const spec of TABLES) {
+      for (const spec of tableSpecs) {
         const columns = await prisma.$queryRaw<ColumnInfo[]>`SELECT column_name, data_type, udt_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = ${spec.table}`;
         columnsByTable.set(spec.table, columns);
       }
       const importedIds = new Map<string, Set<string>>();
-      for (const spec of TABLES) importedIds.set(spec.table, new Set((parsedTables.get(spec.table) ?? []).map((row) => row.id).filter((id): id is string => typeof id === "string" && id.length > 0)));
+      for (const spec of tableSpecs) importedIds.set(spec.table, new Set((parsedTables.get(spec.table) ?? []).map((row) => row.id).filter((id): id is string => typeof id === "string" && id.length > 0)));
       const references: Array<[string, string, string]> = [
         ["animals", "locationId", "animal_locations"], ["animal_locations", "parentId", "animal_locations"],
         ["animal_location_moves", "animalId", "animals"], ["animal_location_moves", "fromLocationId", "animal_locations"],
@@ -468,43 +520,59 @@ export function createBackupRestoreRouter() {
         ["genetic_loci", "geneId", "genetic_genes"], ["genetic_alleles", "locusId", "genetic_loci"],
         ["animal_genetic_trait_history", "traitId", "animal_genetic_traits"], ["animal_genetic_trait_history", "animalId", "animals"],
         ["public_shares", "animalId", "animals"],
+        ["animals", "speciesTemplateId", "species_templates"],
+        ["animal_custom_field_values", "animalId", "animals"], ["animal_custom_field_values", "fieldId", "custom_field_definitions"],
+        ["animal_tag_assignments", "animalId", "animals"], ["animal_tag_assignments", "tagId", "animal_tags"],
+        ["animal_identifiers", "animalId", "animals"], ["animal_measurements", "animalId", "animals"],
+        ["reptile_fasting_periods", "animalId", "animals"], ["reptile_brumation_periods", "animalId", "animals"],
+        ["aquarium_parameter_ranges", "aquariumId", "aquariums"], ["aquarium_water_readings", "aquariumId", "aquariums"],
+        ["aquarium_water_changes", "aquariumId", "aquariums"], ["aquarium_filter_maintenances", "aquariumId", "aquariums"],
+        ["aquarium_product_dosages", "aquariumId", "aquariums"], ["aquarium_populations", "aquariumId", "aquariums"],
+        ["aquarium_population_individuals", "populationId", "aquarium_populations"], ["aquarium_population_individuals", "animalId", "animals"],
+        ["aquarium_population_movements", "fromAquariumId", "aquariums"], ["aquarium_population_movements", "toAquariumId", "aquariums"],
+        ["aquarium_quarantines", "aquariumId", "aquariums"], ["aquarium_treatments", "aquariumId", "aquariums"],
+        ["aquarium_reproductions", "aquariumId", "aquariums"], ["aquarium_feeding_records", "aquariumId", "aquariums"],
+        ["aquarium_feeding_records", "populationId", "aquarium_populations"],
+        ["aquarium_fry_batches", "aquariumId", "aquariums"], ["aquarium_fry_batches", "reproductionId", "aquarium_reproductions"],
+        ["aquarium_fry_observations", "batchId", "aquarium_fry_batches"], ["aquarium_fry_losses", "batchId", "aquarium_fry_batches"],
+        ["aquarium_fry_individuals", "batchId", "aquarium_fry_batches"], ["aquarium_fry_individuals", "animalId", "animals"],
+        ["aviary_birds", "aviaryId", "aviaries"], ["aviary_birds", "animalId", "animals"],
+        ["aviary_movements", "animalId", "animals"], ["aviary_movements", "fromAviaryId", "aviaries"], ["aviary_movements", "toAviaryId", "aviaries"],
+        ["aviary_notes", "aviaryId", "aviaries"], ["aviary_maintenance", "aviaryId", "aviaries"],
+        ["bird_profiles", "animalId", "animals"],
+        ["bird_breeding_pairs", "femaleAnimalId", "animals"], ["bird_breeding_pairs", "maleAnimalId", "animals"], ["bird_breeding_pairs", "cycleId", "reproduction_cycles"],
+        ["companion_reproductions", "femaleAnimalId", "animals"], ["companion_reproductions", "maleAnimalId", "animals"],
+        ["companion_litters", "reproductionId", "companion_reproductions"],
+        ["companion_litter_puppies", "litterId", "companion_litters"], ["companion_litter_puppies", "animalId", "animals"],
+        ["companion_puppy_weights", "puppyId", "companion_litter_puppies"], ["companion_puppy_events", "puppyId", "companion_litter_puppies"],
+        ["companion_care_logs", "animalId", "animals"], ["companion_policies", "animalId", "animals"],
+        ["companion_policies", "reminderRuleId", "reminder_rules"], ["companion_policies", "taskId", "tasks"],
+        ["companion_care_records", "animalId", "animals"], ["companion_care_records", "reminderRuleId", "reminder_rules"],
+        ["tasks", "companionCareRecordId", "companion_care_records"],
       ];
       for (const [table, field, target] of references) {
+        if (!parsedTables.has(table) || !parsedTables.has(target)) continue;
         for (const row of parsedTables.get(table) ?? []) {
           const value = row[field];
           if (value && !importedIds.get(target)?.has(value)) fail("BACKUP_RELATION_INVALID", "Backup contains a relationship to a record outside the backup");
         }
       }
       const result = await prisma.$transaction(async (tx) => {
-        const existing = await tx.$queryRaw<Array<{ count: bigint }>>`
-          SELECT (
-            (SELECT count(*) FROM animals WHERE user_id = ${auth.userId}::uuid) +
-            (SELECT count(*) FROM animal_locations WHERE user_id = ${auth.userId}::uuid) +
-            (SELECT count(*) FROM incubators WHERE user_id = ${auth.userId}::uuid) +
-            (SELECT count(*) FROM genetic_genes WHERE user_id = ${auth.userId}::uuid) +
-            (SELECT count(*) FROM saved_animal_filters WHERE user_id = ${auth.userId}::uuid) +
-            (SELECT count(*) FROM user_preferences WHERE user_id = ${auth.userId}::uuid) +
-            (SELECT count(*) FROM feeding_sessions WHERE user_id = ${auth.userId}::uuid) +
-            (SELECT count(*) FROM reproduction_cycles WHERE user_id = ${auth.userId}::uuid) +
-            (SELECT count(*) FROM inventory_items WHERE user_id = ${auth.userId}::uuid) +
-            (SELECT count(*) FROM finance_entries WHERE user_id = ${auth.userId}::uuid) +
-            (SELECT count(*) FROM documents WHERE user_id = ${auth.userId}::uuid) +
-            (SELECT count(*) FROM tasks WHERE user_id = ${auth.userId}::uuid) +
-            (SELECT count(*) FROM reminder_rules WHERE user_id = ${auth.userId}::uuid) +
-            (SELECT count(*) FROM notifications WHERE user_id = ${auth.userId}::uuid) +
-            (SELECT count(*) FROM inventory_suppliers WHERE user_id = ${auth.userId}::uuid) +
-            (SELECT count(*) FROM finance_budgets WHERE user_id = ${auth.userId}::uuid) +
-            (SELECT count(*) FROM finance_recurrences WHERE user_id = ${auth.userId}::uuid) +
-            (SELECT count(*) FROM public_shares WHERE user_id = ${auth.userId}::uuid) +
-            (SELECT count(*) FROM notification_preferences WHERE user_id = ${auth.userId}::uuid)
-          ) AS count`;
+        const existingCounts = await Promise.all(tableSpecs.filter((spec) => spec.user).map((spec) =>
+          tx.$queryRawUnsafe<Array<{ count: bigint }>>(
+            `SELECT count(*)::bigint AS count FROM "${spec.table}" WHERE user_id = $1::uuid`,
+            auth.userId,
+          ),
+        ));
+        const existingCount = existingCounts.reduce((total, rows) => total + Number(rows[0]?.count ?? 0n), 0);
+        if (existingCount > 0) fail("BACKUP_TARGET_NOT_EMPTY", "Restore is allowed only on an account without existing business data", 409);
         if (Number(existing[0]?.count ?? 0) > 0) fail("BACKUP_TARGET_NOT_EMPTY", "Restore is allowed only on an account without existing business data", 409);
         const incomingPrivateBytes = [...attachmentKeys.keys()].reduce(
           (total, archivePath) => total + BigInt(byName.get(archivePath)?.byteLength ?? 0),
           0n,
         );
         await assertDocumentCapacity(tx, auth.userId, incomingPrivateBytes, documents.length);
-        for (const spec of TABLES) {
+        for (const spec of tableSpecs) {
           const rows = parsedTables.get(spec.table) ?? [];
           const ids = rows.map((row) => row.id);
           if (ids.length) {
@@ -515,7 +583,7 @@ export function createBackupRestoreRouter() {
           }
         }
         let restored = 0;
-        for (const spec of TABLES) {
+        for (const spec of tableSpecs) {
           if (spec.table === "documents") {
           const documentRowsToInsert = parsedTables.get("documents") ?? [];
           for (let offset = 0; offset < documentRowsToInsert.length; offset += 200) {
@@ -544,15 +612,33 @@ export function createBackupRestoreRouter() {
             manifest.accountId as string, columnsByTable, attachmentKeys, attachmentSizes,
           );
         }
-        for (const spec of TABLES.filter((entry) => entry.deferred?.length)) {
+        for (const spec of tableSpecs.filter((entry) => entry.deferred?.length)) {
           for (const row of parsedTables.get(spec.table) ?? []) {
             for (const field of spec.deferred ?? []) {
+              if (field === "companionCareRecordId" && !columnsByTable.has("companion_care_records")) continue;
               const value = row[field];
               if (!value) continue;
               const column = snakeCase(field);
               await tx.$executeRawUnsafe(`UPDATE "${spec.table}" SET "${column}" = $1::uuid WHERE id = $2::uuid`, value, row.id);
             }
           }
+        }
+        const sourceAccountRow = parseCsv(sourceAccount)[0]!;
+        if (sourceAccountRow.animalCategories) {
+          let categories: unknown;
+          try { categories = JSON.parse(sourceAccountRow.animalCategories); }
+          catch { fail("BACKUP_VALUE_INVALID", "Backup contains invalid account categories"); }
+          const allowedCategories = new Set(["reptiles", "fish", "birds", "dogs_cats"]);
+          if (!Array.isArray(categories) || categories.some((category) => typeof category !== "string" || !allowedCategories.has(category))) {
+            fail("BACKUP_VALUE_INVALID", "Backup contains unsupported account categories");
+          }
+          const configuredAt = sourceAccountRow.configuredAt && !Number.isNaN(Date.parse(sourceAccountRow.configuredAt))
+            ? new Date(sourceAccountRow.configuredAt) : new Date();
+          await tx.accountConfiguration.upsert({
+            where: { userId: auth.userId },
+            create: { userId: auth.userId, animalCategories: categories as string[], configuredAt },
+            update: { animalCategories: categories as string[], configuredAt },
+          });
         }
         await tx.auditEvent.create({ data: {
           userId: auth.userId, action: "account.backup_restored", entityType: "account",

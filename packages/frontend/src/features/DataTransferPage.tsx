@@ -893,7 +893,8 @@ type LocalBackupPreview = {
   documentCount: number; animalPhotoCount: number; eggPhotoCount: number; archiveEntryCount: number;
   archiveSize: number; restorable: boolean; issues: string[];
 };
-const backupModules = ["animals", "feedings", "reproduction", "finance", "inventory"] as const;
+const legacyBackupModules = ["animals", "feedings", "reproduction", "finance", "inventory"] as const;
+const backupModules = ["animals", "feedings", "reproduction", "aquariums", "aviaries", "companion", "finance", "inventory"] as const;
 
 function readZip64Number(view: DataView, offset: number, description: string): number {
   if (offset < 0 || offset + 8 > view.byteLength) throw new Error("Archivio ZIP64 non valido: " + description + ".");
@@ -1052,13 +1053,15 @@ async function inspectVivarqoBackup(file: File): Promise<LocalBackupPreview> {
   const allChecksummedEntriesExist = checksumKeys.every((key) => entries.has(key));
   const allPayloadEntriesHaveChecksums = [...entries.keys()].every((key) =>
     key === "manifest.json" || key === "README.txt" || typeof checksums[key] === "string");
-  const requiredModulesPresent = backupModules.every((module) => modules.includes(module));
+  const legacyVersion = manifest.formatVersion === 2;
+  const requiredModules = legacyVersion ? legacyBackupModules : backupModules;
+  const requiredModulesPresent = requiredModules.every((module) => modules.includes(module));
   const requiredFilesPresent = entries.has("account.csv") && entries.has("subscriptions.csv");
   const sourceAccountMatches = Boolean(sourceAccountId) && sourceValues[accountHeaders.indexOf("id")] === sourceAccountId;
-  const formatSupported = manifest.format === "vivarqo-account-backup" && manifest.formatVersion === 2;
+  const formatSupported = manifest.format === "vivarqo-account-backup" && (manifest.formatVersion === 2 || manifest.formatVersion === 3);
   const includeDocuments = manifest.includeDocuments === true;
   const issues: string[] = [];
-  if (!formatSupported) issues.push("Formato backup non supportato: è richiesto un backup Vivarqo versione 2.");
+  if (!formatSupported) issues.push("Formato backup non supportato: è richiesto un backup Vivarqo versione 2 o 3.");
   if (!requiredModulesPresent) issues.push("Il backup non contiene tutti i moduli obbligatori.");
   if (!includeDocuments) issues.push("Il backup non include gli allegati: il restore richiede documenti e immagini.");
   if (!requiredFilesPresent) issues.push("Mancano i file di metadati account richiesti.");
@@ -1095,19 +1098,23 @@ function ExportPage({ locale, account }: { locale: Locale; account?: ExportAccou
   const t = (key: string) => translate(locale, key);
   const english = locale === "en";
   const labels: Record<string, string> = english ? {
-    animals: "Animals and profiles", feedings: "Feedings and care records",
-    reproduction: "Reproduction, clutches and offspring", finance: "Finances", inventory: "Inventory, suppliers and lots"
+    animals: "Animals, profiles and genetics", feedings: "Feedings and care records",
+    reproduction: "Reptile and bird reproduction", aquariums: "Aquariums, water and fish populations",
+    aviaries: "Aviaries, birds and breeding pairs", companion: "Dogs/cats health and reproduction",
+    finance: "Finances", inventory: "Inventory, suppliers and lots"
   } : {
-    animals: "Animali e schede", feedings: "Alimentazioni e registri di cura",
-    reproduction: "Riproduzione, covate e nascite", finance: "Finanze", inventory: "Inventario, fornitori e lotti"
+    animals: "Animali, schede e genetica", feedings: "Alimentazioni e registri di cura",
+    reproduction: "Riproduzione di rettili e uccelli", aquariums: "Acquari, acqua e popolazioni",
+    aviaries: "Voliera, uccelli e coppie riproduttive", companion: "Salute e riproduzione di cani e gatti",
+    finance: "Finanze", inventory: "Inventario, fornitori e lotti"
   };
   const words = english ? {
     exportTitle: "Export a copy", exportDescription: "Choose the sections to include in a private ZIP archive.", formats: "Format: ZIP archive. Data tables are CSV; documents and photos are separate files and are included only when selected.",
     modules: "Sections to export", documents: "Include documents and attachments",
-    documentsHint: "Adds document files and animal/egg photos where present.", contents: "Archive contents",
+    documentsHint: "Adds private documents and animal/egg photos for every enabled category.", contents: "Archive contents",
     fullBackup: "Complete, restore-compatible backup", partialExport: "Partial export — not restorable as a complete account backup",
-    fullBackupHint: "Includes all five modules and every attachment required by the restore contract.",
-    partialHint: "You can download this archive for data review, but Vivarqo restore requires all five modules and attachments.",
+    fullBackupHint: "Includes all eight management modules and every document and photo required by the restore contract.",
+    partialHint: "You can download this archive for data review, but Vivarqo restore requires all eight modules and all attachments.",
     createExport: "Create ZIP archive", queueHint: "You can have at most two exports queued or running at once.",
     statusTitle: "Archive generation", queued: "Queued", processing: "Processing", ready: "Ready to download",
     failed: "Failed", expired: "Expired", createdAt: "Requested", expiresAt: "Download available until",
@@ -1141,10 +1148,10 @@ function ExportPage({ locale, account }: { locale: Locale; account?: ExportAccou
   } : {
     exportTitle: "Esporta una copia", exportDescription: "Scegli le sezioni da includere in un archivio ZIP privato.", formats: "Formato: archivio ZIP. Le tabelle dei dati sono CSV; documenti e fotografie sono file separati, inclusi solo se selezionati.",
     modules: "Sezioni da esportare", documents: "Includi documenti e allegati",
-    documentsHint: "Aggiunge i documenti e le fotografie di animali/uova quando presenti.", contents: "Contenuto dell'archivio",
+    documentsHint: "Aggiunge documenti privati e fotografie di animali/uova per tutte le categorie abilitate.", contents: "Contenuto dell'archivio",
     fullBackup: "Backup completo, compatibile con il ripristino", partialExport: "Esportazione parziale — non ripristinabile come backup completo",
-    fullBackupHint: "Include tutti e cinque i moduli e gli allegati richiesti dal contratto di ripristino.",
-    partialHint: "Puoi scaricare l'archivio per consultare i dati, ma il ripristino Vivarqo richiede tutti e cinque i moduli e gli allegati.",
+    fullBackupHint: "Include tutti gli otto moduli gestionali e tutti i documenti e le fotografie richiesti dal ripristino.",
+    partialHint: "Puoi scaricare l'archivio per consultare i dati, ma il ripristino Vivarqo richiede tutti gli otto moduli e tutti gli allegati.",
     createExport: "Crea archivio ZIP", queueHint: "Puoi avere al massimo due esportazioni in coda o in elaborazione.",
     statusTitle: "Preparazione archivio", queued: "In coda", processing: "In elaborazione", ready: "Pronto per il download",
     failed: "Fallito", expired: "Scaduto", createdAt: "Richiesto il", expiresAt: "Download disponibile fino al",
