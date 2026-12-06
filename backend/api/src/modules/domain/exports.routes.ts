@@ -137,7 +137,7 @@ const EMPTY_HEADERS: Record<string, string[]> = {
         "animal_genetic_traits.csv": ["id", "animalId", "traitName", "traitValue", "sourceAnimalId", "confidenceNote", "inheritanceMode", "genotype", "phenotypeRules", "certainty", "locusId", "theoreticalGenotype", "observedPhenotype", "confirmedGenotype", "createdAt", "updatedAt"],
         "public_shares.csv": ["id", "userId", "animalId", "slug", "visibleFields", "publicDescription", "isEnabled", "revokedAt", "createdAt", "updatedAt"],
         "notification_preferences.csv": ["id", "userId", "inAppEnabled", "pushEnabled", "categories", "quietHoursStart", "quietHoursEnd", "createdAt", "updatedAt"],
-        "documents.csv": ["id", "animalId", "cycleId", "originalFilename", "mimeType", "sizeBytes", "category", "note", "createdAt", "archivePath"],
+        "documents.csv": ["id", "animalId", "cycleId", "originalFilename", "mimeType", "sizeBytes", "category", "note", "expiresAt", "reminderDays", "createdAt", "archivePath"],
 };
 
 type ExtendedExportTable = { name: string; table: string; module: string; where: string; user: boolean; emptyHeaders: string[] };
