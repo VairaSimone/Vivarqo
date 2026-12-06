@@ -10,7 +10,7 @@ import { hasMaximumDecimalPlaces } from "./decimal-precision.js";
 
 const uploadBody = raw({
   type: ["text/csv", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream"],
-  limit: "5mb",
+  limit: "25mb",
 });
 const entities = ["finance", "inventory", "reproductionCycles", "reproductiveEvents", "clutches", "eggs", "incubationLogs", "offspringBatches"] as const;
 type Entity = typeof entities[number];
