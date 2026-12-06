@@ -2,8 +2,11 @@ import { inflateRawSync } from "node:zlib";
 import { AppError } from "../../errors/app-error.js";
 
 const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-const MAX_ROWS = 5_000;
+const MAX_ROWS = 10_000;
 const MAX_COLUMNS = 256;
+const MAX_FILE_BYTES = 25 * 1024 * 1024;
+const MAX_XLSX_ENTRY_BYTES = 50 * 1024 * 1024;
+const MAX_XLSX_TOTAL_BYTES = 75 * 1024 * 1024;
 
 export interface ParsedAnimalFile {
   fileType: "csv" | "xlsx";
@@ -78,9 +81,9 @@ function findZipEntries(buffer: Buffer): Map<string, Buffer> {
       throw new AppError(400, "IMPORT_FILE_INVALID", "ZIP64 XLSX files are not supported");
     }
     if ((flags & 1) !== 0) throw new AppError(400, "IMPORT_FILE_INVALID", "Encrypted XLSX files are not supported");
-    if (uncompressedSize > 20 * 1024 * 1024) throw new AppError(413, "IMPORT_FILE_TOO_LARGE", "An XLSX entry is too large");
+    if (uncompressedSize > MAX_XLSX_ENTRY_BYTES) throw new AppError(413, "IMPORT_FILE_TOO_LARGE", "An XLSX worksheet or shared-string table is too large");
     totalUncompressed += uncompressedSize;
-    if (totalUncompressed > 30 * 1024 * 1024) throw new AppError(413, "IMPORT_FILE_TOO_LARGE", "Uncompressed XLSX contents cannot exceed 30 MB");
+    if (totalUncompressed > MAX_XLSX_TOTAL_BYTES) throw new AppError(413, "IMPORT_FILE_TOO_LARGE", "Uncompressed XLSX contents cannot exceed 75 MB");
     if (localOffset > buffer.length - 30 || localOffset + 30 > directoryOffset || buffer.readUInt32LE(localOffset) !== 0x04034b50) {
       throw new AppError(400, "IMPORT_FILE_INVALID", "Invalid XLSX local entry");
     }
@@ -94,7 +97,7 @@ function findZipEntries(buffer: Buffer): Map<string, Buffer> {
 
     let value: Buffer;
     if (compression === 0) value = Buffer.from(compressed);
-    else if (compression === 8) value = inflateRawSync(compressed, { maxOutputLength: 20 * 1024 * 1024 });
+    else if (compression === 8) value = inflateRawSync(compressed, { maxOutputLength: MAX_XLSX_ENTRY_BYTES });
     else throw new AppError(400, "IMPORT_FILE_INVALID", "Unsupported XLSX compression method");
 
     if (value.length !== uncompressedSize) throw new AppError(400, "IMPORT_FILE_INVALID", "Corrupt XLSX entry");
@@ -240,7 +243,7 @@ function gridToRows(
 
 export function parseAnimalFile(buffer: Buffer, mimeType: string, requestedSheet?: string): ParsedAnimalFile {
   if (buffer.length === 0) throw new AppError(400, "IMPORT_EMPTY", "The uploaded file is empty");
-  if (buffer.length > 5 * 1024 * 1024) throw new AppError(413, "PAYLOAD_TOO_LARGE", "Import file cannot exceed 5 MB");
+  if (buffer.length > MAX_FILE_BYTES) throw new AppError(413, "PAYLOAD_TOO_LARGE", "Import file cannot exceed 25 MB");
 
   if (mimeType === XLSX_MIME || buffer.subarray(0, 2).toString("hex") === "504b") {
     return readXlsx(buffer, requestedSheet);
