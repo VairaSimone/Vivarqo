@@ -31,7 +31,7 @@ const copy: Record<Locale, LandingCopy> = {
       accent: "Più tempo per i tuoi animali.",
       description: "Schede, alimentazioni, cure, riproduzioni e attività: organizza tutto in un unico spazio e ritrova le informazioni quando ti servono.",
       primary: "Inizia gratis",
-      secondary: "Scopri cosa puoi fare",
+      secondary: "Guarda le schermate",
       reassurance: "Piano Free disponibile · Nessun abbonamento necessario per iniziare"
     },
     proof: ["Schede e storico in un unico posto", "Promemoria e scadenze organizzati", "Dati esportabili quando vuoi"],
@@ -144,7 +144,7 @@ const copy: Record<Locale, LandingCopy> = {
       accent: "More time for your animals.",
       description: "Profiles, feeding, care, breeding and tasks: organise everything in one place and find the information when you need it.",
       primary: "Get started for free",
-      secondary: "Explore the features",
+      secondary: "See the screens",
       reassurance: "Free plan available · No subscription required to get started"
     },
     proof: ["Profiles and history in one place", "Reminders and due dates organised", "Export your data when you need it"],
@@ -293,7 +293,7 @@ export function LandingPage({ locale, onNavigate, onLocaleChange }: {
             <p className="lp-hero-description">{c.hero.description}</p>
             <div className="lp-hero-actions">
               <button type="button" className="lp-button" onClick={() => onNavigate("/register?plan=free")}>{c.hero.primary}<Icon name="arrow" size={17} /></button>
-              <a className="lp-secondary-link" href="#funzioni">{c.hero.secondary}<Icon name="arrow" size={15} /></a>
+              <a className="lp-secondary-link" href="#schermate">{c.hero.secondary}<Icon name="arrow" size={15} /></a>
             </div>
             <p className="lp-reassurance"><Icon name="checkCircle" size={16} />{c.hero.reassurance}</p>
           </div>
