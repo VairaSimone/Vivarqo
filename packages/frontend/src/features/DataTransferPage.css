@@ -446,3 +446,60 @@
 }
 @media (max-width: 380px) { .export-preflight-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .export-job-progress.is-running > span { animation: none; width: 100%; opacity: .55; } }
+
+
+/* Full-account migration entry point shown before the guided CSV/XLSX importer. */
+.import-full-backup-callout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  padding: 20px 22px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-soft);
+}
+.import-full-backup-callout > div { display: grid; min-width: 0; gap: 7px; }
+.import-full-backup-eyebrow {
+  color: var(--forest);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .08em;
+}
+.import-full-backup-callout h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 17px;
+  line-height: 1.3;
+}
+.import-full-backup-callout p {
+  max-width: 860px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.import-full-backup-action {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 9px 14px;
+  border: 1px solid var(--forest);
+  border-radius: var(--radius-md);
+  background: var(--forest);
+  color: var(--on-forest-fill);
+  font-size: 13px;
+  font-weight: 750;
+  text-decoration: none;
+  transition: filter .15s ease, transform .15s ease;
+}
+.import-full-backup-action:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.import-full-backup-action:focus-visible { outline: 3px solid var(--forest-700); outline-offset: 3px; }
+
+@media (max-width: 760px) {
+  .import-full-backup-callout { align-items: stretch; flex-direction: column; padding: 17px; }
+  .import-full-backup-action { width: 100%; }
+}
