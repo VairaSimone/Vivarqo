@@ -663,7 +663,7 @@ export function createBackupRestoreRouter() {
         }
 
         const documentRowsToMerge = parsedTables.get("documents") ?? [];
-        const documentIds = documentRowsToMerge.map((row) => row.id);
+        const documentIds = documentRowsToMerge.flatMap((row) => typeof row.id === "string" ? [row.id] : []);
         // Include rows without an archived photo too: merge semantics must clear
         // a photo removed after the backup and release its previous private object.
         const animalPhotoRows = parsedTables.get("animals") ?? [];

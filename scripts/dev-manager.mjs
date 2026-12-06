@@ -28,6 +28,7 @@ const LOG_FILE = path.join(LOG_DIR, "manager.log");
 const API_URL = process.env.VIVARQO_API_URL || "http://127.0.0.1:3000/healthz";
 const WEB_URL = process.env.VIVARQO_WEB_URL || "http://127.0.0.1:5173";
 const DASHBOARD_PORT = Number(process.env.VIVARQO_MANAGER_PORT || 4179);
+let DASHBOARD_BOUND_PORT = DASHBOARD_PORT;
 const DASHBOARD_FILE = path.join(ROOT, "packages", "dev-manager", "dashboard.html");
 const recentLogs = [];
 const diagnosticEvents = [];
@@ -453,7 +454,7 @@ function dashboardState() { return { services: serviceSnapshot(), logs: recentLo
 async function startDashboard() {
   const html = await readFile(DASHBOARD_FILE, "utf8");
   dashboardServer = createServer((req, res) => {
-    if (!isDashboardRequestAllowed(req.socket.remoteAddress, req.headers.host, DASHBOARD_PORT)) {
+    if (!isDashboardRequestAllowed(req.socket.remoteAddress, req.headers.host, DASHBOARD_BOUND_PORT)) {
       res.writeHead(403, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" });
       res.end("Forbidden");
       return;
@@ -465,7 +466,10 @@ async function startDashboard() {
     res.writeHead(404); res.end("Not found");
   });
   await new Promise((resolve, reject) => { dashboardServer.once("error", reject); dashboardServer.listen(DASHBOARD_PORT, "127.0.0.1", resolve); });
-  await log("INFO", "DASHBOARD", "Dashboard disponibile su http://127.0.0.1:" + DASHBOARD_PORT);
+  const dashboardAddress = dashboardServer.address();
+  if (!dashboardAddress || typeof dashboardAddress === "string") throw new Error("Indirizzo TCP della dashboard non disponibile.");
+  DASHBOARD_BOUND_PORT = dashboardAddress.port;
+  await log("INFO", "DASHBOARD", "Dashboard disponibile su http://127.0.0.1:" + DASHBOARD_BOUND_PORT);
 }
 function notifyDesktop(title, message) {
   if (!windows || STOP.requested || process.env.VIVARQO_DISABLE_TOAST === "1") return;
@@ -816,7 +820,7 @@ async function main() {
   await waitHttp("FRONTEND", WEB_URL);
   services.set("postgres", { name: "postgres", state: "running", restarts: 0, child: null, lastCheck: "pg_isready OK" });
   status();
-  await log("INFO", "MANAGER", "Ambiente pronto. Dashboard: http://127.0.0.1:" + DASHBOARD_PORT);
+  await log("INFO", "MANAGER", "Ambiente pronto. Dashboard: http://127.0.0.1:" + DASHBOARD_BOUND_PORT);
   await Promise.all([monitor(), monitorInfrastructure()]);
 }
 process.on("SIGINT", () => { void shutdown("SIGINT"); });

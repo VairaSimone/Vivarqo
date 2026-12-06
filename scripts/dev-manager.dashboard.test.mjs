@@ -15,9 +15,25 @@ async function freePort() {
   return port;
 }
 function startManager(env) {
-  return spawn(process.execPath, ["scripts/dev-manager.mjs"], {
-    cwd: process.cwd(), env, stdio: "ignore", windowsHide: true
+  const child = spawn(process.execPath, ["scripts/dev-manager.mjs"], {
+    cwd: process.cwd(), env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true
   });
+  child.managerOutput = "";
+  child.stdout.setEncoding("utf8").on("data", chunk => { child.managerOutput += chunk; });
+  child.stderr.setEncoding("utf8").on("data", chunk => { child.managerOutput += "\n" + chunk; });
+  return child;
+}
+async function waitForDashboard(manager, timeoutMs = 15_000) {
+  const started = Date.now();
+  while (Date.now() - started < timeoutMs) {
+    const match = manager.managerOutput.match(/Dashboard disponibile su http:\/\/127\.0\.0\.1:(\d+)/);
+    if (match) return Number(match[1]);
+    if (manager.exitCode !== null || manager.signalCode !== null) {
+      throw new Error("Dev Manager terminato prima di avviare la dashboard. Output: " + manager.managerOutput);
+    }
+    await delay(50);
+  }
+  throw new Error("Timeout avvio dashboard Dev Manager. Output: " + manager.managerOutput);
 }
 async function waitForState(url, predicate, timeoutMs = 25_000) {
   const started = Date.now();
@@ -74,12 +90,11 @@ async function stopManager(manager) {
 test("dashboard: filtri, SSE, riconnessione e log persistenti dopo il riavvio del manager", { timeout: 120_000 }, async () => {
   const apiPort = await freePort();
   const webPort = await freePort();
-  const dashboardPort = await freePort();
   const logDir = await mkdtemp(path.join(tmpdir(), "vivarqo-manager-logs-"));
   const baseEnv = {
     ...process.env,
     VIVARQO_MANAGER_TEST_MODE: "1",
-    VIVARQO_MANAGER_PORT: String(dashboardPort),
+    VIVARQO_MANAGER_PORT: "0",
     VIVARQO_MANAGER_LOG_DIR: logDir,
     VIVARQO_TEST_API_PORT: String(apiPort),
     VIVARQO_TEST_WEB_PORT: String(webPort),
@@ -87,14 +102,22 @@ test("dashboard: filtri, SSE, riconnessione e log persistenti dopo il riavvio de
     VIVARQO_WEB_URL: "http://127.0.0.1:" + webPort + "/",
     VIVARQO_DISABLE_TOAST: "1"
   };
-  const stateUrl = "http://127.0.0.1:" + dashboardPort + "/api/state";
-  const htmlUrl = "http://127.0.0.1:" + dashboardPort + "/";
-  const eventsUrl = "http://127.0.0.1:" + dashboardPort + "/events";
+  let dashboardPort;
+  let stateUrl;
+  let htmlUrl;
+  let eventsUrl;
+  const updateDashboardUrls = port => {
+    dashboardPort = port;
+    stateUrl = "http://127.0.0.1:" + port + "/api/state";
+    htmlUrl = "http://127.0.0.1:" + port + "/";
+    eventsUrl = "http://127.0.0.1:" + port + "/events";
+  };
   const pids = [];
   let manager;
 
   try {
     manager = startManager(baseEnv);
+    updateDashboardUrls(await waitForDashboard(manager));
     let snapshot = await waitForState(stateUrl, state =>
       ["api", "worker", "frontend"].every(name => state.services.some(item => item.name === name && item.state === "running" && item.pid))
     );
@@ -140,6 +163,7 @@ test("dashboard: filtri, SSE, riconnessione e log persistenti dopo il riavvio de
     manager = undefined;
 
     manager = startManager(baseEnv);
+    updateDashboardUrls(await waitForDashboard(manager));
     snapshot = await waitForState(stateUrl, state =>
       ["api", "worker", "frontend"].every(name => state.services.some(item => item.name === name && item.state === "running" && item.pid))
     );
