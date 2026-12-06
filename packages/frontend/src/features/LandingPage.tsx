@@ -7,11 +7,12 @@ type Category = { emoji: string; title: string; description: string };
 type Faq = { question: string; answer: string };
 type Plan = { name: string; description: string; features: string[]; action: string };
 
+type LandingScreenshot = { src: string; title: string; description: string; alt: string };
 type LandingCopy = {
-  nav: { features: string; categories: string; pricing: string; faq: string; help: string; signIn: string; signUp: string };
+  nav: { features: string; screenshots: string; categories: string; pricing: string; faq: string; help: string; signIn: string; signUp: string };
   hero: { eyebrow: string; title: string; accent: string; description: string; primary: string; secondary: string; reassurance: string };
-  preview: { label: string; today: string; greeting: string; subtitle: string; active: string; due: string; tasks: string; recent: string; taskOne: string; taskTwo: string; taskThree: string; dataNote: string };
   proof: string[];
+  screenshots: { eyebrow: string; title: string; description: string; note: string; items: LandingScreenshot[] };
   features: { eyebrow: string; title: string; description: string; items: Feature[] };
   categories: { eyebrow: string; title: string; description: string; items: Category[] };
   difference: { eyebrow: string; title: string; description: string; oldTitle: string; oldItems: string[]; newTitle: string; newItems: string[] };
@@ -23,7 +24,7 @@ type LandingCopy = {
 
 const copy: Record<Locale, LandingCopy> = {
   it: {
-    nav: { features: "Funzionalità", categories: "Categorie", pricing: "Prezzi", faq: "FAQ", help: "Centro assistenza", signIn: "Accedi", signUp: "Crea account gratuito" },
+    nav: { features: "Funzionalità", screenshots: "Schermate", categories: "Categorie", pricing: "Prezzi", faq: "FAQ", help: "Centro assistenza", signIn: "Accedi", signUp: "Crea account gratuito" },
     hero: {
       eyebrow: "IL GESTIONALE PER CHI ALLEVA E GESTISCE ANIMALI",
       title: "Meno fogli. Più controllo.",
@@ -33,21 +34,18 @@ const copy: Record<Locale, LandingCopy> = {
       secondary: "Scopri cosa puoi fare",
       reassurance: "Piano Free disponibile · Nessun abbonamento necessario per iniziare"
     },
-    preview: {
-      label: "ANTEPRIMA ILLUSTRATIVA",
-      today: "Oggi",
-      greeting: "Buongiorno, il tuo allevamento",
-      subtitle: "Una panoramica delle cose da seguire oggi.",
-      active: "Animali attivi",
-      due: "Da controllare",
-      tasks: "Attività di oggi",
-      recent: "Attività recenti",
-      taskOne: "Controllo alimentazione",
-      taskTwo: "Registrazione peso",
-      taskThree: "Verifica incubazione",
-      dataNote: "Esempio grafico: i dati mostrati sono dimostrativi."
-    },
     proof: ["Schede e storico in un unico posto", "Promemoria e scadenze organizzati", "Dati esportabili quando vuoi"],
+    screenshots: {
+      eyebrow: "DENTRO VIVARQO",
+      title: "Schermate vere. Funzioni già operative.",
+      description: "Una panoramica dell'applicazione: dalla pianificazione quotidiana alla gestione di alimentazioni, riproduzione e finanze.",
+      note: "Screenshot acquisiti dall'applicazione Vivarqo. I dati e i nomi mostrati sono dimostrativi.",
+      items: [
+        { src: "/product/alimentazioni.webp", title: "Alimentazioni", description: "Registra pasti singoli o multipli e consulta lo storico.", alt: "Schermata reale della sezione Alimentazioni di Vivarqo" },
+        { src: "/product/riproduzione.webp", title: "Riproduzione", description: "Segui cicli, covate, uova e incubazione in un unico percorso.", alt: "Schermata reale della sezione Riproduzione di Vivarqo" },
+        { src: "/product/finanze.webp", title: "Finanze", description: "Controlla entrate, uscite e andamento economico.", alt: "Schermata reale della sezione Finanze di Vivarqo" }
+      ]
+    },
     features: {
       eyebrow: "UNO SPAZIO, TUTTA LA GESTIONE",
       title: "Dalla scheda animale alle attività quotidiane.",
@@ -139,7 +137,7 @@ const copy: Record<Locale, LandingCopy> = {
     }
   },
   en: {
-    nav: { features: "Features", categories: "Categories", pricing: "Pricing", faq: "FAQ", help: "Help centre", signIn: "Sign in", signUp: "Create free account" },
+    nav: { features: "Features", screenshots: "Screenshots", categories: "Categories", pricing: "Pricing", faq: "FAQ", help: "Help centre", signIn: "Sign in", signUp: "Create free account" },
     hero: {
       eyebrow: "THE MANAGEMENT WORKSPACE FOR ANIMAL KEEPERS",
       title: "Less paperwork. More control.",
@@ -149,21 +147,18 @@ const copy: Record<Locale, LandingCopy> = {
       secondary: "Explore the features",
       reassurance: "Free plan available · No subscription required to get started"
     },
-    preview: {
-      label: "ILLUSTRATIVE PREVIEW",
-      today: "Today",
-      greeting: "Good morning, your collection",
-      subtitle: "An overview of what needs your attention today.",
-      active: "Active animals",
-      due: "Needs review",
-      tasks: "Today's tasks",
-      recent: "Recent activity",
-      taskOne: "Review feeding",
-      taskTwo: "Record a weight",
-      taskThree: "Check incubation",
-      dataNote: "Illustrative example: all figures shown are sample data."
-    },
     proof: ["Profiles and history in one place", "Reminders and due dates organised", "Export your data when you need it"],
+    screenshots: {
+      eyebrow: "INSIDE VIVARQO",
+      title: "Real screens. Working features.",
+      description: "A look inside the application: from daily planning to feeding, breeding and finance management.",
+      note: "Screenshots captured from the Vivarqo application. Names and data shown are examples.",
+      items: [
+        { src: "/product/alimentazioni.webp", title: "Feeding", description: "Record single or batch feedings and review their history.", alt: "Real screenshot of the Vivarqo Feeding section" },
+        { src: "/product/riproduzione.webp", title: "Breeding", description: "Follow cycles, clutches, eggs and incubation in one workflow.", alt: "Real screenshot of the Vivarqo Breeding section" },
+        { src: "/product/finanze.webp", title: "Finances", description: "Review income, expenses and financial trends.", alt: "Real screenshot of the Vivarqo Finance section" }
+      ]
+    },
     features: {
       eyebrow: "ONE WORKSPACE FOR YOUR DAILY MANAGEMENT",
       title: "From animal profiles to everyday tasks.",
@@ -274,6 +269,7 @@ export function LandingPage({ locale, onNavigate, onLocaleChange }: {
           </a>
           <nav className="lp-main-nav" aria-label={english ? "Main navigation" : "Navigazione principale"}>
             <a href="#funzioni">{c.nav.features}</a>
+            <a href="#schermate">{c.nav.screenshots}</a>
             <a href="#categorie">{c.nav.categories}</a>
             <a href="#prezzi">{c.nav.pricing}</a>
             <a href="#faq">{c.nav.faq}</a>
@@ -302,47 +298,16 @@ export function LandingPage({ locale, onNavigate, onLocaleChange }: {
             <p className="lp-reassurance"><Icon name="checkCircle" size={16} />{c.hero.reassurance}</p>
           </div>
 
-          <div className="lp-preview-wrap">
-            <div className="lp-preview-float lp-preview-float-top"><span className="lp-float-dot" />{english ? "Everything in its place" : "Tutto al suo posto"}</div>
-            <div className="lp-preview-frame">
-              <div className="lp-preview-caption"><span>{c.preview.label}</span><span className="lp-preview-caption-dot" /></div>
-              <div className="lp-app-preview">
-                <aside className="lp-app-sidebar">
-                  <div className="lp-app-brand"><span className="lp-app-mark"><Icon name="brand" size={13} /></span>Vivarqo</div>
-                  <div className="lp-app-nav-active"><Icon name="home" size={13} />{c.preview.today}</div>
-                  <div className="lp-app-nav-item"><Icon name="snake" size={13} />{english ? "Animals" : "Animali"}</div>
-                  <div className="lp-app-nav-item"><Icon name="feed" size={13} />{english ? "Feeding" : "Alimentazioni"}</div>
-                  <div className="lp-app-nav-item"><Icon name="calendar" size={13} />{english ? "Calendar" : "Calendario"}</div>
-                </aside>
-                <div className="lp-app-content">
-                  <div className="lp-app-topbar"><span>{english ? "Workspace" : "Spazio di lavoro"}</span><span className="lp-app-avatar">V</span></div>
-                  <div className="lp-app-body">
-                    <div className="lp-app-heading"><div><span>{c.preview.today.toUpperCase()}</span><strong>{c.preview.greeting}</strong><small>{c.preview.subtitle}</small></div><div className="lp-app-date">{english ? "MON, 12 MAY" : "LUN, 12 MAG"}</div></div>
-                    <div className="lp-app-metrics">
-                      <div><span>{c.preview.active}</span><strong>24</strong><small>{english ? "In your workspace" : "Nel tuo spazio"}</small></div>
-                      <div><span>{c.preview.due}</span><strong>03</strong><small>{english ? "To review" : "Da gestire"}</small></div>
-                      <div><span>{c.preview.tasks}</span><strong>02</strong><small>{english ? "Scheduled" : "Pianificate"}</small></div>
-                    </div>
-                    <div className="lp-app-lower">
-                      <div className="lp-app-widget">
-                        <div className="lp-app-widget-title">{c.preview.tasks}<span>•••</span></div>
-                        <div className="lp-app-task"><i className="lp-task-check" /><span>{c.preview.taskOne}<small>{english ? "Today · 09:00" : "Oggi · 09:00"}</small></span></div>
-                        <div className="lp-app-task"><i className="lp-task-check" /><span>{c.preview.taskTwo}<small>{english ? "Today · 11:30" : "Oggi · 11:30"}</small></span></div>
-                        <div className="lp-app-task"><i className="lp-task-check" /><span>{c.preview.taskThree}<small>{english ? "Tomorrow" : "Domani"}</small></span></div>
-                      </div>
-                      <div className="lp-app-widget lp-app-activity">
-                        <div className="lp-app-widget-title">{c.preview.recent}</div>
-                        <div className="lp-mini-line"><i /> <span /><b /></div>
-                        <div className="lp-mini-line"><i /> <span /><b /></div>
-                        <div className="lp-mini-line"><i /> <span /><b /></div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+          <div className="lp-real-preview-wrap">
+            <figure className="lp-real-preview-frame">
+              <div className="lp-real-preview-caption">
+                <span><i />{english ? "REAL APPLICATION SCREEN" : "SCHERMATA REALE DELL'APP"}</span>
+                <span>Vivarqo · {english ? "Today" : "Oggi"}</span>
               </div>
-            </div>
-            <div className="lp-preview-float lp-preview-float-bottom"><Icon name="checkCircle" size={16} />{english ? "Your records, connected" : "I tuoi registri, collegati"}</div>
-            <p className="lp-preview-note">{c.preview.dataNote}</p>
+              <img src="/product/oggi.webp" width="560" height="353" alt={english ? "Real Vivarqo Today dashboard showing daily priorities, overview metrics and recent activity" : "Dashboard reale Oggi di Vivarqo con priorità, indicatori riepilogativi e attività recenti"} fetchPriority="high" />
+              <figcaption>{english ? "Today dashboard" : "Dashboard Oggi"}</figcaption>
+            </figure>
+            <p className="lp-real-preview-note">{english ? "Actual application interface · Example data" : "Interfaccia reale dell'applicazione · Dati dimostrativi"}</p>
           </div>
         </div>
       </section>
@@ -350,6 +315,30 @@ export function LandingPage({ locale, onNavigate, onLocaleChange }: {
       <section className="lp-proof-strip" aria-label={english ? "Vivarqo benefits" : "Vantaggi di Vivarqo"}>
         <div className="lp-container lp-proof-grid">
           {c.proof.map((item) => <div key={item}><Icon name="check" size={16} />{item}</div>)}
+        </div>
+      </section>
+
+      <section className="lp-section lp-screenshots" id="schermate">
+        <div className="lp-container">
+          <div className="lp-section-heading">
+            <span className="lp-eyebrow">{c.screenshots.eyebrow}</span>
+            <h2>{c.screenshots.title}</h2>
+            <p>{c.screenshots.description}</p>
+          </div>
+          <div className="lp-screenshot-grid">
+            {c.screenshots.items.map((item) => (
+              <figure className="lp-screenshot-card" key={item.src}>
+                <div className="lp-screenshot-image">
+                  <img src={item.src} alt={item.alt} loading="lazy" decoding="async" width="560" />
+                </div>
+                <figcaption>
+                  <h3>{item.title}</h3>
+                  <p>{item.description}</p>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+          <p className="lp-screenshots-note"><Icon name="info" size={15} />{c.screenshots.note}</p>
         </div>
       </section>
 
