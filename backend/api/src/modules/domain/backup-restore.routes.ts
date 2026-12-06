@@ -253,6 +253,75 @@ const TABLES: readonly TableSpec[] = [
 ];
 type ColumnInfo = { column_name: string; data_type: string; udt_name: string };
 
+function ownershipQuery(table: string, joins: string, ownerExpression = "owner.user_id"): string {
+  return `SELECT child.id::text AS id, ${ownerExpression}::text AS "userId"
+    FROM "${table}" child ${joins}
+    WHERE child.id = ANY($1::uuid[])`;
+}
+
+// Tables without user_id inherit ownership from their parent record. This
+// allow-list prevents a backup from overwriting rows belonging to another user.
+const ownershipQueries: Record<string, string> = {
+  weight_measurements: ownershipQuery("weight_measurements", "JOIN animals owner ON owner.id = child.animal_id"),
+  shed_records: ownershipQuery("shed_records", "JOIN animals owner ON owner.id = child.animal_id"),
+  animal_notes: ownershipQuery("animal_notes", "JOIN animals owner ON owner.id = child.animal_id"),
+  health_records: ownershipQuery("health_records", "JOIN animals owner ON owner.id = child.animal_id"),
+  hatchling_care: ownershipQuery("hatchling_care", "JOIN animals owner ON owner.id = child.animal_id"),
+  genetic_loci: ownershipQuery("genetic_loci", "JOIN genetic_genes owner ON owner.id = child.gene_id"),
+  genetic_alleles: ownershipQuery("genetic_alleles", "JOIN genetic_loci locus ON locus.id = child.locus_id JOIN genetic_genes owner ON owner.id = locus.gene_id"),
+  reproductive_events: ownershipQuery("reproductive_events", "JOIN reproduction_cycles owner ON owner.id = child.cycle_id"),
+  clutches: ownershipQuery("clutches", "JOIN reproduction_cycles owner ON owner.id = child.cycle_id"),
+  clutch_history: ownershipQuery("clutch_history", "JOIN clutches clutch ON clutch.id = child.clutch_id JOIN reproduction_cycles owner ON owner.id = clutch.cycle_id"),
+  eggs: ownershipQuery("eggs", "JOIN clutches clutch ON clutch.id = child.clutch_id JOIN reproduction_cycles owner ON owner.id = clutch.cycle_id"),
+  egg_history: ownershipQuery("egg_history", "JOIN eggs egg ON egg.id = child.egg_id JOIN clutches clutch ON clutch.id = egg.clutch_id JOIN reproduction_cycles owner ON owner.id = clutch.cycle_id"),
+  egg_measurements: ownershipQuery("egg_measurements", "JOIN eggs egg ON egg.id = child.egg_id JOIN clutches clutch ON clutch.id = egg.clutch_id JOIN reproduction_cycles owner ON owner.id = clutch.cycle_id"),
+  egg_incubator_transfers: ownershipQuery("egg_incubator_transfers", "JOIN eggs egg ON egg.id = child.egg_id JOIN clutches clutch ON clutch.id = egg.clutch_id JOIN reproduction_cycles owner ON owner.id = clutch.cycle_id"),
+  incubation_logs: ownershipQuery("incubation_logs", "JOIN clutches clutch ON clutch.id = child.clutch_id JOIN reproduction_cycles owner ON owner.id = clutch.cycle_id"),
+  incubator_maintenance: ownershipQuery("incubator_maintenance", "JOIN incubators owner ON owner.id = child.incubator_id"),
+  offspring_batches: ownershipQuery("offspring_batches", "JOIN reproduction_cycles owner ON owner.id = child.cycle_id"),
+  inventory_lots: ownershipQuery("inventory_lots", "JOIN inventory_items owner ON owner.id = child.item_id"),
+  stock_movements: ownershipQuery("stock_movements", "JOIN inventory_items owner ON owner.id = child.item_id"),
+  feeding_entries: ownershipQuery("feeding_entries", "JOIN feeding_sessions owner ON owner.id = child.session_id"),
+  animal_genetic_traits: ownershipQuery("animal_genetic_traits", "JOIN animals owner ON owner.id = child.animal_id"),
+  animal_genetic_trait_history: ownershipQuery("animal_genetic_trait_history", "JOIN animals owner ON owner.id = child.animal_id"),
+  animal_measurements: ownershipQuery("animal_measurements", "JOIN animals owner ON owner.id = child.animal_id"),
+  reptile_fasting_periods: ownershipQuery("reptile_fasting_periods", "JOIN animals owner ON owner.id = child.animal_id"),
+  reptile_brumation_periods: ownershipQuery("reptile_brumation_periods", "JOIN animals owner ON owner.id = child.animal_id"),
+  aquarium_parameter_ranges: ownershipQuery("aquarium_parameter_ranges", "JOIN aquariums owner ON owner.id = child.aquarium_id"),
+  aquarium_water_readings: ownershipQuery("aquarium_water_readings", "JOIN aquariums owner ON owner.id = child.aquarium_id"),
+  aquarium_water_changes: ownershipQuery("aquarium_water_changes", "JOIN aquariums owner ON owner.id = child.aquarium_id"),
+  aquarium_filter_maintenances: ownershipQuery("aquarium_filter_maintenances", "JOIN aquariums owner ON owner.id = child.aquarium_id"),
+  aquarium_product_dosages: ownershipQuery("aquarium_product_dosages", "JOIN aquariums owner ON owner.id = child.aquarium_id"),
+  aquarium_populations: ownershipQuery("aquarium_populations", "JOIN aquariums owner ON owner.id = child.aquarium_id"),
+  aquarium_population_individuals: ownershipQuery("aquarium_population_individuals", "JOIN aquarium_populations population ON population.id = child.population_id JOIN aquariums owner ON owner.id = population.aquarium_id"),
+  aquarium_population_movements: ownershipQuery("aquarium_population_movements", "LEFT JOIN aquariums source ON source.id = child.from_aquarium_id LEFT JOIN aquariums destination ON destination.id = child.to_aquarium_id", "COALESCE(source.user_id, destination.user_id)"),
+  aquarium_quarantines: ownershipQuery("aquarium_quarantines", "JOIN aquariums owner ON owner.id = child.aquarium_id"),
+  aquarium_treatments: ownershipQuery("aquarium_treatments", "JOIN aquariums owner ON owner.id = child.aquarium_id"),
+  aquarium_reproductions: ownershipQuery("aquarium_reproductions", "JOIN aquariums owner ON owner.id = child.aquarium_id"),
+  aquarium_feeding_records: ownershipQuery("aquarium_feeding_records", "JOIN aquariums owner ON owner.id = child.aquarium_id"),
+  aquarium_fry_batches: ownershipQuery("aquarium_fry_batches", "JOIN aquariums owner ON owner.id = child.aquarium_id"),
+  aquarium_fry_observations: ownershipQuery("aquarium_fry_observations", "JOIN aquarium_fry_batches batch ON batch.id = child.batch_id JOIN aquariums owner ON owner.id = batch.aquarium_id"),
+  aquarium_fry_losses: ownershipQuery("aquarium_fry_losses", "JOIN aquarium_fry_batches batch ON batch.id = child.batch_id JOIN aquariums owner ON owner.id = batch.aquarium_id"),
+  aquarium_fry_individuals: ownershipQuery("aquarium_fry_individuals", "JOIN aquarium_fry_batches batch ON batch.id = child.batch_id JOIN aquariums owner ON owner.id = batch.aquarium_id"),
+  aviary_birds: ownershipQuery("aviary_birds", "JOIN aviaries owner ON owner.id = child.aviary_id"),
+  aviary_movements: ownershipQuery("aviary_movements", "LEFT JOIN aviaries source ON source.id = child.from_aviary_id LEFT JOIN aviaries destination ON destination.id = child.to_aviary_id", "COALESCE(source.user_id, destination.user_id)"),
+  aviary_notes: ownershipQuery("aviary_notes", "JOIN aviaries owner ON owner.id = child.aviary_id"),
+  aviary_maintenance: ownershipQuery("aviary_maintenance", "JOIN aviaries owner ON owner.id = child.aviary_id"),
+  companion_litter_puppies: ownershipQuery("companion_litter_puppies", "JOIN companion_litters litter ON litter.id = child.litter_id JOIN companion_reproductions owner ON owner.id = litter.reproduction_id"),
+  companion_puppy_weights: ownershipQuery("companion_puppy_weights", "JOIN companion_litter_puppies puppy ON puppy.id = child.puppy_id JOIN companion_litters litter ON litter.id = puppy.litter_id JOIN companion_reproductions owner ON owner.id = litter.reproduction_id"),
+  companion_puppy_events: ownershipQuery("companion_puppy_events", "JOIN companion_litter_puppies puppy ON puppy.id = child.puppy_id JOIN companion_litters litter ON litter.id = puppy.litter_id JOIN companion_reproductions owner ON owner.id = litter.reproduction_id"),
+};
+
+function ownershipQueryFor(spec: TableSpec): string {
+  if (spec.user) {
+    return `SELECT id::text AS id, user_id::text AS "userId" FROM "${spec.table}" WHERE id = ANY($1::uuid[])`;
+  }
+  const query = ownershipQueries[spec.table];
+  if (!query) fail("BACKUP_OWNERSHIP_UNSUPPORTED", "This backup table has no tenant ownership rule");
+  return query;
+}
+
+
 function normalizeCell(value: string, column: ColumnInfo): unknown {
   if (value === "") return null;
   if (column.data_type === "date") return value.slice(0, 10);
@@ -306,7 +375,11 @@ async function insertRows(
       const placeholders = insertColumns!.map((_, columnIndex) => "$" + (rowIndex * width + columnIndex + 1));
       return "(" + placeholders.join(", ") + ")";
     });
-    const sql = `INSERT INTO "${spec.table}" (${insertColumns.map((name) => `"${name}"`).join(", ")}) VALUES ${tuples.join(", ")}`;
+    const updateColumns = insertColumns.filter((name) => name !== "id" && name !== "user_id");
+    const onConflict = updateColumns.length
+      ? ` ON CONFLICT ("id") DO UPDATE SET ${updateColumns.map((name) => `"${name}" = EXCLUDED."${name}"`).join(", ")}`
+      : ` ON CONFLICT ("id") DO NOTHING`;
+    const sql = `INSERT INTO "${spec.table}" (${insertColumns.map((name) => `"${name}"`).join(", ")}) VALUES ${tuples.join(", ")}${onConflict}`;
     await tx.$executeRawUnsafe(sql, ...values as never[]);
     count += batch.length;
     batch.length = 0;
@@ -438,6 +511,7 @@ export function createBackupRestoreRouter() {
     const uploadedObjects: string[] = [];
     const attachmentKeys = new Map<string, string>();
     const attachmentSizes = new Map<string, bigint>();
+    let oldStorageKeys: string[] = [];
     try {
       for (const [name, bytes] of byName) {
         const folder = name.startsWith("documents/") ? "documents"
@@ -568,26 +642,66 @@ export function createBackupRestoreRouter() {
           ),
         ));
         const existingCount = existingCounts.reduce((total, rows) => total + Number(rows[0]?.count ?? 0n), 0);
-        if (existingCount > 0) fail("BACKUP_TARGET_NOT_EMPTY", "Restore is allowed only on an account without existing business data", 409);
+        const mergingSameAccount = manifest.accountId === auth.userId;
+        if (existingCount > 0 && !mergingSameAccount) {
+          fail("BACKUP_TARGET_NOT_EMPTY", "A backup from another account can only be restored into an empty destination. Backups from this same account can be merged by record ID.", 409);
+        }
+
+        // Re-importing a backup from this account updates matching IDs and adds
+        // new rows. Records created after the backup are left untouched.
+        let updatedRecords = 0;
+        for (const spec of tableSpecs) {
+          const ids = (parsedTables.get(spec.table) ?? []).map((row) => row.id);
+          if (!ids.length) continue;
+          const collisions = await tx.$queryRawUnsafe<Array<{ id: string; userId: string }>>(
+            ownershipQueryFor(spec), ids,
+          );
+          if (collisions.some((row) => row.userId !== auth.userId)) {
+            fail("BACKUP_ID_CONFLICT", "A record ID in this backup belongs to a different account. No data was changed.", 409);
+          }
+          updatedRecords += collisions.length;
+        }
+
+        const documentRowsToMerge = parsedTables.get("documents") ?? [];
+        const documentIds = documentRowsToMerge.map((row) => row.id);
+        const animalPhotoRows = (parsedTables.get("animals") ?? []).filter((row) => row.photoArchivePath);
+        const eggPhotoRows = (parsedTables.get("eggs") ?? []).filter((row) => row.photoArchivePath);
+        const existingDocuments = documentIds.length
+          ? await tx.document.findMany({ where: { id: { in: documentIds }, userId: auth.userId }, select: { id: true, storageKey: true, sizeBytes: true, deletedAt: true } })
+          : [];
+        const existingActiveDocumentIds = new Set(existingDocuments.filter((row) => row.deletedAt === null).map((row) => row.id));
+        const existingAnimalPhotos = animalPhotoRows.length
+          ? await tx.animal.findMany({ where: { id: { in: animalPhotoRows.map((row) => row.id) }, userId: auth.userId }, select: { photoKey: true, photoSizeBytes: true } })
+          : [];
+        const existingEggPhotos = eggPhotoRows.length
+          ? await tx.egg.findMany({
+              where: { id: { in: eggPhotoRows.map((row) => row.id) }, clutch: { is: { cycle: { is: { userId: auth.userId } } } } },
+              select: { photoKey: true, photoSizeBytes: true },
+            })
+          : [];
+        oldStorageKeys = [
+          ...existingDocuments.map((row) => row.storageKey),
+          ...existingAnimalPhotos.map((row) => row.photoKey),
+          ...existingEggPhotos.map((row) => row.photoKey),
+        ].filter((key): key is string => Boolean(key));
+        const replacedBytes = existingDocuments.reduce((sum, row) => sum + row.sizeBytes, 0n)
+          + existingAnimalPhotos.reduce((sum, row) => sum + (row.photoSizeBytes ?? 0n), 0n)
+          + existingEggPhotos.reduce((sum, row) => sum + (row.photoSizeBytes ?? 0n), 0n);
         const incomingPrivateBytes = [...attachmentKeys.keys()].reduce(
           (total, archivePath) => total + BigInt(byName.get(archivePath)?.byteLength ?? 0),
           0n,
         );
-        await assertDocumentCapacity(tx, auth.userId, incomingPrivateBytes, documents.length);
-        for (const spec of tableSpecs) {
-          const rows = parsedTables.get(spec.table) ?? [];
-          const ids = rows.map((row) => row.id);
-          if (ids.length) {
-            const conflicts = await tx.$queryRawUnsafe<Array<{ id: string }>>(
-              `SELECT id::text AS id FROM "${spec.table}" WHERE id = ANY($1::uuid[]) LIMIT 1`, ids,
-            );
-            if (conflicts.length) fail("BACKUP_ID_CONFLICT", "A record ID from the backup already exists in this database. Remove the original source records or restore into a separate clean database.", 409);
-          }
-        }
+        const additionalBytes = incomingPrivateBytes > replacedBytes ? incomingPrivateBytes - replacedBytes : 0n;
+        const additionalDocuments = documents.length - existingActiveDocumentIds.size;
+        await assertDocumentCapacity(tx, auth.userId, additionalBytes, additionalDocuments);
         let restored = 0;
         for (const spec of tableSpecs) {
           if (spec.table === "documents") {
           const documentRowsToInsert = parsedTables.get("documents") ?? [];
+          const documentIdsToRestore = documentRowsToInsert.map((row) => row.id);
+          if (documentIdsToRestore.length) {
+            await tx.$executeRawUnsafe("DELETE FROM document_deletion_jobs WHERE document_id = ANY($1::uuid[])", documentIdsToRestore);
+          }
           for (let offset = 0; offset < documentRowsToInsert.length; offset += 200) {
             const batch = documentRowsToInsert.slice(offset, offset + 200);
             const values: unknown[] = [];
@@ -596,15 +710,20 @@ export function createBackupRestoreRouter() {
               const storageKey = archivePath ? attachmentKeys.get(archivePath) : undefined;
               if (!storageKey) fail("BACKUP_ATTACHMENT_MISSING", "Backup document attachment is missing");
               const rowValues = [row.id, auth.userId, row.animalId || null, row.cycleId || null, row.originalFilename,
-                storageKey, row.mimeType, row.sizeBytes, row.category, row.note || null, row.createdAt || new Date().toISOString()];
+                storageKey, row.mimeType, row.sizeBytes, row.category, row.note || null, row.expiresAt || null,
+                Number(row.reminderDays || 30), row.createdAt || new Date().toISOString()];
               values.push(...rowValues);
               const placeholders = rowValues.map((_, index) => "$" + (rowIndex * rowValues.length + index + 1));
               return "(" + placeholders.join(", ") + ")";
             });
-            await tx.$executeRawUnsafe(
-              "INSERT INTO documents (id, user_id, animal_id, cycle_id, original_filename, storage_key, mime_type, size_bytes, category, note, created_at) VALUES " + tuples.join(", "),
-              ...values as never[],
-            );
+            const documentSql =
+              "INSERT INTO documents (id, user_id, animal_id, cycle_id, original_filename, storage_key, mime_type, size_bytes, category, note, expires_at, reminder_days, created_at) VALUES " +
+              tuples.join(", ") +
+              " ON CONFLICT (id) DO UPDATE SET animal_id = EXCLUDED.animal_id, cycle_id = EXCLUDED.cycle_id, " +
+              "original_filename = EXCLUDED.original_filename, storage_key = EXCLUDED.storage_key, mime_type = EXCLUDED.mime_type, " +
+              "size_bytes = EXCLUDED.size_bytes, category = EXCLUDED.category, note = EXCLUDED.note, " +
+              "expires_at = EXCLUDED.expires_at, reminder_days = EXCLUDED.reminder_days, created_at = EXCLUDED.created_at, deleted_at = NULL";
+            await tx.$executeRawUnsafe(documentSql, ...values as never[]);
             restored += batch.length;
           }
             continue;
@@ -637,20 +756,35 @@ export function createBackupRestoreRouter() {
           if (categories.length > 0) {
             const configuredAt = sourceAccountRow.configuredAt && !Number.isNaN(Date.parse(sourceAccountRow.configuredAt))
               ? new Date(sourceAccountRow.configuredAt) : new Date();
+            const currentConfiguration = await tx.accountConfiguration.findUnique({
+              where: { userId: auth.userId }, select: { animalCategories: true, configuredAt: true },
+            });
+            const mergedCategories = [...new Set([...(currentConfiguration?.animalCategories ?? []), ...(categories as string[])])];
             await tx.accountConfiguration.upsert({
               where: { userId: auth.userId },
-              create: { userId: auth.userId, animalCategories: categories as string[], configuredAt },
-              update: { animalCategories: categories as string[], configuredAt },
+              create: { userId: auth.userId, animalCategories: mergedCategories, configuredAt },
+              update: { animalCategories: mergedCategories, configuredAt: currentConfiguration?.configuredAt ?? configuredAt },
             });
           }
         }
         await tx.auditEvent.create({ data: {
           userId: auth.userId, action: "account.backup_restored", entityType: "account",
-          metadata: { sourceAccountId: manifest.accountId as string, restoredRecords: restored, formatVersion },
+          metadata: { sourceAccountId: manifest.accountId as string, restoredRecords: restored, updatedRecords, formatVersion, mergeMode: mergingSameAccount },
         } });
-        return { restoredRecords: restored };
+        return { restoredRecords: restored, updatedRecords, merged: mergingSameAccount };
       }, { maxWait: 10_000, timeout: 120_000 });
-      res.status(200).json({ status: "restored", ...result, sourceAccountId: manifest.accountId });
+      res.status(200).json({ status: result.merged ? "merged" : "restored", ...result, sourceAccountId: manifest.accountId });
+      // Replaced private objects are no longer referenced after the transaction commits.
+      const currentKeys = new Set<string>();
+      const [documentKeys, animalPhotoKeys, eggPhotoKeys] = await Promise.all([
+        prisma.document.findMany({ where: { userId: auth.userId, storageKey: { in: oldStorageKeys } }, select: { storageKey: true } }),
+        prisma.animal.findMany({ where: { userId: auth.userId, photoKey: { in: oldStorageKeys } }, select: { photoKey: true } }),
+        prisma.egg.findMany({ where: { photoKey: { in: oldStorageKeys }, clutch: { is: { cycle: { is: { userId: auth.userId } } } } }, select: { photoKey: true } }),
+      ]);
+      for (const row of documentKeys) currentKeys.add(row.storageKey);
+      for (const row of animalPhotoKeys) if (row.photoKey) currentKeys.add(row.photoKey);
+      for (const row of eggPhotoKeys) if (row.photoKey) currentKeys.add(row.photoKey);
+      await Promise.all([...new Set(oldStorageKeys)].filter((key) => !currentKeys.has(key)).map((key) => deletePrivateObject(key).catch(() => undefined)));
     } catch (error) {
       await Promise.all(uploadedObjects.map((key) => deletePrivateObject(key).catch(() => undefined)));
       throw error;
