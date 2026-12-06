@@ -487,16 +487,16 @@
   gap: 10px;
   min-height: 42px;
   padding: 9px 14px;
-  border: 1px solid var(--forest);
+  border: 1px solid var(--forest-fill);
   border-radius: var(--radius-md);
-  background: var(--forest);
+  background: var(--forest-fill);
   color: var(--on-forest-fill);
   font-size: 13px;
   font-weight: 750;
   text-decoration: none;
   transition: filter .15s ease, transform .15s ease;
 }
-.import-full-backup-action:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.import-full-backup-action:hover { background: var(--forest-fill-hover); border-color: var(--forest-fill-hover); transform: translateY(-1px); }
 .import-full-backup-action:focus-visible { outline: 3px solid var(--forest-700); outline-offset: 3px; }
 
 @media (max-width: 760px) {
