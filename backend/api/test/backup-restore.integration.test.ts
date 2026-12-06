@@ -268,6 +268,37 @@ describe.skipIf(!enabled)("Full account ZIP backup restore integration", () => {
     expect((await prisma.companionCareRecord.findUniqueOrThrow({ where: { id: companionCareRecord.id } })).userId).toBe(target.userId);
     expect((await prisma.companionCareLog.findUniqueOrThrow({ where: { id: companionCareLog.id } })).animalId).toBe(femaleDog.id);
 
+    // A backup belonging to the signed-in account must merge by stable IDs.
+    // Later records that are absent from the archive must remain untouched.
+    const targetExportCreated = await target.agent.post("/api/v1/exports")
+      .set("Origin", origin).set("X-CSRF-Token", target.csrf)
+      .send({ includeDocuments: true, modules }).expect(202);
+    const targetExportId = targetExportCreated.body.export.id as string;
+    expect(await dispatchExportJob(targetExportId)).toBe(true);
+    const targetExportedJob = await prisma.exportJob.findUniqueOrThrow({ where: { id: targetExportId } });
+    if (targetExportedJob.storageKey) exportKeys.push(targetExportedJob.storageKey);
+    const targetArchiveResponse = await target.agent.get("/api/v1/exports/" + targetExportId + "/download")
+      .buffer(true)
+      .parse((response, callback) => {
+        const chunks: Buffer[] = [];
+        response.on("data", (chunk: Buffer) => chunks.push(Buffer.from(chunk)));
+        response.on("end", () => callback(null, Buffer.concat(chunks)));
+      }).expect(200);
+    const targetArchive = targetArchiveResponse.body as Buffer;
+
+    await prisma.animal.update({ where: { id: child.id }, data: { name: "Changed after backup" } });
+    const laterAnimal = await prisma.animal.create({
+      data: { userId: target.userId, name: "Added after backup", species: "Python regius" },
+    });
+    const merged = await target.agent.post("/api/v1/exports/restore")
+      .set("Origin", origin).set("X-CSRF-Token", target.csrf)
+      .set("Content-Type", "application/zip").send(targetArchive).expect(200);
+    expect(merged.body.status).toBe("merged");
+    expect(merged.body.merged).toBe(true);
+    expect(merged.body.updatedRecords).toBeGreaterThan(0);
+    expect((await prisma.animal.findUniqueOrThrow({ where: { id: child.id } })).name).toBe("Backup child");
+    expect((await prisma.animal.findUniqueOrThrow({ where: { id: laterAnimal.id } })).name).toBe("Added after backup");
+
     await target.agent.post("/api/v1/exports/restore")
       .set("Origin", origin).set("X-CSRF-Token", target.csrf)
       .set("Content-Type", "application/zip").send(archive).expect(409);
