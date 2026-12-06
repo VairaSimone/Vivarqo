@@ -304,7 +304,7 @@ const ownershipQueries: Record<string, string> = {
   aquarium_fry_losses: ownershipQuery("aquarium_fry_losses", "JOIN aquarium_fry_batches batch ON batch.id = child.batch_id JOIN aquariums owner ON owner.id = batch.aquarium_id"),
   aquarium_fry_individuals: ownershipQuery("aquarium_fry_individuals", "JOIN aquarium_fry_batches batch ON batch.id = child.batch_id JOIN aquariums owner ON owner.id = batch.aquarium_id"),
   aviary_birds: ownershipQuery("aviary_birds", "JOIN aviaries owner ON owner.id = child.aviary_id"),
-  aviary_movements: ownershipQuery("aviary_movements", "LEFT JOIN aviaries source ON source.id = child.from_aviary_id LEFT JOIN aviaries destination ON destination.id = child.to_aviary_id", "COALESCE(source.user_id, destination.user_id)"),
+  aviary_movements: ownershipQuery("aviary_movements", "JOIN animals owner ON owner.id = child.animal_id"),
   aviary_notes: ownershipQuery("aviary_notes", "JOIN aviaries owner ON owner.id = child.aviary_id"),
   aviary_maintenance: ownershipQuery("aviary_maintenance", "JOIN aviaries owner ON owner.id = child.aviary_id"),
   companion_litter_puppies: ownershipQuery("companion_litter_puppies", "JOIN companion_litters litter ON litter.id = child.litter_id JOIN companion_reproductions owner ON owner.id = litter.reproduction_id"),
@@ -773,18 +773,24 @@ export function createBackupRestoreRouter() {
         } });
         return { restoredRecords: restored, updatedRecords, merged: mergingSameAccount };
       }, { maxWait: 10_000, timeout: 120_000 });
-      res.status(200).json({ status: result.merged ? "merged" : "restored", ...result, sourceAccountId: manifest.accountId });
       // Replaced private objects are no longer referenced after the transaction commits.
-      const currentKeys = new Set<string>();
-      const [documentKeys, animalPhotoKeys, eggPhotoKeys] = await Promise.all([
-        prisma.document.findMany({ where: { userId: auth.userId, storageKey: { in: oldStorageKeys } }, select: { storageKey: true } }),
-        prisma.animal.findMany({ where: { userId: auth.userId, photoKey: { in: oldStorageKeys } }, select: { photoKey: true } }),
-        prisma.egg.findMany({ where: { photoKey: { in: oldStorageKeys }, clutch: { is: { cycle: { is: { userId: auth.userId } } } } }, select: { photoKey: true } }),
-      ]);
-      for (const row of documentKeys) currentKeys.add(row.storageKey);
-      for (const row of animalPhotoKeys) if (row.photoKey) currentKeys.add(row.photoKey);
-      for (const row of eggPhotoKeys) if (row.photoKey) currentKeys.add(row.photoKey);
-      await Promise.all([...new Set(oldStorageKeys)].filter((key) => !currentKeys.has(key)).map((key) => deletePrivateObject(key).catch(() => undefined)));
+      // Cleanup is deliberately best-effort: a storage/DB cleanup failure must never
+      // turn a committed restore into an error or remove newly referenced objects.
+      try {
+        const currentKeys = new Set<string>();
+        const [documentKeys, animalPhotoKeys, eggPhotoKeys] = await Promise.all([
+          prisma.document.findMany({ where: { userId: auth.userId, storageKey: { in: oldStorageKeys } }, select: { storageKey: true } }),
+          prisma.animal.findMany({ where: { userId: auth.userId, photoKey: { in: oldStorageKeys } }, select: { photoKey: true } }),
+          prisma.egg.findMany({ where: { photoKey: { in: oldStorageKeys }, clutch: { is: { cycle: { is: { userId: auth.userId } } } } }, select: { photoKey: true } }),
+        ]);
+        for (const row of documentKeys) currentKeys.add(row.storageKey);
+        for (const row of animalPhotoKeys) if (row.photoKey) currentKeys.add(row.photoKey);
+        for (const row of eggPhotoKeys) if (row.photoKey) currentKeys.add(row.photoKey);
+        await Promise.all([...new Set(oldStorageKeys)].filter((key) => !currentKeys.has(key)).map((key) => deletePrivateObject(key).catch(() => undefined)));
+      } catch {
+        // Stale storage objects can be removed by maintenance; imported data is already committed.
+      }
+      res.status(200).json({ status: result.merged ? "merged" : "restored", ...result, sourceAccountId: manifest.accountId });
     } catch (error) {
       await Promise.all(uploadedObjects.map((key) => deletePrivateObject(key).catch(() => undefined)));
       throw error;
