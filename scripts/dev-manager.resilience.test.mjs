@@ -35,13 +35,13 @@ function startManager(env) {
   });
   child.managerOutput = "";
   child.stdout.setEncoding("utf8").on("data", chunk => { child.managerOutput += chunk; });
-  child.stderr.setEncoding("utf8").on("data", chunk => { child.managerOutput += "\\n" + chunk; });
+  child.stderr.setEncoding("utf8").on("data", chunk => { child.managerOutput += "\n" + chunk; });
   return child;
 }
 async function waitForDashboard(manager, timeoutMs = 15_000) {
   const started = Date.now();
   while (Date.now() - started < timeoutMs) {
-    const match = manager.managerOutput.match(/Dashboard disponibile su http:\\/\\/127\\.0\\.0\\.1:(\\d+)/);
+    const match = manager.managerOutput.match(/Dashboard disponibile su http:\/\/127\.0\.0\.1:(\d+)/);
     if (match) return Number(match[1]);
     if (manager.exitCode !== null || manager.signalCode !== null) {
       throw new Error("Dev Manager terminato prima di avviare la dashboard. Output: " + manager.managerOutput);
