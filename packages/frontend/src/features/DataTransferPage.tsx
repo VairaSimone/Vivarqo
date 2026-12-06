@@ -601,8 +601,8 @@ function ImportPage({ locale }: { locale: Locale }) {
         <span className="import-full-backup-eyebrow">{locale === "it" ? "MIGRAZIONE COMPLETA" : "COMPLETE MIGRATION"}</span>
         <h2 id="import-full-backup-title">{locale === "it" ? "Hai un backup Vivarqo? Importa tutto in una volta." : "Have a Vivarqo backup? Import everything at once."}</h2>
         <p>{locale === "it"
-          ? "Un singolo ZIP completo trasferisce tutti i moduli, le relazioni, lo storico dei lotti e dei movimenti di magazzino, i dati di acquari e voliere, la gestione clinica e riproduttiva di cani e gatti, documenti e fotografie. Un backup dello stesso account aggiorna i record corrispondenti e aggiunge quelli mancanti."
-          : "One complete ZIP transfers every module and relationship, inventory lots and movement history, aquarium and aviary data, companion clinical and breeding records, documents and photos. A backup from the same account updates matching records and adds missing ones."}</p>
+          ? "Un singolo ZIP completo trasferisce tutti i moduli, le relazioni, lo storico dei lotti e dei movimenti di magazzino, i dati di acquari e voliere, la gestione clinica e riproduttiva di cani e gatti, documenti e fotografie. Un backup dello stesso account aggiorna i record corrispondenti e aggiunge quelli mancanti. Nei workspace condivisi, l'operazione deve essere avviata dal proprietario."
+          : "One complete ZIP transfers every module and relationship, inventory lots and movement history, aquarium and aviary data, companion clinical and breeding records, documents and photos. A backup from the same account updates matching records and adds missing ones. In shared workspaces, the owner must start the operation."}</p>
       </div>
       <a href="/exports?restore=1" className="import-full-backup-action">
         {locale === "it" ? "Importa backup completo" : "Import complete backup"}
