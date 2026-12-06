@@ -664,8 +664,10 @@ export function createBackupRestoreRouter() {
 
         const documentRowsToMerge = parsedTables.get("documents") ?? [];
         const documentIds = documentRowsToMerge.map((row) => row.id);
-        const animalPhotoRows = (parsedTables.get("animals") ?? []).filter((row) => row.photoArchivePath);
-        const eggPhotoRows = (parsedTables.get("eggs") ?? []).filter((row) => row.photoArchivePath);
+        // Include rows without an archived photo too: merge semantics must clear
+        // a photo removed after the backup and release its previous private object.
+        const animalPhotoRows = parsedTables.get("animals") ?? [];
+        const eggPhotoRows = parsedTables.get("eggs") ?? [];
         const existingDocuments = documentIds.length
           ? await tx.document.findMany({ where: { id: { in: documentIds }, userId: auth.userId }, select: { id: true, storageKey: true, sizeBytes: true, deletedAt: true } })
           : [];
