@@ -668,16 +668,18 @@ export function createBackupRestoreRouter() {
         // a photo removed after the backup and release its previous private object.
         const animalPhotoRows = parsedTables.get("animals") ?? [];
         const eggPhotoRows = parsedTables.get("eggs") ?? [];
+        const animalPhotoIds = animalPhotoRows.flatMap((row) => typeof row.id === "string" ? [row.id] : []);
+        const eggPhotoIds = eggPhotoRows.flatMap((row) => typeof row.id === "string" ? [row.id] : []);
         const existingDocuments = documentIds.length
           ? await tx.document.findMany({ where: { id: { in: documentIds }, userId: auth.userId }, select: { id: true, storageKey: true, sizeBytes: true, deletedAt: true } })
           : [];
         const existingActiveDocumentIds = new Set(existingDocuments.filter((row) => row.deletedAt === null).map((row) => row.id));
-        const existingAnimalPhotos = animalPhotoRows.length
-          ? await tx.animal.findMany({ where: { id: { in: animalPhotoRows.map((row) => row.id) }, userId: auth.userId }, select: { photoKey: true, photoSizeBytes: true } })
+        const existingAnimalPhotos = animalPhotoIds.length
+          ? await tx.animal.findMany({ where: { id: { in: animalPhotoIds }, userId: auth.userId }, select: { photoKey: true, photoSizeBytes: true } })
           : [];
-        const existingEggPhotos = eggPhotoRows.length
+        const existingEggPhotos = eggPhotoIds.length
           ? await tx.egg.findMany({
-              where: { id: { in: eggPhotoRows.map((row) => row.id) }, clutch: { is: { cycle: { is: { userId: auth.userId } } } } },
+              where: { id: { in: eggPhotoIds }, clutch: { is: { cycle: { is: { userId: auth.userId } } } } },
               select: { photoKey: true, photoSizeBytes: true },
             })
           : [];
