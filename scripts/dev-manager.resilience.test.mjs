@@ -120,10 +120,10 @@ test("riavvia API, worker e frontend dopo terminazione forzata e non lascia proc
         throw error;
       }
     }
+    await rm(logDir, { recursive: true, force: true });
   }
   for (const pid of observedPids) {
     await delay(100);
     assert.equal(isPidAlive(pid), false, "processo figlio orfano rilevato: PID " + pid);
   }
-  await rm(logDir, { recursive: true, force: true });
 });
