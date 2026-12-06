@@ -14,7 +14,7 @@ import { assertAnimalCapacity } from "../domain/billing-entitlements.js";
 
 const fileBody = raw({
   type: ["text/csv", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream"],
-  limit: "5mb",
+  limit: "25mb",
 });
 
 function parseUuid(value: string | string[] | undefined): string {
