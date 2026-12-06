@@ -28,7 +28,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     steps: ["File", "Foglio", "Mappatura", "Controllo", "Conferma", "Esito"],
     chooseData: "1. Scegli i dati e il file",
     chooseDataHint: "Seleziona il modulo Vivarqo e carica il file sorgente.",
-    fileHint: "Formati: CSV e XLSX. Massimo 5 MB per file; una sola entità per importazione.",
+    fileHint: "Formati: CSV e XLSX. Massimo 25 MB per file; una sola tipologia di registro per importazione.",
     selectedFile: "File selezionato",
     chooseSheet: "2. Seleziona il foglio",
     chooseSheetHint: "Il file contiene più fogli. Scegli quello da cui leggere intestazioni e righe.",
@@ -108,10 +108,10 @@ function ImportPage({ locale }: { locale: Locale }) {
     invalidReasonDate: "Inserisci data e ora con il fuso orario.",
     fileColumnFallback: "Campo",
     fileUploadFailed: "Impossibile caricare il file.",
-    tooLarge: "Il file supera il limite API di 5 MB.",
-    scopeTitle: "Ambito e limiti dell'importazione",
-    scopeIntro: "Questa funzione importa un tipo di dati per volta da CSV o XLSX. Non è una migrazione completa del gestionale precedente né un ripristino di backup.",
-    scopeBadge: "Importazione parziale",
+    tooLarge: "Il file supera il limite di 25 MB.",
+    scopeTitle: "Scegli il percorso di importazione adatto",
+    scopeIntro: "Questa procedura guidata importa registri singoli da CSV o XLSX. Per trasferire in una sola operazione l’intero workspace Vivarqo, inclusi moduli specialistici, cronologie e allegati, usa la migrazione da backup ZIP qui sopra.",
+    scopeBadge: "CSV / XLSX",
     scopeAvailableTitle: "Già importabile",
     scopeAvailable: [
       { title: "Schede animali", description: "Dati anagrafici e profilo di categoria in JSON per rettili, pesci, uccelli, cani e gatti, limitatamente alle categorie abilitate nell'account." },
@@ -119,7 +119,7 @@ function ImportPage({ locale }: { locale: Locale }) {
       { title: "Finanze e inventario", description: "Movimenti economici e articoli con giacenza iniziale; non viene ricostruito lo storico completo dei movimenti di magazzino." },
       { title: "Riproduzione", description: "Cicli, eventi, covate, uova, registri di incubazione e gruppi di piccoli registrati come conteggio aggregato." }
     ],
-    scopeUnavailableTitle: "Non ancora importabile",
+    scopeUnavailableTitle: "Non disponibile tramite CSV / XLSX",
     scopeUnavailable: [
       { title: "Acquari", description: "Vasche, popolazioni, parametri dell'acqua, cambi, filtri, dosaggi, trattamenti, quarantene e registri riproduttivi specifici dell'acquario." },
       { title: "Voliere e gestione dedicata degli uccelli", description: "Registri delle voliere, movimenti, manutenzioni, schede ornitologiche dedicate (anello/CITES) e coppie riproduttive." },
@@ -127,10 +127,10 @@ function ImportPage({ locale }: { locale: Locale }) {
     ],
     scopeRulesTitle: "Vincoli da conoscere prima di iniziare",
     scopeRules: [
-      "Sono accettati CSV e XLSX fino a 5 MB per file. Ogni importazione riguarda una sola entità; nei file XLSX si seleziona un foglio alla volta.",
-      "L'importazione crea nuovi record: non aggiorna, non unisce e non sovrascrive quelli esistenti. Il controllo dei duplicati varia per modulo e non garantisce di rilevare tutte le corrispondenze già presenti nell'account.",
-      "I collegamenti devono riferirsi a record già presenti nello stesso account. Importa prima gli animali, poi i relativi registri e cicli; importa un ciclo prima di eventi e covate, e una covata prima di uova e registri di incubazione.",
-      "Non vengono importati automaticamente database, backup o registri proprietari di altri gestionali: i dati vanno adattati ai campi del modello CSV/XLSX e verificati nel report."
+      "Sono accettati CSV e XLSX fino a 25 MB e 10.000 righe per file. Ogni importazione riguarda una tipologia di registro; nei file XLSX si seleziona un foglio alla volta.",
+      "L'importazione CSV / XLSX crea nuovi record; non aggiorna quelli esistenti. Per aggiornare e unire un'esportazione completa Vivarqo, usa il backup ZIP dello stesso account.",
+      "Per CSV / XLSX, i collegamenti devono riferirsi a record già presenti nello stesso account. Importa prima gli animali, poi i registri e i cicli collegati. Il backup ZIP completo conserva automaticamente tutte le relazioni.",
+      "I CSV / XLSX di altri gestionali devono essere adattati ai modelli e ai campi disponibili. La migrazione ZIP completa è dedicata ai backup Vivarqo: non importa direttamente database o formati proprietari di altri prodotti."
     ],
     startOver: "Nuova importazione"
   } : {
@@ -138,7 +138,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     steps: ["File", "Sheet", "Mapping", "Review", "Confirm", "Status"],
     chooseData: "1. Choose data and file",
     chooseDataHint: "Select the Vivarqo module and upload the source file.",
-    fileHint: "CSV and XLSX; maximum 5 MB per file and one entity per import.",
+    fileHint: "CSV and XLSX; maximum 25 MB per file and one record type per import.",
     selectedFile: "Selected file",
     chooseSheet: "2. Select worksheet",
     chooseSheetHint: "The workbook contains multiple sheets. Choose the one to read.",
@@ -218,10 +218,10 @@ function ImportPage({ locale }: { locale: Locale }) {
     invalidReasonDate: "Enter a date and time with a timezone offset.",
     fileColumnFallback: "Field",
     fileUploadFailed: "The file could not be uploaded.",
-    tooLarge: "The file exceeds the API 5 MB limit.",
-    scopeTitle: "Import scope and limitations",
-    scopeIntro: "This feature imports one data type at a time from CSV or XLSX. It is not a complete migration from another management system or a backup restore.",
-    scopeBadge: "Partial import",
+    tooLarge: "The file exceeds the 25 MB limit.",
+    scopeTitle: "Choose the right import method",
+    scopeIntro: "This guided workflow imports individual registers from CSV or XLSX. To transfer an entire Vivarqo workspace in one operation, including specialist modules, histories and attachments, use the ZIP backup migration above.",
+    scopeBadge: "CSV / XLSX",
     scopeAvailableTitle: "Currently supported",
     scopeAvailable: [
       { title: "Animal profiles", description: "Core animal data and category profile in JSON for reptiles, fish, birds, dogs and cats, limited to categories enabled in the account." },
@@ -229,7 +229,7 @@ function ImportPage({ locale }: { locale: Locale }) {
       { title: "Finance and inventory", description: "Financial entries and inventory items with opening quantity; the full stock movement history is not reconstructed." },
       { title: "Reproduction", description: "Cycles, events, clutches, eggs, incubation logs and offspring groups recorded as aggregate counts." }
     ],
-    scopeUnavailableTitle: "Not supported yet",
+    scopeUnavailableTitle: "Not available through CSV / XLSX",
     scopeUnavailable: [
       { title: "Aquariums", description: "Tanks, populations, water parameters, water changes, filters, product dosing, treatments, quarantine and aquarium-specific reproduction records." },
       { title: "Aviaries and dedicated bird management", description: "Aviary records, movements, maintenance, dedicated ornithological profile records (ring/CITES) and breeding pairs." },
@@ -237,10 +237,10 @@ function ImportPage({ locale }: { locale: Locale }) {
     ],
     scopeRulesTitle: "Important constraints",
     scopeRules: [
-      "CSV and XLSX files up to 5 MB each are accepted. Each import handles one entity; XLSX imports read one selected worksheet at a time.",
-      "Import creates new records only: it does not update, merge or overwrite existing records. Duplicate detection varies by module and does not guarantee that all matches already in the account will be found.",
-      "Relations must point to records already present in the same account. Import animals before their care records and cycles; import a cycle before its events and clutches, and a clutch before its eggs and incubation logs.",
-      "Databases, backups and proprietary exports from other management systems are not imported automatically: adapt the data to the CSV/XLSX template and review the import report."
+      "CSV and XLSX files up to 25 MB and 10,000 rows are accepted. Each import handles one record type; XLSX imports read one selected worksheet at a time.",
+      "CSV / XLSX imports create new records; they do not update existing ones. To update and merge a complete Vivarqo export, use a ZIP backup created by the same account.",
+      "For CSV / XLSX, relationships must point to records already in the same account. Import animals before linked registers and cycles. A complete ZIP backup preserves all relationships automatically.",
+      "CSV / XLSX files from other management systems must be adapted to the available templates and fields. Full ZIP migration is for Vivarqo backups; it does not directly import databases or proprietary formats from other products."
     ],
     startOver: "Start a new import"
   };
@@ -375,7 +375,7 @@ function ImportPage({ locale }: { locale: Locale }) {
   async function uploadPreview(event?: FormEvent, nextStep?: number) {
     event?.preventDefault();
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
+    if (file.size > 25 * 1024 * 1024) {
       setError(copy.tooLarge);
       return;
     }
@@ -596,6 +596,19 @@ function ImportPage({ locale }: { locale: Locale }) {
 
   return <div className="page-stack import-wizard">
     <PageHeader eyebrow={t("navAdmin")} title={t("importTitle")} description={t("importGuidedDescription")} />
+    <section className="import-full-backup-callout" aria-labelledby="import-full-backup-title">
+      <div>
+        <span className="import-full-backup-eyebrow">{locale === "it" ? "MIGRAZIONE COMPLETA" : "COMPLETE MIGRATION"}</span>
+        <h2 id="import-full-backup-title">{locale === "it" ? "Hai un backup Vivarqo? Importa tutto in una volta." : "Have a Vivarqo backup? Import everything at once."}</h2>
+        <p>{locale === "it"
+          ? "Un singolo ZIP completo trasferisce tutti i moduli, le relazioni, lo storico dei lotti e dei movimenti di magazzino, i dati di acquari e voliere, la gestione clinica e riproduttiva di cani e gatti, documenti e fotografie. Un backup dello stesso account aggiorna i record corrispondenti e aggiunge quelli mancanti."
+          : "One complete ZIP transfers every module and relationship, inventory lots and movement history, aquarium and aviary data, companion clinical and breeding records, documents and photos. A backup from the same account updates matching records and adds missing ones."}</p>
+      </div>
+      <a href="/exports?restore=1" className="import-full-backup-action">
+        {locale === "it" ? "Importa backup completo" : "Import complete backup"}
+        <span aria-hidden="true">→</span>
+      </a>
+    </section>
     <Panel className="import-scope-panel">
       <div className="import-scope-heading">
         <div><h2>{copy.scopeTitle}</h2><p>{copy.scopeIntro}</p></div>
@@ -1191,24 +1204,24 @@ function ExportPage({ locale, account }: { locale: Locale; account?: ExportAccou
     expiredText: "The download window has expired. Create a new archive.", download: "Download ZIP",
     advanced: "Advanced · Restore a backup", irreversible: "Restore is not reversible",
     restoreTitle: "Restore a Vivarqo backup",
-    restoreDescription: "This operation reconstructs managed data in the currently signed-in account. It does not merge or overwrite existing records.",
+    restoreDescription: "Import a complete Vivarqo ZIP backup, including specialist modules, stock movements, breeding and clinical histories, documents and photos.",
     restoreSource: "Backup source account", restoreTarget: "Destination account", environment: "Application environment",
     file: "ZIP backup file", analyze: "Analyze archive", analyzing: "Analyzing archive…",
     fileHint: "The file is inspected locally to read its ZIP64 directory and Vivarqo manifest. No data is sent when you select or analyze it.",
     localCheck: "Local preliminary check",
-    serverCheck: "The server performs the definitive checks when you start restore: SHA-256 for every file, row/relationship validation, schema compatibility, account emptiness and record-ID conflicts. There is no separate server-side preflight endpoint.",
-    restorePolicy: "Restore is accepted only when the destination account has no existing business data. If it is not empty, the server rejects the request; existing records are never merged, replaced or deleted.",
+    serverCheck: "The server verifies every SHA-256 checksum, record relationship, schema field and record owner. Matching IDs from this same account are updated; IDs belonging to another account are rejected. There is no separate server-side preflight endpoint.",
+    restorePolicy: "A backup from this same account is merged by stable record ID: matching records are updated and missing records are added. Records not included in the backup are left untouched. For matching IDs, values from the backup take precedence. A backup from another account can only be restored to an empty destination.",
     accountPolicy: "The backup account identity is used as source metadata only. The restored records are assigned to the destination account. Login email, password, sessions and billing subscription remain those of the destination account.",
-    accountEmpty: "The current account's eligibility is checked by the server during the restore request; this page cannot certify it in advance.",
+    accountEmpty: "The server checks whether the archive belongs to this account. Same-account backups can be merged; backups from another account require an empty destination.",
     confirmPhrase: "To confirm, type RESTORE", restorePhrasePlaceholder: "Type RESTORE",
     restoreAction: "Start irreversible restore", restoreBusy: "Restoring…", noFile: "Choose a ZIP archive first.",
     compatible: "The archive metadata matches the Vivarqo restore requirements. The server will still validate the complete archive.",
     incompatible: "This archive does not meet the restore contract and cannot be submitted.", noManifest: "The archive could not be inspected.",
     csvTables: "CSV data tables", documentsCount: "Documents", animalPhotos: "Animal photos", eggPhotos: "Egg photos",
     totalFiles: "Files in archive", backupDate: "Backup created", sourceIdentity: "Source identity",
-    restoreSuccess: "Restore completed. Records reconstructed:", startOver: "Choose another backup",
-    sourceUnknown: "Not available in account metadata", errorTargetNotEmpty: "The destination account contains managed data. Restore is allowed only on an empty account.",
-    errorIdConflict: "One or more IDs from the backup already exist. Restore was rejected; use a clean destination database.",
+    restoreSuccess: "Import completed.", startOver: "Choose another backup",
+    sourceUnknown: "Not available in account metadata", errorTargetNotEmpty: "A backup from another account can only be restored into an empty account. Use a backup from this account to merge data here.",
+    errorIdConflict: "A record ID in this archive belongs to another account. No data was changed.",
     errorFormat: "This is not a complete supported Vivarqo backup.", errorChecksum: "A file is missing or its checksum does not match the manifest.",
     errorLimit: "The archive exceeds a server-side file or record limit."
   } : {
@@ -1228,24 +1241,24 @@ function ExportPage({ locale, account }: { locale: Locale; account?: ExportAccou
     expiredText: "La finestra di download è scaduta. Crea un nuovo archivio.", download: "Scarica ZIP",
     advanced: "Avanzate · Ripristina un backup", irreversible: "Il ripristino non è reversibile",
     restoreTitle: "Ripristina un backup Vivarqo",
-    restoreDescription: "Questa operazione ricostruisce i dati gestionali nell'account attualmente autenticato. Non unisce e non sovrascrive i record esistenti.",
+    restoreDescription: "Importa un backup ZIP completo di Vivarqo, inclusi moduli specialistici, movimenti di magazzino, cronologie riproduttive e cliniche, documenti e fotografie.",
     restoreSource: "Account sorgente del backup", restoreTarget: "Account di destinazione", environment: "Ambiente applicativo",
     file: "Archivio ZIP", analyze: "Analizza archivio", analyzing: "Analisi archivio…",
     fileHint: "Il file viene ispezionato localmente per leggere indice ZIP64 e manifest Vivarqo. La selezione e l'analisi non inviano dati al server.",
     localCheck: "Controllo preliminare locale",
-    serverCheck: "Il server esegue i controlli definitivi quando avvii il ripristino: SHA-256 di ogni file, validazione di righe e relazioni, compatibilità schema, account vuoto e conflitti sugli ID. Non esiste un endpoint separato di preflight server-side.",
-    restorePolicy: "Il ripristino è accettato soltanto se l'account di destinazione non contiene già dati gestionali. In caso contrario il server rifiuta la richiesta: i record esistenti non vengono mai uniti, sostituiti o eliminati.",
+    serverCheck: "Il server verifica tutti i checksum SHA-256, le relazioni tra record, i campi dello schema e la proprietà dei record. Gli ID già presenti nello stesso account vengono aggiornati; gli ID appartenenti a un altro account vengono rifiutati. Non esiste un endpoint separato di preflight server-side.",
+    restorePolicy: "Un backup dello stesso account viene unito tramite ID stabili: i record corrispondenti vengono aggiornati e quelli mancanti aggiunti. I record non presenti nel backup restano intatti. Per gli ID corrispondenti prevalgono i valori del backup. Un backup di un altro account può essere ripristinato soltanto su una destinazione vuota.",
     accountPolicy: "L'identità dell'account nel backup serve solo come metadato sorgente. I record ripristinati vengono associati all'account di destinazione. Email di accesso, password, sessioni e abbonamento restano quelli dell'account di destinazione.",
-    accountEmpty: "L'idoneità dell'account attuale viene verificata dal server durante la richiesta di ripristino; questa pagina non può certificarla in anticipo.",
+    accountEmpty: "Il server verifica se l'archivio appartiene a questo account. I backup dello stesso account possono essere uniti; quelli di un altro account richiedono una destinazione vuota.",
     confirmPhrase: "Per confermare, digita RIPRISTINA", restorePhrasePlaceholder: "Digita RIPRISTINA",
     restoreAction: "Avvia ripristino irreversibile", restoreBusy: "Ripristino in corso…", noFile: "Seleziona prima un archivio ZIP.",
     compatible: "I metadati dell'archivio corrispondono ai requisiti Vivarqo. Il server dovrà comunque validare l'intero archivio.",
     incompatible: "Questo archivio non rispetta il contratto di ripristino e non può essere inviato.", noManifest: "Non è stato possibile analizzare l'archivio.",
     csvTables: "Tabelle dati CSV", documentsCount: "Documenti", animalPhotos: "Foto animali", eggPhotos: "Foto uova",
     totalFiles: "File nell'archivio", backupDate: "Backup creato il", sourceIdentity: "Identità sorgente",
-    restoreSuccess: "Ripristino completato. Record ricostruiti:", startOver: "Scegli un altro backup",
-    sourceUnknown: "Non disponibile nei metadati account", errorTargetNotEmpty: "L'account di destinazione contiene dati gestionali. Il ripristino è consentito soltanto su un account vuoto.",
-    errorIdConflict: "Uno o più ID del backup esistono già. Ripristino rifiutato: usa un database di destinazione pulito.",
+    restoreSuccess: "Importazione completata.", startOver: "Scegli un altro backup",
+    sourceUnknown: "Non disponibile nei metadati account", errorTargetNotEmpty: "Un backup di un altro account può essere ripristinato soltanto su un account vuoto. Per unire i dati qui, usa un backup creato da questo account.",
+    errorIdConflict: "Un ID dell'archivio appartiene a un altro account. Nessun dato è stato modificato.",
     errorFormat: "Il file non è un backup Vivarqo completo e supportato.", errorChecksum: "Un file manca oppure il checksum non corrisponde al manifest.",
     errorLimit: "L'archivio supera un limite server-side di dimensione o numero di record."
   };
@@ -1265,7 +1278,7 @@ function ExportPage({ locale, account }: { locale: Locale; account?: ExportAccou
   const [restoreAnalyzing, setRestoreAnalyzing] = useState(false);
   const [restoreBusy, setRestoreBusy] = useState(false);
   const [restoreError, setRestoreError] = useState("");
-  const [restoreSuccess, setRestoreSuccess] = useState<number | null>(null);
+  const [restoreSuccess, setRestoreSuccess] = useState<{ restoredRecords: number; updatedRecords: number } | null>(null);
   const [restorePhrase, setRestorePhrase] = useState("");
 
   useEffect(() => {
@@ -1307,10 +1320,10 @@ function ExportPage({ locale, account }: { locale: Locale; account?: ExportAccou
         restorePhrase.trim().toLocaleUpperCase() !== (english ? "RESTORE" : "RIPRISTINA")) return;
     setRestoreBusy(true); setRestoreError(""); setRestoreSuccess(null);
     try {
-      const result = await api.upload<{ restoredRecords: number; sourceAccountId: string }>(
+      const result = await api.upload<{ restoredRecords: number; updatedRecords?: number; merged?: boolean; sourceAccountId: string }>(
         "/exports/restore", restoreFile, { "Content-Type": "application/zip" }
       );
-      setRestoreSuccess(Number(result.restoredRecords ?? 0));
+      setRestoreSuccess({ restoredRecords: Number(result.restoredRecords ?? 0), updatedRecords: Number(result.updatedRecords ?? 0) });
       setRestoreFile(null); setRestorePreview(null); setRestorePhrase("");
       show(english ? "Backup restore completed." : "Ripristino del backup completato.");
     } catch (reason) {
@@ -1412,7 +1425,7 @@ function ExportPage({ locale, account }: { locale: Locale; account?: ExportAccou
         </>}
     </Panel>}
 
-    <details className="export-restore-advanced">
+    <details id="backup-restore" open={new URLSearchParams(window.location.search).get("restore") === "1"} className="export-restore-advanced">
       <summary><span><Icon name="shield" size={18} />{words.advanced}</span><Badge tone="warning">{words.irreversible}</Badge></summary>
       <div className="export-restore-content">
         <div className="export-section-heading">
@@ -1441,7 +1454,7 @@ function ExportPage({ locale, account }: { locale: Locale; account?: ExportAccou
           </Button>
         </div>}
         {restoreError && <Alert tone="danger">{restoreError}</Alert>}
-        {restoreSuccess !== null && <Alert tone="success">{words.restoreSuccess} {restoreSuccess}</Alert>}
+        {restoreSuccess !== null && <Alert tone="success">{words.restoreSuccess} {english ? `Added: ${Math.max(0, restoreSuccess.restoredRecords - restoreSuccess.updatedRecords)} · Updated: ${restoreSuccess.updatedRecords}` : `Aggiunti: ${Math.max(0, restoreSuccess.restoredRecords - restoreSuccess.updatedRecords)} · Aggiornati: ${restoreSuccess.updatedRecords}`}</Alert>}
         {restorePreview && <section className="export-restore-preflight">
           <div className="export-summary-heading">
             <h3>{words.localCheck}</h3>
@@ -1467,7 +1480,7 @@ function ExportPage({ locale, account }: { locale: Locale; account?: ExportAccou
           <p className="muted-note">{words.accountEmpty}</p>
           {restorePreview.restorable && <div className="export-restore-confirm">
             <Field label={words.confirmPhrase}
-              hint={english ? "This action cannot be undone. Existing account data is never deleted by this operation." : "L'operazione non può essere annullata. I dati gestionali esistenti non vengono eliminati."}>
+              hint={english ? "Matching records are replaced with the values from the backup. Create a current backup first; records not included in the archive are left untouched." : "I record corrispondenti vengono aggiornati con i valori del backup. Crea prima una copia attuale; i record non inclusi nell'archivio restano intatti."}>
               <Input value={restorePhrase} onChange={(event) => setRestorePhrase(event.target.value)}
                 placeholder={words.restorePhrasePlaceholder} autoComplete="off" disabled={restoreBusy} />
             </Field>
