@@ -713,7 +713,8 @@ export function createBackupRestoreRouter() {
               if (!storageKey) fail("BACKUP_ATTACHMENT_MISSING", "Backup document attachment is missing");
               const rowValues = [row.id, auth.userId, row.animalId || null, row.cycleId || null, row.originalFilename,
                 storageKey, row.mimeType, row.sizeBytes, row.category, row.note || null, row.expiresAt || null,
-                Number(row.reminderDays || 30), row.createdAt || new Date().toISOString()];
+                row.reminderDays === undefined || row.reminderDays === null ? 30 : Number(row.reminderDays),
+                row.createdAt || new Date().toISOString()];
               values.push(...rowValues);
               const placeholders = rowValues.map((_, index) => "$" + (rowIndex * rowValues.length + index + 1));
               return "(" + placeholders.join(", ") + ")";
