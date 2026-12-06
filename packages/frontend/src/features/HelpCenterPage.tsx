@@ -467,14 +467,14 @@ const faqs: Record<Locale, HelpFaq[]> = {
     {
       id: "excel",
       question: "Come posso spostare i dati da un foglio Excel?",
-      answer: "Usa la sezione Importazione e verifica prima il modello e le colonne supportate. Controlla sempre il riepilogo dell'importazione e conserva una copia originale del file.",
+      answer: "Per registri singoli usa Importazione CSV / XLSX e verifica la mappatura prima di confermare. Per trasferire tutto un workspace Vivarqo, incluso lo storico di inventario, i moduli di acquari, voliere e animali da compagnia, i documenti e le fotografie, usa Importa backup completo nella stessa sezione. Conserva sempre una copia originale dei file.",
       keywords: ["excel", "csv", "importazione", "file", "foglio"]
     },
     {
       id: "restore",
       question: "Come funziona il ripristino di un backup?",
-      answer: "Il ripristino accetta un backup Vivarqo completo, con tutti i moduli e i documenti inclusi. L'account di destinazione deve essere vuoto: i dati esistenti non vengono uniti o sovrascritti. Il ripristino non è reversibile.",
-      keywords: ["backup", "ripristino", "restore", "zip", "account vuoto", "moduli"]
+      answer: "Un backup dello stesso account viene unito tramite ID: i record presenti vengono aggiornati con i valori del backup e quelli mancanti vengono aggiunti. I record creati successivamente e non presenti nell'archivio restano intatti. Per gli ID corrispondenti prevalgono i valori del backup: crea una copia attuale prima di procedere. Un backup di un altro account richiede una destinazione vuota.",
+      keywords: ["backup", "ripristino", "restore", "zip", "merge", "moduli", "importazione completa"]
     }
   ],
   en: [
@@ -517,14 +517,14 @@ const faqs: Record<Locale, HelpFaq[]> = {
     {
       id: "excel",
       question: "How can I move data from an Excel spreadsheet?",
-      answer: "Use Import and check the supported template and columns first. Always review the import summary and keep an original copy of your file.",
+      answer: "Use CSV / XLSX Import for individual registers and review the field mapping before confirming. To transfer an entire Vivarqo workspace, including inventory history, aquarium, aviary and companion records, documents and photos, use Import complete backup in the same section. Keep an original copy of your files.",
       keywords: ["excel", "csv", "import", "file", "spreadsheet"]
     },
     {
       id: "restore",
       question: "How does backup restoration work?",
-      answer: "Restore accepts a complete Vivarqo backup with all modules and documents included. The destination account must be empty: existing data is not merged or overwritten. A restore cannot be undone.",
-      keywords: ["backup", "restore", "zip", "empty account", "modules"]
+      answer: "A backup from the same account is merged by ID: matching records are updated with values from the backup and missing records are added. Records created later and not present in the archive remain untouched. Backup values take precedence for matching IDs, so create a current backup first. A backup from another account requires an empty destination.",
+      keywords: ["backup", "restore", "zip", "merge", "modules", "full import"]
     }
   ]
 };
