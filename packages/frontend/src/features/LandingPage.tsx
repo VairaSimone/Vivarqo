@@ -39,7 +39,7 @@ const copy: Record<Locale, LandingCopy> = {
       eyebrow: "DENTRO VIVARQO",
       title: "Schermate vere. Funzioni già operative.",
       description: "Una panoramica dell'applicazione: dalla pianificazione quotidiana alla gestione di alimentazioni, riproduzione e finanze.",
-      note: "Screenshot acquisiti dall'applicazione Vivarqo. I dati e i nomi mostrati sono dimostrativi.",
+      note: "Schermate acquisite dall'applicazione Vivarqo. I dati e i nomi mostrati sono dimostrativi. Apri ogni immagine per osservarla alla dimensione originale.",
       items: [
         { src: "/product/alimentazioni.webp", title: "Alimentazioni", description: "Registra pasti singoli o multipli e consulta lo storico.", alt: "Schermata reale della sezione Alimentazioni di Vivarqo" },
         { src: "/product/riproduzione.webp", title: "Riproduzione", description: "Segui cicli, covate, uova e incubazione in un unico percorso.", alt: "Schermata reale della sezione Riproduzione di Vivarqo" },
@@ -51,12 +51,15 @@ const copy: Record<Locale, LandingCopy> = {
       title: "Dalla scheda animale alle attività quotidiane.",
       description: "Gli strumenti essenziali per tenere ordinati i dati e seguire nel tempo ciò che succede nel tuo allevamento.",
       items: [
-        { icon: "snake", title: "Schede animali complete", description: "Organizza anagrafiche, identificativi, fotografie, stato e posizione dei tuoi animali.", detail: "Pesi, mute, note e cronologia restano collegati alla scheda." },
+        { icon: "snake", title: "Schede animali complete", description: "Organizza anagrafiche, identificativi, fotografie, stato e posizione dei tuoi animali.", detail: "Morph, genetica, pesi, mute, note e cronologia restano collegati alla scheda." },
         { icon: "feed", title: "Alimentazione e cura", description: "Registra pasti singoli o multipli, esiti, controlli, visite e trattamenti.", detail: "Ricostruisci lo storico senza rincorrere fogli e appunti." },
         { icon: "egg", title: "Riproduzione e crescita", description: "Segui cicli, accoppiamenti, covate, uova, incubazione e piccoli.", detail: "Mantieni collegati gli eventi e i dati di ogni percorso riproduttivo." },
         { icon: "calendar", title: "Attività e promemoria", description: "Pianifica controlli, pulizie, pesate e altre attività, anche ricorrenti.", detail: "La pagina Oggi e il calendario aiutano a vedere cosa richiede attenzione." },
         { icon: "archive", title: "Inventario e documenti", description: "Tieni sotto controllo scorte, quantità, soglie di riordino e documenti.", detail: "Collega i documenti agli elementi gestionali quando previsto." },
-        { icon: "wallet", title: "Finanze e collaborazione", description: "Registra entrate, uscite e budget; condividi il workspace con collaboratori.", detail: "Ruoli e permessi distinguono ciò che ogni persona può consultare o modificare." }
+        { icon: "wallet", title: "Finanze e collaborazione", description: "Registra entrate, uscite e budget; condividi il workspace con collaboratori.", detail: "Ruoli e permessi distinguono ciò che ogni persona può consultare o modificare." },
+        { icon: "grid", title: "Acquari e voliere", description: "Gestisci vasche, popolazioni, parametri dell'acqua, cambi, quarantene e trattamenti; organizza voliere, soggetti e movimenti.", detail: "I registri specialistici restano collegati agli ambienti e agli animali." },
+        { icon: "shield", title: "Salute di cani e gatti", description: "Registra visite, vaccinazioni, trattamenti, controlli, cucciolate e dati dei singoli piccoli.", detail: "Lo storico clinico e riproduttivo segue l'animale e i relativi percorsi." },
+        { icon: "link", title: "Schede pubbliche e QR", description: "Condividi una scheda pubblica con i campi che scegli, tramite link o QR, senza rendere pubblici tutti i dati privati.", detail: "Controlli i campi visibili e puoi revocare la condivisione." }
       ]
     },
     categories: {
@@ -152,7 +155,7 @@ const copy: Record<Locale, LandingCopy> = {
       eyebrow: "INSIDE VIVARQO",
       title: "Real screens. Working features.",
       description: "A look inside the application: from daily planning to feeding, breeding and finance management.",
-      note: "Screenshots captured from the Vivarqo application. Names and data shown are examples.",
+      note: "Screenshots captured from the Vivarqo application. Names and data shown are examples. Open each image to view it at its original size.",
       items: [
         { src: "/product/alimentazioni.webp", title: "Feeding", description: "Record single or batch feedings and review their history.", alt: "Real screenshot of the Vivarqo Feeding section" },
         { src: "/product/riproduzione.webp", title: "Breeding", description: "Follow cycles, clutches, eggs and incubation in one workflow.", alt: "Real screenshot of the Vivarqo Breeding section" },
@@ -164,12 +167,15 @@ const copy: Record<Locale, LandingCopy> = {
       title: "From animal profiles to everyday tasks.",
       description: "The essential tools to keep records organised and follow what happens in your collection over time.",
       items: [
-        { icon: "snake", title: "Complete animal profiles", description: "Organise records, identifiers, photos, status and location for your animals.", detail: "Weights, sheds, notes and history stay linked to each profile." },
+        { icon: "snake", title: "Complete animal profiles", description: "Organise records, identifiers, photos, status and location for your animals.", detail: "Morphs, genetics, weights, sheds, notes and history stay linked to each profile." },
         { icon: "feed", title: "Feeding and care", description: "Record single or batch feedings, outcomes, checks, visits and treatments.", detail: "Review history without chasing spreadsheets and notes." },
         { icon: "egg", title: "Breeding and growth", description: "Follow cycles, pairings, clutches, eggs, incubation and offspring.", detail: "Keep events and records connected throughout each breeding journey." },
         { icon: "calendar", title: "Tasks and reminders", description: "Plan checks, cleaning, weigh-ins and other recurring or one-off tasks.", detail: "The Today page and calendar help you see what needs attention." },
         { icon: "archive", title: "Inventory and documents", description: "Track supplies, quantities, reorder thresholds and documents.", detail: "Link documents to relevant records whenever supported." },
-        { icon: "wallet", title: "Finances and collaboration", description: "Record income, expenses and budgets; share your workspace with collaborators.", detail: "Roles and permissions define what each person can view or edit." }
+        { icon: "wallet", title: "Finances and collaboration", description: "Record income, expenses and budgets; share your workspace with collaborators.", detail: "Roles and permissions define what each person can view or edit." },
+        { icon: "grid", title: "Aquariums and aviaries", description: "Manage tanks, populations, water parameters, changes, quarantine and treatments; organise aviaries, birds and movements.", detail: "Specialist registers stay linked to their environments and animals." },
+        { icon: "shield", title: "Dog and cat healthcare", description: "Record visits, vaccinations, treatments, checks, litters and individual puppy or kitten records.", detail: "Clinical and breeding histories follow each animal and its related records." },
+        { icon: "link", title: "Public profiles and QR", description: "Share a public profile through a link or QR code, choosing which fields are visible without exposing all private data.", detail: "You control the visible fields and can revoke a share." }
       ]
     },
     categories: {
@@ -305,7 +311,7 @@ export function LandingPage({ locale, onNavigate, onLocaleChange }: {
                 <span>Vivarqo · {english ? "Today" : "Oggi"}</span>
               </div>
               <img src="/product/oggi.webp" width="560" height="353" alt={english ? "Real Vivarqo Today dashboard showing daily priorities, overview metrics and recent activity" : "Dashboard reale Oggi di Vivarqo con priorità, indicatori riepilogativi e attività recenti"} fetchPriority="high" />
-              <figcaption>{english ? "Today dashboard" : "Dashboard Oggi"}</figcaption>
+              <figcaption><span>{english ? "Today dashboard" : "Dashboard Oggi"}</span><a href="/product/oggi.webp" target="_blank" rel="noopener noreferrer">{english ? "Open screen" : "Apri schermata"}<Icon name="external" size={13} /></a></figcaption>
             </figure>
             <p className="lp-real-preview-note">{english ? "Actual application interface · Example data" : "Interfaccia reale dell'applicazione · Dati dimostrativi"}</p>
           </div>
@@ -329,11 +335,16 @@ export function LandingPage({ locale, onNavigate, onLocaleChange }: {
             {c.screenshots.items.map((item) => (
               <figure className="lp-screenshot-card" key={item.src}>
                 <div className="lp-screenshot-image">
-                  <img src={item.src} alt={item.alt} loading="lazy" decoding="async" width="560" />
+                  <a href={item.src} target="_blank" rel="noopener noreferrer" aria-label={(english ? "Open full-size screenshot: " : "Apri screenshot a dimensione originale: ") + item.title}>
+                    <img src={item.src} alt={item.alt} loading="lazy" decoding="async" width="560" />
+                  </a>
                 </div>
                 <figcaption>
                   <h3>{item.title}</h3>
                   <p>{item.description}</p>
+                  <a className="lp-screenshot-open" href={item.src} target="_blank" rel="noopener noreferrer">
+                    {english ? "View full-size screen" : "Visualizza schermata completa"} <Icon name="external" size={13} />
+                  </a>
                 </figcaption>
               </figure>
             ))}
