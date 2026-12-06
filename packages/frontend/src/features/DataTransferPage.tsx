@@ -612,7 +612,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     <Panel className="import-scope-panel">
       <div className="import-scope-heading">
         <div><h2>{copy.scopeTitle}</h2><p>{copy.scopeIntro}</p></div>
-        <Badge tone="warning">{copy.scopeBadge}</Badge>
+        <Badge tone="neutral">{copy.scopeBadge}</Badge>
       </div>
       <div className="import-scope-grid">
         <section className="import-scope-column">
