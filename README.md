@@ -178,7 +178,7 @@ Una sessione di alimentazione contiene da 1 a 500 animali e viene salvata insiem
 
 ### Importazione CSV/XLSX guidata
 
-L'importazione segue due passaggi: caricamento e anteprima privata, poi conferma esplicita. Il report viene conservato nel database e scade dopo un'ora; il file sorgente non viene pubblicato. I file sono limitati a 5 MB e 5.000 righe. Sono supportati CSV UTF-8 e XLSX, con scelta del foglio tramite il parametro sheet. Le intestazioni riconosciute vengono mappate automaticamente; quelle sconosciute sono riportate come non mappate. Le righe non valide restano nell'anteprima con numero di riga/colonna e non vengono importate.
+L'importazione CSV/XLSX segue due passaggi: caricamento e anteprima privata, poi conferma esplicita. Il report viene conservato nel database e scade dopo un'ora; il file sorgente non viene pubblicato. I file sono limitati a 25 MB e 10.000 righe. Sono supportati CSV UTF-8 e XLSX, con scelta del foglio tramite il parametro sheet. Le intestazioni riconosciute vengono mappate automaticamente; quelle sconosciute sono riportate come non mappate. Le righe non valide restano nell'anteprima con numero di riga/colonna e non vengono importate.
 
 Gli entity supportati sono animals, weights, sheds, notes, feedings, finance, inventory, reproductionCycles, reproductiveEvents, clutches, eggs, incubationLogs e offspringBatches. Per finance si può usare amountCents (intero) o amountEUR (valore decimale); per inventory, quantityOnHand crea anche il movimento di apertura. Le relazioni vengono risolte soltanto all'interno dell'account autenticato. Importare prima i cicli riproduttivi, poi eventi e covate, infine uova, registri d'incubazione e gruppi di nascita. Le righe riproduttive che referenziano cicli o covate devono usare UUID già esistenti.
 
@@ -205,6 +205,9 @@ curl -X POST 'http://localhost:3000/api/v1/imports/<importId>/confirm' \
 ```
 
 Se sono presenti possibili duplicati per nome e specie, la conferma di importazione animali richiede allowPossibleDuplicates=true. La conferma usa una transazione: le righe non valide sono escluse e riportate nel report finale. GET /api/v1/imports/:id mostra stato e report dell'importazione.
+
+Per una migrazione completa da un altro account Vivarqo non usare l'importazione CSV/XLSX per singolo registro: crea un backup ZIP completo dalla sezione Esportazione e caricalo tramite il ripristino guidato. Il backup completo include tutti gli otto moduli, le relazioni, lo storico di inventario (fornitori, lotti e movimenti), i registri specifici di acquari e voliere, i dati clinici e riproduttivi di cani e gatti, documenti, fotografie, scadenze documentali e giorni di promemoria. Il ripristino dello stesso account esegue un merge per ID stabile: aggiorna i record corrispondenti e aggiunge quelli mancanti, senza eliminare i record creati dopo il backup che non compaiono nell'archivio. Per gli ID corrispondenti prevalgono i valori salvati nel backup. Un backup proveniente da un altro account è accettato soltanto su una destinazione vuota.
+
 
 ## Test d'integrazione PostgreSQL
 
