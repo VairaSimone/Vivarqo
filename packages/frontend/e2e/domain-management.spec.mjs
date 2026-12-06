@@ -1,3 +1,5 @@
+import { dismissFirstVisitOverlays } from "./session-helpers.mjs";
+import { enableAllAnimalCategories } from "./category-helpers.mjs";
 const { test, expect } = await import(process.env.PLAYWRIGHT_TEST_MODULE);
 
 const owner = { email: "e2e-owner@vivarqo.test", password: "Vivarqo-E2E-Only-2026!" };
@@ -14,24 +16,10 @@ async function signIn(page) {
   const response = await responsePromise;
   expect(response.status(), await response.text()).toBe(200);
   await page.waitForURL(/\/today(?:\?.*)?$/);
-  // Dismiss the required-only cookie acknowledgement so it cannot intercept
-  // clicks in the authenticated E2E flows.
-  const cookieNotice = page.getByRole("region", { name: "Informativa sui cookie" });
-  if (await cookieNotice.isVisible()) {
-    await cookieNotice.getByRole("button", { name: "Ho capito" }).click();
-  }
+  await dismissFirstVisitOverlays(page);
 }
 
-async function enableAllCategories(page) {
-  await page.goto("/settings/categories");
-  for (const name of ["Pesci", "Uccelli", "Cani e gatti"]) {
-    const category = page.getByRole("button", { name: new RegExp(name) });
-    if (await category.getAttribute("aria-pressed") !== "true") await category.click();
-  }
-  await page.getByRole("button", { name: "Conferma selezione" }).click();
-  await page.waitForURL(/\/settings(?:\?.*)?$/);
-  await page.goto("/today");
-}
+
 
 async function createAnimal(page, name, options = {}) {
   const result = await page.evaluate(async ({ name, options }) => {
@@ -64,7 +52,7 @@ async function createAnimal(page, name, options = {}) {
 
 test("animal creation accepts empty category profiles and API PATCH cannot change category", async ({ page }) => {
   await signIn(page);
-  await enableAllCategories(page);
+  await enableAllAnimalCategories(page);
 
   const missingProfileStatuses = await page.evaluate(async () => {
     const csrf = await fetch("/api/v1/auth/csrf", { credentials: "same-origin" }).then((response) => response.json());
@@ -111,7 +99,7 @@ test("animal creation accepts empty category profiles and API PATCH cannot chang
 
 test("dog and cat profiles are validated, displayed and partially editable", async ({ page }) => {
   await signIn(page);
-  await enableAllCategories(page);
+  await enableAllAnimalCategories(page);
   const dog = await createAnimal(page, "E2E dog profile " + Date.now(), {
     species: "Canis lupus familiaris",
     domainProfile: { animalType: "dog", breed: "Labrador", activityLevel: "high" },
@@ -155,7 +143,7 @@ test("dog and cat profiles are validated, displayed and partially editable", asy
 
 test("animal creation wizard guides category changes and saves an initial weight", async ({ page }) => {
   await signIn(page);
-  await enableAllCategories(page);
+  await enableAllAnimalCategories(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/animals");
 
@@ -234,7 +222,7 @@ test("animal creation wizard guides category changes and saves an initial weight
 
 test("animal list supports multi-selection and atomic bulk weight records", async ({ page }) => {
   await signIn(page);
-  await enableAllCategories(page);
+  await enableAllAnimalCategories(page);
 
   const firstName = "E2E Bulk animal A " + Date.now();
   const secondName = "E2E Bulk animal B " + Date.now();
@@ -263,7 +251,7 @@ test("animal list supports multi-selection and atomic bulk weight records", asyn
 
 test("bulk animal creation respects each row category", async ({ page }) => {
   await signIn(page);
-  await enableAllCategories(page);
+  await enableAllAnimalCategories(page);
   await page.goto("/animals");
   await page.getByRole("button", { name: "Inserimento multiplo" }).click();
 
@@ -301,7 +289,7 @@ test("bulk animal creation respects each row category", async ({ page }) => {
 
 test("companion animals do not expose reptile prey fields or shed actions", async ({ page }) => {
   await signIn(page);
-  await enableAllCategories(page);
+  await enableAllAnimalCategories(page);
   const dog = await createAnimal(page, "E2E Companion care " + Date.now(), {
     domainProfile: { breed: "Labrador", allergies: "Polline", chronicConditions: "Nessuna" },
   });
@@ -368,7 +356,7 @@ test("companion animals do not expose reptile prey fields or shed actions", asyn
 test("aquariums, aviaries and companion-care records support editing and archival", async ({ page }) => {
   test.setTimeout(120_000);
   await signIn(page);
-  await enableAllCategories(page);
+  await enableAllAnimalCategories(page);
 
   const aquariumName = "E2E Aquarium " + Date.now();
   await page.goto("/aquariums");
@@ -478,7 +466,7 @@ test("aquariums, aviaries and companion-care records support editing and archiva
 test("dogs and cats can track mating, pregnancy and litter outcomes", async ({ page }) => {
   test.setTimeout(120_000);
   await signIn(page);
-  await enableAllCategories(page);
+  await enableAllAnimalCategories(page);
 
   const stamp = Date.now();
   const female = await createAnimal(page, "E2E Mother " + stamp, { sex: "female" });

@@ -285,6 +285,19 @@ export function Tabs({ label, tabs, value, onChange, className = "" }: {
   className?: string;
 }) {
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const pendingFocusValue = useRef<string | null>(null);
+
+  // Route-backed tabs can re-render after onChange. Restore focus after React
+  // has committed the selected tab instead of focusing the previous DOM node.
+  useLayoutEffect(() => {
+    const nextValue = pendingFocusValue.current;
+    if (nextValue === null) return;
+    pendingFocusValue.current = null;
+    if (nextValue !== value) return;
+    const nextIndex = tabs.findIndex((tab) => tab.value === nextValue);
+    if (nextIndex >= 0) tabRefs.current[nextIndex]?.focus();
+  }, [value, tabs]);
+
   function handleKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>, index: number) {
     const rtl = event.currentTarget.closest("[dir='rtl']") !== null;
     let nextIndex = index;
@@ -296,8 +309,8 @@ export function Tabs({ label, tabs, value, onChange, className = "" }: {
     event.preventDefault();
     const nextTab = tabs[nextIndex];
     if (!nextTab) return;
+    pendingFocusValue.current = nextTab.value;
     onChange(nextTab.value);
-    tabRefs.current[nextIndex]?.focus();
   }
   return <div className={["tabs-line", className].filter(Boolean).join(" ")} role="tablist" aria-label={label}>
     {tabs.map((tab, index) => <button

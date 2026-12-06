@@ -173,6 +173,7 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
   const [appInstalled, setAppInstalled] = useState(false);
   const [iosDevice, setIosDevice] = useState(false);
   const mobileMenuReturnFocusRef = useRef<HTMLElement | null>(null);
+  const route = path.split("?")[0] || "/today";
   const t = (key: string) => translate(locale, key);
 
   useEffect(() => {
@@ -199,7 +200,7 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
         setCategoriesReady(true);
       });
     return () => { active = false; };
-  }, [path]);
+  }, [route]);
 
   useEffect(() => {
     if (!categoriesReady || animalCategories.length === 0 || tourDecisionMade.current) return;
@@ -258,7 +259,6 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
       delete (window as Window & { __deferredPwaInstallPrompt?: BeforeInstallPromptEvent }).__deferredPwaInstallPrompt;
     }
   }
-  const route = path.split("?")[0] || "/today";
   const routePermissions = requiredWorkspaceAreas(route);
   const routeRequiresWorkspaceContext = routePermissions !== null;
   const isSharedWorkspace = activeWorkspaceContext !== null && !activeWorkspaceContext.isPersonalWorkspace;
