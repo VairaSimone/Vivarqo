@@ -311,3 +311,43 @@
 @media (max-width: 980px) {
   .lp-screenshot-grid { gap: 14px; }
 }
+
+
+/* Make the genuine product captures inspectable instead of leaving them as static decoration. */
+.lp-real-preview-frame > figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.lp-real-preview-frame > figcaption a,
+.lp-screenshot-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #42684b;
+  font-size: 11px;
+  font-weight: 750;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.lp-real-preview-frame > figcaption a:hover,
+.lp-screenshot-open:hover {
+  color: var(--lp-forest-deep);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.lp-screenshot-image a { display: block; }
+.lp-screenshot-image a:focus-visible,
+.lp-real-preview-frame > figcaption a:focus-visible,
+.lp-screenshot-open:focus-visible {
+  outline: 3px solid #8aab8f;
+  outline-offset: 3px;
+  border-radius: 5px;
+}
+.lp-screenshot-open { margin-top: 10px; }
+@media (max-width: 720px) {
+  .lp-real-preview-frame > figcaption { align-items: flex-start; }
+  .lp-real-preview-frame > figcaption a,
+  .lp-screenshot-open { font-size: 10px; }
+}
