@@ -193,8 +193,9 @@
   .lp-header-inner { min-height: 66px; flex-wrap: wrap; gap: 8px 12px; padding-block: 10px; }
   .lp-brand { font-size: 19px; }
   .lp-brand-mark { width: 31px; height: 31px; }
-  .lp-main-nav { order: 3; width: 100%; justify-content: space-between; gap: 8px; padding: 5px 0 2px; }
-  .lp-main-nav a { font-size: 11px; }
+  .lp-main-nav { order: 3; width: 100%; justify-content: flex-start; gap: 16px; overflow-x: auto; padding: 5px 0 5px; scrollbar-width: none; }
+  .lp-main-nav::-webkit-scrollbar { display: none; }
+  .lp-main-nav a { flex: 0 0 auto; font-size: 11px; white-space: nowrap; }
   .lp-header-actions { gap: 11px; }
   .lp-login { font-size: 12px; }
   .lp-button-small { min-height: 36px; padding-inline: 11px; font-size: 10px; }
@@ -247,6 +248,7 @@
   .lp-language { font-size: 11px; }
   .lp-login { font-size: 11px; }
   .lp-button-small { padding-inline: 8px; }
+  .lp-main-nav { gap: 12px; }
   .lp-main-nav a { font-size: 10px; }
   .lp-hero h1 { font-size: 36px; }
 }
