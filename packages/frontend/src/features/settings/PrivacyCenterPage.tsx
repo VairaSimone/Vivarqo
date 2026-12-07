@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent, type MouseEvent } from "react";
 import { api } from "../../lib/api";
 import { Alert, Button, Icon, PageHeader, Panel, PanelHeader } from "../../components/ui";
+import { PrivacyContact } from "../../components/PrivacyContact";
 import type { Locale } from "../../lib/domain";
 import "./PrivacyCenterPage.css";
 
@@ -201,6 +202,21 @@ export function PrivacyCenterPage({ locale, navigate }: { locale: Locale; naviga
               : "You can correct your personal account information and submit or track privacy requests. Requests remain linked to your account while you use a shared workspace; exporting personal management data still requires your personal workspace.")}</p>
         </div>
       </Alert>
+
+      <Panel className="privacy-center-panel privacy-contact-panel">
+        <PanelHeader
+          title={it ? "Contatto privacy del titolare" : "Data controller privacy contact"}
+          description={it
+            ? "Per comunicazioni relative ai dati personali e per esercitare i tuoi diritti."
+            : "For personal-data enquiries and to exercise your data-protection rights."}
+        />
+        <div className="privacy-center-copy">
+          <p><PrivacyContact locale={locale} /></p>
+          <p className="privacy-center-muted">{it
+            ? "Puoi usare questo recapito anche senza inviare una richiesta dal modulo. Per seguire lo stato di una pratica, usa invece la sezione Le tue richieste."
+            : "You can use this contact address without submitting the form. To track a case, use the Your requests section."}</p>
+        </div>
+      </Panel>
 
       <div className="privacy-center-sections">
         <section className="privacy-center-section" aria-label={it ? "Scarica i dati" : "Download data"}>
