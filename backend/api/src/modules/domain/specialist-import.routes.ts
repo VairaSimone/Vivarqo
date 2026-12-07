@@ -437,6 +437,11 @@ function persistRecord(entity: Entity, record: Record<string, unknown>) {
     if (typeof output[field] === "string") output[field] = new Date(output[field] as string);
   }
   for (const field of relationFields) delete output[field];
+  // Prisma uses batchId for the two fry-history models.
+  if (entity === "aquariumFryObservations" || entity === "aquariumFryLosses") {
+    output.batchId = output.fryBatchId;
+    delete output.fryBatchId;
+  }
   return output;
 }
 
