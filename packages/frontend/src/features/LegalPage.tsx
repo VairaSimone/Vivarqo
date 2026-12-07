@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { Locale } from "../lib/domain";
+import { PrivacyContact } from "../components/PrivacyContact";
 
 type DocumentKind = "privacy" | "cookies" | "terms" | "accessibility";
 type LegalSection = { id: string; title: string; content: ReactNode };
@@ -46,11 +47,12 @@ export function LegalPage({ path, locale, navigate }: {
         title: it ? "Titolare del trattamento" : "Data controller",
         content: <>
           <p>{it
-            ? "Titolare: [RAGIONE SOCIALE / NOME E COGNOME], sede [INDIRIZZO COMPLETO], C.F./P.IVA [DATI]. Contatto privacy: [EMAIL PRIVACY]. PEC: [PEC, se presente]. Indicare un DPO/RPD soltanto se formalmente nominato."
-            : "Controller: [LEGAL NAME], registered address [FULL ADDRESS], tax/VAT number [DETAILS]. Privacy contact: [PRIVACY EMAIL]. Certified email: [PEC, if any]. Name a DPO only if one has been formally appointed."}</p>
+            ? "Titolare: [RAGIONE SOCIALE / NOME E COGNOME], sede [INDIRIZZO COMPLETO], C.F./P.IVA [DATI]. PEC: [PEC, se presente]. Indicare un DPO/RPD soltanto se formalmente nominato."
+            : "Controller: [LEGAL NAME], registered address [FULL ADDRESS], tax/VAT number [DETAILS]. Certified email: [PEC, if any]. Name a DPO only if one has been formally appointed."}</p>
+          <p>{it ? "Contatto privacy: " : "Privacy contact: "}<PrivacyContact locale={locale} /></p>
           <p>{it
-            ? "Questi dati identificativi e i recapiti devono essere completati e verificati dal titolare prima di qualsiasi pubblicazione definitiva."
-            : "The controller's identity and contact details must be completed and verified by the controller before this notice is published as final."}</p>
+            ? "I dati identificativi del titolare, la sede, il codice fiscale/partita IVA e gli eventuali altri recapiti devono essere completati e verificati prima di pubblicare l'informativa come definitiva."
+            : "The controller's legal identity, address, tax/VAT number and any other contact details must be completed and verified before this notice is published as final."}</p>
         </>,
       },
       {
@@ -99,9 +101,9 @@ export function LegalPage({ path, locale, navigate }: {
           <p>{it
             ? "Nei limiti e alle condizioni previsti dal GDPR, puoi chiedere accesso, rettifica, cancellazione, limitazione e portabilità dei dati, opporti ai trattamenti basati sul legittimo interesse e revocare il consenso quando applicabile. Puoi inoltre proporre reclamo al Garante per la protezione dei dati personali."
             : "Subject to the conditions set out in the GDPR, you may request access, rectification, erasure, restriction and portability, object to processing based on legitimate interests and withdraw consent where applicable. You may also lodge a complaint with the competent supervisory authority."}</p>
-          <p>{it
-            ? "Per esercitare i diritti: [EMAIL PRIVACY DA COMPLETARE]. Il titolare dovrà verificare in modo proporzionato l'identità del richiedente e rispondere nei termini previsti dalla normativa."
-            : "To exercise these rights: [PRIVACY EMAIL TO COMPLETE]. The controller must verify the requester's identity proportionately and respond within the statutory time limits."}</p>
+          <p>{it ? "Per esercitare questi diritti puoi scrivere a " : "To exercise these rights, you can email "}<PrivacyContact locale={locale} />. {it
+            ? "Il titolare dovrà verificare in modo proporzionato l'identità del richiedente e rispondere nei termini previsti dalla normativa."
+            : "The controller must verify the requester's identity proportionately and respond within the statutory time limits."}</p>
         </>,
       },
       {
@@ -183,8 +185,8 @@ export function LegalPage({ path, locale, navigate }: {
             ? "Devono essere verificati cookie di sessione e CSRF, local/session storage, service worker, richieste verso provider esterni, strumenti di monitoraggio e componenti di hosting/CDN. Per ciascun elemento registrare finalità, durata, dominio, fornitore, categoria e base giuridica o necessità tecnica."
             : "Session and CSRF cookies, local/session storage, service workers, external provider requests, monitoring tools and hosting/CDN components must be checked. For each item, record purpose, lifetime, domain, provider, category and legal basis or technical necessity."}</p>
           <p>{it
-            ? "L'esito dell'audit, la data e le evidenze devono essere conservati. Titolare e contatto privacy: [DATI E EMAIL PRIVACY DA COMPLETARE]."
-            : "The audit result, date and supporting evidence must be retained. Controller and privacy contact: [DETAILS AND PRIVACY EMAIL TO COMPLETE]."}</p>
+            ? "L'esito dell'audit, la data e le evidenze devono essere conservati. I dati identificativi del titolare sono riportati nella sezione dedicata."
+            : "The audit result, date and supporting evidence must be retained. The controller's identifying details are listed in the dedicated section."}</p>
         </>,
       },
     ],
@@ -329,11 +331,11 @@ export function LegalPage({ path, locale, navigate }: {
   const contact: Record<DocumentKind, { title: string; text: string }> = {
     privacy: {
       title: it ? "Contatti privacy" : "Privacy contact",
-      text: it ? "Titolare e richieste privacy: [EMAIL PRIVACY E DATI DEL TITOLARE DA COMPLETARE]." : "Controller and privacy requests: [PRIVACY EMAIL AND CONTROLLER DETAILS TO COMPLETE].",
+      text: it ? "Per richieste relative ai dati personali e per esercitare i diritti:" : "For personal-data requests and to exercise your rights:",
     },
     cookies: {
       title: it ? "Contatti" : "Contact",
-      text: it ? "Per domande su cookie e strumenti analoghi: [EMAIL PRIVACY DA COMPLETARE]." : "For questions about cookies and similar technologies: [PRIVACY EMAIL TO COMPLETE].",
+      text: it ? "Per domande su cookie e strumenti analoghi:" : "For questions about cookies and similar technologies:",
     },
     terms: {
       title: it ? "Assistenza e comunicazioni" : "Support and notices",
@@ -418,6 +420,7 @@ export function LegalPage({ path, locale, navigate }: {
             {contact[kind].title}
           </h2>
           <p>{contact[kind].text}</p>
+          {(kind === "privacy" || kind === "cookies") && <p><PrivacyContact locale={locale} /></p>}
         </section>
       </article>
 
