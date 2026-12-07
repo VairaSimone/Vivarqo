@@ -650,6 +650,68 @@ export async function processQueuedSpecialistImport(jobId: string, userId: strin
           createdRelatedRows.push({ model: "aquariumFryBatchLossCounter", id: batch.id, previous, after });
         }
       }
+      if (entity === "aquariumPopulationMovements") {
+        const movementType = String(data.movementType);
+        const quantity = Number(data.quantity);
+        const fromAquariumId = movementType === "introduction" ? null : data.fromAquariumId as string | null;
+        const toAquariumId = movementType === "removal" || movementType === "mortality" ? null : data.toAquariumId as string | null;
+        const aquariumIds = [...new Set([fromAquariumId, toAquariumId].filter((value): value is string => Boolean(value)))];
+        const ownedAquariums = aquariumIds.length ? await tx.aquarium.findMany({
+          where: { id: { in: aquariumIds }, userId, archivedAt: null }, select: { id: true },
+        }) : [];
+        if (ownedAquariums.length !== aquariumIds.length) throw new Error("One or more movement aquariums no longer exist in this account");
+        const speciesKey = String(data.speciesKey).toLocaleLowerCase("en").trim();
+        if (!speciesKey || !Number.isInteger(quantity) || quantity <= 0) throw new Error("Invalid aquarium population movement");
+
+        if (fromAquariumId) {
+          const source = await tx.aquariumPopulation.findUnique({
+            where: { aquariumId_speciesKey: { aquariumId: fromAquariumId, speciesKey } },
+            select: { id: true, quantity: true },
+          });
+          if (!source || source.quantity < quantity) throw new Error("The source aquarium does not contain enough fish of this species");
+          const updated = await tx.aquariumPopulation.updateMany({
+            where: { id: source.id, quantity: { gte: quantity } },
+            data: { quantity: { decrement: quantity } },
+          });
+          if (updated.count !== 1) throw new Error("The source population changed after preview; the movement import was rolled back");
+          createdRelatedRows.push({
+            model: "aquariumPopulationQuantity", id: source.id,
+            previous: { quantity: source.quantity }, after: { quantity: source.quantity - quantity },
+          });
+        }
+        if (toAquariumId) {
+          const destination = await tx.aquariumPopulation.findUnique({
+            where: { aquariumId_speciesKey: { aquariumId: toAquariumId, speciesKey } },
+            select: { id: true, quantity: true },
+          });
+          if (destination) {
+            await tx.aquariumPopulation.update({
+              where: { id: destination.id },
+              data: {
+                quantity: { increment: quantity },
+                commonName: data.commonName as string | null | undefined,
+                scientificName: data.scientificName as string | null | undefined,
+              },
+            });
+            createdRelatedRows.push({
+              model: "aquariumPopulationQuantity", id: destination.id,
+              previous: { quantity: destination.quantity }, after: { quantity: destination.quantity + quantity },
+            });
+          } else {
+            const created = await tx.aquariumPopulation.create({
+              data: {
+                aquariumId: toAquariumId, speciesKey, commonName: (data.commonName as string | null | undefined) ?? null,
+                scientificName: (data.scientificName as string | null | undefined) ?? null, quantity,
+              },
+              select: { id: true },
+            });
+            createdRelatedRows.push({ model: "aquariumPopulation", id: created.id });
+          }
+        }
+        data.speciesKey = speciesKey;
+        data.fromAquariumId = fromAquariumId;
+        data.toAquariumId = toAquariumId;
+      }
       if (entity === "aquariumPopulationIndividuals") {
         const population = await tx.aquariumPopulation.findFirst({
           where: { id: data.populationId as string, aquarium: { is: { userId } } },
