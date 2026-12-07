@@ -324,6 +324,83 @@ paths:
           $ref: '#/components/responses/Error'
         '429':
           $ref: '#/components/responses/Error'
+  /api/v1/privacy-requests/admin/access:
+    get:
+      operationId: getPrivacyRequestAdminAccess
+      tags: [Support]
+      summary: Indica se l'account autenticato è autorizzato al backoffice privacy
+      responses:
+        '200':
+          description: Esito della verifica della allowlist server-side.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrivacyRequestAdminAccessResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+  /api/v1/privacy-requests/admin:
+    get:
+      operationId: listPrivacyRequestsForStaff
+      tags: [Support]
+      summary: Elenca le pratiche privacy per il team autorizzato
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [all, received, in_review, waiting_for_information, completed, rejected]
+      responses:
+        '200':
+          description: Coda interna con richiedente, assegnatario e cronologia completa.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrivacyRequestAdminListResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /api/v1/privacy-requests/admin/{id}:
+    patch:
+      operationId: updatePrivacyRequestForStaff
+      tags: [Support]
+      summary: Prende in carico o aggiorna una pratica privacy
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/account/privacy-requests.routes.ts
+          symbol: updatePrivacyRequestSchema
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePrivacyRequest'
+      responses:
+        '200':
+          description: Pratica aggiornata con cronologia completa riservata al team.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrivacyRequestAdminUpdateResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
   /api/v1/feedback/status:
     get:
       operationId: getFeedbackStatus
@@ -9513,7 +9590,7 @@ components:
     PrivacyRequest:
       type: object
       additionalProperties: false
-      required: [id, requestType, message, status, createdAt, updatedAt, resolvedAt]
+      required: [id, requestType, message, status, createdAt, updatedAt, resolvedAt, events]
       properties:
         id: { type: string, format: uuid }
         requestType:
@@ -9524,6 +9601,9 @@ components:
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
         resolvedAt: { type: [string, "null"], format: date-time }
+        events:
+          type: array
+          items: { $ref: '#/components/schemas/PrivacyRequestPublicEvent' }
     PrivacyRequestResponse:
       type: object
       additionalProperties: false
@@ -9540,6 +9620,93 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PrivacyRequest'
+    PrivacyRequestAdminAccessResponse:
+      type: object
+      additionalProperties: false
+      required: [isPrivacyAdmin, userId]
+      properties:
+        isPrivacyAdmin: { type: boolean }
+        userId: { type: string, format: uuid }
+    PrivacyRequestPublicEvent:
+      type: object
+      additionalProperties: false
+      required: [id, eventType, previousStatus, newStatus, publicMessage, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        eventType: { type: string, enum: [status_changed, public_response] }
+        previousStatus: { type: [string, "null"], enum: [received, in_review, waiting_for_information, completed, rejected, null] }
+        newStatus: { type: [string, "null"], enum: [received, in_review, waiting_for_information, completed, rejected, null] }
+        publicMessage: { type: [string, "null"] }
+        createdAt: { type: string, format: date-time }
+    PrivacyRequestAdminEvent:
+      type: object
+      additionalProperties: false
+      required: [id, eventType, previousStatus, newStatus, publicMessage, internalNote, createdAt, actor]
+      properties:
+        id: { type: string, format: uuid }
+        eventType: { type: string, enum: [created, status_changed, assigned, unassigned, public_response, internal_note] }
+        previousStatus: { type: [string, "null"] }
+        newStatus: { type: [string, "null"] }
+        publicMessage: { type: [string, "null"] }
+        internalNote: { type: [string, "null"] }
+        createdAt: { type: string, format: date-time }
+        actor:
+          oneOf:
+            - $ref: '#/components/schemas/PrivacyRequestStaffUser'
+            - type: "null"
+    PrivacyRequestStaffUser:
+      type: object
+      additionalProperties: false
+      required: [id, displayName, email]
+      properties:
+        id: { type: string, format: uuid }
+        displayName: { type: string }
+        email: { type: string, format: email }
+    PrivacyRequestAdmin:
+      type: object
+      additionalProperties: false
+      required: [id, userId, requestType, message, status, assignedToUserId, assignedAt, createdAt, updatedAt, resolvedAt, user, assignedTo, events]
+      properties:
+        id: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        requestType: { type: string, enum: [access, rectification, erasure, restriction, portability, objection, consent_withdrawal, other] }
+        message: { type: string }
+        status: { type: string, enum: [received, in_review, waiting_for_information, completed, rejected] }
+        assignedToUserId: { type: [string, "null"], format: uuid }
+        assignedAt: { type: [string, "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        resolvedAt: { type: [string, "null"], format: date-time }
+        user: { $ref: '#/components/schemas/PrivacyRequestStaffUser' }
+        assignedTo:
+          oneOf:
+            - $ref: '#/components/schemas/PrivacyRequestStaffUser'
+            - type: "null"
+        events:
+          type: array
+          items: { $ref: '#/components/schemas/PrivacyRequestAdminEvent' }
+    PrivacyRequestAdminListResponse:
+      type: object
+      additionalProperties: false
+      required: [requests]
+      properties:
+        requests:
+          type: array
+          items: { $ref: '#/components/schemas/PrivacyRequestAdmin' }
+    PrivacyRequestAdminUpdateResponse:
+      type: object
+      additionalProperties: false
+      required: [request]
+      properties:
+        request: { $ref: '#/components/schemas/PrivacyRequestAdmin' }
+    UpdatePrivacyRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        status: { type: string, enum: [received, in_review, waiting_for_information, completed, rejected] }
+        assignedToMe: { type: boolean }
+        responseMessage: { type: string, minLength: 1, maxLength: 5000 }
+        internalNote: { type: string, minLength: 1, maxLength: 5000 }
     FeedbackRequest:
       type: object
       additionalProperties: false
