@@ -67,12 +67,13 @@ describe("authentication experience contract", () => {
     expect(billing).toContain('setPendingAction({ type: "checkout", plan: requestedCheckoutPlan })');
   });
 
-  it("makes the feature guides public without exposing the authenticated feedback endpoint", () => {
+  it("makes feature guides and the public support form available without an account", () => {
     expect(landing).toContain('href="/help"');
     expect(app).toContain('routeOnly(path) === "/help"');
     expect(app).toContain("publicMode");
     expect(help).toContain("publicMode = false");
-    expect(help).toContain("{!publicMode && (");
+    expect(help).toContain('api.post("/feedback/public"');
+    expect(help).toContain('api.post("/feedback", payload)');
     expect(help).toContain('navigate(publicMode ? "/register?plan=free" : item.path)');
   });
 });
