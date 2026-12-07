@@ -190,11 +190,12 @@ export async function processQueuedCareImport(jobId: string, userId: string, lea
 export function createCareImportRouter() {
   const router = Router();
 
-  router.post("/", requireSession, async (req, res) => {
+  router.post("/", requireSession, async (req, res, next) => {
     const auth = res.locals.auth as AuthContext;
     const entity = typeof req.query.entity === "string" ? req.query.entity : "";
     if (!supportedEntities.includes(entity as CareEntity)) {
-      throw new AppError(400, "IMPORT_ENTITY_NOT_SUPPORTED", "Supported care import types are weights, sheds, notes and feedings", { supportedEntities });
+      next();
+      return;
     }
     if (!Buffer.isBuffer(req.body)) throw new AppError(400, "IMPORT_FILE_REQUIRED", "Upload the CSV or XLSX file as the request body");
     const mime = (req.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
