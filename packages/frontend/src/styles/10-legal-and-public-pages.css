@@ -403,3 +403,19 @@
 }
 
 
+
+
+.legal-section-content a,
+.legal-contact a {
+  color: var(--forest-700);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+
+.legal-section-content a:focus-visible,
+.legal-contact a:focus-visible {
+  outline: 3px solid var(--forest-700);
+  outline-offset: 2px;
+}
