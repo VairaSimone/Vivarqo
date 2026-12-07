@@ -287,8 +287,6 @@ paths:
       operationId: listPrivacyRequests
       tags: [Support]
       summary: Elenca le richieste privacy dell'account autenticato
-      parameters:
-        - $ref: '#/components/parameters/CsrfHeader'
       responses:
         '200':
           description: Richieste privacy associate all'account.
