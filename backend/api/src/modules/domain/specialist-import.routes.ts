@@ -376,8 +376,8 @@ const aliasDefinitions: Array<[string, ...string[]]> = [
 ];
 for (const [field, ...names] of aliasDefinitions) addAlias(field, ...names);
 
-const numericFields = new Set(Object.values(definitions).flatMap((item) => item.numbers ?? []));
-const booleanFields = new Set(Object.values(definitions).flatMap((item) => item.booleans ?? []));
+const numericFields = new Set((Object.values(definitions) as Definition[]).flatMap((item) => item.numbers ?? []));
+const booleanFields = new Set((Object.values(definitions) as Definition[]).flatMap((item) => item.booleans ?? []));
 const relationFields = new Set(["aquariumName", "aviaryName", "animalIdentifier", "femaleAnimalIdentifier", "maleAnimalIdentifier",
   "fromAquariumName", "toAquariumName", "fromAviaryName", "toAviaryName"]);
 function sourceRecord(entity: Entity, values: Record<string, string>, map: Record<string, string>): Record<string, unknown> {
@@ -430,10 +430,10 @@ function resolveNamed(record: Record<string, unknown>, idField: string, nameFiel
 }
 function persistRecord(entity: Entity, record: Record<string, unknown>) {
   const output = { ...record };
-  for (const field of definitions[entity].dates ?? []) {
+  for (const field of (definitions[entity] as Definition).dates ?? []) {
     if (typeof output[field] === "string") output[field] = new Date((output[field] as string) + "T00:00:00.000Z");
   }
-  for (const field of definitions[entity].timestamps ?? []) {
+  for (const field of (definitions[entity] as Definition).timestamps ?? []) {
     if (typeof output[field] === "string") output[field] = new Date(output[field] as string);
   }
   for (const field of relationFields) delete output[field];
@@ -452,7 +452,7 @@ export async function processQueuedSpecialistImport(jobId: string, userId: strin
   if (!job) return;
   const report = readReport(job.report);
   const entity = report.entityType;
-  const definition = definitions[entity];
+  const definition = definitions[entity] as Definition;
   await prisma.$transaction(async (tx) => {
     const createdRows: Array<{ row: number; id: string }> = [];
     const delegates = tx as unknown as Record<string, { create(args: { data: Record<string, unknown> }): Promise<{ id: string }> }>;
