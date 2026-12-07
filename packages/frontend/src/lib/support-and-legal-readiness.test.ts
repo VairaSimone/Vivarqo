@@ -8,6 +8,7 @@ describe("support and legal publication readiness", () => {
   const help = read("src/features/HelpCenterPage.tsx");
   const feedback = read("../../backend/api/src/modules/feedback/feedback.routes.ts");
   const legal = read("src/features/LegalPage.tsx");
+  const landing = read("src/features/LandingPage.tsx");
 
   it("offers a public support form without requiring an account", () => {
     expect(help).toContain('api.get<{ enabled: boolean }>("/feedback/status")');
@@ -35,6 +36,18 @@ describe("support and legal publication readiness", () => {
     expect(privacyRoute).toContain("requireSession");
     expect(privacyRoute).toContain("where: { userId: auth.userId }");
     expect(privacyRoute).toContain('persistentRateLimit(5, "privacy-request-submit")');
+  });
+
+
+  it("explains CSV/XLSX import coverage and the ZIP-only specialist-data migration on the landing page", () => {
+    expect(landing).toContain("registri specialistici degli acquari");
+    expect(landing).toContain("registri clinici e riproduttivi specifici di cani e gatti");
+    expect(landing).toContain("backup ZIP completo creato da Vivarqo");
+    expect(landing).toContain("Aquarium-specific registers");
+    expect(landing).toContain("dog- and cat-specific clinical and reproductive records");
+    expect(landing).toContain("complete ZIP backup created by Vivarqo");
+    expect(landing).not.toContain('answer: "Sì. L\'importazione guidata supporta file CSV e XLSX');
+    expect(landing).not.toContain('answer: "Yes. The guided import supports CSV and XLSX files.');
   });
 
   it("keeps legal pages clearly marked as drafts while controller/provider details are incomplete", () => {
