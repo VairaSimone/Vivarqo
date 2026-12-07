@@ -1098,8 +1098,9 @@ export function createSpecialistImportRouter() {
       }
       if (["aquariumFryObservations", "aquariumFryLosses", "aquariumFryIndividuals"].includes(entity)) {
         const naturalDate = getString(record, "hatchedAt");
-        const naturalKey = record.aquariumId && getString(record, "speciesKey") && naturalDate
-          ? String(record.aquariumId) + ":" + normalize(getString(record, "speciesKey")!) + ":" + new Date(naturalDate).toISOString().slice(0, 10)
+        const naturalDay = naturalDate ? dateKey(naturalDate) : undefined;
+        const naturalKey = record.aquariumId && getString(record, "speciesKey") && naturalDay
+          ? String(record.aquariumId) + ":" + normalize(getString(record, "speciesKey")!) + ":" + naturalDay
           : undefined;
         const fryBatch = fryBatchById.get(getString(record, "fryBatchId") ?? "")
           ?? (naturalKey ? fryBatchByNaturalKey.get(naturalKey) : undefined);
