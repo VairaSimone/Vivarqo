@@ -113,11 +113,11 @@ test("animal creation accepts empty category profiles and API PATCH cannot chang
 test("dog and cat profiles are validated, displayed and partially editable", async ({ page }) => {
   await signIn(page);
   await enableAllAnimalCategories(page);
-  const dog = await createAnimal(page, "E2E dog profile " + Date.now(), {
+  const dog = await createAnimal(page, "Luna", {
     species: "Canis lupus familiaris",
     domainProfile: { animalType: "dog", breed: "Labrador", activityLevel: "high" },
   });
-  const cat = await createAnimal(page, "E2E cat profile " + Date.now(), {
+  const cat = await createAnimal(page, "Micio", {
     species: "Felis catus",
     domainProfile: { animalType: "cat", breed: "Europeo", indoorOutdoor: "indoor" },
   });
@@ -375,7 +375,7 @@ test("aquariums, aviaries and companion-care records support editing and archiva
   await signIn(page);
   await enableAllAnimalCategories(page);
 
-  const aquariumName = "E2E Aquarium " + Date.now();
+  const aquariumName = "Acquario principale";
   await page.goto("/aquariums");
   await page.getByRole("button", { name: "Nuovo acquario" }).click();
   const aquariumCreateDialog = page.getByRole("dialog", { name: "Nuovo acquario" });
@@ -403,7 +403,7 @@ test("aquariums, aviaries and companion-care records support editing and archiva
   expect((await archiveAquariumResponse).status()).toBe(204);
   await expect(aquariumWorkspace).toHaveCount(0);
 
-  const aviaryName = "E2E Aviary " + Date.now();
+  const aviaryName = "Voliera principale";
   await page.goto("/aviaries");
   await page.getByRole("button", { name: "Nuova voliera" }).click();
   const aviaryCreateDialog = page.getByRole("dialog", { name: "Nuova voliera" });
@@ -437,7 +437,7 @@ test("aquariums, aviaries and companion-care records support editing and archiva
   expect((await archiveAviaryResponse).status()).toBe(204);
   await expect(aviaryWorkspace).toHaveCount(0);
 
-  const animalName = "E2E Companion " + Date.now();
+  const animalName = "Milo";
   const companionAnimal = await createAnimal(page, animalName);
   await page.goto("/companion-care");
   const companionSelector = page.getByLabel("Animale");
@@ -447,7 +447,7 @@ test("aquariums, aviaries and companion-care records support editing and archiva
   const careForm = page.locator(".companion-form-disclosure");
   await careForm.locator("summary").click();
   await expect(careForm).toHaveAttribute("open", "");
-  await careForm.getByLabel("Descrizione").fill("Vaccino annuale E2E");
+  await careForm.getByLabel("Descrizione").fill("Vaccinazione annuale");
   await careForm.getByLabel("Data evento").fill("2026-11-26");
   const careCreatedResponse = page.waitForResponse((response) =>
     response.request().method() === "POST" &&
@@ -460,15 +460,15 @@ test("aquariums, aviaries and companion-care records support editing and archiva
   expect(createdCare.record.animalId).toBe(companionAnimal.id);
   // The care timeline renders each record as an article. Use its semantic role
   // rather than the obsolete .ecosys-reading class from the former layout.
-  const record = page.getByRole("article").filter({ hasText: "Vaccino annuale E2E" });
+  const record = page.getByRole("article").filter({ hasText: "Vaccinazione annuale" });
   await expect(record).toHaveCount(1);
   await expect(record).toBeVisible();
   await captureProductScreenshot(page, "cani-gatti.jpg");
   await record.getByRole("button", { name: "Modifica" }).click();
   await expect(careForm).toHaveAttribute("open", "");
-  await careForm.getByLabel("Descrizione").fill("Vaccino aggiornato E2E");
+  await careForm.getByLabel("Descrizione").fill("Vaccinazione aggiornata");
   await careForm.getByRole("button", { name: "Salva modifiche" }).click();
-  const updatedRecord = page.getByRole("article").filter({ hasText: "Vaccino aggiornato E2E" });
+  const updatedRecord = page.getByRole("article").filter({ hasText: "Vaccinazione aggiornata" });
   await expect(updatedRecord).toHaveCount(1);
   await expect(updatedRecord).toBeVisible();
   const deleteCareResponse = page.waitForResponse((response) =>
