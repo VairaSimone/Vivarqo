@@ -678,6 +678,14 @@ export function createImportRouter() {
             ]);
           }
         }
+        if (entity === "companionCareRecords") {
+          const relatedRows = Array.isArray(report.createdRelatedRows)
+            ? report.createdRelatedRows as Array<{ model?: unknown; id?: unknown }> : [];
+          const taskIds = relatedRows.filter((row) => row.model === "task").map((row) => row.id);
+          const reminderIds = relatedRows.filter((row) => row.model === "reminderRule").map((row) => row.id);
+          await deleteByIds(tx.task, taskIds);
+          await deleteByIds(tx.reminderRule, reminderIds);
+        }
         await deleteByIds(delegate, createdIds);
         if (entity === "birdBreedingPairs") {
           const relatedRows = Array.isArray(report.createdRelatedRows)
