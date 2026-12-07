@@ -24,6 +24,7 @@ const DataTransferPage = lazy(() => import("../features/DataTransferPage").then(
 const PublicAnimalPage = lazy(() => import("../features/PublicAnimalPage").then((module) => ({ default: module.PublicAnimalPage })));
 const CompanionReproductionPage = lazy(() => import("../features/CompanionReproductionPage").then((module) => ({ default: module.CompanionReproductionPage })));
 const LegalPage = lazy(() => import("../features/LegalPage").then((module) => ({ default: module.LegalPage })));
+const PrivacyRequestsAdminPage = lazy(() => import("../features/settings/PrivacyRequestsAdminPage").then((module) => ({ default: module.PrivacyRequestsAdminPage })));
 import type { DisplayPreferences, Locale, WeightUnit, TemperatureUnit, DateFormat } from "../lib/domain";
 import { setDisplayPreferences as applyDisplayPreferences } from "../lib/domain";
 import { browserLocale, translate } from "../lib/i18n";
@@ -341,6 +342,7 @@ export function App() {
   else if (matches("/help")) page = <HelpCenterPage locale={locale} navigate={navigate} />;
   else if (matches("/imports")) page = <DataTransferPage locale={locale} mode="import" />;
   else if (matches("/exports")) page = <DataTransferPage locale={locale} mode="export" account={{ displayName: user.displayName, email: user.email }} />;
+  else if (matches("/admin/privacy-requests")) page = <PrivacyRequestsAdminPage locale={locale} navigate={navigate} />;
   else if (matches("/settings/categories")) page = <AccountCategoriesPage locale={locale} mode="settings" onComplete={() => navigate("/settings")} />;
   else if (matches("/notifications") || matches("/settings") || matches("/billing")) page = <SettingsPage locale={locale} path={path} user={user} onLocaleChange={changeLocale} onUserUpdated={setUser} onThemeChange={setThemePreference}
       onDisplayPreferencesChange={(next) => setDisplayPreferencesState((current) => ({ ...current, ...next, timezone: next.timezone ?? timezone }))}
