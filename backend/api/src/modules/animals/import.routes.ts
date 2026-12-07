@@ -338,11 +338,11 @@ export function createImportRouter() {
     incubationLogs: ["clutchId", "recordedAt", "temperatureC", "humidityPct", "eventType", "notes"],
     offspringBatches: ["cycleId", "clutchId", "bornOn", "count", "notes"],
   };
-  router.get("/templates/:entity", requireSession, async (req, res) => {
+  router.get("/templates/:entity", requireSession, async (req, res, next: NextFunction) => {
     const entity = Array.isArray(req.params.entity) ? req.params.entity[0] : req.params.entity;
     if (!entity) throw new AppError(404, "IMPORT_TEMPLATE_NOT_FOUND", "Import template not found");
     const headers = templateHeaders[entity];
-    if (!headers) throw new AppError(404, "IMPORT_TEMPLATE_NOT_FOUND", "Import template not found");
+    if (!headers) { next(); return; }
     const animalTemplateHeaders = ["Nome", "Identificativo", "Specie", "Categoria", "Tipo cane/gatto", "Profilo categoria (JSON)", "Sesso", "Morph", "Note genetiche", "Data di nascita", "Nascita stimata", "Data acquisizione", "Provenienza", "Allevatore precedente", "Rack / Posizione", "Stato", "Note"];
     const outputHeaders = entity === "animals" ? animalTemplateHeaders : headers;
     const csv = "\uFEFF" + outputHeaders.map((header) => `"${header}"`).join(",") + "\r\n";
@@ -569,6 +569,45 @@ export function createImportRouter() {
         else if (entity === "incubationLogs") await deleteByIds(tx.incubationLog, createdIds);
         else if (entity === "offspringBatches") await deleteByIds(tx.offspringBatch, createdIds);
         else if (entity === "reproductionCycles") await deleteByIds(tx.reproductionCycle, createdIds);
+      } else if ([
+        "aquariums", "aquariumReadings", "aquariumParameterRanges", "aquariumWaterChanges",
+        "aquariumFilterMaintenances", "aquariumProductDosages", "aquariumPopulations",
+        "aquariumPopulationMovements", "aquariumQuarantines", "aquariumTreatments",
+        "aquariumReproductions", "aquariumFeedingRecords", "aquariumFryBatches",
+        "aquariumFryObservations", "aquariumFryLosses", "aviaries", "aviaryNotes",
+        "aviaryMaintenance", "aviaryMovements", "aviaryBirds", "birdProfiles",
+        "birdBreedingPairs", "companionCareRecords", "companionCareLogs", "companionPolicies",
+        "companionReproductions", "companionLitters", "companionLitterPuppies",
+        "companionPuppyWeights", "companionPuppyEvents",
+      ].includes(entity)) {
+        const createdRows = Array.isArray(report.createdRows) ? report.createdRows as Array<{ id?: unknown }> : [];
+        const createdIds = createdRows.map((row) => row.id).filter((value): value is string =>
+          typeof value === "string" && z.string().uuid().safeParse(value).success);
+        if (!createdIds.length && Number(report.createdCount ?? 0) > 0) {
+          throw new AppError(409, "IMPORT_ROLLBACK_UNAVAILABLE", "This import has no rollback manifest");
+        }
+        const modelByEntity: Record<string, string> = {
+          aquariums: "aquarium", aquariumReadings: "aquariumWaterReading",
+          aquariumParameterRanges: "aquariumParameterRange", aquariumWaterChanges: "aquariumWaterChange",
+          aquariumFilterMaintenances: "aquariumFilterMaintenance", aquariumProductDosages: "aquariumProductDosing",
+          aquariumPopulations: "aquariumPopulation", aquariumPopulationMovements: "aquariumPopulationMovement",
+          aquariumQuarantines: "aquariumQuarantine", aquariumTreatments: "aquariumTreatment",
+          aquariumReproductions: "aquariumReproduction", aquariumFeedingRecords: "aquariumFeedingRecord",
+          aquariumFryBatches: "aquariumFryBatch", aquariumFryObservations: "aquariumFryObservation",
+          aquariumFryLosses: "aquariumFryLoss", aviaries: "aviary", aviaryNotes: "aviaryNote",
+          aviaryMaintenance: "aviaryMaintenance", aviaryMovements: "aviaryMovement", aviaryBirds: "aviaryBird",
+          birdProfiles: "birdProfile", birdBreedingPairs: "birdBreedingPair",
+          companionCareRecords: "companionCareRecord", companionCareLogs: "companionCareLog",
+          companionPolicies: "companionPolicy", companionReproductions: "companionReproduction",
+          companionLitters: "companionLitter", companionLitterPuppies: "companionLitterPuppy",
+          companionPuppyWeights: "companionPuppyWeight", companionPuppyEvents: "companionPuppyEvent",
+        };
+        const delegates = tx as unknown as Record<string, {
+          deleteMany(args: { where: { id: { in: string[] } } }): Promise<{ count: number }>;
+        }>;
+        const delegate = delegates[modelByEntity[entity]!];
+        if (!delegate) throw new AppError(409, "IMPORT_ROLLBACK_UNSUPPORTED", "This import type does not support rollback");
+        await deleteByIds(delegate, createdIds);
       } else {
         throw new AppError(409, "IMPORT_ROLLBACK_UNSUPPORTED", "This import type does not support rollback");
       }
