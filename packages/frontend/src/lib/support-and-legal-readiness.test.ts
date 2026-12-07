@@ -106,15 +106,17 @@ describe("support and legal publication readiness", () => {
     expect(screenshotCaptureE2E).toContain('captureProductScreenshot(page, "genetica.jpg")');
   });
 
-  it("explains CSV/XLSX import coverage and the ZIP-only specialist-data migration on the landing page", () => {
-    expect(landing).toContain("registri specialistici degli acquari");
-    expect(landing).toContain("registri clinici e riproduttivi specifici di cani e gatti");
-    expect(landing).toContain("backup ZIP completo creato da Vivarqo");
-    expect(landing).toContain("Aquarium-specific registers");
-    expect(landing).toContain("dog- and cat-specific clinical and reproductive records");
-    expect(landing).toContain("complete ZIP backup created by Vivarqo");
-    expect(landing).not.toContain('answer: "Sì. L\'importazione guidata supporta file CSV e XLSX');
-    expect(landing).not.toContain('answer: "Yes. The guided import supports CSV and XLSX files.');
+  it("explains CSV/XLSX import coverage and the ZIP-only media migration on the landing page", () => {
+    expect(landing).toContain("specialist aquarium registers, aviaries and bird records");
+    expect(landing).toContain("dedicated dog and cat clinical and reproductive registers");
+    expect(landing).toContain("including litters and individual puppies");
+    expect(landing).toContain("maps columns, validates rows and lets you review the result before confirming");
+    expect(landing).toContain("Related animals, aquariums and aviaries must already exist in the same account");
+    expect(landing).toContain("Imports create new records rather than updating existing ones");
+    expect(landing).toContain("photos, binary documents and full-workspace migration are handled through a Vivarqo ZIP backup");
+    expect(landing).toContain("fields in the downloadable templates");
+    expect(landing).not.toContain("Aquarium-specific registers are not included");
+    expect(landing).not.toContain("dog- and cat-specific clinical and reproductive records are not included");
   });
 
   it("keeps legal pages clearly marked as drafts while controller/provider details are incomplete", () => {
