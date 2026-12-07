@@ -25,6 +25,8 @@ model User {
   sessions                UserSession[]
   authTokens              AuthToken[]
   privacyRequests         PrivacyRequest[]
+  assignedPrivacyRequests PrivacyRequest[] @relation("PrivacyRequestAssignedTo")
+  privacyRequestEvents   PrivacyRequestEvent[] @relation("PrivacyRequestEventActor")
   animals                 Animal[]
   animalLocations         AnimalLocation[]
   animalLocationMoves     AnimalLocationMove[]
@@ -80,17 +82,39 @@ model User {
 }
 
 model PrivacyRequest {
-  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId       String   @map("user_id") @db.Uuid
-  requestType  String   @map("request_type") @db.VarChar(32)
-  message      String   @db.Text
-  status       String   @default("received") @db.VarChar(32)
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  resolvedAt   DateTime? @map("resolved_at") @db.Timestamptz(6)
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId            String                 @map("user_id") @db.Uuid
+  requestType       String                 @map("request_type") @db.VarChar(32)
+  message           String                 @db.Text
+  status            String                 @default("received") @db.VarChar(32)
+  assignedToUserId  String?                @map("assigned_to_user_id") @db.Uuid
+  assignedAt        DateTime?              @map("assigned_at") @db.Timestamptz(6)
+  createdAt         DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime               @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  resolvedAt        DateTime?              @map("resolved_at") @db.Timestamptz(6)
+  user              User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignedTo        User?                  @relation("PrivacyRequestAssignedTo", fields: [assignedToUserId], references: [id], onDelete: SetNull)
+  events            PrivacyRequestEvent[]
   @@index([userId, createdAt(sort: Desc)], map: "privacy_requests_user_created_idx")
+  @@index([assignedToUserId, status], map: "privacy_requests_assigned_status_idx")
   @@map("privacy_requests")
+}
+
+model PrivacyRequestEvent {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requestId     String         @map("request_id") @db.Uuid
+  actorUserId   String?        @map("actor_user_id") @db.Uuid
+  eventType     String         @map("event_type") @db.VarChar(24)
+  previousStatus String?       @map("previous_status") @db.VarChar(32)
+  newStatus     String?        @map("new_status") @db.VarChar(32)
+  publicMessage String?        @map("public_message") @db.Text
+  internalNote  String?        @map("internal_note") @db.Text
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  request       PrivacyRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  actor         User?          @relation("PrivacyRequestEventActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+  @@index([requestId, createdAt], map: "privacy_request_events_request_created_idx")
+  @@index([actorUserId, createdAt], map: "privacy_request_events_actor_created_idx")
+  @@map("privacy_request_events")
 }
 
 model WorkspaceMembership {
