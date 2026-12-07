@@ -20,6 +20,8 @@ describe.skipIf(!enabled)("Aquarium and aviary PostgreSQL integration", () => {
     await prisma.healthRecord.deleteMany({ where: { animal: { is: { userId: { in: userIds } } } } });
     await prisma.birdBreedingPair.deleteMany({ where: { userId: { in: userIds } } });
     await prisma.reproductionCycle.deleteMany({ where: { userId: { in: userIds } } });
+    await prisma.aquariumFryIndividual.deleteMany({ where: { batch: { is: { aquarium: { is: { userId: { in: userIds } } } } } } });
+    await prisma.aquariumPopulationIndividual.deleteMany({ where: { population: { is: { aquarium: { is: { userId: { in: userIds } } } } } } });
     await prisma.aquarium.deleteMany({ where: { userId: { in: userIds } } });
     await prisma.aviary.deleteMany({ where: { userId: { in: userIds } } });
     await prisma.animal.deleteMany({ where: { userId: { in: userIds } } });
@@ -168,6 +170,25 @@ describe.skipIf(!enabled)("Aquarium and aviary PostgreSQL integration", () => {
     expect(storedAquarium.userId).toBe(owner.userId);
     expect(storedAquarium.waterType).toBe("freshwater");
 
+    const population = await importCsv("aquariumPopulations",
+      "aquariumName,speciesKey,commonName,scientificName,quantity\\nTropical freshwater,guppy,Guppy,Poecilia reticulata,6\\n");
+    const fish = await prisma.animal.create({ data: {
+      userId: owner.userId, name: "Guppy 01", identifier: "FISH-001", species: "Poecilia reticulata",
+      category: "fish", sex: "unknown",
+    } });
+    const populationIndividual = await importCsv("aquariumPopulationIndividuals",
+      "aquariumName,speciesKey,animalIdentifier\\nTropical freshwater,guppy,FISH-001\\n");
+    const storedPopulationIndividual = await prisma.aquariumPopulationIndividual.findUniqueOrThrow({ where: { id: populationIndividual.id } });
+    expect(storedPopulationIndividual.populationId).toBe(population.id);
+    expect(storedPopulationIndividual.animalId).toBe(fish.id);
+
+    const compatibility = await importCsv("aquariumCompatibilityRules",
+      "speciesAKey,speciesBKey,compatibility\\nGuppy,Betta,caution\\n");
+    const storedCompatibility = await prisma.aquariumCompatibilityRule.findUniqueOrThrow({ where: { id: compatibility.id } });
+    expect(storedCompatibility.userId).toBe(owner.userId);
+    expect(storedCompatibility.speciesAKey).toBe("betta");
+    expect(storedCompatibility.speciesBKey).toBe("guppy");
+
     const readingPreview = await other.agent.post("/api/v1/imports?entity=aquariumReadings")
       .set("Origin", origin).set("X-CSRF-Token", other.csrf).set("Content-Type", "text/csv")
       .send(Buffer.from("aquariumName,measuredAt,ph\nTropical freshwater,2026-12-01T10:00:00.000Z,6.8\n", "utf8"))
@@ -180,6 +201,21 @@ describe.skipIf(!enabled)("Aquarium and aviary PostgreSQL integration", () => {
     const storedReading = await prisma.aquariumWaterReading.findUniqueOrThrow({ where: { id: reading.id } });
     expect(storedReading.aquariumId).toBe(aquarium.id);
     expect(Number(storedReading.ph)).toBeCloseTo(6.8);
+
+    const reproduction = await importCsv("aquariumReproductions",
+      "aquariumName,speciesKey,startedAt,hatchedAt,hatchedCount,survivingCount\\nTropical freshwater,guppy,2026-11-15T10:00:00.000Z,2026-12-01T10:00:00.000Z,6,5\\n");
+    const fryBatch = await importCsv("aquariumFryBatches",
+      "aquariumName,speciesKey,hatchedAt,initialCount\\nTropical freshwater,guppy,2026-12-01T10:00:00.000Z,5\\n");
+    const fry = await prisma.animal.create({ data: {
+      userId: owner.userId, name: "Guppy fry 01", identifier: "FRY-001", species: "Poecilia reticulata",
+      category: "fish", sex: "unknown",
+    } });
+    const fryIndividual = await importCsv("aquariumFryIndividuals",
+      "aquariumName,speciesKey,hatchedAt,animalIdentifier\\nTropical freshwater,guppy,2026-12-01T10:00:00.000Z,FRY-001\\n");
+    const storedFryIndividual = await prisma.aquariumFryIndividual.findUniqueOrThrow({ where: { id: fryIndividual.id } });
+    expect(storedFryIndividual.batchId).toBe(fryBatch.id);
+    expect(storedFryIndividual.animalId).toBe(fry.id);
+    expect(reproduction.id).toBeDefined();
 
     const aviary = await importCsv("aviaries", "name,environment,location,capacity\nOutdoor,outdoor,Back garden,8\n");
     const storedAviary = await prisma.aviary.findUniqueOrThrow({ where: { id: aviary.id } });
