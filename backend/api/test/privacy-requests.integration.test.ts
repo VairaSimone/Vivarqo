@@ -9,13 +9,17 @@ import { prisma } from "../src/db/prisma.js";
 const integrationEnabled = process.env.RUN_DB_INTEGRATION === "true";
 const origin = "http://localhost:5173";
 const password = "Correct-Horse-Battery-42!";
+const staffEmail = "privacy-staff-" + randomUUID() + "@example.com";
 
-describe.skipIf(!integrationEnabled)("privacy request tracking PostgreSQL integration", () => {
+describe.skipIf(!integrationEnabled)("privacy request tracking and staff backoffice PostgreSQL integration", () => {
   let app: Express;
   const userIds: string[] = [];
 
   beforeAll(() => {
-    app = createApp({ checkDatabase: async () => undefined });
+    app = createApp({
+      checkDatabase: async () => undefined,
+      privacyAdminEmails: [staffEmail],
+    });
   });
 
   afterAll(async () => {
@@ -47,52 +51,158 @@ describe.skipIf(!integrationEnabled)("privacy request tracking PostgreSQL integr
       .set("X-CSRF-Token", csrf)
       .send({ email, password })
       .expect(200);
-    return { agent, csrf };
+    return { agent, csrf, userId: user.id };
   }
 
-  it("creates a request and lists only requests belonging to the authenticated account", async () => {
+  it("creates requests, keeps them account-scoped and denies backoffice access to ordinary users", async () => {
     const first = await createAuthenticatedAgent("privacy-first-" + randomUUID() + "@example.com");
     const second = await createAuthenticatedAgent("privacy-second-" + randomUUID() + "@example.com");
 
-    await first.agent.post("/api/v1/privacy-requests")
+    const created = await first.agent.post("/api/v1/privacy-requests")
       .set("Origin", origin)
       .set("X-CSRF-Token", first.csrf)
       .send({ requestType: "access", message: "I would like to receive a copy of my personal data." })
-      .expect(201)
-      .expect((response) => {
-        expect(response.body.request).toMatchObject({
-          requestType: "access",
-          status: "received",
-          message: "I would like to receive a copy of my personal data.",
-        });
-        expect(response.body.request.id).toMatch(/^[0-9a-f-]{36}$/i);
-        expect(response.body.request.createdAt).toBeTruthy();
-      });
+      .expect(201);
+
+    expect(created.body.request).toMatchObject({
+      requestType: "access",
+      status: "received",
+      message: "I would like to receive a copy of my personal data.",
+    });
+    expect(created.body.request.id).toMatch(/^[0-9a-f-]{36}$/i);
+    expect(created.body.request.createdAt).toBeTruthy();
 
     await first.agent.get("/api/v1/privacy-requests")
       .expect(200)
       .expect((response) => {
         expect(response.body.requests).toHaveLength(1);
         expect(response.body.requests[0].requestType).toBe("access");
+        expect(response.body.requests[0].events).toEqual([]);
       });
 
     await second.agent.get("/api/v1/privacy-requests")
       .expect(200)
       .expect((response) => expect(response.body.requests).toEqual([]));
+
+    await second.agent.get("/api/v1/privacy-requests/admin/access")
+      .expect(200)
+      .expect((response) => expect(response.body.isPrivacyAdmin).toBe(false));
+    await second.agent.get("/api/v1/privacy-requests/admin").expect(403);
   });
 
-  it("rejects malformed or too-short privacy requests", async () => {
-    const account = await createAuthenticatedAgent("privacy-invalid-" + randomUUID() + "@example.com");
+  it("allows allowlisted staff to take ownership, update status and keep private notes separate from requester-visible history", async () => {
+    const staff = await createAuthenticatedAgent(staffEmail);
+    const requester = await createAuthenticatedAgent("privacy-requester-" + randomUUID() + "@example.com");
+    const created = await requester.agent.post("/api/v1/privacy-requests")
+      .set("Origin", origin)
+      .set("X-CSRF-Token", requester.csrf)
+      .send({ requestType: "erasure", message: "Please review my account erasure request." })
+      .expect(201);
+    const requestId = created.body.request.id as string;
 
+    await staff.agent.get("/api/v1/privacy-requests/admin/access")
+      .expect(200)
+      .expect((response) => {
+        expect(response.body.isPrivacyAdmin).toBe(true);
+        expect(response.body.userId).toBe(staff.userId);
+      });
+
+    await staff.agent.get("/api/v1/privacy-requests/admin")
+      .expect(200)
+      .expect((response) => {
+        expect(response.body.requests.some((item: { id: string }) => item.id === requestId)).toBe(true);
+      });
+
+    await staff.agent.patch("/api/v1/privacy-requests/admin/" + requestId)
+      .set("Origin", origin)
+      .set("X-CSRF-Token", staff.csrf)
+      .send({ status: "in_review" })
+      .expect(409);
+
+    await staff.agent.patch("/api/v1/privacy-requests/admin/" + requestId)
+      .set("Origin", origin)
+      .set("X-CSRF-Token", staff.csrf)
+      .send({ assignedToMe: true })
+      .expect(200)
+      .expect((response) => {
+        expect(response.body.request.assignedTo.id).toBe(staff.userId);
+        expect(response.body.request.events.some((event: { eventType: string }) => event.eventType === "assigned")).toBe(true);
+      });
+
+    await staff.agent.patch("/api/v1/privacy-requests/admin/" + requestId)
+      .set("Origin", origin)
+      .set("X-CSRF-Token", staff.csrf)
+      .send({
+        status: "waiting_for_information",
+        responseMessage: "Please provide the additional details needed to verify this request.",
+        internalNote: "Identity verification is still outstanding; do not share this note with the requester.",
+      })
+      .expect(200)
+      .expect((response) => {
+        expect(response.body.request.status).toBe("waiting_for_information");
+        expect(response.body.request.events.some((event: { internalNote?: string }) => event.internalNote?.includes("Identity verification"))).toBe(true);
+      });
+
+    await requester.agent.get("/api/v1/privacy-requests")
+      .expect(200)
+      .expect((response) => {
+        const item = response.body.requests.find((value: { id: string }) => value.id === requestId);
+        expect(item.status).toBe("waiting_for_information");
+        expect(item.events).toEqual(expect.arrayContaining([
+          expect.objectContaining({
+            eventType: "status_changed",
+            newStatus: "waiting_for_information",
+          }),
+          expect.objectContaining({
+            eventType: "public_response",
+            publicMessage: "Please provide the additional details needed to verify this request.",
+          }),
+        ]));
+        expect(JSON.stringify(item)).not.toContain("Identity verification");
+        expect(JSON.stringify(item)).not.toContain("internalNote");
+      });
+
+    await requester.agent.patch("/api/v1/privacy-requests/admin/" + requestId)
+      .set("Origin", origin)
+      .set("X-CSRF-Token", requester.csrf)
+      .send({ status: "completed" })
+      .expect(403);
+
+    await staff.agent.patch("/api/v1/privacy-requests/admin/" + requestId)
+      .set("Origin", origin)
+      .set("X-CSRF-Token", staff.csrf)
+      .send({ status: "completed" })
+      .expect(200)
+      .expect((response) => expect(response.body.request.resolvedAt).toBeTruthy());
+
+    await staff.agent.get("/api/v1/privacy-requests/admin")
+      .expect(200)
+      .expect((response) => {
+        const item = response.body.requests.find((value: { id: string }) => value.id === requestId);
+        expect(JSON.stringify(item)).toContain("Identity verification");
+        expect(item.status).toBe("completed");
+      });
+  });
+
+  it("rejects malformed or too-short privacy requests and empty staff updates", async () => {
+    const account = await createAuthenticatedAgent("privacy-invalid-" + randomUUID() + "@example.com");
     await account.agent.post("/api/v1/privacy-requests")
       .set("Origin", origin)
       .set("X-CSRF-Token", account.csrf)
       .send({ requestType: "unknown", message: "Too short" })
       .expect(400);
+
+    const staff = await createAuthenticatedAgent(staffEmail + ".invalid");
+    await staff.agent.patch("/api/v1/privacy-requests/admin/" + randomUUID())
+      .set("Origin", origin)
+      .set("X-CSRF-Token", staff.csrf)
+      .send({})
+      .expect(403);
   });
 
   it("does not allow privacy requests to be accessed without an authenticated account", async () => {
     const anonymous = request.agent(app);
     await anonymous.get("/api/v1/privacy-requests").expect(401);
+    await anonymous.get("/api/v1/privacy-requests/admin").expect(401);
   });
 });
