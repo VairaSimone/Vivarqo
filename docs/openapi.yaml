@@ -286,16 +286,15 @@ paths:
     get:
       operationId: getFeedbackStatus
       tags: [Support]
-      summary: Indica se l'invio del feedback è configurato
+      summary: Indica pubblicamente se il canale di assistenza è disponibile
+      security: []
       responses:
         '200':
-          description: Stato di disponibilità del modulo feedback.
+          description: Stato di disponibilità del modulo di assistenza.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/FeedbackStatusResponse'
-        '401':
-          $ref: '#/components/responses/Error'
   /api/v1/feedback:
     post:
       operationId: submitFeedback
@@ -322,6 +321,41 @@ paths:
         '400':
           $ref: '#/components/responses/Error'
         '401':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '502':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /api/v1/feedback/public:
+    post:
+      operationId: submitPublicSupportRequest
+      tags: [Support]
+      summary: Invia una richiesta di assistenza senza account
+      security:
+        - csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/feedback/feedback.routes.ts
+          symbol: publicFeedbackSchema
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublicSupportRequest'
+      responses:
+        '202':
+          description: Richiesta consegnata al canale email di supporto.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+        '403':
           $ref: '#/components/responses/Error'
         '429':
           $ref: '#/components/responses/Error'
@@ -9432,6 +9466,16 @@ components:
       properties:
         type: { type: string, enum: [suggestion, bug, other] }
         message: { type: string, minLength: 10, maxLength: 5000 }
+        page: { type: string, maxLength: 300 }
+    PublicSupportRequest:
+      type: object
+      additionalProperties: false
+      required: [type, message, name, email]
+      properties:
+        type: { type: string, enum: [suggestion, bug, other] }
+        message: { type: string, minLength: 10, maxLength: 5000 }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        email: { type: string, format: email, maxLength: 254 }
         page: { type: string, maxLength: 300 }
     FeedbackStatusResponse:
       type: object
