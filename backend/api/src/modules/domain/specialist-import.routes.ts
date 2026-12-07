@@ -382,13 +382,63 @@ const numericFields = new Set((Object.values(definitions) as Definition[]).flatM
 const booleanFields = new Set((Object.values(definitions) as Definition[]).flatMap((item) => item.booleans ?? []));
 const relationFields = new Set(["aquariumName", "aviaryName", "animalIdentifier", "femaleAnimalIdentifier", "maleAnimalIdentifier",
   "fromAquariumName", "toAquariumName", "fromAviaryName", "toAviaryName", "cycleName"]);
+function excelSerialDate(value: string): Date | undefined {
+  if (!/^\d{1,6}(?:[.,]\d+)?$/.test(value)) return undefined;
+  const serial = Number(value.replace(",", "."));
+  if (!Number.isFinite(serial) || serial < 1 || serial > 100_000) return undefined;
+  const parsed = new Date(Math.round((serial - 25_569) * 86_400_000));
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed;
+}
+function normalizeDateOnlyInput(value: string): string {
+  const serialDate = excelSerialDate(value);
+  if (serialDate) return serialDate.toISOString().slice(0, 10);
+  const local = /^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})$/.exec(value);
+  if (local) {
+    const day = Number(local[1]);
+    const month = Number(local[2]);
+    const year = Number(local[3]);
+    const candidate = new Date(Date.UTC(year, month - 1, day));
+    return candidate.getUTCFullYear() === year && candidate.getUTCMonth() === month - 1 && candidate.getUTCDate() === day
+      ? candidate.toISOString().slice(0, 10) : value;
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? value : parsed.toISOString().slice(0, 10);
+}
+function normalizeDateTimeInput(value: string): string {
+  const serialDate = excelSerialDate(value);
+  if (serialDate) return serialDate.toISOString();
+  const localDate = /^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(value);
+  if (localDate) {
+    const day = Number(localDate[1]);
+    const month = Number(localDate[2]);
+    const year = Number(localDate[3]);
+    const hour = Number(localDate[4] ?? 0);
+    const minute = Number(localDate[5] ?? 0);
+    const second = Number(localDate[6] ?? 0);
+    const candidate = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+    return candidate.getUTCFullYear() === year && candidate.getUTCMonth() === month - 1
+      && candidate.getUTCDate() === day && candidate.getUTCHours() === hour
+      && candidate.getUTCMinutes() === minute && candidate.getUTCSeconds() === second
+      ? candidate.toISOString() : value;
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value + "T00:00:00.000Z";
+  if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(value)) {
+    return new Date(value.replace(" ", "T") + "Z").toISOString();
+  }
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? value : parsed.toISOString();
+}
 function sourceRecord(entity: Entity, values: Record<string, string>, map: Record<string, string>): Record<string, unknown> {
   const record: Record<string, unknown> = {};
-  for (const field of definitions[entity].fields) {
+  const definition = definitions[entity] as Definition;
+  for (const field of definition.fields) {
     const value = values[map[field] ?? ""]?.trim() ?? "";
     if (!value) continue;
     if (numericFields.has(field)) record[field] = Number(value.replace(",", "."));
     else if (booleanFields.has(field)) record[field] = ["true", "1", "si", "yes", "vero"].includes(normalize(value));
+    else if (definition.dates?.includes(field)) record[field] = normalizeDateOnlyInput(value);
+    else if (definition.timestamps?.includes(field)) record[field] = normalizeDateTimeInput(value);
     else record[field] = value;
   }
   if (entity === "aquariumFryBatches" && record.currentCount === undefined && typeof record.initialCount === "number") {
