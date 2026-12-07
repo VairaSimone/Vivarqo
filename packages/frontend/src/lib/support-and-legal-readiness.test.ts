@@ -26,6 +26,23 @@ describe("support and legal publication readiness", () => {
     expect(feedback).toContain("replyTo: input.email");
   });
 
+  it("publishes the configured privacy contact in the legal notice and privacy center", () => {
+    const privacyPage = read("src/features/settings/PrivacyCenterPage.tsx");
+    const privacyContact = read("src/components/PrivacyContact.tsx");
+    const privacyRoute = read("../../backend/api/src/modules/account/privacy-requests.routes.ts");
+    const environment = read("../../backend/api/src/config/env.ts");
+    const productionEnvironment = read("../../.env.production.example");
+
+    expect(privacyPage).toContain("<PrivacyContact locale={locale} />");
+    expect(legal).toContain("<PrivacyContact locale={locale} />");
+    expect(legal).not.toContain("[EMAIL PRIVACY]");
+    expect(legal).not.toContain("[PRIVACY EMAIL TO COMPLETE]");
+    expect(privacyContact).toContain('api.get<{ email: string | null }>("/privacy-requests/contact")');
+    expect(privacyRoute).toContain('router.get("/contact"');
+    expect(environment).toContain("PRIVACY_CONTACT_EMAIL");
+    expect(productionEnvironment).toContain("PRIVACY_CONTACT_EMAIL=simonevairavs@gmail.com");
+  });
+
   it("provides an authenticated privacy request form and account-scoped status tracking", () => {
     const privacyPage = read("src/features/settings/PrivacyCenterPage.tsx");
     const privacyRoute = read("../../backend/api/src/modules/account/privacy-requests.routes.ts");
