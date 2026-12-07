@@ -145,7 +145,7 @@ const routeTitles: Record<string, string> = {
   "/reproduction-cycles": "navBreeding", "/clutches": "navBreeding", "/genetics": "navGenetics",
   "/inventory": "navInventory", "/documents": "navDocuments", "/finance": "navFinance",
   "/notifications": "navNotifications", "/imports": "navImports", "/exports": "navExports",
-  "/billing": "navBilling", "/settings/categories": "navCategories", "/settings": "navSettings", "/help": "navHelp"
+  "/billing": "navBilling", "/settings/categories": "navCategories", "/settings": "navSettings", "/admin/privacy-requests": "navPrivacyRequests", "/help": "navHelp"
 };
 
 export function AppShell({ children, path, user, locale, onNavigate, onLocaleChange, onSignOut, unreadCount = 0 }: {
