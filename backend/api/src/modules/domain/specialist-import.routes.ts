@@ -229,16 +229,19 @@ const definitions = {
   },
   companionCareRecords: {
     model: "companionCareRecord", category: "dogs_cats",
-    fields: ["animalId", "animalIdentifier", "kind", "title", "occurredAt", "nextDueAt", "provider", "clinic", "treatmentStartAt", "treatmentEndAt", "isOngoing", "dosage", "frequency", "notes"],
-    required: [["animalId", "animalIdentifier"], ["kind"], ["title"], ["occurredAt"]], booleans: ["isOngoing"],
+    fields: ["animalId", "animalIdentifier", "kind", "title", "occurredAt", "nextDueAt", "recurrenceIntervalDays", "provider", "clinic", "treatmentStartAt", "treatmentEndAt", "isOngoing", "dosage", "frequency", "notes"],
+    required: [["animalId", "animalIdentifier"], ["kind"], ["title"], ["occurredAt"]], booleans: ["isOngoing"], numbers: ["recurrenceIntervalDays"],
     timestamps: ["occurredAt", "nextDueAt", "treatmentStartAt", "treatmentEndAt"], userOwned: true,
     schema: z.object({ animalId: uuid, kind: z.enum(["vaccination", "medication", "vet_visit", "parasite_prevention", "surgery", "grooming", "other"]),
       title: z.string().trim().min(1).max(160), occurredAt: dateTime, nextDueAt: dateTime.nullable().optional(),
+      recurrenceIntervalDays: z.number().int().min(1).max(3650).nullable().optional(),
       provider: optionalText(160), clinic: optionalText(160), treatmentStartAt: dateTime.nullable().optional(),
       treatmentEndAt: dateTime.nullable().optional(), isOngoing: z.boolean().default(false),
       dosage: optionalText(120), frequency: optionalText(120), notes: optionalText(5_000) }).strict()
       .refine((v) => !v.treatmentStartAt || !v.treatmentEndAt || Date.parse(v.treatmentEndAt) >= Date.parse(v.treatmentStartAt), "Therapy end must not precede its start")
-      .refine((v) => !v.isOngoing || (v.kind === "medication" && !v.treatmentEndAt), "Only medication records without an end date can be ongoing therapies"),
+      .refine((v) => !v.isOngoing || (v.kind === "medication" && !v.treatmentEndAt), "Only medication records without an end date can be ongoing therapies")
+      .refine((v) => !v.recurrenceIntervalDays || Boolean(v.nextDueAt), "A recurring reminder requires a next due date")
+      .refine((v) => !v.recurrenceIntervalDays || ["vaccination", "parasite_prevention"].includes(v.kind), "Only vaccinations and parasite prevention can use recurring reminders"),
   },
   companionCareLogs: {
     model: "companionCareLog", category: "dogs_cats",
@@ -364,7 +367,7 @@ const aliasDefinitions: Array<[string, ...string[]]> = [
   ["citesIssuedAt", "cites rilasciato il"], ["citesExpiresAt", "cites scadenza"], ["ringType", "tipo anello"],
   ["ringNumber", "numero anello"], ["ringYear", "anno anello"], ["cycleId", "id ciclo"],
   ["pairedAt", "data accoppiamento"], ["separatedAt", "data separazione"], ["kind", "tipo"], ["title", "titolo"],
-  ["provider", "veterinario", "fornitore"], ["clinic", "clinica", "ambulatorio"],
+  ["provider", "veterinario", "fornitore"], ["clinic", "clinica", "ambulatorio"], ["recurrenceIntervalDays", "intervallo ricorrenza giorni", "giorni ricorrenza"],
   ["treatmentStartAt", "inizio terapia"], ["treatmentEndAt", "fine terapia"], ["isOngoing", "in corso"],
   ["dosage", "dosaggio"], ["frequency", "frequenza"], ["foodType", "tipo alimento"],
   ["quantityUnit", "unita quantita"], ["durationMinutes", "durata minuti"], ["distanceKm", "distanza km"],
@@ -493,6 +496,7 @@ function persistRecord(entity: Entity, record: Record<string, unknown>) {
     if (typeof output[field] === "string") output[field] = new Date(output[field] as string);
   }
   for (const field of relationFields) delete output[field];
+  delete output.recurrenceIntervalDays;
   // Prisma uses batchId for the two fry-history models.
   if (entity === "aquariumFryObservations" || entity === "aquariumFryLosses") {
     output.batchId = output.fryBatchId;
@@ -608,6 +612,41 @@ export async function processQueuedSpecialistImport(jobId: string, userId: strin
       if (!delegate) throw new Error("Unsupported specialist import model: " + definition.model);
       const created = await delegate.create({ data });
       createdRows.push({ row: row.rowNumber, id: created.id });
+      if (entity === "companionCareRecords" && data.nextDueAt instanceof Date) {
+        let reminderRuleId: string | null = null;
+        if (typeof row.record.recurrenceIntervalDays === "number") {
+          const rule = await tx.reminderRule.create({
+            data: {
+              userId,
+              animalId: data.animalId as string,
+              title: data.title as string,
+              description: (data.notes as string | null | undefined) ?? null,
+              category: "health",
+              intervalDays: row.record.recurrenceIntervalDays,
+              nextDueAt: data.nextDueAt,
+              isEnabled: true,
+            },
+            select: { id: true },
+          });
+          reminderRuleId = rule.id;
+          await tx.companionCareRecord.update({ where: { id: created.id }, data: { reminderRuleId } });
+          createdRelatedRows.push({ model: "reminderRule", id: rule.id });
+        }
+        const task = await tx.task.create({
+          data: {
+            userId,
+            animalId: data.animalId as string,
+            title: data.title as string,
+            description: (data.notes as string | null | undefined) ?? null,
+            category: "health",
+            dueAt: data.nextDueAt,
+            companionCareRecordId: created.id,
+            ...(reminderRuleId ? { reminderRuleId } : {}),
+          },
+          select: { id: true },
+        });
+        createdRelatedRows.push({ model: "task", id: task.id });
+      }
       if (entity === "aviaryBirds") {
         const movement = await tx.aviaryMovement.create({
           data: {
