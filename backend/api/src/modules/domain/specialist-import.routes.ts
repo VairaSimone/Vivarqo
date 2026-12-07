@@ -575,7 +575,7 @@ export function createSpecialistImportRouter() {
       animalIds.length || animalIdentifiers.length ? prisma.animal.findMany({ where: { userId: auth.userId, OR: [
         ...(animalIds.length ? [{ id: { in: animalIds } }] : []),
         ...(animalIdentifiers.length ? [{ identifier: { in: animalIdentifiers, mode: "insensitive" as const } }] : []),
-      ] }, select: { id: true, identifier: true, category: true, sex: true, status: true, archivedAt: true } }) : Promise.resolve([]),
+      ] }, select: { id: true, identifier: true, category: true, species: true, sex: true, status: true, archivedAt: true } }) : Promise.resolve([]),
       populationIds.length ? prisma.aquariumPopulation.findMany({ where: { id: { in: populationIds }, aquarium: { is: { userId: auth.userId } } }, select: { id: true, aquariumId: true } }) : Promise.resolve([]),
       reproductionIds.length || aquariumSpeciesKeys.length ? prisma.aquariumReproduction.findMany({
         where: { aquarium: { is: { userId: auth.userId } }, OR: [
@@ -589,7 +589,7 @@ export function createSpecialistImportRouter() {
           ...(aquariumSpeciesKeys.length ? [{ speciesKey: { in: aquariumSpeciesKeys } }] : []),
         ] }, select: { id: true, aquariumId: true, speciesKey: true, hatchedAt: true },
       }) : Promise.resolve([]),
-      cycleIds.length ? prisma.reproductionCycle.findMany({ where: { id: { in: cycleIds }, userId: auth.userId }, select: { id: true } }) : Promise.resolve([]),
+      cycleIds.length ? prisma.reproductionCycle.findMany({ where: { id: { in: cycleIds }, userId: auth.userId }, select: { id: true, parentAAnimalId: true, parentBAnimalId: true } }) : Promise.resolve([]),
     ]);
     const aquariumById = new Map(aquariums.map((row) => [row.id, row.id]));
     const aquariumByName = indexNames(aquariums);
@@ -605,7 +605,7 @@ export function createSpecialistImportRouter() {
     const fryBatchById = new Map(fryBatches.map((row) => [row.id, row]));
     const fryBatchByNaturalKey = new Map(fryBatches
       .map((row) => [row.aquariumId + ":" + normalize(row.speciesKey) + ":" + row.hatchedAt.toISOString().slice(0, 10), row]));
-    const ownedCycleIds = new Set(cycles.map((row) => row.id));
+    const cycleById = new Map(cycles.map((row) => [row.id, row]));
 
     const resolvedFemaleIds = new Set<string>();
     const resolvedMaleIds = new Set<string>();
@@ -736,7 +736,17 @@ export function createSpecialistImportRouter() {
         const male = resolveAnimal("maleAnimalId", "maleAnimalIdentifier", "birds", "male");
         if (female && (female.status !== "active" || female.archivedAt)) issue = { column: "femaleAnimalId", reason: "Female bird must be active and not archived" };
         if (male && (male.status !== "active" || male.archivedAt)) issue = { column: "maleAnimalId", reason: "Male bird must be active and not archived" };
-        if (record.cycleId && !ownedCycleIds.has(String(record.cycleId))) issue = { column: map.cycleId ?? "cycleId", reason: "Reproduction cycle not found in this account" };
+        if (female && male && female.species.trim().toLocaleLowerCase("it-IT") !== male.species.trim().toLocaleLowerCase("it-IT")) {
+          issue = { column: map.maleAnimalIdentifier ?? "maleAnimalId", reason: "Breeding pair members must have the same recorded species" };
+        }
+        if (record.cycleId) {
+          const cycle = cycleById.get(String(record.cycleId));
+          if (!cycle) issue = { column: map.cycleId ?? "cycleId", reason: "Reproduction cycle not found in this account" };
+          else if (female && male && !(
+            (cycle.parentAAnimalId === female.id && cycle.parentBAnimalId === male.id) ||
+            (cycle.parentAAnimalId === male.id && cycle.parentBAnimalId === female.id)
+          )) issue = { column: map.cycleId ?? "cycleId", reason: "The selected reproduction cycle belongs to different parents" };
+        }
       }
       if (["companionCareRecords", "companionCareLogs", "companionPolicies"].includes(entity)) {
         resolveAnimal("animalId", "animalIdentifier", "dogs_cats");
@@ -746,6 +756,9 @@ export function createSpecialistImportRouter() {
         const male = resolveAnimal("maleAnimalId", "maleAnimalIdentifier", "dogs_cats", "male");
         if (female && (female.status !== "active" || female.archivedAt)) issue = { column: "femaleAnimalId", reason: "Female animal must be active and not archived" };
         if (male && (male.status !== "active" || male.archivedAt)) issue = { column: "maleAnimalId", reason: "Male animal must be active and not archived" };
+        if (female && male && female.species.trim().toLocaleLowerCase("it-IT") !== male.species.trim().toLocaleLowerCase("it-IT")) {
+          issue = { column: map.maleAnimalIdentifier ?? "maleAnimalId", reason: "The two parents must belong to the same species" };
+        }
       }
 
       if (["aquariumReadings", "aquariumParameterRanges", "aquariumWaterChanges", "aquariumFilterMaintenances", "aquariumProductDosages",
