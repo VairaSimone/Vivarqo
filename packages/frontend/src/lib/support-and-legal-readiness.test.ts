@@ -39,6 +39,32 @@ describe("support and legal publication readiness", () => {
   });
 
 
+  it("provides an allowlisted privacy backoffice with assignment, status history and requester-visible replies", () => {
+    const privacyPage = read("src/features/settings/PrivacyCenterPage.tsx");
+    const privacyAdminPage = read("src/features/settings/PrivacyRequestsAdminPage.tsx");
+    const privacyRoute = read("../../backend/api/src/modules/account/privacy-requests.routes.ts");
+    const environment = read("../../backend/api/src/config/env.ts");
+    const migration = read("../../backend/prisma/migrations/20261207200000_privacy_request_workflow/migration.sql");
+
+    expect(privacyPage).toContain('api.get<{ isPrivacyAdmin: boolean }>("/privacy-requests/admin/access")');
+    expect(privacyPage).toContain('navigate("/admin/privacy-requests")');
+    expect(privacyPage).toContain("privacy-request-public-history");
+    expect(privacyAdminPage).toContain('"/privacy-requests/admin?status="');
+    expect(privacyAdminPage).toContain('"/privacy-requests/admin/"');
+    expect(privacyAdminPage).toContain("internalNote");
+    expect(privacyAdminPage).toContain("Prendi in carico");
+    expect(privacyRoute).toContain('router.get("/admin/access", requireSession');
+    expect(privacyRoute).toContain('router.get("/admin", requireSession, requirePrivacyAdmin');
+    expect(privacyRoute).toContain('router.patch("/admin/:id", requireSession, requirePrivacyAdmin');
+    expect(privacyRoute).toContain("adminEmails.has(auth.email.toLowerCase())");
+    expect(privacyRoute).toContain("PRIVACY_REQUEST_ASSIGNMENT_REQUIRED");
+    expect(privacyRoute).toContain('eventType: "public_response"');
+    expect(privacyRoute).toContain('eventType: "internal_note"');
+    expect(environment).toContain("PRIVACY_ADMIN_EMAILS");
+    expect(migration).toContain('CREATE TABLE "privacy_request_events"');
+    expect(migration).toContain('"assigned_to_user_id"');
+  });
+
   it("explains CSV/XLSX import coverage and the ZIP-only specialist-data migration on the landing page", () => {
     expect(landing).toContain("registri specialistici degli acquari");
     expect(landing).toContain("registri clinici e riproduttivi specifici di cani e gatti");
