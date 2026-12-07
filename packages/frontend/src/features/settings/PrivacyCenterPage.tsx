@@ -1,12 +1,72 @@
-import { useEffect, useState, type MouseEvent } from "react";
+import { useEffect, useState, type FormEvent, type MouseEvent } from "react";
 import { api } from "../../lib/api";
 import { Alert, Button, Icon, PageHeader, Panel, PanelHeader } from "../../components/ui";
 import type { Locale } from "../../lib/domain";
 import "./PrivacyCenterPage.css";
 
+type PrivacyRequestType =
+  | "access"
+  | "rectification"
+  | "erasure"
+  | "restriction"
+  | "portability"
+  | "objection"
+  | "consent_withdrawal"
+  | "other";
+
+type PrivacyRequestStatus =
+  | "received"
+  | "in_review"
+  | "waiting_for_information"
+  | "completed"
+  | "rejected";
+
+type PrivacyRequestDto = {
+  id: string;
+  requestType: PrivacyRequestType;
+  message: string;
+  status: PrivacyRequestStatus;
+  createdAt: string;
+  updatedAt: string;
+  resolvedAt: string | null;
+};
+
+const privacyRequestTypes: Record<Locale, Array<{ value: PrivacyRequestType; label: string }>> = {
+  it: [
+    { value: "access", label: "Accesso ai dati" },
+    { value: "rectification", label: "Rettifica dei dati" },
+    { value: "erasure", label: "Cancellazione dei dati" },
+    { value: "restriction", label: "Limitazione del trattamento" },
+    { value: "portability", label: "Portabilità dei dati" },
+    { value: "objection", label: "Opposizione al trattamento" },
+    { value: "consent_withdrawal", label: "Revoca del consenso" },
+    { value: "other", label: "Altra richiesta privacy" },
+  ],
+  en: [
+    { value: "access", label: "Access to personal data" },
+    { value: "rectification", label: "Rectification of data" },
+    { value: "erasure", label: "Erasure of data" },
+    { value: "restriction", label: "Restriction of processing" },
+    { value: "portability", label: "Data portability" },
+    { value: "objection", label: "Objection to processing" },
+    { value: "consent_withdrawal", label: "Withdraw consent" },
+    { value: "other", label: "Other privacy request" },
+  ],
+};
+
+
 export function PrivacyCenterPage({ locale, navigate }: { locale: Locale; navigate: (path: string) => void }) {
   const it = locale === "it";
   const [personalWorkspace, setPersonalWorkspace] = useState(false);
+  const [privacyRequests, setPrivacyRequests] = useState<PrivacyRequestDto[]>([]);
+  const [requestsLoading, setRequestsLoading] = useState(true);
+  const [requestType, setRequestType] = useState<PrivacyRequestType>("access");
+  const [requestMessage, setRequestMessage] = useState("");
+  const [requestSubmitting, setRequestSubmitting] = useState(false);
+  const [requestError, setRequestError] = useState("");
+  const [requestNotice, setRequestNotice] = useState("");
+  const [requestsError, setRequestsError] = useState("");
+
   useEffect(() => {
     let active = true;
     api.get<{ isPersonalWorkspace: boolean }>("/collaborators/context")
@@ -14,6 +74,71 @@ export function PrivacyCenterPage({ locale, navigate }: { locale: Locale; naviga
       .catch(() => { if (active) setPersonalWorkspace(false); });
     return () => { active = false; };
   }, []);
+  useEffect(() => {
+    let active = true;
+    api.get<{ requests: PrivacyRequestDto[] }>("/privacy-requests")
+      .then((result) => {
+        if (active) setPrivacyRequests(result.requests);
+      })
+      .catch(() => {
+        if (active) setRequestsError(it
+          ? "Non è stato possibile caricare le richieste privacy."
+          : "Privacy requests could not be loaded.");
+      })
+      .finally(() => {
+        if (active) setRequestsLoading(false);
+      });
+    return () => { active = false; };
+  }, [it]);
+
+  const requestTypeLabel = (value: PrivacyRequestType) =>
+    privacyRequestTypes[locale].find((item) => item.value === value)?.label ?? value;
+
+  const requestStatusLabel = (value: PrivacyRequestStatus) => {
+    const labels: Record<PrivacyRequestStatus, { it: string; en: string }> = {
+      received: { it: "Ricevuta", en: "Received" },
+      in_review: { it: "In lavorazione", en: "In review" },
+      waiting_for_information: { it: "In attesa di informazioni", en: "Waiting for information" },
+      completed: { it: "Completata", en: "Completed" },
+      rejected: { it: "Non accolta", en: "Not approved" },
+    };
+    return labels[value]?.[locale] ?? value;
+  };
+
+  function formatRequestDate(value: string): string {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return value;
+    return new Intl.DateTimeFormat(it ? "it-IT" : "en-GB", {
+      dateStyle: "medium",
+      timeStyle: "short",
+    }).format(date);
+  }
+
+  async function submitPrivacyRequest(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (requestSubmitting || requestMessage.trim().length < 10) return;
+    setRequestSubmitting(true);
+    setRequestError("");
+    setRequestNotice("");
+    try {
+      const result = await api.post<{ request: PrivacyRequestDto }>("/privacy-requests", {
+        requestType,
+        message: requestMessage.trim(),
+      });
+      setPrivacyRequests((current) => [result.request, ...current].slice(0, 100));
+      setRequestMessage("");
+      setRequestNotice(it
+        ? "Richiesta registrata. Puoi seguirne lo stato nell’elenco qui sotto."
+        : "Request recorded. You can follow its status in the list below.");
+    } catch {
+      setRequestError(it
+        ? "Non è stato possibile registrare la richiesta. Riprova."
+        : "The request could not be recorded. Please try again.");
+    } finally {
+      setRequestSubmitting(false);
+    }
+  }
+
   const openDocument = (path: string) => (event: MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault();
     navigate(path);
@@ -34,11 +159,11 @@ export function PrivacyCenterPage({ locale, navigate }: { locale: Locale; naviga
           <strong>{it ? "Cosa puoi fare qui" : "What you can do here"}</strong>
           <p>{personalWorkspace
             ? (it
-              ? "Puoi esportare una copia dei dati disponibili, correggere le informazioni modificabili e raggiungere la procedura di cancellazione dell’account. Questa pagina non invia richieste formali e non apre pratiche."
-              : "You can export a copy of the available data, correct editable information and open the account deletion procedure. This page does not submit formal requests or create cases.")
+              ? "Puoi esportare una copia dei dati disponibili, correggere le informazioni modificabili, gestire la procedura di cancellazione dell’account e inviare o consultare richieste privacy relative al tuo account."
+              : "You can export a copy of the available data, correct editable information, open the account deletion procedure and submit or track privacy requests relating to your account.")
             : (it
-              ? "Puoi correggere le informazioni modificabili e gestire la procedura relativa al tuo account personale. Per scaricare una copia dei tuoi dati personali devi prima tornare al workspace personale; i dati e gli export completi del workspace condiviso restano riservati al proprietario."
-              : "You can correct editable information and manage the procedure for your personal account. To download a copy of your personal data, first switch back to your personal workspace; data and full exports for the shared workspace remain owner-only.")}</p>
+              ? "Puoi correggere le informazioni del tuo account personale e inviare o consultare richieste privacy. Le richieste restano associate al tuo account anche mentre usi un workspace condiviso; l’esportazione dei dati gestionali personali richiede invece il workspace personale."
+              : "You can correct your personal account information and submit or track privacy requests. Requests remain linked to your account while you use a shared workspace; exporting personal management data still requires your personal workspace.")}</p>
         </div>
       </Alert>
 
@@ -143,31 +268,106 @@ export function PrivacyCenterPage({ locale, navigate }: { locale: Locale; naviga
           </Panel>
         </section>
 
-        <section className="privacy-center-section" aria-label={it ? "Richieste e informative" : "Requests and notices"}>
+        <section className="privacy-center-section" aria-label={it ? "Richieste privacy" : "Privacy requests"}>
           <Panel className="privacy-center-panel">
             <PanelHeader
-              title={it ? "Richieste e informative" : "Requests and notices"}
+              title={it ? "Invia una richiesta privacy" : "Submit a privacy request"}
               description={it
-                ? "I diritti previsti dal GDPR e i documenti legali restano distinti dagli strumenti self-service."
-                : "GDPR rights and legal notices remain separate from self-service tools."}
+                ? "Puoi inoltrare una richiesta relativa ai dati personali associati al tuo account."
+                : "Submit a request concerning the personal data associated with your account."}
             />
             <div className="privacy-center-copy">
               <p>{it
-                ? "Nei casi previsti dalla normativa puoi chiedere accesso, rettifica, cancellazione, limitazione del trattamento, portabilità e opposizione. Puoi inoltre revocare il consenso quando il trattamento si basa effettivamente sul consenso."
-                : "Where provided by law, you may request access, rectification, erasure, restriction of processing, portability and objection. You may also withdraw consent where processing is actually based on consent."}</p>
-              <Alert tone="warning">
-                <div className="privacy-center-alert-copy">
-                  <strong>{it ? "Canale formale non ancora configurato" : "Formal contact channel not configured"}</strong>
-                  <p>{it
-                    ? "Al momento non è disponibile un recapito privacy ufficiale verificato. Questa pagina non invia una richiesta, non apre un ticket e non mostra uno stato pratica. Non usare indirizzi non verificati per trasmettere dati personali."
-                    : "A verified official privacy contact is not currently available. This page does not submit a request, open a ticket or show a case status. Do not send personal data to unverified addresses."}</p>
-                  <p>{it
-                    ? "Prima della pubblicazione definitiva devono essere completati i dati del titolare e il canale formale; le informazioni minime da includere in una richiesta vanno definite dopo revisione legale."
-                    : "Before final publication, the controller details and formal contact channel must be completed. The minimum information to include in a request must be defined after legal review."}</p>
+                ? "Seleziona il tipo di richiesta e descrivi quali dati o trattamenti riguardano. La richiesta viene registrata nel tuo account e riceve un codice identificativo."
+                : "Choose the request type and describe the data or processing it concerns. The request is recorded in your account and receives a reference code."}</p>
+              <form className="privacy-request-form" onSubmit={(event) => void submitPrivacyRequest(event)}>
+                <label className="privacy-request-field">
+                  <span>{it ? "Tipo di richiesta" : "Request type"}</span>
+                  <select value={requestType} onChange={(event) => setRequestType(event.target.value as PrivacyRequestType)}>
+                    {privacyRequestTypes[locale].map((item) => (
+                      <option key={item.value} value={item.value}>{item.label}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="privacy-request-field">
+                  <span>{it ? "Dettagli della richiesta" : "Request details"}</span>
+                  <textarea
+                    value={requestMessage}
+                    onChange={(event) => setRequestMessage(event.target.value)}
+                    minLength={10}
+                    maxLength={5000}
+                    rows={5}
+                    required
+                    placeholder={it
+                      ? "Descrivi la richiesta e indica, quando possibile, quali dati o trattamenti sono interessati."
+                      : "Describe your request and, where possible, identify the data or processing concerned."}
+                  />
+                </label>
+                <p className="privacy-center-muted">{it
+                  ? "Non inserire password, codici di verifica o dati di pagamento. La conferma di ricezione attesta la registrazione della richiesta, non il suo accoglimento o completamento."
+                  : "Do not include passwords, verification codes or payment details. The receipt confirmation records the request; it does not mean that it has been approved or completed."}</p>
+                {requestError && <Alert tone="danger">{requestError}</Alert>}
+                {requestNotice && <Alert tone="success">{requestNotice}</Alert>}
+                <div className="privacy-center-actions">
+                  <Button type="submit" disabled={requestSubmitting || requestMessage.trim().length < 10}>
+                    <Icon name="send" size={16} />
+                    {requestSubmitting
+                      ? (it ? "Invio in corso…" : "Submitting…")
+                      : (it ? "Invia richiesta" : "Submit request")}
+                  </Button>
                 </div>
-              </Alert>
+              </form>
+            </div>
+          </Panel>
+
+          <Panel className="privacy-center-panel">
+            <PanelHeader
+              title={it ? "Le tue richieste" : "Your requests"}
+              description={it
+                ? "Consulta il codice, la data di registrazione e lo stato delle richieste inviate."
+                : "Review the reference, submission date and status of your requests."}
+            />
+            <div className="privacy-center-requests" aria-live="polite">
+              {requestsLoading ? (
+                <p className="privacy-center-muted">{it ? "Caricamento richieste…" : "Loading requests…"}</p>
+              ) : requestsError ? (
+                <Alert tone="danger">{requestsError}</Alert>
+              ) : privacyRequests.length === 0 ? (
+                <p className="privacy-center-muted">{it
+                  ? "Non hai ancora inviato richieste privacy."
+                  : "You have not submitted any privacy requests yet."}</p>
+              ) : privacyRequests.map((item) => (
+                <article className="privacy-request-card" key={item.id}>
+                  <div className="privacy-request-card-heading">
+                    <div>
+                      <strong>{requestTypeLabel(item.requestType)}</strong>
+                      <span className="privacy-request-reference">PRV-{item.id.slice(0, 8).toUpperCase()}</span>
+                    </div>
+                    <span className={"privacy-request-status" + (item.status === "received" ? " is-received" : "")}>
+                      {requestStatusLabel(item.status)}
+                    </span>
+                  </div>
+                  <p>{item.message}</p>
+                  <div className="privacy-request-meta">
+                    <span>{it ? "Registrata il" : "Submitted"}: {formatRequestDate(item.createdAt)}</span>
+                    {item.resolvedAt && <span>{it ? "Conclusa il" : "Resolved"}: {formatRequestDate(item.resolvedAt)}</span>}
+                  </div>
+                </article>
+              ))}
+            </div>
+          </Panel>
+        </section>
+
+        <section className="privacy-center-section" aria-label={it ? "Informative e documenti" : "Notices and documents"}>
+          <Panel className="privacy-center-panel">
+            <PanelHeader
+              title={it ? "Documenti e informative" : "Legal notices and documents"}
+              description={it
+                ? "Consulta le informazioni e i documenti relativi al servizio."
+                : "Review the information and documents related to the service."}
+            />
+            <div className="privacy-center-copy">
               <div className="privacy-center-documents">
-                <h3>{it ? "Documenti e informative" : "Legal notices and documents"}</h3>
                 <a href="/legal/privacy" onClick={openDocument("/legal/privacy")}>
                   <span>{it ? "Informativa privacy" : "Privacy notice"}</span>
                   <Icon name="external" size={16} />
@@ -185,9 +385,6 @@ export function PrivacyCenterPage({ locale, navigate }: { locale: Locale; naviga
                   <Icon name="arrow-up-right" size={16} />
                 </a>
               </div>
-              <p className="privacy-center-muted">{it
-                ? "Aprire un’informativa è una semplice navigazione: non equivale all’invio o alla gestione di una richiesta dell’interessato."
-                : "Opening a notice is navigation only. It does not submit or process a data-subject request."}</p>
             </div>
           </Panel>
         </section>
