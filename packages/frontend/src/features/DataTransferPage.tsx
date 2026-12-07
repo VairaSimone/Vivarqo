@@ -288,7 +288,6 @@ function ImportPage({ locale }: { locale: Locale }) {
     animals: "Animali", weights: "Pesate", sheds: "Mute", notes: "Note", feedings: "Alimentazioni",
     finance: "Registro economico", inventory: "Inventario", reproductionCycles: "Cicli riproduttivi",
     reproductiveEvents: "Eventi riproduttivi", clutches: "Covate", eggs: "Uova",
-    reproductiveEvents: "Eventi riproduttivi", clutches: "Covate", eggs: "Uova",
     incubationLogs: "Registri incubazione", offspringBatches: "Gruppi di nascita",
     aquariums: "Acquari", aquariumReadings: "Parametri acqua", aquariumParameterRanges: "Intervalli parametri",
     aquariumWaterChanges: "Cambi acqua", aquariumFilterMaintenances: "Manutenzione filtri",
@@ -307,7 +306,6 @@ function ImportPage({ locale }: { locale: Locale }) {
   } : {
     animals: "Animals", weights: "Weights", sheds: "Sheds", notes: "Notes", feedings: "Feedings",
     finance: "Financial entries", inventory: "Inventory", reproductionCycles: "Reproduction cycles",
-    reproductiveEvents: "Reproductive events", clutches: "Clutches", eggs: "Eggs",
     reproductiveEvents: "Reproductive events", clutches: "Clutches", eggs: "Eggs",
     incubationLogs: "Incubation logs", offspringBatches: "Offspring batches",
     aquariums: "Aquariums", aquariumReadings: "Water readings", aquariumParameterRanges: "Parameter ranges",
@@ -357,7 +355,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     startedAt: "Data inizio", source: "Provenienza", observations: "Osservazioni", treatmentType: "Tipo trattamento",
     activeIngredient: "Principio attivo", targetSpecies: "Specie trattata", instructions: "Istruzioni", spawnedAt: "Data deposizione",
     hatchedAt: "Data schiusa", eggsCount: "Numero uova", hatchedCount: "Uova schiuse", survivingCount: "Sopravvissuti",
-    populationId: "ID popolazione", unit: "Unità", reproductionId: "ID riproduzione", fryBatchId: "ID gruppo avannotti",
+    populationId: "ID popolazione", reproductionId: "ID riproduzione", fryBatchId: "ID gruppo avannotti",
     averageLengthMm: "Lunghezza media (mm)", averageWeightG: "Peso medio (g)", lostAt: "Data perdita",
     environment: "Ambiente", capacity: "Capienza", aviaryId: "ID voliera", aviaryName: "Nome voliera",
     fromAquariumId: "ID acquario origine", fromAquariumName: "Acquario origine", toAquariumId: "ID acquario destinazione",
@@ -374,7 +372,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     pregnancyConfirmedAt: "Gravidanza confermata il", expectedDueAt: "Data parto prevista", deliveredAt: "Data parto",
     totalBorn: "Totale nati", liveBorn: "Nati vivi", stillborn: "Nati morti", bornAt: "Data nascita cucciolata",
     litterId: "ID cucciolata", ordinal: "Numero progressivo", coat: "Mantello", stage: "Fase",
-    birthWeightG: "Peso alla nascita (g)", puppyId: "ID cucciolo", weightG: "Peso (g)"
+    birthWeightG: "Peso alla nascita (g)", puppyId: "ID cucciolo"
   } : {
     name: "Name", identifier: "Identifier", species: "Species", animalType: "Dog/cat type", sex: "Sex", morph: "Morph",
     geneticsNotes: "Genetic notes", birthDate: "Birth date", birthDateEstimated: "Estimated birth date",
@@ -406,7 +404,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     startedAt: "Start date", source: "Source", observations: "Observations", treatmentType: "Treatment type",
     activeIngredient: "Active ingredient", targetSpecies: "Target species", instructions: "Instructions", spawnedAt: "Spawning date",
     hatchedAt: "Hatching date", eggsCount: "Egg count", hatchedCount: "Hatched", survivingCount: "Survivors",
-    populationId: "Population ID", unit: "Unit", reproductionId: "Reproduction ID", fryBatchId: "Fry batch ID",
+    populationId: "Population ID", reproductionId: "Reproduction ID", fryBatchId: "Fry batch ID",
     averageLengthMm: "Average length (mm)", averageWeightG: "Average weight (g)", lostAt: "Loss date",
     environment: "Environment", capacity: "Capacity", aviaryId: "Aviary ID", aviaryName: "Aviary name",
     fromAquariumId: "Source aquarium ID", fromAquariumName: "Source aquarium", toAquariumId: "Destination aquarium ID",
@@ -423,7 +421,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     pregnancyConfirmedAt: "Pregnancy confirmed", expectedDueAt: "Expected delivery", deliveredAt: "Delivery date",
     totalBorn: "Total born", liveBorn: "Live-born", stillborn: "Stillborn", bornAt: "Litter birth date",
     litterId: "Litter ID", ordinal: "Ordinal", coat: "Coat", stage: "Stage",
-    birthWeightG: "Birth weight (g)", puppyId: "Puppy ID", weightG: "Weight (g)"
+    birthWeightG: "Birth weight (g)", puppyId: "Puppy ID"
   };
 
   function mapFromResponse(value: unknown): Record<string, string> {
