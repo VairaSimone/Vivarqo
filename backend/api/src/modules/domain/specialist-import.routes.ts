@@ -762,6 +762,13 @@ export function createSpecialistImportRouter() {
       }
 
       if (issue) { errors.push({ row: row.rowNumber, column: issue.column, reason: issue.reason }); continue; }
+      for (const field of ["aquariumName", "aviaryName", "fromAquariumName", "toAquariumName", "fromAviaryName", "toAviaryName",
+        "animalIdentifier", "femaleAnimalIdentifier", "maleAnimalIdentifier"]) delete record[field];
+      if (entity === "aquariumFryObservations" || entity === "aquariumFryLosses") {
+        delete record.aquariumId;
+        delete record.speciesKey;
+        delete record.hatchedAt;
+      }
       const parsed = definitions[entity].schema.safeParse(record);
       if (!parsed.success) {
         for (const problem of parsed.error.issues) {
