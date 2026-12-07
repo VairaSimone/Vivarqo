@@ -411,24 +411,36 @@ function normalizeDateOnlyInput(value: string): string {
 function normalizeDateTimeInput(value: string): string {
   const serialDate = excelSerialDate(value);
   if (serialDate) return serialDate.toISOString();
+
+  const toUtc = (year: number, month: number, day: number, hour = 0, minute = 0, second = 0): string | undefined => {
+    const candidate = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+    if (candidate.getUTCFullYear() !== year || candidate.getUTCMonth() !== month - 1
+      || candidate.getUTCDate() !== day || candidate.getUTCHours() !== hour
+      || candidate.getUTCMinutes() !== minute || candidate.getUTCSeconds() !== second) return undefined;
+    return candidate.toISOString();
+  };
+
   const localDate = /^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(value);
   if (localDate) {
-    const day = Number(localDate[1]);
-    const month = Number(localDate[2]);
-    const year = Number(localDate[3]);
-    const hour = Number(localDate[4] ?? 0);
-    const minute = Number(localDate[5] ?? 0);
-    const second = Number(localDate[6] ?? 0);
-    const candidate = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
-    return candidate.getUTCFullYear() === year && candidate.getUTCMonth() === month - 1
-      && candidate.getUTCDate() === day && candidate.getUTCHours() === hour
-      && candidate.getUTCMinutes() === minute && candidate.getUTCSeconds() === second
-      ? candidate.toISOString() : value;
+    return toUtc(
+      Number(localDate[3]), Number(localDate[2]), Number(localDate[1]),
+      Number(localDate[4] ?? 0), Number(localDate[5] ?? 0), Number(localDate[6] ?? 0),
+    ) ?? value;
   }
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value + "T00:00:00.000Z";
-  if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(value)) {
-    return new Date(value.replace(" ", "T") + "Z").toISOString();
+
+  const isoDate = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (isoDate) return toUtc(Number(isoDate[1]), Number(isoDate[2]), Number(isoDate[3])) ?? value;
+
+  const isoLocalDateTime = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/.exec(value);
+  if (isoLocalDateTime) {
+    return toUtc(
+      Number(isoLocalDateTime[1]), Number(isoLocalDateTime[2]), Number(isoLocalDateTime[3]),
+      Number(isoLocalDateTime[4]), Number(isoLocalDateTime[5]), Number(isoLocalDateTime[6] ?? 0),
+    ) ?? value;
   }
+
+  const withOffset = /^(\d{4})-(\d{2})-(\d{2})T/.exec(value);
+  if (withOffset && !toUtc(Number(withOffset[1]), Number(withOffset[2]), Number(withOffset[3]))) return value;
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime()) ? value : parsed.toISOString();
 }
