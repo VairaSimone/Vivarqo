@@ -769,6 +769,33 @@ export function createImportRouter() {
             }
           }
         }
+        if (entity === "aquariumPopulationMovements") {
+          const relatedRows = Array.isArray(report.createdRelatedRows)
+            ? report.createdRelatedRows as Array<{ model?: unknown; id?: unknown; previous?: Record<string, unknown>; after?: Record<string, unknown> }> : [];
+          const counterUpdates = relatedRows.filter((row) => row.model === "aquariumPopulationQuantity");
+          for (const row of counterUpdates.reverse()) {
+            if (typeof row.id !== "string" || !row.previous || !row.after) continue;
+            const current = await tx.aquariumPopulation.findFirst({
+              where: { id: row.id, aquarium: { is: { userId } } }, select: { quantity: true },
+            });
+            if (!current || current.quantity !== row.after.quantity) {
+              throw new AppError(409, "IMPORT_ROLLBACK_CONFLICT", "An aquarium population changed after this movement import; its quantity was not restored");
+            }
+            await tx.aquariumPopulation.update({
+              where: { id: row.id }, data: { quantity: Number(row.previous.quantity) },
+            });
+          }
+          const createdPopulationIds = relatedRows.filter((row) => row.model === "aquariumPopulation").map((row) => row.id);
+          const safePopulationIds = createdPopulationIds.filter((value): value is string =>
+            typeof value === "string" && z.string().uuid().safeParse(value).success);
+          if (safePopulationIds.length) {
+            await assertNoDependents("aquarium populations created by this movement import", [
+              tx.aquariumPopulationIndividual.count({ where: { populationId: { in: safePopulationIds } } }),
+              tx.aquariumFeedingRecord.count({ where: { populationId: { in: safePopulationIds } } }),
+            ]);
+            await deleteByIds(tx.aquariumPopulation, safePopulationIds);
+          }
+        }
         if (entity === "birdBreedingPairs") {
           const relatedRows = Array.isArray(report.createdRelatedRows)
             ? report.createdRelatedRows as Array<{ model?: unknown; id?: unknown }> : [];
