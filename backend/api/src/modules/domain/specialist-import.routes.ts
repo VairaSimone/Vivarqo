@@ -915,6 +915,21 @@ export function createSpecialistImportRouter() {
         where: { aquarium: { is: { userId: auth.userId } } }, select: { aquariumId: true, parameter: true },
       });
       addDatabaseKeys(entity, ["aquariumId", "parameter"], existing);
+    } else if (entity === "aquariumCompatibilityRules") {
+      const existing = await prisma.aquariumCompatibilityRule.findMany({
+        where: { userId: auth.userId }, select: { speciesAKey: true, speciesBKey: true },
+      });
+      addDatabaseKeys(entity, ["speciesAKey", "speciesBKey"], existing);
+    } else if (entity === "aquariumPopulationIndividuals") {
+      const existing = await prisma.aquariumPopulationIndividual.findMany({
+        where: { population: { is: { aquarium: { is: { userId: auth.userId } } } } }, select: { animalId: true },
+      });
+      addDatabaseKeys(entity, ["animalId"], existing);
+    } else if (entity === "aquariumFryIndividuals") {
+      const existing = await prisma.aquariumFryIndividual.findMany({
+        where: { batch: { is: { aquarium: { is: { userId: auth.userId } } } } }, select: { animalId: true },
+      });
+      addDatabaseKeys(entity, ["animalId"], existing);
     } else if (entity === "aquariumPopulations") {
       const existing = await prisma.aquariumPopulation.findMany({
         where: { aquarium: { is: { userId: auth.userId } } }, select: { aquariumId: true, speciesKey: true },
