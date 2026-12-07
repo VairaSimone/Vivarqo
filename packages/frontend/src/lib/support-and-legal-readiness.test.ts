@@ -82,6 +82,30 @@ describe("support and legal publication readiness", () => {
     expect(migration).toContain('"assigned_to_user_id"');
   });
 
+  it("shows all four animal categories with clearly distinguished real captures and interface previews", () => {
+    const gallery = read("src/features/LandingPage.tsx");
+    const screenshotCaptureE2E = read("e2e/domain-management.spec.mjs");
+    const previews = [
+      "gestione-animali.svg",
+      "acquari.svg",
+      "voliere.svg",
+      "cani-gatti.svg",
+      "genetica.svg",
+    ];
+
+    for (const asset of previews) {
+      expect(gallery).toContain("/product/" + asset);
+      expect(read("public/product/" + asset)).toContain("ANTEPRIMA INTERFACCIA");
+    }
+    expect(gallery).toContain("preview: true");
+    expect(gallery).toContain("non screenshot di produzione");
+    expect(screenshotCaptureE2E).toContain('captureProductScreenshot(page, "gestione-animali.jpg")');
+    expect(screenshotCaptureE2E).toContain('captureProductScreenshot(page, "acquari.jpg")');
+    expect(screenshotCaptureE2E).toContain('captureProductScreenshot(page, "voliere.jpg")');
+    expect(screenshotCaptureE2E).toContain('captureProductScreenshot(page, "cani-gatti.jpg")');
+    expect(screenshotCaptureE2E).toContain('captureProductScreenshot(page, "genetica.jpg")');
+  });
+
   it("explains CSV/XLSX import coverage and the ZIP-only specialist-data migration on the landing page", () => {
     expect(landing).toContain("registri specialistici degli acquari");
     expect(landing).toContain("registri clinici e riproduttivi specifici di cani e gatti");
