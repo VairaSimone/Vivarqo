@@ -685,6 +685,12 @@ export function createImportRouter() {
           const cycleIds = relatedRows.filter((row) => row.model === "reproductionCycle").map((row) => row.id);
           await deleteByIds(tx.reproductionCycle, cycleIds);
         }
+        if (entity === "aviaryBirds") {
+          const relatedRows = Array.isArray(report.createdRelatedRows)
+            ? report.createdRelatedRows as Array<{ model?: unknown; id?: unknown }> : [];
+          const movementIds = relatedRows.filter((row) => row.model === "aviaryMovement").map((row) => row.id);
+          await deleteByIds(tx.aviaryMovement, movementIds);
+        }
       } else {
         throw new AppError(409, "IMPORT_ROLLBACK_UNSUPPORTED", "This import type does not support rollback");
       }
