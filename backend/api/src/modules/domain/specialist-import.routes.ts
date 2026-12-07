@@ -116,7 +116,7 @@ const definitions = {
   aquariumPopulationIndividuals: {
     model: "aquariumPopulationIndividual", category: "fish",
     fields: ["populationId", "aquariumId", "aquariumName", "speciesKey", "animalId", "animalIdentifier"],
-    required: [["populationId", "aquariumId"], ["populationId", "speciesKey"], ["animalId", "animalIdentifier"]],
+    required: [["populationId", "aquariumId", "aquariumName"], ["populationId", "speciesKey"], ["animalId", "animalIdentifier"]],
     uniqueKeys: [["animalId"]],
     schema: z.object({ populationId: uuid, animalId: uuid }).strict(),
   },
@@ -184,21 +184,21 @@ const definitions = {
   aquariumFryObservations: {
     model: "aquariumFryObservation", category: "fish",
     fields: ["fryBatchId", "aquariumId", "aquariumName", "speciesKey", "hatchedAt", "recordedAt", "averageLengthMm", "averageWeightG", "notes"],
-    required: [["fryBatchId", "aquariumId"], ["fryBatchId", "speciesKey"], ["fryBatchId", "hatchedAt"], ["recordedAt"]], numbers: ["averageLengthMm", "averageWeightG"], timestamps: ["recordedAt", "hatchedAt"],
+    required: [["fryBatchId", "aquariumId", "aquariumName"], ["fryBatchId", "speciesKey"], ["fryBatchId", "hatchedAt"], ["recordedAt"]], numbers: ["averageLengthMm", "averageWeightG"], timestamps: ["recordedAt", "hatchedAt"],
     schema: z.object({ fryBatchId: uuid, recordedAt: dateTime, averageLengthMm: positive(100_000).nullable().optional(),
       averageWeightG: positive(10_000_000).nullable().optional(), notes: optionalText() }).strict()
       .refine((v) => v.averageLengthMm != null || v.averageWeightG != null, "At least one growth measurement is required"),
   },
   aquariumFryLosses: {
     model: "aquariumFryLoss", category: "fish", fields: ["fryBatchId", "aquariumId", "aquariumName", "speciesKey", "hatchedAt", "lostAt", "count", "reason", "notes"],
-    required: [["fryBatchId", "aquariumId"], ["fryBatchId", "speciesKey"], ["fryBatchId", "hatchedAt"], ["lostAt"], ["count"]], numbers: ["count"], timestamps: ["lostAt", "hatchedAt"],
+    required: [["fryBatchId", "aquariumId", "aquariumName"], ["fryBatchId", "speciesKey"], ["fryBatchId", "hatchedAt"], ["lostAt"], ["count"]], numbers: ["count"], timestamps: ["lostAt", "hatchedAt"],
     schema: z.object({ fryBatchId: uuid, lostAt: dateTime, count: z.number().int().positive().max(1_000_000),
       reason: optionalText(240), notes: optionalText() }).strict(),
   },
   aquariumFryIndividuals: {
     model: "aquariumFryIndividual", category: "fish",
     fields: ["fryBatchId", "aquariumId", "aquariumName", "speciesKey", "hatchedAt", "animalId", "animalIdentifier"],
-    required: [["fryBatchId", "aquariumId"], ["fryBatchId", "speciesKey"], ["fryBatchId", "hatchedAt"], ["animalId", "animalIdentifier"]],
+    required: [["fryBatchId", "aquariumId", "aquariumName"], ["fryBatchId", "speciesKey"], ["fryBatchId", "hatchedAt"], ["animalId", "animalIdentifier"]],
     uniqueKeys: [["animalId"]],
     schema: z.object({ fryBatchId: uuid, animalId: uuid }).strict(),
   },
@@ -315,7 +315,7 @@ const definitions = {
   },
   companionLitters: {
     model: "companionLitter", category: "dogs_cats", fields: ["reproductionId", "femaleAnimalId", "femaleAnimalIdentifier", "maleAnimalId", "maleAnimalIdentifier", "matedAt", "bornAt", "totalBorn", "liveBorn", "stillborn", "notes"],
-    required: [["reproductionId", "femaleAnimalId", "femaleAnimalIdentifier"], ["bornAt"], ["totalBorn"], ["liveBorn"]], numbers: ["totalBorn", "liveBorn", "stillborn"],
+    required: [["reproductionId", "femaleAnimalId", "femaleAnimalIdentifier"], ["reproductionId", "maleAnimalId", "maleAnimalIdentifier"], ["reproductionId", "matedAt"], ["bornAt"], ["totalBorn"], ["liveBorn"]], numbers: ["totalBorn", "liveBorn", "stillborn"],
     dates: ["matedAt", "bornAt"], userOwned: true, uniqueKeys: [["reproductionId"]],
     schema: z.object({ reproductionId: uuid, bornAt: dateOnly, totalBorn: z.number().int().min(1).max(100),
       liveBorn: z.number().int().min(0).max(100), stillborn: integer(100).default(0), notes: optionalText() }).strict()
@@ -323,7 +323,8 @@ const definitions = {
   },
   companionLitterPuppies: {
     model: "companionLitterPuppy", category: "dogs_cats", fields: ["litterId", "reproductionId", "femaleAnimalId", "femaleAnimalIdentifier", "maleAnimalId", "maleAnimalIdentifier", "matedAt", "ordinal", "name", "sex", "coat", "stage", "status", "birthWeightG", "notes"],
-    required: [["litterId", "reproductionId", "femaleAnimalId", "femaleAnimalIdentifier"], ["ordinal"], ["name"]], numbers: ["ordinal", "birthWeightG"], dates: ["matedAt"], uniqueKeys: [["litterId", "ordinal"]],
+    required: [["litterId", "reproductionId", "femaleAnimalId", "femaleAnimalIdentifier"],
+      ["litterId", "reproductionId", "maleAnimalId", "maleAnimalIdentifier"], ["litterId", "reproductionId", "matedAt"], ["ordinal"], ["name"]], numbers: ["ordinal", "birthWeightG"], dates: ["matedAt"], uniqueKeys: [["litterId", "ordinal"]],
     schema: z.object({ litterId: uuid, ordinal: z.number().int().positive().max(100), name: z.string().trim().min(1).max(120),
       sex: z.enum(["unknown", "male", "female"]).default("unknown"), coat: optionalText(120),
       stage: z.enum(["neonatal", "transitional", "socialization", "weaning", "juvenile", "ready"]).default("neonatal"),
@@ -331,12 +332,16 @@ const definitions = {
   },
   companionPuppyWeights: {
     model: "companionPuppyWeight", category: "dogs_cats", fields: ["puppyId", "litterId", "reproductionId", "femaleAnimalId", "femaleAnimalIdentifier", "maleAnimalId", "maleAnimalIdentifier", "matedAt", "ordinal", "measuredAt", "weightG", "notes"],
-    required: [["puppyId", "litterId", "reproductionId", "femaleAnimalId", "femaleAnimalIdentifier"], ["measuredAt"], ["weightG"]], numbers: ["weightG", "ordinal"], dates: ["matedAt"], timestamps: ["measuredAt"],
+    required: [["puppyId", "litterId", "reproductionId", "femaleAnimalId", "femaleAnimalIdentifier"],
+      ["puppyId", "litterId", "reproductionId", "maleAnimalId", "maleAnimalIdentifier"],
+      ["puppyId", "litterId", "reproductionId", "matedAt"], ["puppyId", "ordinal"], ["measuredAt"], ["weightG"]], numbers: ["weightG", "ordinal"], dates: ["matedAt"], timestamps: ["measuredAt"],
     schema: z.object({ puppyId: uuid, measuredAt: dateTime, weightG: positive(100_000), notes: optionalText(5_000) }).strict(),
   },
   companionPuppyEvents: {
     model: "companionPuppyEvent", category: "dogs_cats", fields: ["puppyId", "litterId", "reproductionId", "femaleAnimalId", "femaleAnimalIdentifier", "maleAnimalId", "maleAnimalIdentifier", "matedAt", "ordinal", "occurredAt", "kind", "title", "provider", "details", "notes"],
-    required: [["puppyId", "litterId", "reproductionId", "femaleAnimalId", "femaleAnimalIdentifier"], ["occurredAt"], ["kind"], ["title"]], numbers: ["ordinal"], dates: ["matedAt"], timestamps: ["occurredAt"],
+    required: [["puppyId", "litterId", "reproductionId", "femaleAnimalId", "femaleAnimalIdentifier"],
+      ["puppyId", "litterId", "reproductionId", "maleAnimalId", "maleAnimalIdentifier"],
+      ["puppyId", "litterId", "reproductionId", "matedAt"], ["puppyId", "ordinal"], ["occurredAt"], ["kind"], ["title"]], numbers: ["ordinal"], dates: ["matedAt"], timestamps: ["occurredAt"],
     schema: z.object({ puppyId: uuid, occurredAt: dateTime,
       kind: z.enum(["feeding", "weaning", "vet_visit", "vaccination", "deworming", "socialization", "behavior", "milestone", "other"]),
       title: z.string().trim().min(1).max(160), provider: optionalText(160), details: optionalText(5_000), notes: optionalText(5_000) }).strict(),
