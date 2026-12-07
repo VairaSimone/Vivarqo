@@ -222,7 +222,7 @@ export function createGeneticTraitsRouter() {
           select: { id: true },
         });
         if (!existingLocus) created.loci += 1;
-        const locus = await tx.geneticLocus.upsert({
+        let locus = await tx.geneticLocus.upsert({
           where: { geneId_symbol: locusKey },
           create: {
             ...locusKey,
@@ -231,9 +231,16 @@ export function createGeneticTraitsRouter() {
             description: starterLocus.description,
             phenotypeRules: starterLocus.phenotypeRules as never,
           },
-          // User edits win. Missing starter metadata is backfilled just below.
+          // User edits win. Only missing metadata is backfilled below.
           update: {},
         });
+        const locusBackfill = {
+          ...(locus.description == null ? { description: starterLocus.description } : {}),
+          ...(locus.phenotypeRules == null ? { phenotypeRules: starterLocus.phenotypeRules as never } : {}),
+        };
+        if (Object.keys(locusBackfill).length) {
+          locus = await tx.geneticLocus.update({ where: { id: locus.id }, data: locusBackfill });
+        }
         let reference = await tx.geneticAllele.findFirst({
           where: { locusId: locus.id, isReference: true },
           select: { id: true },
@@ -255,7 +262,10 @@ export function createGeneticTraitsRouter() {
               description: starterAllele.description,
               isReference: shouldBeReference,
             },
-            update: shouldBeReference && !existingAllele?.isReference ? { isReference: true } : {},
+            update: {
+              ...(existingAllele?.description == null ? { description: starterAllele.description } : {}),
+              ...(shouldBeReference && !existingAllele?.isReference ? { isReference: true } : {}),
+            },
           });
           if (shouldBeReference) reference = { id: allele.id };
         }
