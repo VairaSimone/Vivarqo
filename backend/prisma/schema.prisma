@@ -24,6 +24,7 @@ model User {
   deletedAt               DateTime?                 @map("deleted_at") @db.Timestamptz(6)
   sessions                UserSession[]
   authTokens              AuthToken[]
+  privacyRequests         PrivacyRequest[]
   animals                 Animal[]
   animalLocations         AnimalLocation[]
   animalLocationMoves     AnimalLocationMove[]
@@ -76,6 +77,20 @@ model User {
   animalTags              AnimalTag[]
   animalTagAssignments    AnimalTagAssignment[]
   @@map("users")
+}
+
+model PrivacyRequest {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  requestType  String   @map("request_type") @db.VarChar(32)
+  message      String   @db.Text
+  status       String   @default("received") @db.VarChar(32)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  resolvedAt   DateTime? @map("resolved_at") @db.Timestamptz(6)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, createdAt(sort: Desc)], map: "privacy_requests_user_created_idx")
+  @@map("privacy_requests")
 }
 
 model WorkspaceMembership {
