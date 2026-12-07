@@ -7,7 +7,7 @@ type Category = { emoji: string; title: string; description: string };
 type Faq = { question: string; answer: string };
 type Plan = { name: string; description: string; features: string[]; action: string };
 
-type LandingScreenshot = { src: string; title: string; description: string; alt: string };
+type LandingScreenshot = { src: string; title: string; description: string; alt: string; preview?: boolean };
 type LandingCopy = {
   nav: { features: string; screenshots: string; categories: string; pricing: string; faq: string; help: string; signIn: string; signUp: string };
   hero: { eyebrow: string; title: string; accent: string; description: string; primary: string; secondary: string; reassurance: string };
@@ -37,15 +37,15 @@ const copy: Record<Locale, LandingCopy> = {
     proof: ["Schede e storico in un unico posto", "Promemoria e scadenze organizzati", "Dati esportabili quando vuoi"],
     screenshots: {
       eyebrow: "DENTRO VIVARQO",
-      title: "Schermate vere. Funzioni già operative.",
+      title: "Dall’anagrafica alla gestione specialistica.",
       description: "Dalla scheda del singolo animale ai registri per acquari, voliere, salute e genetica, fino alle attività quotidiane.",
-      note: "Schermate acquisite dall'applicazione Vivarqo. I dati e i nomi mostrati sono dimostrativi. Apri ogni immagine per osservarla alla dimensione originale.",
+      note: "Oggi, Alimentazioni, Riproduzione e Finanze sono schermate catturate dall'applicazione. Le altre cinque viste sono anteprime illustrative basate sui moduli reali, non screenshot di produzione. Dati e nomi sono dimostrativi.",
       items: [
-        { src: "/product/gestione-animali.jpg", title: "Schede animali", description: "Consulta anagrafica, identificativi, profilo specifico e cronologia del singolo animale.", alt: "Schermata reale della scheda animale di Vivarqo" },
-        { src: "/product/acquari.jpg", title: "Acquari", description: "Organizza vasche, volume, popolazioni e registri dei parametri dell'acqua.", alt: "Schermata reale della gestione acquari di Vivarqo" },
-        { src: "/product/voliere.jpg", title: "Voliere", description: "Gestisci ambienti, capienza, soggetti e movimenti degli uccelli.", alt: "Schermata reale della gestione voliere di Vivarqo" },
-        { src: "/product/cani-gatti.jpg", title: "Cani e gatti", description: "Tieni insieme schede sanitarie, visite, vaccinazioni e trattamenti.", alt: "Schermata reale della gestione sanitaria di cani e gatti in Vivarqo" },
-        { src: "/product/genetica.jpg", title: "Genetica", description: "Raccogli caratteri ed evidenze distinguendo osservazioni, conferme e ipotesi.", alt: "Schermata reale del registro genetico di Vivarqo" },
+        { src: "/product/gestione-animali.svg", title: "Schede animali", description: "Consulta anagrafica, identificativi, profilo specifico e cronologia del singolo animale.", alt: "Anteprima illustrativa della gestione delle schede animali in Vivarqo", preview: true },
+        { src: "/product/acquari.svg", title: "Acquari", description: "Organizza vasche, volume, popolazioni e registri dei parametri dell'acqua.", alt: "Anteprima illustrativa della gestione acquari di Vivarqo", preview: true },
+        { src: "/product/voliere.svg", title: "Voliere", description: "Gestisci ambienti, capienza, soggetti e movimenti degli uccelli.", alt: "Anteprima illustrativa della gestione voliere di Vivarqo", preview: true },
+        { src: "/product/cani-gatti.svg", title: "Cani e gatti", description: "Tieni insieme schede sanitarie, visite, vaccinazioni e trattamenti.", alt: "Anteprima illustrativa della gestione sanitaria di cani e gatti in Vivarqo", preview: true },
+        { src: "/product/genetica.svg", title: "Genetica", description: "Raccogli caratteri ed evidenze distinguendo osservazioni, conferme e ipotesi.", alt: "Anteprima illustrativa del registro genetico di Vivarqo", preview: true },
         { src: "/product/alimentazioni.webp", title: "Alimentazioni", description: "Registra pasti singoli o multipli e consulta lo storico.", alt: "Schermata reale della sezione Alimentazioni di Vivarqo" },
         { src: "/product/riproduzione.webp", title: "Riproduzione", description: "Segui cicli, covate, uova e incubazione in un unico percorso.", alt: "Schermata reale della sezione Riproduzione di Vivarqo" },
         { src: "/product/finanze.webp", title: "Finanze", description: "Controlla entrate, uscite e andamento economico.", alt: "Schermata reale della sezione Finanze di Vivarqo" }
@@ -158,15 +158,15 @@ const copy: Record<Locale, LandingCopy> = {
     proof: ["Profiles and history in one place", "Reminders and due dates organised", "Export your data when you need it"],
     screenshots: {
       eyebrow: "INSIDE VIVARQO",
-      title: "Real screens. Working features.",
+      title: "From animal profiles to specialist workflows.",
       description: "From an individual animal profile to the specialist registers for aquariums, aviaries, healthcare and genetics, alongside everyday tasks.",
-      note: "Screenshots captured from the Vivarqo application. Names and data shown are examples. Open each image to view it at its original size.",
+      note: "Today, Feeding, Breeding and Finance are screenshots captured from the application. The other five views are illustrative previews based on real modules, not production screenshots. Names and data are examples.",
       items: [
-        { src: "/product/gestione-animali.jpg", title: "Animal profiles", description: "Review identity, identifiers, category-specific details and each animal's history.", alt: "Real screenshot of a Vivarqo animal profile" },
-        { src: "/product/acquari.jpg", title: "Aquariums", description: "Organise tanks, volume, populations and water-parameter registers.", alt: "Real screenshot of Vivarqo aquarium management" },
-        { src: "/product/voliere.jpg", title: "Aviaries", description: "Manage environments, capacity, birds and movements.", alt: "Real screenshot of Vivarqo aviary management" },
-        { src: "/product/cani-gatti.jpg", title: "Dogs and cats", description: "Keep health profiles, visits, vaccinations and treatments together.", alt: "Real screenshot of dog and cat healthcare management in Vivarqo" },
-        { src: "/product/genetica.jpg", title: "Genetics", description: "Record traits and evidence while keeping observations, confirmations and hypotheses distinct.", alt: "Real screenshot of the Vivarqo genetic record" },
+        { src: "/product/gestione-animali.svg", title: "Animal profiles", description: "Review identity, identifiers, category-specific details and each animal's history.", alt: "Illustrative preview of Vivarqo animal profiles", preview: true },
+        { src: "/product/acquari.svg", title: "Aquariums", description: "Organise tanks, volume, populations and water-parameter registers.", alt: "Illustrative preview of Vivarqo aquarium management", preview: true },
+        { src: "/product/voliere.svg", title: "Aviaries", description: "Manage environments, capacity, birds and movements.", alt: "Illustrative preview of Vivarqo aviary management", preview: true },
+        { src: "/product/cani-gatti.svg", title: "Dogs and cats", description: "Keep health profiles, visits, vaccinations and treatments together.", alt: "Illustrative preview of dog and cat healthcare management in Vivarqo", preview: true },
+        { src: "/product/genetica.svg", title: "Genetics", description: "Record traits and evidence while keeping observations, confirmations and hypotheses distinct.", alt: "Illustrative preview of the Vivarqo genetic record", preview: true },
         { src: "/product/alimentazioni.webp", title: "Feeding", description: "Record single or batch feedings and review their history.", alt: "Real screenshot of the Vivarqo Feeding section" },
         { src: "/product/riproduzione.webp", title: "Breeding", description: "Follow cycles, clutches, eggs and incubation in one workflow.", alt: "Real screenshot of the Vivarqo Breeding section" },
         { src: "/product/finanze.webp", title: "Finances", description: "Review income, expenses and financial trends.", alt: "Real screenshot of the Vivarqo Finance section" }
@@ -350,6 +350,7 @@ export function LandingPage({ locale, onNavigate, onLocaleChange }: {
                   </a>
                 </div>
                 <figcaption>
+                  {item.preview && <span className="lp-screenshot-preview-label">{english ? "INTERFACE PREVIEW" : "ANTEPRIMA INTERFACCIA"}</span>}
                   <h3>{item.title}</h3>
                   <p>{item.description}</p>
                   <a className="lp-screenshot-open" href={item.src} target="_blank" rel="noopener noreferrer">
