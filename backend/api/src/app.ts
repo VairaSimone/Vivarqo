@@ -62,6 +62,8 @@ export interface AppDependencies {
   premiumEntitlement?: (ownerUserId: string) => Promise<boolean>;
   /** Optional inbox for authenticated in-app feedback submissions. */
   feedbackInboxEmail?: string | null;
+  /** Explicit allowlist of platform staff emails for privacy request management. */
+  privacyAdminEmails?: string[];
 }
 
 export function createApp(dependencies: AppDependencies = {}): Express {
@@ -123,7 +125,7 @@ export function createApp(dependencies: AppDependencies = {}): Express {
   app.use("/api/v1", subscriptionAccessGuard);
   app.use("/api/v1/auth", createAuthRouter(dependencies.emailSender));
   app.use("/api/v1/account", createAccountRouter(dependencies.emailSender));
-  app.use("/api/v1/privacy-requests", createPrivacyRequestsRouter());
+  app.use("/api/v1/privacy-requests", createPrivacyRequestsRouter(dependencies.privacyAdminEmails));
   app.use("/api/v1/feedback", createFeedbackRouter(
     dependencies.emailSender,
     dependencies.feedbackInboxEmail === undefined ? env.SUPPORT_INBOX_EMAIL ?? null : dependencies.feedbackInboxEmail,
