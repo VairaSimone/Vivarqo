@@ -163,25 +163,25 @@ describe.skipIf(!enabled)("Aquarium and aviary PostgreSQL integration", () => {
     }
 
     const aquarium = await importCsv("aquariums",
-      "name,waterType,volumeLiters,setupDate,location\\nTropical freshwater, freshWater,120,2026-01-01,Living room\\n".replace(" freshWater", "freshwater"));
+      "name,waterType,volumeLiters,setupDate,location\nTropical freshwater,freshwater,120,2026-01-01,Living room\n");
     const storedAquarium = await prisma.aquarium.findUniqueOrThrow({ where: { id: aquarium.id } });
     expect(storedAquarium.userId).toBe(owner.userId);
     expect(storedAquarium.waterType).toBe("freshwater");
 
     const readingPreview = await other.agent.post("/api/v1/imports?entity=aquariumReadings")
       .set("Origin", origin).set("X-CSRF-Token", other.csrf).set("Content-Type", "text/csv")
-      .send(Buffer.from("aquariumName,measuredAt,ph\\nTropical freshwater,2026-12-01T10:00:00.000Z,6.8\\n", "utf8"))
+      .send(Buffer.from("aquariumName,measuredAt,ph\nTropical freshwater,2026-12-01T10:00:00.000Z,6.8\n", "utf8"))
       .expect(201);
     expect(readingPreview.body.validRows).toBe(0);
     expect(readingPreview.body.invalidRows).toBe(1);
 
     const reading = await importCsv("aquariumReadings",
-      "aquariumName,measuredAt,temperatureC,ph\\nTropical freshwater,2026-12-01T10:00:00.000Z,25.5,6.8\\n");
+      "aquariumName,measuredAt,temperatureC,ph\nTropical freshwater,2026-12-01T10:00:00.000Z,25.5,6.8\n");
     const storedReading = await prisma.aquariumWaterReading.findUniqueOrThrow({ where: { id: reading.id } });
     expect(storedReading.aquariumId).toBe(aquarium.id);
     expect(Number(storedReading.ph)).toBeCloseTo(6.8);
 
-    const aviary = await importCsv("aviaries", "name,environment,location,capacity\\nOutdoor, outdoor,Back garden,8\\n".replace(" outdoor", "outdoor"));
+    const aviary = await importCsv("aviaries", "name,environment,location,capacity\nOutdoor,outdoor,Back garden,8\n");
     const storedAviary = await prisma.aviary.findUniqueOrThrow({ where: { id: aviary.id } });
     expect(storedAviary.userId).toBe(owner.userId);
 
@@ -194,19 +194,19 @@ describe.skipIf(!enabled)("Aquarium and aviary PostgreSQL integration", () => {
       category: "birds", sex: "male",
     } });
     const assignment = await importCsv("aviaryBirds",
-      "aviaryName,animalIdentifier\\nOutdoor,BIRD-F-001\\n");
+      "aviaryName,animalIdentifier\nOutdoor,BIRD-F-001\n");
     const storedAssignment = await prisma.aviaryBird.findUniqueOrThrow({ where: { id: assignment.id } });
     expect(storedAssignment.aviaryId).toBe(aviary.id);
     expect(storedAssignment.animalId).toBe(female.id);
 
     const profile = await importCsv("birdProfiles",
-      "animalIdentifier,ringType,ringNumber,ringYear,citesNumber\\nBIRD-F-001,closed,IT-IMPORT-001,2026,CITES-IMPORT-001\\n");
+      "animalIdentifier,ringType,ringNumber,ringYear,citesNumber\nBIRD-F-001,closed,IT-IMPORT-001,2026,CITES-IMPORT-001\n");
     const storedProfile = await prisma.birdProfile.findUniqueOrThrow({ where: { id: profile.id } });
     expect(storedProfile.userId).toBe(owner.userId);
     expect(storedProfile.animalId).toBe(female.id);
 
     const pair = await importCsv("birdBreedingPairs",
-      "femaleAnimalIdentifier,maleAnimalIdentifier,pairedAt,cycleName\\nBIRD-F-001,BIRD-M-001,2026-11-01,Imported pair\\n");
+      "femaleAnimalIdentifier,maleAnimalIdentifier,pairedAt,cycleName\nBIRD-F-001,BIRD-M-001,2026-11-01,Imported pair\n");
     const storedPair = await prisma.birdBreedingPair.findUniqueOrThrow({ where: { id: pair.id } });
     expect(storedPair.femaleAnimalId).toBe(female.id);
     expect(storedPair.maleAnimalId).toBe(male.id);
@@ -221,7 +221,7 @@ describe.skipIf(!enabled)("Aquarium and aviary PostgreSQL integration", () => {
       userId: owner.userId, name: "Milo", identifier: "DOG-001", species: "Cane", category: "dogs_cats", sex: "male",
     } });
     const clinical = await importCsv("companionCareRecords",
-      "animalIdentifier,kind,title,occurredAt,provider,clinic\\nDOG-001,vaccination,Richiamo annuale,2026-12-01T09:00:00.000Z,Veterinario,Ambulatorio test\\n");
+      "animalIdentifier,kind,title,occurredAt,provider,clinic\nDOG-001,vaccination,Richiamo annuale,2026-12-01T09:00:00.000Z,Veterinario,Ambulatorio test\n");
     const storedClinical = await prisma.companionCareRecord.findUniqueOrThrow({ where: { id: clinical.id } });
     expect(storedClinical.userId).toBe(owner.userId);
     expect(storedClinical.animalId).toBe(companion.id);
