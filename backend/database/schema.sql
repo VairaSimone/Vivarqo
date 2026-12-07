@@ -55,6 +55,24 @@ CREATE TABLE auth_tokens (
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE privacy_requests (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id         UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    request_type    VARCHAR(32) NOT NULL,
+    message         TEXT NOT NULL,
+    status          VARCHAR(32) NOT NULL DEFAULT 'received',
+    created_at      TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at      TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    resolved_at     TIMESTAMPTZ(6),
+    CONSTRAINT privacy_requests_type_valid CHECK (
+        request_type IN ('access', 'rectification', 'erasure', 'restriction',
+                         'portability', 'objection', 'consent_withdrawal', 'other')
+    ),
+    CONSTRAINT privacy_requests_status_valid CHECK (
+        status IN ('received', 'in_review', 'waiting_for_information', 'completed', 'rejected')
+    )
+);
+
 -- ---------------------------------------------------------------------------
 -- 2. Animali e registri di cura
 -- ---------------------------------------------------------------------------
@@ -549,6 +567,7 @@ CREATE TABLE audit_events (
 CREATE INDEX user_sessions_user_expires_idx ON user_sessions (user_id, expires_at);
 CREATE INDEX user_sessions_expires_idx ON user_sessions (expires_at);
 CREATE INDEX auth_tokens_user_type_expires_idx ON auth_tokens (user_id, token_type, expires_at);
+CREATE INDEX privacy_requests_user_created_idx ON privacy_requests (user_id, created_at DESC);
 CREATE INDEX auth_tokens_expires_idx ON auth_tokens (expires_at);
 CREATE INDEX animals_user_status_idx ON animals (user_id, status);
 CREATE INDEX animals_user_name_idx ON animals (user_id, name);
