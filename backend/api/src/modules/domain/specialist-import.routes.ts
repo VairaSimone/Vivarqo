@@ -156,7 +156,7 @@ const definitions = {
     required: [["aquariumId", "aquariumName"], ["reproductionId", "speciesKey"], ["reproductionId", "hatchedAt"], ["initialCount"]], uniqueKeys: [["reproductionId"]],
     numbers: ["initialCount", "currentCount", "lostCount", "convertedCount"], timestamps: ["hatchedAt"],
     schema: z.object({ aquariumId: uuid, reproductionId: uuid, name: optionalText(120), speciesKey: z.string().trim().min(1).max(180),
-      commonName: optionalText(160), hatchedAt: dateTime, initialCount: integer(), currentCount: integer().optional(),
+      commonName: optionalText(160), hatchedAt: dateTime, initialCount: z.number().int().positive().max(1_000_000), currentCount: integer().optional(),
       lostCount: integer().default(0), convertedCount: integer().default(0),
       stage: z.enum(["larvae", "free_swimming", "juvenile", "grow_out", "completed"]).default("larvae"), notes: optionalText() })
       .strict().transform((v) => ({ ...v, currentCount: v.currentCount ?? v.initialCount })),
@@ -518,7 +518,7 @@ export async function processQueuedSpecialistImport(jobId: string, userId: strin
   const definition = definitions[entity] as Definition;
   await prisma.$transaction(async (tx) => {
     const createdRows: Array<{ row: number; id: string }> = [];
-    const createdRelatedRows: Array<{ model: string; id: string }> = [];
+    const createdRelatedRows: Array<{ model: string; id: string; previous?: Record<string, unknown>; after?: Record<string, unknown> }> = [];
     const delegates = tx as unknown as Record<string, { create(args: { data: Record<string, unknown> }): Promise<{ id: string }> }>;
     const aviaryAssignedCounts = new Map<string, number>();
     for (const row of report.validRows) {
@@ -582,14 +582,21 @@ export async function processQueuedSpecialistImport(jobId: string, userId: strin
           if (!Number.isInteger(lossCount) || lossCount <= 0 || lossCount > batch.currentCount) {
             throw new Error("Fry loss count exceeds the current number of fry; import was rolled back");
           }
+          const previous = { currentCount: batch.currentCount, lostCount: batch.lostCount, stage: batch.stage };
+          const after = {
+            currentCount: batch.currentCount - lossCount,
+            lostCount: batch.lostCount + lossCount,
+            stage: batch.currentCount === lossCount ? "completed" : undefined,
+          };
           await tx.aquariumFryBatch.update({
             where: { id: batch.id },
             data: {
-              currentCount: { decrement: lossCount },
-              lostCount: { increment: lossCount },
-              ...(batch.currentCount === lossCount ? { stage: "completed" } : {}),
+              currentCount: after.currentCount,
+              lostCount: after.lostCount,
+              ...(after.stage ? { stage: after.stage } : {}),
             },
           });
+          createdRelatedRows.push({ model: "aquariumFryBatchLossCounter", id: batch.id, previous, after });
         }
       }
       if (entity === "birdBreedingPairs" && typeof data.cycleId !== "string") {
