@@ -4,6 +4,7 @@ import type { Express } from "express";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
+import { dispatchImportJob } from "../src/modules/domain/data-jobs-worker.js";
 import { prisma } from "../src/db/prisma.js";
 
 const enabled = process.env.RUN_DB_INTEGRATION === "true";
@@ -139,6 +140,91 @@ describe.skipIf(!enabled)("Aquarium and aviary PostgreSQL integration", () => {
     await owner.agent.get("/api/v1/aviaries?archived=true").expect(200).expect((res) => expect(res.body.aviaries).toHaveLength(1));
     await owner.agent.post(`/api/v1/aviaries/${aviaryId}/restore`).set("Origin", origin).set("X-CSRF-Token", owner.csrf).send({}).expect(200);
     await owner.agent.get(`/api/v1/aviaries/${aviaryId}/birds`).expect(200).expect((res) => expect(res.body.birds.map((item: { id: string }) => item.id)).toContain(bird.id));
+  });
+
+  it("imports specialist aquarium, aviary, bird and companion registers from external CSV files", async () => {
+    const owner = await account(["fish", "birds", "dogs_cats"]);
+    const other = await account(["fish"]);
+
+    async function importCsv(entity: string, csv: string) {
+      const preview = await owner.agent.post("/api/v1/imports?entity=" + entity)
+        .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+        .set("Content-Type", "text/csv").send(Buffer.from(csv, "utf8")).expect(201);
+      expect(preview.body.validRows).toBe(1);
+      expect(preview.body.invalidRows).toBe(0);
+      const queued = await owner.agent.post("/api/v1/imports/" + preview.body.importId + "/confirm")
+        .set("Origin", origin).set("X-CSRF-Token", owner.csrf).send({}).expect(202);
+      expect(queued.body.status).toBe("queued");
+      await dispatchImportJob(preview.body.importId);
+      const completed = await owner.agent.get("/api/v1/imports/" + preview.body.importId).expect(200);
+      expect(completed.body.status).toBe("completed");
+      expect(completed.body.createdCount).toBe(1);
+      return { id: completed.body.report.createdRows[0].id as string, importId: preview.body.importId };
+    }
+
+    const aquarium = await importCsv("aquariums",
+      "name,waterType,volumeLiters,setupDate,location\\nTropical freshwater, freshWater,120,2026-01-01,Living room\\n".replace(" freshWater", "freshwater"));
+    const storedAquarium = await prisma.aquarium.findUniqueOrThrow({ where: { id: aquarium.id } });
+    expect(storedAquarium.userId).toBe(owner.userId);
+    expect(storedAquarium.waterType).toBe("freshwater");
+
+    const readingPreview = await other.agent.post("/api/v1/imports?entity=aquariumReadings")
+      .set("Origin", origin).set("X-CSRF-Token", other.csrf).set("Content-Type", "text/csv")
+      .send(Buffer.from("aquariumName,measuredAt,ph\\nTropical freshwater,2026-12-01T10:00:00.000Z,6.8\\n", "utf8"))
+      .expect(201);
+    expect(readingPreview.body.validRows).toBe(0);
+    expect(readingPreview.body.invalidRows).toBe(1);
+
+    const reading = await importCsv("aquariumReadings",
+      "aquariumName,measuredAt,temperatureC,ph\\nTropical freshwater,2026-12-01T10:00:00.000Z,25.5,6.8\\n");
+    const storedReading = await prisma.aquariumWaterReading.findUniqueOrThrow({ where: { id: reading.id } });
+    expect(storedReading.aquariumId).toBe(aquarium.id);
+    expect(Number(storedReading.ph)).toBeCloseTo(6.8);
+
+    const aviary = await importCsv("aviaries", "name,environment,location,capacity\\nOutdoor, outdoor,Back garden,8\\n".replace(" outdoor", "outdoor"));
+    const storedAviary = await prisma.aviary.findUniqueOrThrow({ where: { id: aviary.id } });
+    expect(storedAviary.userId).toBe(owner.userId);
+
+    const female = await prisma.animal.create({ data: {
+      userId: owner.userId, name: "Luna", identifier: "BIRD-F-001", species: "Melopsittacus undulatus",
+      category: "birds", sex: "female",
+    } });
+    const male = await prisma.animal.create({ data: {
+      userId: owner.userId, name: "Rio", identifier: "BIRD-M-001", species: "Melopsittacus undulatus",
+      category: "birds", sex: "male",
+    } });
+    const assignment = await importCsv("aviaryBirds",
+      "aviaryName,animalIdentifier\\nOutdoor,BIRD-F-001\\n");
+    const storedAssignment = await prisma.aviaryBird.findUniqueOrThrow({ where: { id: assignment.id } });
+    expect(storedAssignment.aviaryId).toBe(aviary.id);
+    expect(storedAssignment.animalId).toBe(female.id);
+
+    const profile = await importCsv("birdProfiles",
+      "animalIdentifier,ringType,ringNumber,ringYear,citesNumber\\nBIRD-F-001,closed,IT-IMPORT-001,2026,CITES-IMPORT-001\\n");
+    const storedProfile = await prisma.birdProfile.findUniqueOrThrow({ where: { id: profile.id } });
+    expect(storedProfile.userId).toBe(owner.userId);
+    expect(storedProfile.animalId).toBe(female.id);
+
+    const pair = await importCsv("birdBreedingPairs",
+      "femaleAnimalIdentifier,maleAnimalIdentifier,pairedAt,cycleName\\nBIRD-F-001,BIRD-M-001,2026-11-01,Imported pair\\n");
+    const storedPair = await prisma.birdBreedingPair.findUniqueOrThrow({ where: { id: pair.id } });
+    expect(storedPair.femaleAnimalId).toBe(female.id);
+    expect(storedPair.maleAnimalId).toBe(male.id);
+    const generatedCycle = await prisma.reproductionCycle.findUniqueOrThrow({ where: { id: storedPair.cycleId } });
+    expect(generatedCycle.name).toBe("Imported pair");
+    await owner.agent.post("/api/v1/imports/" + pair.importId + "/undo")
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf).send({}).expect(200);
+    expect(await prisma.birdBreedingPair.findUnique({ where: { id: pair.id } })).toBeNull();
+    expect(await prisma.reproductionCycle.findUnique({ where: { id: storedPair.cycleId } })).toBeNull();
+
+    const companion = await prisma.animal.create({ data: {
+      userId: owner.userId, name: "Milo", identifier: "DOG-001", species: "Cane", category: "dogs_cats", sex: "male",
+    } });
+    const clinical = await importCsv("companionCareRecords",
+      "animalIdentifier,kind,title,occurredAt,provider,clinic\\nDOG-001,vaccination,Richiamo annuale,2026-12-01T09:00:00.000Z,Veterinario,Ambulatorio test\\n");
+    const storedClinical = await prisma.companionCareRecord.findUniqueOrThrow({ where: { id: clinical.id } });
+    expect(storedClinical.userId).toBe(owner.userId);
+    expect(storedClinical.animalId).toBe(companion.id);
   });
 
   it("manages bird identification, breeding cycles, health and aviary maintenance with account isolation", async () => {
