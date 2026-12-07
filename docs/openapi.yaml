@@ -282,6 +282,50 @@ paths:
                 $ref: '#/components/schemas/AuthMeResponse'
         '401':
           $ref: '#/components/responses/Error'
+  /api/v1/privacy-requests:
+    get:
+      operationId: listPrivacyRequests
+      tags: [Support]
+      summary: Elenca le richieste privacy dell'account autenticato
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '200':
+          description: Richieste privacy associate all'account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrivacyRequestListResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createPrivacyRequest
+      tags: [Support]
+      summary: Registra una nuova richiesta relativa ai dati personali
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/account/privacy-requests.routes.ts
+          symbol: createPrivacyRequestSchema
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePrivacyRequest'
+      responses:
+        '201':
+          description: Richiesta registrata e associata all'account autenticato.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrivacyRequestResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
   /api/v1/feedback/status:
     get:
       operationId: getFeedbackStatus
@@ -9459,6 +9503,45 @@ components:
           }
         }
       }
+    CreatePrivacyRequest:
+      type: object
+      additionalProperties: false
+      required: [requestType, message]
+      properties:
+        requestType:
+          type: string
+          enum: [access, rectification, erasure, restriction, portability, objection, consent_withdrawal, other]
+        message: { type: string, minLength: 10, maxLength: 5000 }
+    PrivacyRequest:
+      type: object
+      additionalProperties: false
+      required: [id, requestType, message, status, createdAt, updatedAt, resolvedAt]
+      properties:
+        id: { type: string, format: uuid }
+        requestType:
+          type: string
+          enum: [access, rectification, erasure, restriction, portability, objection, consent_withdrawal, other]
+        message: { type: string }
+        status: { type: string, enum: [received, in_review, waiting_for_information, completed, rejected] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        resolvedAt: { type: string, format: date-time, nullable: true }
+    PrivacyRequestResponse:
+      type: object
+      additionalProperties: false
+      required: [request]
+      properties:
+        request:
+          $ref: '#/components/schemas/PrivacyRequest'
+    PrivacyRequestListResponse:
+      type: object
+      additionalProperties: false
+      required: [requests]
+      properties:
+        requests:
+          type: array
+          items:
+            $ref: '#/components/schemas/PrivacyRequest'
     FeedbackRequest:
       type: object
       additionalProperties: false
