@@ -927,9 +927,14 @@ export function createSpecialistImportRouter() {
     }
     const mime = (req.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
     const file = parseAnimalFile(req.body, mime, typeof req.query.sheet === "string" ? req.query.sheet : undefined);
+    // Downloadable templates use canonical field names. Register those names in
+    // addition to human-friendly aliases so every template can be re-imported
+    // without requiring a manual column mapping.
+    const entityAliases = { ...aliases };
+    for (const field of definition.fields) entityAliases[normalize(field)] = field;
     let mapping;
     try {
-      mapping = resolveImportColumnMapping(file.headers, aliases, definition.fields, definition.required, req.query.mapping);
+      mapping = resolveImportColumnMapping(file.headers, entityAliases, definition.fields, definition.required, req.query.mapping);
     } catch (error) {
       if (error instanceof Error && error.message.startsWith("IMPORT_MAPPING_")) {
         throw new AppError(400, error.message, "The selected column mapping is invalid");
