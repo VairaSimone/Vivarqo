@@ -1,5 +1,7 @@
 import { dismissFirstVisitOverlays } from "./session-helpers.mjs";
 import { enableAllAnimalCategories } from "./category-helpers.mjs";
+import { mkdir } from "node:fs/promises";
+import path from "node:path";
 const { test, expect } = await import(process.env.PLAYWRIGHT_TEST_MODULE);
 
 const owner = { email: "e2e-owner@vivarqo.test", password: "Vivarqo-E2E-Only-2026!" };
@@ -20,6 +22,17 @@ async function signIn(page) {
 }
 
 
+
+async function captureProductScreenshot(page, fileName) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const directory = path.join("test-results", "product");
+  await mkdir(directory, { recursive: true });
+  await page.screenshot({
+    path: path.join(directory, fileName),
+    type: "jpeg",
+    quality: 78,
+  });
+}
 
 async function createAnimal(page, name, options = {}) {
   const result = await page.evaluate(async ({ name, options }) => {
@@ -139,6 +152,10 @@ test("dog and cat profiles are validated, displayed and partially editable", asy
   expect(invalidCatPatch.status()).toBe(400);
   const preservedCat = await page.context().request.get("http://127.0.0.1:4173/api/v1/animals/" + cat.id).then((response) => response.json());
   expect(preservedCat.animal.domainProfile).toMatchObject({ animalType: "cat", breed: "Europeo", indoorOutdoor: "indoor" });
+
+  await page.goto("/animals/" + encodeURIComponent(dog.id));
+  await expect(page.getByText("Labrador Retriever", { exact: true })).toBeVisible();
+  await captureProductScreenshot(page, "gestione-animali.jpg");
 });
 
 test("animal creation wizard guides category changes and saves an initial weight", async ({ page }) => {
@@ -370,6 +387,7 @@ test("aquariums, aviaries and companion-care records support editing and archiva
   const aquariumSelector = page.getByLabel("Acquario selezionato");
   const aquariumId = await aquariumSelector.inputValue();
   expect(aquariumId).toBeTruthy();
+  await captureProductScreenshot(page, "acquari.jpg");
   await aquariumWorkspace.getByRole("button", { name: "Modifica", exact: true }).click();
   const aquariumEditDialog = page.getByRole("dialog", { name: "Modifica acquario" });
   await aquariumEditDialog.getByRole("textbox", { name: "Nome", exact: true }).fill(aquariumName + " updated");
@@ -397,6 +415,7 @@ test("aquariums, aviaries and companion-care records support editing and archiva
   const aviarySelector = page.getByLabel("Voliera selezionata");
   const aviaryId = await aviarySelector.inputValue();
   expect(aviaryId).toBeTruthy();
+  await captureProductScreenshot(page, "voliere.jpg");
   const aviaryActions = page.locator(".aviary-overflow-menu");
   await aviaryActions.locator("summary").click();
   await aviaryActions.getByRole("button", { name: "Modifica", exact: true }).click();
@@ -444,6 +463,7 @@ test("aquariums, aviaries and companion-care records support editing and archiva
   const record = page.getByRole("article").filter({ hasText: "Vaccino annuale E2E" });
   await expect(record).toHaveCount(1);
   await expect(record).toBeVisible();
+  await captureProductScreenshot(page, "cani-gatti.jpg");
   await record.getByRole("button", { name: "Modifica" }).click();
   await expect(careForm).toHaveAttribute("open", "");
   await careForm.getByLabel("Descrizione").fill("Vaccino aggiornato E2E");
@@ -545,4 +565,40 @@ test("dogs and cats can track mating, pregnancy and litter outcomes", async ({ p
   await deleteReproductionDialog.getByRole("button", { name: "Elimina registro", exact: true }).click();
   expect((await deleteReproductionResponse).status()).toBe(204);
   await expect(deliveredCard).toHaveCount(0);
+});
+
+test("captures the real genetics workspace for the product gallery", async ({ page }) => {
+  await signIn(page);
+  await enableAllAnimalCategories(page);
+
+  const animal = await createAnimal(page, "Aurora", {
+    species: "Python regius",
+    sex: "female",
+    domainProfile: { brumation: "not_applicable" },
+  });
+
+  const trait = await page.evaluate(async (animalId) => {
+    const csrf = await fetch("/api/v1/auth/csrf", { credentials: "same-origin" })
+      .then((response) => response.json());
+    const response = await fetch("/api/v1/animals/" + encodeURIComponent(animalId) + "/genetic-traits", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf.csrfToken },
+      body: JSON.stringify({
+        traitName: "Morph osservato",
+        traitValue: "Pastel",
+        certainty: "visual",
+        observedPhenotype: "Pattern Pastel",
+        confidenceNote: "Esempio dimostrativo per la galleria pubblica.",
+      }),
+    });
+    return { status: response.status, body: await response.json() };
+  }, animal.id);
+  expect(trait.status, JSON.stringify(trait.body)).toBe(201);
+
+  await page.goto("/genetics?animalId=" + encodeURIComponent(animal.id));
+  await expect(page.getByRole("heading", { name: "Genetica", exact: true })).toBeVisible();
+  await expect(page.getByText("Morph osservato", { exact: true })).toBeVisible();
+  await expect(page.getByText("Pastel", { exact: true })).toBeVisible();
+  await captureProductScreenshot(page, "genetica.jpg");
 });
