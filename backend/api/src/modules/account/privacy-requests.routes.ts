@@ -28,7 +28,7 @@ export const createPrivacyRequestSchema = z.object({
   message: z.string().trim().min(10).max(5000),
 }).strict();
 
-const updatePrivacyRequestSchema = z.object({
+export const updatePrivacyRequestSchema = z.object({
   status: z.enum(privacyRequestStatuses).optional(),
   assignedToMe: z.boolean().optional(),
   responseMessage: z.string().trim().min(1).max(5000).optional(),
