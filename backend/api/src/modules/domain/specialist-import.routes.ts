@@ -175,8 +175,8 @@ const definitions = {
     fields: ["aquariumId", "aquariumName", "reproductionId", "name", "speciesKey", "commonName", "hatchedAt", "initialCount", "currentCount", "lostCount", "convertedCount", "stage", "notes"],
     required: [["aquariumId", "aquariumName"], ["reproductionId", "speciesKey"], ["reproductionId", "hatchedAt"], ["initialCount"]], uniqueKeys: [["reproductionId"]],
     numbers: ["initialCount", "currentCount", "lostCount", "convertedCount"], timestamps: ["hatchedAt"],
-    schema: z.object({ aquariumId: uuid, reproductionId: uuid, name: optionalText(120), speciesKey: z.string().trim().min(1).max(180),
-      commonName: optionalText(160), hatchedAt: dateTime, initialCount: z.number().int().positive().max(1_000_000), currentCount: integer().optional(),
+    schema: z.object({ aquariumId: uuid, reproductionId: uuid, name: optionalText(120), speciesKey: z.string().trim().min(1).max(180).optional(),
+      commonName: optionalText(160), hatchedAt: dateTime.optional(), initialCount: z.number().int().positive().max(1_000_000), currentCount: integer().optional(),
       lostCount: integer().default(0), convertedCount: integer().default(0),
       stage: z.enum(["larvae", "free_swimming", "juvenile", "grow_out", "completed"]).default("larvae"), notes: optionalText() })
       .strict().transform((v) => ({ ...v, currentCount: v.currentCount ?? v.initialCount })),
@@ -614,7 +614,8 @@ export async function processQueuedSpecialistImport(jobId: string, userId: strin
         }
         data.speciesKey = reproduction.speciesKey;
         data.commonName = reproduction.commonName;
-        if (!data.hatchedAt && reproduction.hatchedAt) data.hatchedAt = reproduction.hatchedAt;
+        if (!data.hatchedAt) data.hatchedAt = reproduction.hatchedAt ?? undefined;
+        if (!data.hatchedAt) throw new Error("The aquarium reproduction has no hatching date; add one before importing the fry batch");
       }
       if (entity === "aquariumFryObservations" || entity === "aquariumFryLosses") {
         const batchId = data.batchId as string;
@@ -1191,10 +1192,14 @@ export function createSpecialistImportRouter() {
           : undefined;
         const reproduction = aquariumReproductionById.get(getString(record, "reproductionId") ?? "")
           ?? (naturalKey ? aquariumReproductionByNaturalKey.get(naturalKey) : undefined);
-        if (!reproduction || reproduction.aquariumId !== record.aquariumId || normalize(reproduction.speciesKey) !== normalize(String(record.speciesKey))) {
+        const suppliedSpeciesKey = getString(record, "speciesKey");
+        if (!reproduction || reproduction.aquariumId !== record.aquariumId
+          || (suppliedSpeciesKey && normalize(reproduction.speciesKey) !== normalize(suppliedSpeciesKey))) {
           issue = { column: map.reproductionId ?? map.hatchedAt ?? "reproductionId", reason: "Matching reproduction not found in the selected aquarium. Import the aquarium reproduction first and match its species and hatching date" };
         } else {
           record.reproductionId = reproduction.id;
+          record.speciesKey = reproduction.speciesKey;
+          if (!getString(record, "hatchedAt") && reproduction.hatchedAt) record.hatchedAt = reproduction.hatchedAt.toISOString();
         }
       }
       if (["aquariumFryObservations", "aquariumFryLosses", "aquariumFryIndividuals"].includes(entity)) {
