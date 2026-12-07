@@ -55,6 +55,15 @@ const definitions = {
       .refine((v) => ["temperatureC", "ph", "ghDkh", "khDkh", "ammoniaMgL", "nitriteMgL", "nitrateMgL", "salinityPpt", "tdsPpm"]
         .some((key) => v[key as keyof typeof v] != null), "At least one water parameter is required"),
   },
+  aquariumParameterRanges: {
+    model: "aquariumParameterRange", category: "fish",
+    fields: ["aquariumId", "aquariumName", "parameter", "minValue", "maxValue"],
+    required: [["aquariumId", "aquariumName"], ["parameter"]], numbers: ["minValue", "maxValue"],
+    schema: z.object({ aquariumId: uuid, parameter: z.enum(["temperatureC", "ph", "ghDkh", "khDkh", "nitrateMgL"]),
+      minValue: optionalNumber(), maxValue: optionalNumber() }).strict()
+      .refine((v) => v.minValue != null || v.maxValue != null, "At least one range bound is required")
+      .refine((v) => v.minValue == null || v.maxValue == null || v.minValue <= v.maxValue, "Minimum cannot exceed maximum"),
+  },
   aquariumWaterChanges: {
     model: "aquariumWaterChange", category: "fish",
     fields: ["aquariumId", "aquariumName", "occurredAt", "volumeLiters", "percentage", "waterSource", "conditioner", "temperatureC", "notes"],
@@ -273,8 +282,8 @@ const definitions = {
       }),
   },
   companionLitters: {
-    model: "companionLitter", category: "dogs_cats", fields: ["reproductionId", "bornAt", "totalBorn", "liveBorn", "stillborn", "notes"],
-    required: [["reproductionId"], ["bornAt"], ["totalBorn"], ["liveBorn"]], numbers: ["totalBorn", "liveBorn", "stillborn"],
+    model: "companionLitter", category: "dogs_cats", fields: ["reproductionId", "femaleAnimalId", "femaleAnimalIdentifier", "maleAnimalId", "maleAnimalIdentifier", "matedAt", "bornAt", "totalBorn", "liveBorn", "stillborn", "notes"],
+    required: [["reproductionId", "femaleAnimalId", "femaleAnimalIdentifier"], ["bornAt"], ["totalBorn"], ["liveBorn"]], numbers: ["totalBorn", "liveBorn", "stillborn"],
     dates: ["bornAt"], userOwned: true,
     schema: z.object({ reproductionId: uuid, bornAt: dateOnly, totalBorn: z.number().int().min(1).max(100),
       liveBorn: z.number().int().min(0).max(100), stillborn: integer(100).default(0), notes: optionalText() }).strict()
@@ -332,6 +341,7 @@ const aliasDefinitions: Array<[string, ...string[]]> = [
   ["name", "nome"], ["waterType", "tipo acqua", "acqua"], ["volumeLiters", "volume litri", "litri"],
   ["setupDate", "data allestimento"], ["location", "posizione", "ubicazione"], ["measuredAt", "data misurazione", "data test"],
   ["temperatureC", "temperatura"], ["ph", "ph"], ["ghDkh", "gh"], ["khDkh", "kh"], ["ammoniaMgL", "ammoniaca"],
+  ["parameter", "parametro"], ["minValue", "valore minimo", "minimo"], ["maxValue", "valore massimo", "massimo"],
   ["nitriteMgL", "nitriti"], ["nitrateMgL", "nitrati"], ["salinityPpt", "salinita"], ["tdsPpm", "tds"],
   ["occurredAt", "data evento", "data intervento"], ["percentage", "percentuale"], ["waterSource", "fonte acqua"],
   ["conditioner", "biocondizionatore"], ["filterName", "filtro", "nome filtro"], ["action", "azione", "intervento"],
@@ -563,13 +573,23 @@ export function createSpecialistImportRouter() {
     }
     const matingDates = collect(sourceRows, "matedAt").filter((value) => dateOnly.safeParse(value).success)
       .map((value) => new Date(value + "T00:00:00.000Z"));
-    const companionReproductions = resolvedFemaleIds.size && resolvedMaleIds.size && matingDates.length
-      ? await prisma.companionReproduction.findMany({ where: { userId: auth.userId,
-        femaleAnimalId: { in: [...resolvedFemaleIds] }, maleAnimalId: { in: [...resolvedMaleIds] }, matedAt: { in: matingDates },
-      }, select: { id: true, femaleAnimalId: true, maleAnimalId: true, matedAt: true } }) : [];
+    const companionReproductions = reproductionIds.length || (resolvedFemaleIds.size && resolvedMaleIds.size && matingDates.length)
+      ? await prisma.companionReproduction.findMany({ where: { userId: auth.userId, OR: [
+        ...(reproductionIds.length ? [{ id: { in: reproductionIds } }] : []),
+        ...(resolvedFemaleIds.size && resolvedMaleIds.size && matingDates.length ? [{
+          femaleAnimalId: { in: [...resolvedFemaleIds] }, maleAnimalId: { in: [...resolvedMaleIds] }, matedAt: { in: matingDates },
+        }] : []),
+      ] }, select: { id: true, femaleAnimalId: true, maleAnimalId: true, matedAt: true } }) : [];
+    const companionReproductionById = new Map(companionReproductions.map((row) => [row.id, row]));
     const companionReproductionByKey = new Map(companionReproductions.map((row) => [
       row.femaleAnimalId + ":" + row.maleAnimalId + ":" + row.matedAt.toISOString().slice(0, 10), row.id,
     ]));
+    const companionLitters = litterIds.length
+      ? await prisma.companionLitter.findMany({ where: { id: { in: litterIds }, userId: auth.userId }, select: { id: true } }) : [];
+    const ownedLitterIds = new Set(companionLitters.map((row) => row.id));
+    const companionPuppies = puppyIds.length
+      ? await prisma.companionLitterPuppy.findMany({ where: { id: { in: puppyIds }, litter: { is: { userId: auth.userId } } }, select: { id: true } }) : [];
+    const ownedPuppyIds = new Set(companionPuppies.map((row) => row.id));
 
     const errors: ImportReport["errors"] = [];
     const validRows: Row[] = [];
@@ -616,7 +636,7 @@ export function createSpecialistImportRouter() {
         if (male && (male.status !== "active" || male.archivedAt)) issue = { column: "maleAnimalId", reason: "Male animal must be active and not archived" };
       }
 
-      if (["aquariumReadings", "aquariumWaterChanges", "aquariumFilterMaintenances", "aquariumProductDosages",
+      if (["aquariumReadings", "aquariumParameterRanges", "aquariumWaterChanges", "aquariumFilterMaintenances", "aquariumProductDosages",
         "aquariumPopulations", "aquariumQuarantines", "aquariumTreatments", "aquariumReproductions",
         "aquariumFeedingRecords", "aquariumFryBatches"].includes(entity)) {
         const aquariumId = resolveNamed(record, "aquariumId", "aquariumName", aquariumById, aquariumByName);
@@ -661,10 +681,25 @@ export function createSpecialistImportRouter() {
         const male = getString(record, "maleAnimalId") ? animalById.get(getString(record, "maleAnimalId")!) :
           animalByIdentifier.get((getString(record, "maleAnimalIdentifier") ?? "").toLowerCase());
         const matedAt = getString(record, "matedAt");
+        if (female && female.category !== "dogs_cats") issue = { column: map.femaleAnimalIdentifier ?? "femaleAnimalIdentifier", reason: "Female parent is not a dog or cat in this account" };
+        if (male && male.category !== "dogs_cats") issue = { column: map.maleAnimalIdentifier ?? "maleAnimalIdentifier", reason: "Male parent is not a dog or cat in this account" };
         if (!record.reproductionId && female && male && matedAt) {
           record.reproductionId = companionReproductionByKey.get(female.id + ":" + male.id + ":" + matedAt);
         }
-        if (!record.reproductionId) issue = { column: map.reproductionId ?? map.matedAt ?? "reproductionId", reason: "Reproduction not found; import the mating record first" };
+        if (!record.reproductionId || !companionReproductionById.has(String(record.reproductionId))) {
+          issue = { column: map.reproductionId ?? map.matedAt ?? "reproductionId", reason: "Reproduction not found; import the mating record first" };
+        }
+        delete record.femaleAnimalId;
+        delete record.femaleAnimalIdentifier;
+        delete record.maleAnimalId;
+        delete record.maleAnimalIdentifier;
+        delete record.matedAt;
+      }
+      if (entity === "companionLitterPuppies" && !ownedLitterIds.has(String(record.litterId ?? ""))) {
+        issue = { column: map.litterId ?? "litterId", reason: "Litter not found in this account" };
+      }
+      if ((entity === "companionPuppyWeights" || entity === "companionPuppyEvents") && !ownedPuppyIds.has(String(record.puppyId ?? ""))) {
+        issue = { column: map.puppyId ?? "puppyId", reason: "Puppy not found in this account" };
       }
 
       if (issue) { errors.push({ row: row.rowNumber, column: issue.column, reason: issue.reason }); continue; }
