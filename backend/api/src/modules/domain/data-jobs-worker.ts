@@ -4,6 +4,7 @@ import { prisma } from "../../db/prisma.js";
 import { processQueuedAnimalImport } from "../animals/import.routes.js";
 import { processQueuedCareImport } from "./care-import.routes.js";
 import { processQueuedDomainImport } from "./domain-import.routes.js";
+import { processQueuedSpecialistImport, specialistImportEntities } from "./specialist-import.routes.js";
 import { processQueuedExportJob } from "./exports.routes.js";
 import { deletePrivateObject } from "./private-storage.js";
 
@@ -153,6 +154,8 @@ export async function dispatchImportJob(jobId?: string): Promise<boolean> {
     if (job.entityType === "animals") await processQueuedAnimalImport(job.id, job.userId, job.leaseToken);
     else if (["weights", "sheds", "notes", "feedings"].includes(job.entityType)) {
       await processQueuedCareImport(job.id, job.userId, job.leaseToken);
+    } else if (specialistImportEntities.includes(job.entityType as (typeof specialistImportEntities)[number])) {
+      await processQueuedSpecialistImport(job.id, job.userId, job.leaseToken);
     } else {
       await processQueuedDomainImport(job.id, job.userId, job.leaseToken);
     }
