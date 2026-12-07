@@ -69,6 +69,15 @@ const definitions = {
       .refine((v) => v.minValue != null || v.maxValue != null, "At least one range bound is required")
       .refine((v) => v.minValue == null || v.maxValue == null || v.minValue <= v.maxValue, "Minimum cannot exceed maximum"),
   },
+  aquariumCompatibilityRules: {
+    model: "aquariumCompatibilityRule", category: "fish",
+    fields: ["speciesAKey", "speciesBKey", "compatibility", "notes"],
+    required: [["speciesAKey"], ["speciesBKey"], ["compatibility"]], userOwned: true,
+    uniqueKeys: [["speciesAKey", "speciesBKey"]],
+    schema: z.object({ speciesAKey: z.string().trim().min(1).max(180), speciesBKey: z.string().trim().min(1).max(180),
+      compatibility: z.enum(["compatible", "caution", "incompatible"]), notes: optionalText() }).strict()
+      .refine((v) => normalize(v.speciesAKey) !== normalize(v.speciesBKey), "Choose two different species"),
+  },
   aquariumWaterChanges: {
     model: "aquariumWaterChange", category: "fish",
     fields: ["aquariumId", "aquariumName", "occurredAt", "volumeLiters", "percentage", "waterSource", "conditioner", "temperatureC", "notes"],
@@ -103,6 +112,13 @@ const definitions = {
     required: [["aquariumId", "aquariumName"], ["speciesKey"], ["quantity"]], numbers: ["quantity"], uniqueKeys: [["aquariumId", "speciesKey"]],
     schema: z.object({ aquariumId: uuid, speciesKey: z.string().trim().min(1).max(180), commonName: optionalText(160),
       scientificName: optionalText(180), quantity: integer(), notes: optionalText() }).strict(),
+  },
+  aquariumPopulationIndividuals: {
+    model: "aquariumPopulationIndividual", category: "fish",
+    fields: ["populationId", "aquariumId", "aquariumName", "speciesKey", "animalId", "animalIdentifier"],
+    required: [["populationId", "aquariumId"], ["populationId", "speciesKey"], ["animalId", "animalIdentifier"]],
+    uniqueKeys: [["animalId"]],
+    schema: z.object({ populationId: uuid, animalId: uuid }).strict(),
   },
   aquariumPopulationMovements: {
     model: "aquariumPopulationMovement", category: "fish",
@@ -178,6 +194,13 @@ const definitions = {
     required: [["fryBatchId", "aquariumId"], ["fryBatchId", "speciesKey"], ["fryBatchId", "hatchedAt"], ["lostAt"], ["count"]], numbers: ["count"], timestamps: ["lostAt", "hatchedAt"],
     schema: z.object({ fryBatchId: uuid, lostAt: dateTime, count: z.number().int().positive().max(1_000_000),
       reason: optionalText(240), notes: optionalText() }).strict(),
+  },
+  aquariumFryIndividuals: {
+    model: "aquariumFryIndividual", category: "fish",
+    fields: ["fryBatchId", "aquariumId", "aquariumName", "speciesKey", "hatchedAt", "animalId", "animalIdentifier"],
+    required: [["fryBatchId", "aquariumId"], ["fryBatchId", "speciesKey"], ["fryBatchId", "hatchedAt"], ["animalId", "animalIdentifier"]],
+    uniqueKeys: [["animalId"]],
+    schema: z.object({ fryBatchId: uuid, animalId: uuid }).strict(),
   },
   aviaries: {
     model: "aviary", category: "birds", fields: ["name", "environment", "location", "capacity", "notes"],
