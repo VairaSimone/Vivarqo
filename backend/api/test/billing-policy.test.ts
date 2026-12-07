@@ -134,6 +134,10 @@ describe("billing entitlement policy", () => {
     });
   });
 
+  it("keeps privacy requests available regardless of subscription state", () => {
+    expect(isSubscriptionAccessExempt("/privacy-requests")).toBe(true);
+  });
+
   it("keeps companion reproduction and litter APIs available without a subscription", () => {
     const exemptPaths = [
       "/companion-care",
