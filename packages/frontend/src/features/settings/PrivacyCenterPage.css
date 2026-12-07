@@ -323,3 +323,17 @@
     justify-content: center;
   }
 }
+
+
+.privacy-contact-panel .privacy-center-copy > p:first-child {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.privacy-contact-panel a {
+  color: var(--forest-700);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
