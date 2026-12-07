@@ -38,9 +38,14 @@ const copy: Record<Locale, LandingCopy> = {
     screenshots: {
       eyebrow: "DENTRO VIVARQO",
       title: "Schermate vere. Funzioni già operative.",
-      description: "Una panoramica dell'applicazione: dalla pianificazione quotidiana alla gestione di alimentazioni, riproduzione e finanze.",
+      description: "Dalla scheda del singolo animale ai registri per acquari, voliere, salute e genetica, fino alle attività quotidiane.",
       note: "Schermate acquisite dall'applicazione Vivarqo. I dati e i nomi mostrati sono dimostrativi. Apri ogni immagine per osservarla alla dimensione originale.",
       items: [
+        { src: "/product/gestione-animali.jpg", title: "Schede animali", description: "Consulta anagrafica, identificativi, profilo specifico e cronologia del singolo animale.", alt: "Schermata reale della scheda animale di Vivarqo" },
+        { src: "/product/acquari.jpg", title: "Acquari", description: "Organizza vasche, volume, popolazioni e registri dei parametri dell'acqua.", alt: "Schermata reale della gestione acquari di Vivarqo" },
+        { src: "/product/voliere.jpg", title: "Voliere", description: "Gestisci ambienti, capienza, soggetti e movimenti degli uccelli.", alt: "Schermata reale della gestione voliere di Vivarqo" },
+        { src: "/product/cani-gatti.jpg", title: "Cani e gatti", description: "Tieni insieme schede sanitarie, visite, vaccinazioni e trattamenti.", alt: "Schermata reale della gestione sanitaria di cani e gatti in Vivarqo" },
+        { src: "/product/genetica.jpg", title: "Genetica", description: "Raccogli caratteri ed evidenze distinguendo osservazioni, conferme e ipotesi.", alt: "Schermata reale del registro genetico di Vivarqo" },
         { src: "/product/alimentazioni.webp", title: "Alimentazioni", description: "Registra pasti singoli o multipli e consulta lo storico.", alt: "Schermata reale della sezione Alimentazioni di Vivarqo" },
         { src: "/product/riproduzione.webp", title: "Riproduzione", description: "Segui cicli, covate, uova e incubazione in un unico percorso.", alt: "Schermata reale della sezione Riproduzione di Vivarqo" },
         { src: "/product/finanze.webp", title: "Finanze", description: "Controlla entrate, uscite e andamento economico.", alt: "Schermata reale della sezione Finanze di Vivarqo" }
@@ -154,9 +159,14 @@ const copy: Record<Locale, LandingCopy> = {
     screenshots: {
       eyebrow: "INSIDE VIVARQO",
       title: "Real screens. Working features.",
-      description: "A look inside the application: from daily planning to feeding, breeding and finance management.",
+      description: "From an individual animal profile to the specialist registers for aquariums, aviaries, healthcare and genetics, alongside everyday tasks.",
       note: "Screenshots captured from the Vivarqo application. Names and data shown are examples. Open each image to view it at its original size.",
       items: [
+        { src: "/product/gestione-animali.jpg", title: "Animal profiles", description: "Review identity, identifiers, category-specific details and each animal's history.", alt: "Real screenshot of a Vivarqo animal profile" },
+        { src: "/product/acquari.jpg", title: "Aquariums", description: "Organise tanks, volume, populations and water-parameter registers.", alt: "Real screenshot of Vivarqo aquarium management" },
+        { src: "/product/voliere.jpg", title: "Aviaries", description: "Manage environments, capacity, birds and movements.", alt: "Real screenshot of Vivarqo aviary management" },
+        { src: "/product/cani-gatti.jpg", title: "Dogs and cats", description: "Keep health profiles, visits, vaccinations and treatments together.", alt: "Real screenshot of dog and cat healthcare management in Vivarqo" },
+        { src: "/product/genetica.jpg", title: "Genetics", description: "Record traits and evidence while keeping observations, confirmations and hypotheses distinct.", alt: "Real screenshot of the Vivarqo genetic record" },
         { src: "/product/alimentazioni.webp", title: "Feeding", description: "Record single or batch feedings and review their history.", alt: "Real screenshot of the Vivarqo Feeding section" },
         { src: "/product/riproduzione.webp", title: "Breeding", description: "Follow cycles, clutches, eggs and incubation in one workflow.", alt: "Real screenshot of the Vivarqo Breeding section" },
         { src: "/product/finanze.webp", title: "Finances", description: "Review income, expenses and financial trends.", alt: "Real screenshot of the Vivarqo Finance section" }
