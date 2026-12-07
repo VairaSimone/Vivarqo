@@ -290,21 +290,21 @@ const definitions = {
       .refine((v) => v.liveBorn + v.stillborn <= v.totalBorn, "Live-born and stillborn counts cannot exceed total offspring"),
   },
   companionLitterPuppies: {
-    model: "companionLitterPuppy", category: "dogs_cats", fields: ["litterId", "ordinal", "name", "sex", "coat", "stage", "status", "birthWeightG", "notes"],
-    required: [["litterId"], ["ordinal"], ["name"]], numbers: ["ordinal", "birthWeightG"],
+    model: "companionLitterPuppy", category: "dogs_cats", fields: ["litterId", "reproductionId", "femaleAnimalId", "femaleAnimalIdentifier", "maleAnimalId", "maleAnimalIdentifier", "matedAt", "ordinal", "name", "sex", "coat", "stage", "status", "birthWeightG", "notes"],
+    required: [["litterId", "reproductionId", "femaleAnimalId", "femaleAnimalIdentifier"], ["ordinal"], ["name"]], numbers: ["ordinal", "birthWeightG"],
     schema: z.object({ litterId: uuid, ordinal: z.number().int().positive().max(100), name: z.string().trim().min(1).max(120),
       sex: z.enum(["unknown", "male", "female"]).default("unknown"), coat: optionalText(120),
       stage: z.enum(["neonatal", "transitional", "socialization", "weaning", "juvenile", "ready"]).default("neonatal"),
       status: z.enum(["active", "deceased", "placed"]).default("active"), birthWeightG: positive(100_000).nullable().optional(), notes: optionalText() }).strict(),
   },
   companionPuppyWeights: {
-    model: "companionPuppyWeight", category: "dogs_cats", fields: ["puppyId", "measuredAt", "weightG", "notes"],
-    required: [["puppyId"], ["measuredAt"], ["weightG"]], numbers: ["weightG"], timestamps: ["measuredAt"],
+    model: "companionPuppyWeight", category: "dogs_cats", fields: ["puppyId", "litterId", "reproductionId", "femaleAnimalId", "femaleAnimalIdentifier", "maleAnimalId", "maleAnimalIdentifier", "matedAt", "ordinal", "measuredAt", "weightG", "notes"],
+    required: [["puppyId", "litterId", "reproductionId", "femaleAnimalId", "femaleAnimalIdentifier"], ["measuredAt"], ["weightG"]], numbers: ["weightG"], timestamps: ["measuredAt"],
     schema: z.object({ puppyId: uuid, measuredAt: dateTime, weightG: positive(100_000), notes: optionalText(5_000) }).strict(),
   },
   companionPuppyEvents: {
-    model: "companionPuppyEvent", category: "dogs_cats", fields: ["puppyId", "occurredAt", "kind", "title", "provider", "details", "notes"],
-    required: [["puppyId"], ["occurredAt"], ["kind"], ["title"]], timestamps: ["occurredAt"],
+    model: "companionPuppyEvent", category: "dogs_cats", fields: ["puppyId", "litterId", "reproductionId", "femaleAnimalId", "femaleAnimalIdentifier", "maleAnimalId", "maleAnimalIdentifier", "matedAt", "ordinal", "occurredAt", "kind", "title", "provider", "details", "notes"],
+    required: [["puppyId", "litterId", "reproductionId", "femaleAnimalId", "femaleAnimalIdentifier"], ["occurredAt"], ["kind"], ["title"]], timestamps: ["occurredAt"],
     schema: z.object({ puppyId: uuid, occurredAt: dateTime,
       kind: z.enum(["feeding", "weaning", "vet_visit", "vaccination", "deworming", "socialization", "behavior", "milestone", "other"]),
       title: z.string().trim().min(1).max(160), provider: optionalText(160), details: optionalText(5_000), notes: optionalText(5_000) }).strict(),
@@ -624,12 +624,24 @@ export function createSpecialistImportRouter() {
     const companionReproductionByKey = new Map(companionReproductions.map((row) => [
       row.femaleAnimalId + ":" + row.maleAnimalId + ":" + row.matedAt.toISOString().slice(0, 10), row.id,
     ]));
-    const companionLitters = litterIds.length
-      ? await prisma.companionLitter.findMany({ where: { id: { in: litterIds }, userId: auth.userId }, select: { id: true } }) : [];
+    const reproductionIdsForLitters = companionReproductions.map((row) => row.id);
+    const companionLitters = litterIds.length || reproductionIdsForLitters.length
+      ? await prisma.companionLitter.findMany({ where: { userId: auth.userId, OR: [
+        ...(litterIds.length ? [{ id: { in: litterIds } }] : []),
+        ...(reproductionIdsForLitters.length ? [{ reproductionId: { in: reproductionIdsForLitters } }] : []),
+      ] }, select: { id: true, reproductionId: true } }) : [];
     const ownedLitterIds = new Set(companionLitters.map((row) => row.id));
-    const companionPuppies = puppyIds.length
-      ? await prisma.companionLitterPuppy.findMany({ where: { id: { in: puppyIds }, litter: { is: { userId: auth.userId } } }, select: { id: true } }) : [];
+    const litterById = new Map(companionLitters.map((row) => [row.id, row]));
+    const litterByReproduction = new Map(companionLitters.map((row) => [row.reproductionId, row.id]));
+    const matchedLitterIds = companionLitters.map((row) => row.id);
+    const companionPuppies = puppyIds.length || matchedLitterIds.length
+      ? await prisma.companionLitterPuppy.findMany({ where: { OR: [
+        ...(puppyIds.length ? [{ id: { in: puppyIds } }] : []),
+        ...(matchedLitterIds.length ? [{ litterId: { in: matchedLitterIds } }] : []),
+      ], litter: { is: { userId: auth.userId } } }, select: { id: true, litterId: true, ordinal: true } }) : [];
+    const puppyById = new Map(companionPuppies.map((row) => [row.id, row]));
     const ownedPuppyIds = new Set(companionPuppies.map((row) => row.id));
+    const puppyByOrdinal = new Map(companionPuppies.map((row) => [row.litterId + ":" + row.ordinal, row.id]));
 
     const errors: ImportReport["errors"] = [];
     const validRows: Row[] = [];
@@ -734,31 +746,54 @@ export function createSpecialistImportRouter() {
           record.fryBatchId = fryBatch.id;
         }
       }
-      if (entity === "companionLitters") {
-        const female = getString(record, "femaleAnimalId") ? animalById.get(getString(record, "femaleAnimalId")!) :
-          animalByIdentifier.get((getString(record, "femaleAnimalIdentifier") ?? "").toLowerCase());
-        const male = getString(record, "maleAnimalId") ? animalById.get(getString(record, "maleAnimalId")!) :
-          animalByIdentifier.get((getString(record, "maleAnimalIdentifier") ?? "").toLowerCase());
-        const matedAt = getString(record, "matedAt");
-        if (female && female.category !== "dogs_cats") issue = { column: map.femaleAnimalIdentifier ?? "femaleAnimalIdentifier", reason: "Female parent is not a dog or cat in this account" };
-        if (male && male.category !== "dogs_cats") issue = { column: map.maleAnimalIdentifier ?? "maleAnimalIdentifier", reason: "Male parent is not a dog or cat in this account" };
-        if (!record.reproductionId && female && male && matedAt) {
-          record.reproductionId = companionReproductionByKey.get(female.id + ":" + male.id + ":" + matedAt);
+      const resolveCompanionLitterId = () => {
+        const suppliedLitterId = getString(record, "litterId");
+        if (suppliedLitterId) return ownedLitterIds.has(suppliedLitterId) ? suppliedLitterId : undefined;
+        let reproductionId = getString(record, "reproductionId");
+        if (!reproductionId) {
+          const female = getString(record, "femaleAnimalId") ? animalById.get(getString(record, "femaleAnimalId")!) :
+            animalByIdentifier.get((getString(record, "femaleAnimalIdentifier") ?? "").toLowerCase());
+          const male = getString(record, "maleAnimalId") ? animalById.get(getString(record, "maleAnimalId")!) :
+            animalByIdentifier.get((getString(record, "maleAnimalIdentifier") ?? "").toLowerCase());
+          const matedAt = getString(record, "matedAt");
+          if (female && female.category !== "dogs_cats") issue = { column: map.femaleAnimalIdentifier ?? "femaleAnimalIdentifier", reason: "Female parent is not a dog or cat in this account" };
+          if (male && male.category !== "dogs_cats") issue = { column: map.maleAnimalIdentifier ?? "maleAnimalIdentifier", reason: "Male parent is not a dog or cat in this account" };
+          if (female && male && matedAt) reproductionId = companionReproductionByKey.get(female.id + ":" + male.id + ":" + matedAt);
         }
-        if (!record.reproductionId || !companionReproductionById.has(String(record.reproductionId))) {
-          issue = { column: map.reproductionId ?? map.matedAt ?? "reproductionId", reason: "Reproduction not found; import the mating record first" };
-        }
+        if (!reproductionId || !companionReproductionById.has(reproductionId)) return undefined;
+        return litterByReproduction.get(reproductionId);
+      };
+
+      if (entity === "companionLitterPuppies") {
+        const litterId = resolveCompanionLitterId();
+        if (!litterId) issue = { column: map.litterId ?? map.reproductionId ?? map.matedAt ?? "litterId", reason: "Litter not found in this account; provide its ID or the parents and mating date" };
+        else record.litterId = litterId;
+        delete record.reproductionId;
         delete record.femaleAnimalId;
         delete record.femaleAnimalIdentifier;
         delete record.maleAnimalId;
         delete record.maleAnimalIdentifier;
         delete record.matedAt;
       }
-      if (entity === "companionLitterPuppies" && !ownedLitterIds.has(String(record.litterId ?? ""))) {
-        issue = { column: map.litterId ?? "litterId", reason: "Litter not found in this account" };
-      }
-      if ((entity === "companionPuppyWeights" || entity === "companionPuppyEvents") && !ownedPuppyIds.has(String(record.puppyId ?? ""))) {
-        issue = { column: map.puppyId ?? "puppyId", reason: "Puppy not found in this account" };
+      if (entity === "companionPuppyWeights" || entity === "companionPuppyEvents") {
+        const suppliedPuppyId = getString(record, "puppyId");
+        let puppy = suppliedPuppyId ? puppyById.get(suppliedPuppyId) : undefined;
+        if (suppliedPuppyId && !puppy) issue = { column: map.puppyId ?? "puppyId", reason: "Puppy not found in this account" };
+        if (!puppy && typeof record.ordinal === "number") {
+          const litterId = resolveCompanionLitterId();
+          const resolvedPuppyId = litterId ? puppyByOrdinal.get(litterId + ":" + record.ordinal) : undefined;
+          puppy = resolvedPuppyId ? puppyById.get(resolvedPuppyId) : undefined;
+          if (!puppy) issue = { column: map.ordinal ?? "ordinal", reason: "Puppy not found; provide its litter or parents, mating date and ordinal" };
+        }
+        if (puppy) record.puppyId = puppy.id;
+        delete record.litterId;
+        delete record.reproductionId;
+        delete record.femaleAnimalId;
+        delete record.femaleAnimalIdentifier;
+        delete record.maleAnimalId;
+        delete record.maleAnimalIdentifier;
+        delete record.matedAt;
+        delete record.ordinal;
       }
 
       if (issue) { errors.push({ row: row.rowNumber, column: issue.column, reason: issue.reason }); continue; }
