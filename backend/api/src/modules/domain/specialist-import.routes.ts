@@ -631,6 +631,24 @@ export async function processQueuedSpecialistImport(jobId: string, userId: strin
       if (!delegate) throw new Error("Unsupported specialist import model: " + definition.model);
       const created = await delegate.create({ data });
       createdRows.push({ row: row.rowNumber, id: created.id });
+      if (entity === "companionPolicies") {
+        const expiresAt = data.expiresAt as Date;
+        const reminderDays = Number(data.reminderDays ?? 30);
+        const dueAt = new Date(expiresAt.getTime() - reminderDays * 86_400_000);
+        const task = await tx.task.create({
+          data: {
+            userId,
+            animalId: data.animalId as string,
+            title: "Scadenza: " + String(data.title),
+            description: (data.notes as string | null | undefined) ?? null,
+            category: "health",
+            dueAt,
+          },
+          select: { id: true },
+        });
+        await tx.companionPolicy.update({ where: { id: created.id }, data: { taskId: task.id } });
+        createdRelatedRows.push({ model: "task", id: task.id });
+      }
       if (entity === "companionCareRecords" && data.nextDueAt instanceof Date) {
         let reminderRuleId: string | null = null;
         if (typeof row.record.recurrenceIntervalDays === "number") {
