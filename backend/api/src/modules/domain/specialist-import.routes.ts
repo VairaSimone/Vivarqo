@@ -643,6 +643,89 @@ export async function processQueuedSpecialistImport(jobId: string, userId: strin
           createdRelatedRows.push({ model: "aquariumFryBatchLossCounter", id: batch.id, previous, after });
         }
       }
+      if (entity === "aquariumPopulationIndividuals") {
+        const population = await tx.aquariumPopulation.findFirst({
+          where: { id: data.populationId as string, aquarium: { is: { userId } } },
+          select: { id: true, aquariumId: true, speciesKey: true, commonName: true, scientificName: true, quantity: true },
+        });
+        const animal = await tx.animal.findFirst({
+          where: { id: data.animalId as string, userId, category: "fish", status: "active", archivedAt: null },
+          select: { id: true },
+        });
+        if (!population || !animal) throw new Error("Population or active fish record no longer exists in this account");
+        const changed = await tx.aquariumPopulation.updateMany({
+          where: { id: population.id, quantity: { gte: 1 } },
+          data: { quantity: { decrement: 1 } },
+        });
+        if (changed.count !== 1) throw new Error("The unregistered population count is zero or changed after preview");
+        createdRelatedRows.push({
+          model: "aquariumPopulationQuantity",
+          id: population.id,
+          previous: { quantity: population.quantity },
+          after: { quantity: population.quantity - 1 },
+        });
+        const movement = await tx.aquariumPopulationMovement.create({ data: {
+          fromAquariumId: population.aquariumId, toAquariumId: null,
+          speciesKey: population.speciesKey, commonName: population.commonName,
+          scientificName: population.scientificName, movementType: "removal",
+          quantity: 1, occurredAt: new Date(), reason: "Converted to individually registered fish",
+          notes: "Imported individual fish link: " + String(data.animalId),
+        } });
+        createdRelatedRows.push({ model: "aquariumPopulationMovement", id: movement.id });
+      }
+      if (entity === "aquariumFryIndividuals") {
+        const batch = await tx.aquariumFryBatch.findFirst({
+          where: { id: data.batchId as string, aquarium: { is: { userId } } },
+          select: { id: true, aquariumId: true, currentCount: true, convertedCount: true, stage: true, speciesKey: true, commonName: true },
+        });
+        const animal = await tx.animal.findFirst({
+          where: { id: data.animalId as string, userId, category: "fish", status: "active", archivedAt: null },
+          select: { id: true },
+        });
+        if (!batch || !animal) throw new Error("Fry batch or active fish record no longer exists in this account");
+        const changed = await tx.aquariumFryBatch.updateMany({
+          where: { id: batch.id, currentCount: { gte: 1 } },
+          data: {
+            currentCount: { decrement: 1 },
+            convertedCount: { increment: 1 },
+            ...(batch.currentCount === 1 ? { stage: "completed" } : {}),
+          },
+        });
+        if (changed.count !== 1) throw new Error("The fry batch has no unregistered fry remaining");
+        createdRelatedRows.push({
+          model: "aquariumFryBatchConversionCounter",
+          id: batch.id,
+          previous: { currentCount: batch.currentCount, convertedCount: batch.convertedCount, stage: batch.stage },
+          after: { currentCount: batch.currentCount - 1, convertedCount: batch.convertedCount + 1, stage: batch.currentCount === 1 ? "completed" : batch.stage },
+        });
+        const populationKey = batch.speciesKey.toLocaleLowerCase("en").trim();
+        let population = await tx.aquariumPopulation.findUnique({
+          where: { aquariumId_speciesKey: { aquariumId: batch.aquariumId, speciesKey: populationKey } },
+          select: { id: true },
+        });
+        if (!population) {
+          population = await tx.aquariumPopulation.create({
+            data: {
+              aquariumId: batch.aquariumId, speciesKey: populationKey,
+              commonName: batch.commonName, scientificName: batch.speciesKey, quantity: 0,
+            },
+            select: { id: true },
+          });
+          createdRelatedRows.push({ model: "aquariumPopulation", id: population.id });
+        }
+        const populationIndividual = await tx.aquariumPopulationIndividual.create({
+          data: { populationId: population.id, animalId: data.animalId as string },
+        });
+        createdRelatedRows.push({ model: "aquariumPopulationIndividual", id: populationIndividual.id });
+        const movement = await tx.aquariumPopulationMovement.create({ data: {
+          fromAquariumId: null, toAquariumId: batch.aquariumId,
+          speciesKey: populationKey, commonName: batch.commonName,
+          scientificName: batch.speciesKey, movementType: "introduction",
+          quantity: 1, occurredAt: new Date(), reason: "Fry converted to individual animal records",
+          notes: "Fry batch " + batch.id + "; imported animal " + String(data.animalId),
+        } });
+        createdRelatedRows.push({ model: "aquariumPopulationMovement", id: movement.id });
+      }
       if (entity === "birdBreedingPairs" && typeof data.cycleId !== "string") {
         const cycle = await tx.reproductionCycle.create({ data: {
           userId,
@@ -925,15 +1008,25 @@ export function createSpecialistImportRouter() {
       });
       addDatabaseKeys(entity, ["speciesAKey", "speciesBKey"], existing);
     } else if (entity === "aquariumPopulationIndividuals") {
-      const existing = await prisma.aquariumPopulationIndividual.findMany({
-        where: { population: { is: { aquarium: { is: { userId: auth.userId } } } } }, select: { animalId: true },
-      });
-      addDatabaseKeys(entity, ["animalId"], existing);
+      const [populationLinks, fryLinks] = await Promise.all([
+        prisma.aquariumPopulationIndividual.findMany({
+          where: { population: { is: { aquarium: { is: { userId: auth.userId } } } } }, select: { animalId: true },
+        }),
+        prisma.aquariumFryIndividual.findMany({
+          where: { batch: { is: { aquarium: { is: { userId: auth.userId } } } } }, select: { animalId: true },
+        }),
+      ]);
+      addDatabaseKeys(entity, ["animalId"], [...populationLinks, ...fryLinks]);
     } else if (entity === "aquariumFryIndividuals") {
-      const existing = await prisma.aquariumFryIndividual.findMany({
-        where: { batch: { is: { aquarium: { is: { userId: auth.userId } } } } }, select: { animalId: true },
-      });
-      addDatabaseKeys(entity, ["animalId"], existing);
+      const [fryLinks, populationLinks] = await Promise.all([
+        prisma.aquariumFryIndividual.findMany({
+          where: { batch: { is: { aquarium: { is: { userId: auth.userId } } } } }, select: { animalId: true },
+        }),
+        prisma.aquariumPopulationIndividual.findMany({
+          where: { population: { is: { aquarium: { is: { userId: auth.userId } } } } }, select: { animalId: true },
+        }),
+      ]);
+      addDatabaseKeys(entity, ["animalId"], [...fryLinks, ...populationLinks]);
     } else if (entity === "aquariumPopulations") {
       const existing = await prisma.aquariumPopulation.findMany({
         where: { aquarium: { is: { userId: auth.userId } } }, select: { aquariumId: true, speciesKey: true },
@@ -1004,7 +1097,10 @@ export function createSpecialistImportRouter() {
         resolveAnimal("animalId", "animalIdentifier", "birds");
       }
       if (["aquariumPopulationIndividuals", "aquariumFryIndividuals"].includes(entity)) {
-        resolveAnimal("animalId", "animalIdentifier", "fish");
+        const animal = resolveAnimal("animalId", "animalIdentifier", "fish");
+        if (animal && (animal.status !== "active" || animal.archivedAt)) {
+          issue = { column: map.animalIdentifier ?? map.animalId ?? "animalId", reason: "Only active, non-archived fish can be linked to an aquarium population or fry batch" };
+        }
       }
       if (entity === "birdBreedingPairs") {
         const female = resolveAnimal("femaleAnimalId", "femaleAnimalIdentifier", "birds", "female");
