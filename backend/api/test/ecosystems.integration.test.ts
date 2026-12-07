@@ -181,6 +181,11 @@ describe.skipIf(!enabled)("Aquarium and aviary PostgreSQL integration", () => {
     const storedPopulationIndividual = await prisma.aquariumPopulationIndividual.findUniqueOrThrow({ where: { id: populationIndividual.id } });
     expect(storedPopulationIndividual.populationId).toBe(population.id);
     expect(storedPopulationIndividual.animalId).toBe(fish.id);
+    expect((await prisma.aquariumPopulation.findUniqueOrThrow({ where: { id: population.id } })).quantity).toBe(5);
+    await owner.agent.post("/api/v1/imports/" + populationIndividual.importId + "/undo")
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf).send({}).expect(200);
+    expect(await prisma.aquariumPopulationIndividual.findUnique({ where: { id: populationIndividual.id } })).toBeNull();
+    expect((await prisma.aquariumPopulation.findUniqueOrThrow({ where: { id: population.id } })).quantity).toBe(6);
 
     const compatibility = await importCsv("aquariumCompatibilityRules",
       "speciesAKey,speciesBKey,compatibility\nGuppy,Betta,caution\n");
@@ -215,6 +220,17 @@ describe.skipIf(!enabled)("Aquarium and aviary PostgreSQL integration", () => {
     const storedFryIndividual = await prisma.aquariumFryIndividual.findUniqueOrThrow({ where: { id: fryIndividual.id } });
     expect(storedFryIndividual.batchId).toBe(fryBatch.id);
     expect(storedFryIndividual.animalId).toBe(fry.id);
+    const convertedBatch = await prisma.aquariumFryBatch.findUniqueOrThrow({ where: { id: fryBatch.id } });
+    expect(convertedBatch.currentCount).toBe(4);
+    expect(convertedBatch.convertedCount).toBe(1);
+    expect(await prisma.aquariumPopulationIndividual.count({ where: { animalId: fry.id } })).toBe(1);
+    await owner.agent.post("/api/v1/imports/" + fryIndividual.importId + "/undo")
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf).send({}).expect(200);
+    expect(await prisma.aquariumFryIndividual.findUnique({ where: { id: fryIndividual.id } })).toBeNull();
+    expect(await prisma.aquariumPopulationIndividual.count({ where: { animalId: fry.id } })).toBe(0);
+    const restoredBatch = await prisma.aquariumFryBatch.findUniqueOrThrow({ where: { id: fryBatch.id } });
+    expect(restoredBatch.currentCount).toBe(5);
+    expect(restoredBatch.convertedCount).toBe(0);
     expect(reproduction.id).toBeDefined();
 
     const aviary = await importCsv("aviaries", "name,environment,location,capacity\nOutdoor,outdoor,Back garden,8\n");
