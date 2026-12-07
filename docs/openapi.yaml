@@ -9641,9 +9641,11 @@ components:
     PrivacyRequestAdminEvent:
       type: object
       additionalProperties: false
-      required: [id, eventType, previousStatus, newStatus, publicMessage, internalNote, createdAt, actor]
+      required: [id, requestId, actorUserId, eventType, previousStatus, newStatus, publicMessage, internalNote, createdAt, actor]
       properties:
         id: { type: string, format: uuid }
+        requestId: { type: string, format: uuid }
+        actorUserId: { type: [string, "null"], format: uuid }
         eventType: { type: string, enum: [created, status_changed, assigned, unassigned, public_response, internal_note] }
         previousStatus: { type: [string, "null"] }
         newStatus: { type: [string, "null"] }
