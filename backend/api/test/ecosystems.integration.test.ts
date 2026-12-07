@@ -171,19 +171,19 @@ describe.skipIf(!enabled)("Aquarium and aviary PostgreSQL integration", () => {
     expect(storedAquarium.waterType).toBe("freshwater");
 
     const population = await importCsv("aquariumPopulations",
-      "aquariumName,speciesKey,commonName,scientificName,quantity\\nTropical freshwater,guppy,Guppy,Poecilia reticulata,6\\n");
+      "aquariumName,speciesKey,commonName,scientificName,quantity\nTropical freshwater,guppy,Guppy,Poecilia reticulata,6\n");
     const fish = await prisma.animal.create({ data: {
       userId: owner.userId, name: "Guppy 01", identifier: "FISH-001", species: "Poecilia reticulata",
       category: "fish", sex: "unknown",
     } });
     const populationIndividual = await importCsv("aquariumPopulationIndividuals",
-      "aquariumName,speciesKey,animalIdentifier\\nTropical freshwater,guppy,FISH-001\\n");
+      "aquariumName,speciesKey,animalIdentifier\nTropical freshwater,guppy,FISH-001\n");
     const storedPopulationIndividual = await prisma.aquariumPopulationIndividual.findUniqueOrThrow({ where: { id: populationIndividual.id } });
     expect(storedPopulationIndividual.populationId).toBe(population.id);
     expect(storedPopulationIndividual.animalId).toBe(fish.id);
 
     const compatibility = await importCsv("aquariumCompatibilityRules",
-      "speciesAKey,speciesBKey,compatibility\\nGuppy,Betta,caution\\n");
+      "speciesAKey,speciesBKey,compatibility\nGuppy,Betta,caution\n");
     const storedCompatibility = await prisma.aquariumCompatibilityRule.findUniqueOrThrow({ where: { id: compatibility.id } });
     expect(storedCompatibility.userId).toBe(owner.userId);
     expect(storedCompatibility.speciesAKey).toBe("betta");
@@ -203,15 +203,15 @@ describe.skipIf(!enabled)("Aquarium and aviary PostgreSQL integration", () => {
     expect(Number(storedReading.ph)).toBeCloseTo(6.8);
 
     const reproduction = await importCsv("aquariumReproductions",
-      "aquariumName,speciesKey,startedAt,hatchedAt,hatchedCount,survivingCount\\nTropical freshwater,guppy,2026-11-15T10:00:00.000Z,2026-12-01T10:00:00.000Z,6,5\\n");
+      "aquariumName,speciesKey,startedAt,hatchedAt,hatchedCount,survivingCount\nTropical freshwater,guppy,2026-11-15T10:00:00.000Z,2026-12-01T10:00:00.000Z,6,5\n");
     const fryBatch = await importCsv("aquariumFryBatches",
-      "aquariumName,speciesKey,hatchedAt,initialCount\\nTropical freshwater,guppy,2026-12-01T10:00:00.000Z,5\\n");
+      "aquariumName,speciesKey,hatchedAt,initialCount\nTropical freshwater,guppy,2026-12-01T10:00:00.000Z,5\n");
     const fry = await prisma.animal.create({ data: {
       userId: owner.userId, name: "Guppy fry 01", identifier: "FRY-001", species: "Poecilia reticulata",
       category: "fish", sex: "unknown",
     } });
     const fryIndividual = await importCsv("aquariumFryIndividuals",
-      "aquariumName,speciesKey,hatchedAt,animalIdentifier\\nTropical freshwater,guppy,2026-12-01T10:00:00.000Z,FRY-001\\n");
+      "aquariumName,speciesKey,hatchedAt,animalIdentifier\nTropical freshwater,guppy,2026-12-01T10:00:00.000Z,FRY-001\n");
     const storedFryIndividual = await prisma.aquariumFryIndividual.findUniqueOrThrow({ where: { id: fryIndividual.id } });
     expect(storedFryIndividual.batchId).toBe(fryBatch.id);
     expect(storedFryIndividual.animalId).toBe(fry.id);
