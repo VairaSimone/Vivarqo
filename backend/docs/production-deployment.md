@@ -21,6 +21,8 @@ L’invio email transazionali usa Brevo tramite API HTTPS (`EMAIL_PROVIDER=brevo
 
 `.env.production.example` e `.env.staging.example` contengono soltanto configurazione non segreta. Copiare il file giusto nel root del repository con nome `.env.production` oppure `.env.staging`, proteggerlo con `chmod 600` e non committarlo.
 
+Il backoffice delle richieste privacy è riservato agli account elencati in `PRIVACY_ADMIN_EMAILS`, una lista separata da virgole di email di accesso verificate. Inserire solo account reali del personale autorizzato nel rispettivo `.env.production` o `.env.staging`; non usare il ruolo `admin` di un workspace, che riguarda esclusivamente i dati di quell'allevatore. Se la variabile resta vuota, gli endpoint interni rimangono disabilitati e nessun utente può gestire le pratiche. Gli account elencati devono essere registrati e aver verificato la propria email prima di accedere alla coda.
+
 Generare i segreti iniziali:
 
 ```bash
