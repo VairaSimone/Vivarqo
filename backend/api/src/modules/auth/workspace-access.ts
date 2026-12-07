@@ -5,7 +5,7 @@ import { hasPaidSubscriptionEntitlement } from "../domain/billing-entitlements.j
 import type { AuthContext } from "./session.js";
 
 const personalPrefixes = [
-  "/auth", "/account", "/billing", "/collaborators", "/onboarding",
+  "/auth", "/account", "/privacy-requests", "/billing", "/collaborators", "/onboarding",
   "/notifications", "/notification-preferences", "/push-subscriptions",
   "/push", "/public", "/webhooks", "/healthz", "/readyz",
 ];
