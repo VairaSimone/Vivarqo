@@ -999,6 +999,9 @@ export function createSpecialistImportRouter() {
       if (["aviaryMovements", "aviaryBirds", "birdProfiles"].includes(entity)) {
         resolveAnimal("animalId", "animalIdentifier", "birds");
       }
+      if (["aquariumPopulationIndividuals", "aquariumFryIndividuals"].includes(entity)) {
+        resolveAnimal("animalId", "animalIdentifier", "fish");
+      }
       if (entity === "birdBreedingPairs") {
         const female = resolveAnimal("femaleAnimalId", "femaleAnimalIdentifier", "birds", "female");
         const male = resolveAnimal("maleAnimalId", "maleAnimalIdentifier", "birds", "male");
@@ -1031,7 +1034,8 @@ export function createSpecialistImportRouter() {
 
       if (["aquariumReadings", "aquariumParameterRanges", "aquariumWaterChanges", "aquariumFilterMaintenances", "aquariumProductDosages",
         "aquariumPopulations", "aquariumQuarantines", "aquariumTreatments", "aquariumReproductions",
-        "aquariumFeedingRecords", "aquariumFryBatches", "aquariumFryObservations", "aquariumFryLosses"].includes(entity)) {
+        "aquariumFeedingRecords", "aquariumFryBatches", "aquariumFryObservations", "aquariumFryLosses",
+        "aquariumPopulationIndividuals", "aquariumFryIndividuals"].includes(entity)) {
         const aquariumId = resolveNamed(record, "aquariumId", "aquariumName", aquariumById, aquariumByName);
         if (!aquariumId) issue = { column: map.aquariumId ?? map.aquariumName ?? "aquariumId", reason: "Aquarium not found or name ambiguous in this account" };
         else record.aquariumId = aquariumId;
@@ -1061,6 +1065,15 @@ export function createSpecialistImportRouter() {
         const population = populationById.get(getString(record, "populationId")!);
         if (!population || population.aquariumId !== record.aquariumId) issue = { column: map.populationId ?? "populationId", reason: "Population not found in the selected aquarium" };
       }
+      if (entity === "aquariumPopulationIndividuals") {
+        const naturalPopulation = record.aquariumId && getString(record, "speciesKey")
+          ? populationByNaturalKey.get(String(record.aquariumId) + ":" + normalize(getString(record, "speciesKey")!))
+          : undefined;
+        const population = populationById.get(getString(record, "populationId") ?? "") ?? naturalPopulation;
+        if (!population || (record.aquariumId && population.aquariumId !== record.aquariumId)) {
+          issue = { column: map.populationId ?? map.speciesKey ?? "populationId", reason: "Population not found in the selected aquarium" };
+        } else record.populationId = population.id;
+      }
       if (entity === "aquariumFryBatches") {
         const naturalDate = getString(record, "hatchedAt");
         const naturalDay = naturalDate ? dateKey(naturalDate) : undefined;
@@ -1075,7 +1088,7 @@ export function createSpecialistImportRouter() {
           record.reproductionId = reproduction.id;
         }
       }
-      if (["aquariumFryObservations", "aquariumFryLosses"].includes(entity)) {
+      if (["aquariumFryObservations", "aquariumFryLosses", "aquariumFryIndividuals"].includes(entity)) {
         const naturalDate = getString(record, "hatchedAt");
         const naturalKey = record.aquariumId && getString(record, "speciesKey") && naturalDate
           ? String(record.aquariumId) + ":" + normalize(getString(record, "speciesKey")!) + ":" + new Date(naturalDate).toISOString().slice(0, 10)
@@ -1138,13 +1151,23 @@ export function createSpecialistImportRouter() {
         delete record.ordinal;
       }
 
+      if (!issue && entity === "aquariumCompatibilityRules") {
+        const normalizedKeys = [String(record.speciesAKey ?? ""), String(record.speciesBKey ?? "")]
+          .map((value) => value.trim().toLocaleLowerCase("en")).sort();
+        record.speciesAKey = normalizedKeys[0];
+        record.speciesBKey = normalizedKeys[1];
+      }
       if (issue) { errors.push({ row: row.rowNumber, column: issue.column, reason: issue.reason }); continue; }
       for (const field of ["aquariumName", "aviaryName", "fromAquariumName", "toAquariumName", "fromAviaryName", "toAviaryName",
         "animalIdentifier", "femaleAnimalIdentifier", "maleAnimalIdentifier"]) delete record[field];
-      if (entity === "aquariumFryObservations" || entity === "aquariumFryLosses") {
+      if (entity === "aquariumFryObservations" || entity === "aquariumFryLosses" || entity === "aquariumFryIndividuals") {
         delete record.aquariumId;
         delete record.speciesKey;
         delete record.hatchedAt;
+      }
+      if (entity === "aquariumPopulationIndividuals") {
+        delete record.aquariumId;
+        delete record.speciesKey;
       }
       const parsed = definitions[entity].schema.safeParse(record);
       if (!parsed.success) {
