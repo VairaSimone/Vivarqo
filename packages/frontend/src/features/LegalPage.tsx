@@ -34,7 +34,7 @@ export function LegalPage({ path, locale, navigate }: {
   };
 
   const version: Record<DocumentKind, string> = {
-    privacy: "0.2",
+    privacy: "0.3",
     cookies: "0.3",
     terms: "0.2",
     accessibility: it ? "Da assegnare" : "Not assigned",
