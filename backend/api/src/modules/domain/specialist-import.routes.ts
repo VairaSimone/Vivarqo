@@ -128,8 +128,9 @@ const definitions = {
       speciesKey: z.string().trim().min(1).max(180), commonName: optionalText(160), scientificName: optionalText(180),
       movementType: z.enum(["introduction", "removal", "transfer", "mortality"]), quantity: z.number().int().positive().max(1_000_000),
       occurredAt: dateTime, reason: optionalText(240), notes: optionalText() }).strict()
-      .refine((v) => Boolean(v.fromAquariumId || v.toAquariumId), "Select a source or destination aquarium")
-      .refine((v) => v.movementType !== "transfer" || Boolean(v.fromAquariumId && v.toAquariumId), "A transfer requires both aquariums"),
+      .refine((v) => v.movementType !== "introduction" || Boolean(v.toAquariumId && !v.fromAquariumId), "An introduction requires only a destination aquarium")
+      .refine((v) => !["removal", "mortality"].includes(v.movementType) || Boolean(v.fromAquariumId && !v.toAquariumId), "A removal or mortality requires only a source aquarium")
+      .refine((v) => v.movementType !== "transfer" || Boolean(v.fromAquariumId && v.toAquariumId && v.fromAquariumId !== v.toAquariumId), "A transfer requires two different aquariums"),
   },
   aquariumQuarantines: {
     model: "aquariumQuarantine", category: "fish",
@@ -1271,6 +1272,11 @@ export function createSpecialistImportRouter() {
           .map((value) => value.trim().toLocaleLowerCase("en")).sort();
         record.speciesAKey = normalizedKeys[0];
         record.speciesBKey = normalizedKeys[1];
+      }
+      if (!issue && ["aquariumPopulations", "aquariumPopulationMovements", "aquariumQuarantines",
+        "aquariumReproductions", "aquariumFryBatches", "aquariumFryObservations", "aquariumFryLosses", "aquariumFryIndividuals"].includes(entity)) {
+        const speciesKey = getString(record, "speciesKey");
+        if (speciesKey) record.speciesKey = speciesKey.toLocaleLowerCase("en").trim();
       }
       if (issue) { errors.push({ row: row.rowNumber, column: issue.column, reason: issue.reason }); continue; }
       for (const field of ["aquariumName", "aviaryName", "fromAquariumName", "toAquariumName", "fromAviaryName", "toAviaryName",
