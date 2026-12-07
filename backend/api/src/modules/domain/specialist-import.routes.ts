@@ -1279,6 +1279,48 @@ export function createSpecialistImportRouter() {
           record.fryBatchId = fryBatch.id;
         }
       }
+      if (entity === "companionLitters") {
+        const female = resolveAnimal("femaleAnimalId", "femaleAnimalIdentifier", "dogs_cats", "female");
+        const male = resolveAnimal("maleAnimalId", "maleAnimalIdentifier", "dogs_cats", "male");
+        if (female && (female.status !== "active" || female.archivedAt)) {
+          issue = { column: map.femaleAnimalId ?? map.femaleAnimalIdentifier ?? "femaleAnimalId", reason: "Female parent must be active and not archived" };
+        }
+        if (male && (male.status !== "active" || male.archivedAt)) {
+          issue = { column: map.maleAnimalId ?? map.maleAnimalIdentifier ?? "maleAnimalId", reason: "Male parent must be active and not archived" };
+        }
+        if (female && male && female.species.trim().toLocaleLowerCase("it-IT") !== male.species.trim().toLocaleLowerCase("it-IT")) {
+          issue = { column: map.maleAnimalIdentifier ?? "maleAnimalId", reason: "The two parents must belong to the same species" };
+        }
+        let reproductionId = getString(record, "reproductionId");
+        const matedAt = getString(record, "matedAt");
+        if (!reproductionId && female && male && matedAt) {
+          reproductionId = companionReproductionByKey.get(female.id + ":" + male.id + ":" + matedAt);
+        }
+        const reproduction = reproductionId ? companionReproductionById.get(reproductionId) : undefined;
+        if (!reproduction) {
+          issue = { column: map.reproductionId ?? map.matedAt ?? "reproductionId", reason: "Reproduction not found; import the mating record first" };
+        } else {
+          const bornAt = getString(record, "bornAt");
+          if (reproduction.status !== "delivered" || !reproduction.deliveredAt) {
+            issue = { column: map.reproductionId ?? "reproductionId", reason: "A litter can be imported only after the linked reproduction is marked as delivered" };
+          } else if (bornAt !== reproduction.deliveredAt.toISOString().slice(0, 10)) {
+            issue = { column: map.bornAt ?? "bornAt", reason: "Litter birth date must match the linked reproduction delivery date" };
+          } else if (reproduction.totalBorn != null && Number(record.totalBorn) !== reproduction.totalBorn) {
+            issue = { column: map.totalBorn ?? "totalBorn", reason: "Litter total must match the linked reproduction record" };
+          } else if (reproduction.liveBorn != null && Number(record.liveBorn) !== reproduction.liveBorn) {
+            issue = { column: map.liveBorn ?? "liveBorn", reason: "Litter live-born count must match the linked reproduction record" };
+          } else if (reproduction.stillborn != null && Number(record.stillborn ?? 0) !== reproduction.stillborn) {
+            issue = { column: map.stillborn ?? "stillborn", reason: "Litter stillborn count must match the linked reproduction record" };
+          }
+          record.reproductionId = reproduction.id;
+        }
+        delete record.femaleAnimalId;
+        delete record.femaleAnimalIdentifier;
+        delete record.maleAnimalId;
+        delete record.maleAnimalIdentifier;
+        delete record.matedAt;
+      }
+
       const resolveCompanionLitterId = () => {
         const suppliedLitterId = getString(record, "litterId");
         if (suppliedLitterId) return ownedLitterIds.has(suppliedLitterId) ? suppliedLitterId : undefined;
@@ -1300,7 +1342,13 @@ export function createSpecialistImportRouter() {
       if (entity === "companionLitterPuppies") {
         const litterId = resolveCompanionLitterId();
         if (!litterId) issue = { column: map.litterId ?? map.reproductionId ?? map.matedAt ?? "litterId", reason: "Litter not found in this account; provide its ID or the parents and mating date" };
-        else record.litterId = litterId;
+        else {
+          record.litterId = litterId;
+          const litter = litterById.get(litterId);
+          if (litter && typeof record.ordinal === "number" && record.ordinal > litter.liveBorn) {
+            issue = { column: map.ordinal ?? "ordinal", reason: "Puppy ordinal cannot exceed the litter's live-born count" };
+          }
+        }
         delete record.reproductionId;
         delete record.femaleAnimalId;
         delete record.femaleAnimalIdentifier;
