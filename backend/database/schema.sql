@@ -56,14 +56,16 @@ CREATE TABLE auth_tokens (
 );
 
 CREATE TABLE privacy_requests (
-    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id         UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    request_type    VARCHAR(32) NOT NULL,
-    message         TEXT NOT NULL,
-    status          VARCHAR(32) NOT NULL DEFAULT 'received',
-    created_at      TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at      TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    resolved_at     TIMESTAMPTZ(6),
+    id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id             UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    request_type        VARCHAR(32) NOT NULL,
+    message             TEXT NOT NULL,
+    status              VARCHAR(32) NOT NULL DEFAULT 'received',
+    assigned_to_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    assigned_at         TIMESTAMPTZ(6),
+    created_at          TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at          TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    resolved_at         TIMESTAMPTZ(6),
     CONSTRAINT privacy_requests_type_valid CHECK (
         request_type IN ('access', 'rectification', 'erasure', 'restriction',
                          'portability', 'objection', 'consent_withdrawal', 'other')
@@ -72,6 +74,38 @@ CREATE TABLE privacy_requests (
         status IN ('received', 'in_review', 'waiting_for_information', 'completed', 'rejected')
     )
 );
+CREATE INDEX privacy_requests_user_created_idx
+    ON privacy_requests(user_id, created_at DESC);
+CREATE INDEX privacy_requests_assigned_status_idx
+    ON privacy_requests(assigned_to_user_id, status);
+
+CREATE TABLE privacy_request_events (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    request_id      UUID NOT NULL REFERENCES privacy_requests(id) ON DELETE CASCADE,
+    actor_user_id   UUID REFERENCES users(id) ON DELETE SET NULL,
+    event_type      VARCHAR(24) NOT NULL,
+    previous_status VARCHAR(32),
+    new_status      VARCHAR(32),
+    public_message  TEXT,
+    internal_note   TEXT,
+    created_at      TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT privacy_request_events_type_valid CHECK (
+        event_type IN ('created', 'status_changed', 'assigned', 'unassigned',
+                       'public_response', 'internal_note')
+    ),
+    CONSTRAINT privacy_request_events_previous_status_valid CHECK (
+        previous_status IS NULL OR previous_status IN
+        ('received', 'in_review', 'waiting_for_information', 'completed', 'rejected')
+    ),
+    CONSTRAINT privacy_request_events_new_status_valid CHECK (
+        new_status IS NULL OR new_status IN
+        ('received', 'in_review', 'waiting_for_information', 'completed', 'rejected')
+    )
+);
+CREATE INDEX privacy_request_events_request_created_idx
+    ON privacy_request_events(request_id, created_at);
+CREATE INDEX privacy_request_events_actor_created_idx
+    ON privacy_request_events(actor_user_id, created_at);
 
 -- ---------------------------------------------------------------------------
 -- 2. Animali e registri di cura
