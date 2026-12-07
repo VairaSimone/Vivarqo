@@ -48,6 +48,8 @@ const environmentSchema = z.object({
   BREVO_API_KEY: optionalString,
   EMAIL_FROM: optionalEmail,
   SUPPORT_INBOX_EMAIL: optionalEmail,
+  // Public contact address for privacy and data-subject-rights requests.
+  PRIVACY_CONTACT_EMAIL: optionalEmail,
   // Platform staff accounts permitted to access the privacy-request backoffice.
   PRIVACY_ADMIN_EMAILS: z.preprocess((value) => {
     if (typeof value !== "string" || !value.trim()) return [];
@@ -112,6 +114,9 @@ if (deployedEnvironment) {
   const emailProviderKey = runtimeEnvironment.EMAIL_PROVIDER === "brevo"
     ? runtimeEnvironment.BREVO_API_KEY
     : runtimeEnvironment.RESEND_API_KEY;
+  if (!runtimeEnvironment.PRIVACY_CONTACT_EMAIL) {
+    deploymentProblems.push("PRIVACY_CONTACT_EMAIL is required in deployed environments");
+  }
   if (!emailProviderKey || !runtimeEnvironment.EMAIL_FROM) {
     deploymentProblems.push(`${runtimeEnvironment.EMAIL_PROVIDER === "brevo" ? "BREVO_API_KEY" : "RESEND_API_KEY"} and EMAIL_FROM are required for the selected email provider in deployed environments`);
   } else if (runtimeEnvironment.EMAIL_FROM.toLowerCase().includes("example.com")) {
