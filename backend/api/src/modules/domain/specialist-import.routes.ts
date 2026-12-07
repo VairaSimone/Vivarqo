@@ -16,7 +16,11 @@ const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
   const date = new Date(value + "T00:00:00.000Z");
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }, "Use a valid YYYY-MM-DD date");
-const dateTime = z.string().datetime({ offset: true });
+const dateTime = z.string().datetime({ offset: true }).refine((value) => {
+  const [year, month, day] = value.slice(0, 10).split("-").map(Number);
+  const date = new Date(Date.UTC(year!, month! - 1, day!));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month! - 1 && date.getUTCDate() === day;
+}, "Use a valid calendar date and time");
 const optionalText = (max = 10_000) => z.string().trim().max(max).nullable().optional();
 const optionalNumber = (min = -Number.MAX_SAFE_INTEGER, max = Number.MAX_SAFE_INTEGER) =>
   z.number().finite().min(min).max(max).nullable().optional();
