@@ -313,6 +313,7 @@
   font-weight: 650;
 }
 
+.help-v2-feedback-form input,
 .help-v2-feedback-form select,
 .help-v2-feedback-form textarea {
   width: 100%;
@@ -333,6 +334,7 @@
   line-height: 1.55;
 }
 
+.help-v2-feedback-form input:focus-visible,
 .help-v2-feedback-form select:focus-visible,
 .help-v2-feedback-form textarea:focus-visible {
   outline: 3px solid var(--forest-700);
