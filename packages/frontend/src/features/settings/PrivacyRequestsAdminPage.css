@@ -1,0 +1,280 @@
+.privacy-admin-page {
+  width: min(100%, 1120px);
+  margin-inline: auto;
+  gap: 16px;
+}
+
+.privacy-admin-queue-panel {
+  display: grid;
+  gap: 14px;
+}
+
+.privacy-admin-filters {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.privacy-admin-filters label,
+.privacy-admin-editor label {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.privacy-admin-filters select,
+.privacy-admin-editor select,
+.privacy-admin-editor textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 9px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.privacy-admin-filters select {
+  min-width: 220px;
+}
+
+.privacy-admin-filters > span {
+  color: var(--muted);
+  font-size: 12px;
+  padding-bottom: 5px;
+}
+
+.privacy-admin-filters select:focus-visible,
+.privacy-admin-editor select:focus-visible,
+.privacy-admin-editor textarea:focus-visible {
+  outline: 3px solid var(--forest-700);
+  outline-offset: 2px;
+}
+
+.privacy-admin-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.privacy-admin-list {
+  display: grid;
+  gap: 14px;
+}
+
+.privacy-admin-request {
+  display: grid;
+  min-width: 0;
+  gap: 13px;
+}
+
+.privacy-admin-request-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.privacy-admin-request-heading > div {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.privacy-admin-request-heading h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.privacy-admin-request-heading > div > span {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.privacy-admin-request-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.privacy-admin-request-meta strong {
+  color: var(--text);
+}
+
+.privacy-admin-request-message {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-soft);
+}
+
+.privacy-admin-request-message strong {
+  font-size: 12px;
+}
+
+.privacy-admin-request-message p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.privacy-admin-assignment {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.privacy-admin-assignment > span {
+  color: var(--muted);
+}
+
+.privacy-admin-assignment strong {
+  color: var(--text);
+}
+
+.privacy-admin-editor {
+  display: grid;
+  gap: 12px;
+  padding-top: 13px;
+  border-top: 1px solid var(--border);
+}
+
+.privacy-admin-editor textarea {
+  min-height: 92px;
+  resize: vertical;
+  line-height: 1.5;
+  font-weight: 400;
+}
+
+.privacy-admin-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.privacy-admin-history {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.privacy-admin-history summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  color: var(--forest);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.privacy-admin-history ol {
+  display: grid;
+  gap: 11px;
+  margin: 12px 0 0;
+  padding-left: 20px;
+}
+
+.privacy-admin-history li {
+  padding-left: 3px;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.privacy-admin-history li > div {
+  display: grid;
+  gap: 2px;
+}
+
+.privacy-admin-history li > div strong {
+  font-size: 13px;
+}
+
+.privacy-admin-history li > div span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.privacy-admin-history li p {
+  margin: 5px 0 0;
+  white-space: pre-wrap;
+}
+
+.privacy-admin-history-public {
+  padding: 8px 10px;
+  border-left: 3px solid var(--forest-500);
+  background: var(--surface-soft);
+}
+
+.privacy-admin-history-private {
+  padding: 8px 10px;
+  border-left: 3px solid var(--warning);
+  background: var(--surface-soft);
+}
+
+.privacy-admin-back {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.privacy-admin-page .alert {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .privacy-admin-page {
+    gap: 12px;
+  }
+
+  .privacy-admin-filters {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .privacy-admin-filters select,
+  .privacy-admin-filters label,
+  .privacy-admin-filters .btn {
+    width: 100%;
+  }
+
+  .privacy-admin-filters > span {
+    padding-bottom: 0;
+  }
+
+  .privacy-admin-assignment {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .privacy-admin-editor-actions,
+  .privacy-admin-editor-actions > .btn,
+  .privacy-admin-back > .btn {
+    width: 100%;
+  }
+
+  .privacy-admin-editor-actions > .btn,
+  .privacy-admin-back > .btn {
+    justify-content: center;
+  }
+}
