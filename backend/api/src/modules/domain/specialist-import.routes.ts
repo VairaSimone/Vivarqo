@@ -34,6 +34,7 @@ type Definition = {
   dates?: string[];
   timestamps?: string[];
   userOwned?: boolean;
+  uniqueKeys?: string[][];
 };
 const definitions = {
   aquariums: {
@@ -58,7 +59,7 @@ const definitions = {
   aquariumParameterRanges: {
     model: "aquariumParameterRange", category: "fish",
     fields: ["aquariumId", "aquariumName", "parameter", "minValue", "maxValue"],
-    required: [["aquariumId", "aquariumName"], ["parameter"]], numbers: ["minValue", "maxValue"],
+    required: [["aquariumId", "aquariumName"], ["parameter"]], numbers: ["minValue", "maxValue"], uniqueKeys: [["aquariumId", "parameter"]],
     schema: z.object({ aquariumId: uuid, parameter: z.enum(["temperatureC", "ph", "ghDkh", "khDkh", "nitrateMgL"]),
       minValue: optionalNumber(), maxValue: optionalNumber() }).strict()
       .refine((v) => v.minValue != null || v.maxValue != null, "At least one range bound is required")
@@ -95,7 +96,7 @@ const definitions = {
   aquariumPopulations: {
     model: "aquariumPopulation", category: "fish",
     fields: ["aquariumId", "aquariumName", "speciesKey", "commonName", "scientificName", "quantity", "notes"],
-    required: [["aquariumId", "aquariumName"], ["speciesKey"], ["quantity"]], numbers: ["quantity"],
+    required: [["aquariumId", "aquariumName"], ["speciesKey"], ["quantity"]], numbers: ["quantity"], uniqueKeys: [["aquariumId", "speciesKey"]],
     schema: z.object({ aquariumId: uuid, speciesKey: z.string().trim().min(1).max(180), commonName: optionalText(160),
       scientificName: optionalText(180), quantity: integer(), notes: optionalText() }).strict(),
   },
@@ -152,7 +153,7 @@ const definitions = {
   aquariumFryBatches: {
     model: "aquariumFryBatch", category: "fish",
     fields: ["aquariumId", "aquariumName", "reproductionId", "name", "speciesKey", "commonName", "hatchedAt", "initialCount", "currentCount", "lostCount", "convertedCount", "stage", "notes"],
-    required: [["aquariumId", "aquariumName"], ["reproductionId", "speciesKey"], ["reproductionId", "hatchedAt"], ["initialCount"]],
+    required: [["aquariumId", "aquariumName"], ["reproductionId", "speciesKey"], ["reproductionId", "hatchedAt"], ["initialCount"]], uniqueKeys: [["reproductionId"]],
     numbers: ["initialCount", "currentCount", "lostCount", "convertedCount"], timestamps: ["hatchedAt"],
     schema: z.object({ aquariumId: uuid, reproductionId: uuid, name: optionalText(120), speciesKey: z.string().trim().min(1).max(180),
       commonName: optionalText(160), hatchedAt: dateTime, initialCount: integer(), currentCount: integer().optional(),
@@ -202,12 +203,13 @@ const definitions = {
   },
   aviaryBirds: {
     model: "aviaryBird", category: "birds", fields: ["aviaryId", "aviaryName", "animalId", "animalIdentifier"],
-    required: [["aviaryId", "aviaryName"], ["animalId", "animalIdentifier"]],
+    required: [["aviaryId", "aviaryName"], ["animalId", "animalIdentifier"]], uniqueKeys: [["animalId"]],
     schema: z.object({ aviaryId: uuid, animalId: uuid }).strict(),
   },
   birdProfiles: {
     model: "birdProfile", category: "birds", fields: ["animalId", "animalIdentifier", "ringType", "ringNumber", "ringYear", "citesNumber", "citesAnnex", "citesAuthority", "citesIssuedAt", "citesExpiresAt", "notes"],
     required: [["animalId", "animalIdentifier"]], numbers: ["ringYear"], dates: ["citesIssuedAt", "citesExpiresAt"], userOwned: true,
+    uniqueKeys: [["animalId"], ["ringNumber"], ["citesNumber"]],
     schema: z.object({ animalId: uuid, ringType: z.enum(["none", "unspecified", "closed", "open", "microchip"]).default("none"),
       ringNumber: optionalText(80), ringYear: z.number().int().min(1900).max(2200).nullable().optional(),
       citesNumber: optionalText(120), citesAnnex: optionalText(24), citesAuthority: optionalText(160),
@@ -218,7 +220,7 @@ const definitions = {
   birdBreedingPairs: {
     model: "birdBreedingPair", category: "birds", fields: ["femaleAnimalId", "femaleAnimalIdentifier", "maleAnimalId", "maleAnimalIdentifier", "cycleId", "cycleName", "pairedAt", "separatedAt", "status", "notes"],
     required: [["femaleAnimalId", "femaleAnimalIdentifier"], ["maleAnimalId", "maleAnimalIdentifier"], ["pairedAt"]],
-    dates: ["pairedAt", "separatedAt"], userOwned: true,
+    dates: ["pairedAt", "separatedAt"], userOwned: true, uniqueKeys: [["cycleId"], ["femaleAnimalId", "maleAnimalId"]],
     schema: z.object({ femaleAnimalId: uuid, maleAnimalId: uuid, cycleId: uuid.optional(), cycleName: optionalText(160), pairedAt: dateOnly,
       separatedAt: dateOnly.nullable().optional(), status: z.enum(["active", "paused", "completed", "cancelled"]).default("active"),
       notes: optionalText() }).strict()
@@ -284,14 +286,14 @@ const definitions = {
   companionLitters: {
     model: "companionLitter", category: "dogs_cats", fields: ["reproductionId", "femaleAnimalId", "femaleAnimalIdentifier", "maleAnimalId", "maleAnimalIdentifier", "matedAt", "bornAt", "totalBorn", "liveBorn", "stillborn", "notes"],
     required: [["reproductionId", "femaleAnimalId", "femaleAnimalIdentifier"], ["bornAt"], ["totalBorn"], ["liveBorn"]], numbers: ["totalBorn", "liveBorn", "stillborn"],
-    dates: ["bornAt"], userOwned: true,
+    dates: ["bornAt"], userOwned: true, uniqueKeys: [["reproductionId"]],
     schema: z.object({ reproductionId: uuid, bornAt: dateOnly, totalBorn: z.number().int().min(1).max(100),
       liveBorn: z.number().int().min(0).max(100), stillborn: integer(100).default(0), notes: optionalText() }).strict()
       .refine((v) => v.liveBorn + v.stillborn <= v.totalBorn, "Live-born and stillborn counts cannot exceed total offspring"),
   },
   companionLitterPuppies: {
     model: "companionLitterPuppy", category: "dogs_cats", fields: ["litterId", "reproductionId", "femaleAnimalId", "femaleAnimalIdentifier", "maleAnimalId", "maleAnimalIdentifier", "matedAt", "ordinal", "name", "sex", "coat", "stage", "status", "birthWeightG", "notes"],
-    required: [["litterId", "reproductionId", "femaleAnimalId", "femaleAnimalIdentifier"], ["ordinal"], ["name"]], numbers: ["ordinal", "birthWeightG"],
+    required: [["litterId", "reproductionId", "femaleAnimalId", "femaleAnimalIdentifier"], ["ordinal"], ["name"]], numbers: ["ordinal", "birthWeightG"], uniqueKeys: [["litterId", "ordinal"]],
     schema: z.object({ litterId: uuid, ordinal: z.number().int().positive().max(100), name: z.string().trim().min(1).max(120),
       sex: z.enum(["unknown", "male", "female"]).default("unknown"), coat: optionalText(120),
       stage: z.enum(["neonatal", "transitional", "socialization", "weaning", "juvenile", "ready"]).default("neonatal"),
@@ -647,6 +649,60 @@ export function createSpecialistImportRouter() {
     const ownedPuppyIds = new Set(companionPuppies.map((row) => row.id));
     const puppyByOrdinal = new Map(companionPuppies.map((row) => [row.litterId + ":" + row.ordinal, row.id]));
 
+    const databaseUniqueKeys = new Set<string>();
+    const addDatabaseKeys = (entityName: Entity, fields: string[], rows: Array<Record<string, unknown>>) => {
+      for (const existing of rows) {
+        const values = fields.map((field) => existing[field]);
+        if (values.some((value) => value === null || value === undefined || value === "")) continue;
+        databaseUniqueKeys.add(entityName + ":" + fields.map((field, index) => String(values[index])).join(":"));
+      }
+    };
+    if (entity === "aquariumParameterRanges") {
+      const existing = await prisma.aquariumParameterRange.findMany({
+        where: { aquarium: { is: { userId: auth.userId } } }, select: { aquariumId: true, parameter: true },
+      });
+      addDatabaseKeys(entity, ["aquariumId", "parameter"], existing);
+    } else if (entity === "aquariumPopulations") {
+      const existing = await prisma.aquariumPopulation.findMany({
+        where: { aquarium: { is: { userId: auth.userId } } }, select: { aquariumId: true, speciesKey: true },
+      });
+      addDatabaseKeys(entity, ["aquariumId", "speciesKey"], existing);
+    } else if (entity === "aquariumFryBatches") {
+      const existing = await prisma.aquariumFryBatch.findMany({
+        where: { aquarium: { is: { userId: auth.userId } } }, select: { reproductionId: true },
+      });
+      addDatabaseKeys(entity, ["reproductionId"], existing);
+    } else if (entity === "aviaryBirds") {
+      const existing = await prisma.aviaryBird.findMany({
+        where: { aviary: { is: { userId: auth.userId } } }, select: { animalId: true },
+      });
+      addDatabaseKeys(entity, ["animalId"], existing);
+    } else if (entity === "birdProfiles") {
+      const existing = await prisma.birdProfile.findMany({
+        where: { userId: auth.userId }, select: { animalId: true, ringNumber: true, citesNumber: true },
+      });
+      addDatabaseKeys(entity, ["animalId"], existing);
+      addDatabaseKeys(entity, ["ringNumber"], existing);
+      addDatabaseKeys(entity, ["citesNumber"], existing);
+    } else if (entity === "birdBreedingPairs") {
+      const existing = await prisma.birdBreedingPair.findMany({
+        where: { userId: auth.userId }, select: { cycleId: true, femaleAnimalId: true, maleAnimalId: true, status: true },
+      });
+      addDatabaseKeys(entity, ["cycleId"], existing);
+      addDatabaseKeys(entity, ["femaleAnimalId", "maleAnimalId"], existing.filter((row) => row.status === "active"));
+    } else if (entity === "companionLitters") {
+      const existing = await prisma.companionLitter.findMany({
+        where: { userId: auth.userId }, select: { reproductionId: true },
+      });
+      addDatabaseKeys(entity, ["reproductionId"], existing);
+    } else if (entity === "companionLitterPuppies") {
+      const existing = await prisma.companionLitterPuppy.findMany({
+        where: { litter: { is: { userId: auth.userId } } }, select: { litterId: true, ordinal: true },
+      });
+      addDatabaseKeys(entity, ["litterId", "ordinal"], existing);
+    }
+
+    const uniqueKeysInFile = new Set<string>();
     const errors: ImportReport["errors"] = [];
     const validRows: Row[] = [];
     const seenRows = new Map<string, number>();
@@ -818,6 +874,22 @@ export function createSpecialistImportRouter() {
         continue;
       }
       const validated = parsed.data as Record<string, unknown>;
+      let uniqueConflictField: string | undefined;
+      for (const fields of (definitions[entity] as Definition).uniqueKeys ?? []) {
+        if (entity === "birdBreedingPairs" && fields[0] === "femaleAnimalId" && validated.status !== "active") continue;
+        const values = fields.map((field) => validated[field]);
+        if (values.some((value) => value === null || value === undefined || value === "")) continue;
+        const key = entity + ":" + values.map(String).join(":");
+        if (databaseUniqueKeys.has(key) || uniqueKeysInFile.has(key)) {
+          uniqueConflictField = fields[0];
+          break;
+        }
+        uniqueKeysInFile.add(key);
+      }
+      if (uniqueConflictField) {
+        errors.push({ row: row.rowNumber, column: map[uniqueConflictField] ?? uniqueConflictField, reason: "A record with this unique key already exists in the account or in this file" });
+        continue;
+      }
       const signature = JSON.stringify(validated);
       const firstRow = seenRows.get(signature);
       if (firstRow !== undefined) possibleDuplicates.push({ row: row.rowNumber, duplicateOf: firstRow });
