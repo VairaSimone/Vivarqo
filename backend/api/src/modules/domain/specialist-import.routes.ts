@@ -1034,7 +1034,10 @@ export function createSpecialistImportRouter() {
         ...(resolvedFemaleIds.size && resolvedMaleIds.size && matingDates.length ? [{
           femaleAnimalId: { in: [...resolvedFemaleIds] }, maleAnimalId: { in: [...resolvedMaleIds] }, matedAt: { in: matingDates },
         }] : []),
-      ] }, select: { id: true, femaleAnimalId: true, maleAnimalId: true, matedAt: true } }) : [];
+      ] }, select: {
+        id: true, femaleAnimalId: true, maleAnimalId: true, matedAt: true,
+        status: true, deliveredAt: true, totalBorn: true, liveBorn: true, stillborn: true,
+      } }) : [];
     const companionReproductionById = new Map(companionReproductions.map((row) => [row.id, row]));
     const companionReproductionByKey = new Map(companionReproductions.map((row) => [
       row.femaleAnimalId + ":" + row.maleAnimalId + ":" + row.matedAt.toISOString().slice(0, 10), row.id,
