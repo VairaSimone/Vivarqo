@@ -1040,9 +1040,13 @@ export function createSpecialistImportRouter() {
         "aquariumPopulations", "aquariumQuarantines", "aquariumTreatments", "aquariumReproductions",
         "aquariumFeedingRecords", "aquariumFryBatches", "aquariumFryObservations", "aquariumFryLosses",
         "aquariumPopulationIndividuals", "aquariumFryIndividuals"].includes(entity)) {
-        const aquariumId = resolveNamed(record, "aquariumId", "aquariumName", aquariumById, aquariumByName);
-        if (!aquariumId) issue = { column: map.aquariumId ?? map.aquariumName ?? "aquariumId", reason: "Aquarium not found or name ambiguous in this account" };
-        else record.aquariumId = aquariumId;
+        const existingParentId = entity === "aquariumPopulationIndividuals" ? getString(record, "populationId")
+          : entity === "aquariumFryIndividuals" ? getString(record, "fryBatchId") : undefined;
+        if (!existingParentId) {
+          const aquariumId = resolveNamed(record, "aquariumId", "aquariumName", aquariumById, aquariumByName);
+          if (!aquariumId) issue = { column: map.aquariumId ?? map.aquariumName ?? "aquariumId", reason: "Aquarium not found or name ambiguous in this account" };
+          else record.aquariumId = aquariumId;
+        }
       }
       if (entity === "aquariumPopulationMovements") {
         for (const [idField, nameField] of [["fromAquariumId", "fromAquariumName"], ["toAquariumId", "toAquariumName"]] as const) {
