@@ -51,7 +51,7 @@ const definitions = {
     schema: z.object({ aquariumId: uuid, measuredAt: dateTime, temperatureC: optionalNumber(-5, 60), ph: optionalNumber(0, 14),
       ghDkh: optionalNumber(0, 100), khDkh: optionalNumber(0, 100), ammoniaMgL: optionalNumber(0, 1000),
       nitriteMgL: optionalNumber(0, 1000), nitrateMgL: optionalNumber(0, 10_000), salinityPpt: optionalNumber(0, 100),
-      tdsPpm: optionalNumber(0, 100_000), notes: optionalText(5_000) }).strict()
+      tdsPpm: z.number().int().min(0).max(100_000).nullable().optional(), notes: optionalText(5_000) }).strict()
       .refine((v) => ["temperatureC", "ph", "ghDkh", "khDkh", "ammoniaMgL", "nitriteMgL", "nitrateMgL", "salinityPpt", "tdsPpm"]
         .some((key) => v[key as keyof typeof v] != null), "At least one water parameter is required"),
   },
@@ -411,6 +411,10 @@ function getString(record: Record<string, unknown>, field: string) {
   const value = record[field];
   return typeof value === "string" && value.trim() ? value.trim() : undefined;
 }
+function dateKey(value: string): string | undefined {
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString().slice(0, 10);
+}
 function indexNames(rows: Array<{ id: string; name: string }>) {
   const result = new Map<string, string[]>();
   for (const row of rows) {
@@ -722,8 +726,9 @@ export function createSpecialistImportRouter() {
       }
       if (entity === "aquariumFryBatches") {
         const naturalDate = getString(record, "hatchedAt");
-        const naturalKey = record.aquariumId && getString(record, "speciesKey") && naturalDate
-          ? String(record.aquariumId) + ":" + normalize(getString(record, "speciesKey")!) + ":" + new Date(naturalDate).toISOString().slice(0, 10)
+        const naturalDay = naturalDate ? dateKey(naturalDate) : undefined;
+        const naturalKey = record.aquariumId && getString(record, "speciesKey") && naturalDay
+          ? String(record.aquariumId) + ":" + normalize(getString(record, "speciesKey")!) + ":" + naturalDay
           : undefined;
         const reproduction = aquariumReproductionById.get(getString(record, "reproductionId") ?? "")
           ?? (naturalKey ? aquariumReproductionByNaturalKey.get(naturalKey) : undefined);
