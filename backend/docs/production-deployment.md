@@ -23,6 +23,8 @@ L’invio email transazionali usa Brevo tramite API HTTPS (`EMAIL_PROVIDER=brevo
 
 Il backoffice delle richieste privacy è riservato agli account elencati in `PRIVACY_ADMIN_EMAILS`, una lista separata da virgole di email di accesso verificate. Inserire solo account reali del personale autorizzato nel rispettivo `.env.production` o `.env.staging`; non usare il ruolo `admin` di un workspace, che riguarda esclusivamente i dati di quell'allevatore. Se la variabile resta vuota, gli endpoint interni rimangono disabilitati e nessun utente può gestire le pratiche. Gli account elencati devono essere registrati e aver verificato la propria email prima di accedere alla coda.
 
+Il recapito pubblico per richieste relative ai dati personali è `PRIVACY_CONTACT_EMAIL`. È distinto sia dall'inbox di assistenza (`SUPPORT_INBOX_EMAIL`) sia dagli account staff autorizzati (`PRIVACY_ADMIN_EMAILS`), viene restituito da un endpoint pubblico e compare nell'informativa e nel Centro privacy. Il valore previsto per Vivarqo è `simonevairavs@gmail.com`; mantenerlo aggiornato nel file `.env.production` reale del server, oltre che nei template del repository, se il contatto cambia. In staging può essere lo stesso recapito o un contatto di test controllato.
+
 Generare i segreti iniziali:
 
 ```bash
