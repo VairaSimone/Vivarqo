@@ -1044,7 +1044,7 @@ export function createSpecialistImportRouter() {
       ? await prisma.companionLitter.findMany({ where: { userId: auth.userId, OR: [
         ...(litterIds.length ? [{ id: { in: litterIds } }] : []),
         ...(reproductionIdsForLitters.length ? [{ reproductionId: { in: reproductionIdsForLitters } }] : []),
-      ] }, select: { id: true, reproductionId: true } }) : [];
+      ] }, select: { id: true, reproductionId: true, liveBorn: true } }) : [];
     const ownedLitterIds = new Set(companionLitters.map((row) => row.id));
     const litterById = new Map(companionLitters.map((row) => [row.id, row]));
     const litterByReproduction = new Map(companionLitters.map((row) => [row.reproductionId, row.id]));
