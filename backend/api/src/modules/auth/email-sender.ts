@@ -4,6 +4,7 @@ export interface TransactionalEmail {
   to: string;
   subject: string;
   html: string;
+  replyTo?: string;
 }
 
 export interface EmailSender {
@@ -59,6 +60,7 @@ export function createBrevoEmailSender(config: ProviderConfig = {
           to: [{ email: message.to }],
           subject: message.subject,
           htmlContent: message.html,
+          ...(message.replyTo ? { replyTo: { email: message.replyTo } } : {}),
         },
       );
     },
@@ -75,7 +77,7 @@ export function createResendEmailSender(config: ProviderConfig = {
       await postTransactionalEmail(
         "https://api.resend.com/emails",
         { Authorization: `Bearer ${config.apiKey}` },
-        { from: config.from, to: [message.to], subject: message.subject, html: message.html },
+        { from: config.from, to: [message.to], subject: message.subject, html: message.html, ...(message.replyTo ? { reply_to: message.replyTo } : {}) },
       );
     },
   };
