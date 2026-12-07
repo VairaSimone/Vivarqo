@@ -75,10 +75,20 @@ function createPrivacyAdminGuard(adminEmails: Set<string>): RequestHandler {
   };
 }
 
-export function createPrivacyRequestsRouter(configuredAdminEmails: string[] = env.PRIVACY_ADMIN_EMAILS) {
+export function createPrivacyRequestsRouter(
+  configuredAdminEmails: string[] = env.PRIVACY_ADMIN_EMAILS,
+  privacyContactEmail: string | null = env.PRIVACY_CONTACT_EMAIL ?? null,
+) {
   const router = Router();
   const adminEmails = new Set(configuredAdminEmails.map((email) => email.trim().toLowerCase()).filter(Boolean));
   const requirePrivacyAdmin = createPrivacyAdminGuard(adminEmails);
+
+  // The contact address is public information, separate from staff access
+  // permissions. It is intentionally read from server configuration.
+  router.get("/contact", (_req, res) => {
+    res.setHeader("Cache-Control", "public, max-age=300");
+    res.status(200).json({ email: privacyContactEmail });
+  });
 
   router.get("/admin/access", requireSession, async (_req, res) => {
     const auth = res.locals.auth as AuthContext;
