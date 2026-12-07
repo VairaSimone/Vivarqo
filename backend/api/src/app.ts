@@ -64,6 +64,8 @@ export interface AppDependencies {
   feedbackInboxEmail?: string | null;
   /** Explicit allowlist of platform staff emails for privacy request management. */
   privacyAdminEmails?: string[];
+  /** Public mailbox for privacy and data-subject-rights requests. */
+  privacyContactEmail?: string | null;
 }
 
 export function createApp(dependencies: AppDependencies = {}): Express {
@@ -125,7 +127,10 @@ export function createApp(dependencies: AppDependencies = {}): Express {
   app.use("/api/v1", subscriptionAccessGuard);
   app.use("/api/v1/auth", createAuthRouter(dependencies.emailSender));
   app.use("/api/v1/account", createAccountRouter(dependencies.emailSender));
-  app.use("/api/v1/privacy-requests", createPrivacyRequestsRouter(dependencies.privacyAdminEmails));
+  app.use("/api/v1/privacy-requests", createPrivacyRequestsRouter(
+    dependencies.privacyAdminEmails,
+    dependencies.privacyContactEmail === undefined ? env.PRIVACY_CONTACT_EMAIL ?? null : dependencies.privacyContactEmail,
+  ));
   app.use("/api/v1/feedback", createFeedbackRouter(
     dependencies.emailSender,
     dependencies.feedbackInboxEmail === undefined ? env.SUPPORT_INBOX_EMAIL ?? null : dependencies.feedbackInboxEmail,
