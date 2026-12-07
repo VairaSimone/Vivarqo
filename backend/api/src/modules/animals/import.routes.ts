@@ -678,7 +678,7 @@ export function createImportRouter() {
             ]);
           }
         }
-        if (entity === "companionCareRecords") {
+        if (entity === "companionCareRecords" || entity === "companionPolicies") {
           const relatedRows = Array.isArray(report.createdRelatedRows)
             ? report.createdRelatedRows as Array<{ model?: unknown; id?: unknown }> : [];
           const taskIds = relatedRows.filter((row) => row.model === "task").map((row) => row.id);
