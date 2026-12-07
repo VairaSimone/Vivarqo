@@ -583,7 +583,7 @@ export async function processQueuedSpecialistImport(jobId: string, userId: strin
         const batchId = data.batchId as string;
         const batch = await tx.aquariumFryBatch.findFirst({
           where: { id: batchId, aquarium: { is: { userId } } },
-          select: { id: true, currentCount: true, lostCount: true },
+          select: { id: true, currentCount: true, lostCount: true, stage: true },
         });
         if (!batch) throw new Error("The fry batch no longer exists in this account");
         if (entity === "aquariumFryObservations" && batch.currentCount <= 0) {
