@@ -76,6 +76,47 @@ describe.skipIf(!enabled)("in-app feedback PostgreSQL integration", () => {
     expect(sentEmails[0]!.html).toContain("Feedback tester");
   });
 
+  it("accepts support requests from visitors without an account and sets the reply address", async () => {
+    const visitor = request.agent(app);
+    const visitorCsrf = (await visitor.get("/api/v1/auth/csrf").expect(200)).body.csrfToken as string;
+
+    await visitor.get("/api/v1/feedback/status").expect(200).expect((response) => {
+      expect(response.body).toEqual({ enabled: true });
+    });
+
+    await visitor.post("/api/v1/feedback/public")
+      .set("Origin", origin)
+      .set("X-CSRF-Token", visitorCsrf)
+      .send({
+        type: "other",
+        name: "Visitor",
+        email: "visitor@example.com",
+        message: "I need help understanding how to configure my workspace.",
+        page: "/help",
+      })
+      .expect(202)
+      .expect((response) => expect(response.body.message).toBe("Support request accepted"));
+
+    expect(sentEmails.at(-1)).toMatchObject({
+      to: "feedback@example.com",
+      replyTo: "visitor@example.com",
+      subject: "[Vivarqo] Other — support request",
+    });
+    expect(sentEmails.at(-1)!.html).toContain("Visitor");
+    expect(sentEmails.at(-1)!.html).toContain("visitor@example.com");
+  });
+
+  it("requires a valid reply address for public support requests", async () => {
+    const visitor = request.agent(app);
+    const visitorCsrf = (await visitor.get("/api/v1/auth/csrf").expect(200)).body.csrfToken as string;
+
+    await visitor.post("/api/v1/feedback/public")
+      .set("Origin", origin)
+      .set("X-CSRF-Token", visitorCsrf)
+      .send({ type: "bug", name: "Visitor", message: "The public support form cannot submit." })
+      .expect(400);
+  });
+
   it("rejects feedback shorter than the minimum message length", async () => {
     await agent.post("/api/v1/feedback")
       .set("Origin", origin)
