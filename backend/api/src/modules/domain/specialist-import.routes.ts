@@ -152,7 +152,7 @@ const definitions = {
   aquariumFryBatches: {
     model: "aquariumFryBatch", category: "fish",
     fields: ["aquariumId", "aquariumName", "reproductionId", "name", "speciesKey", "commonName", "hatchedAt", "initialCount", "currentCount", "lostCount", "convertedCount", "stage", "notes"],
-    required: [["aquariumId", "aquariumName"], ["reproductionId"], ["speciesKey"], ["hatchedAt"], ["initialCount"]],
+    required: [["aquariumId", "aquariumName"], ["reproductionId", "speciesKey"], ["reproductionId", "hatchedAt"], ["initialCount"]],
     numbers: ["initialCount", "currentCount", "lostCount", "convertedCount"], timestamps: ["hatchedAt"],
     schema: z.object({ aquariumId: uuid, reproductionId: uuid, name: optionalText(120), speciesKey: z.string().trim().min(1).max(180),
       commonName: optionalText(160), hatchedAt: dateTime, initialCount: integer(), currentCount: integer().optional(),
@@ -162,15 +162,15 @@ const definitions = {
   },
   aquariumFryObservations: {
     model: "aquariumFryObservation", category: "fish",
-    fields: ["fryBatchId", "recordedAt", "averageLengthMm", "averageWeightG", "notes"],
-    required: [["fryBatchId"], ["recordedAt"]], numbers: ["averageLengthMm", "averageWeightG"], timestamps: ["recordedAt"],
+    fields: ["fryBatchId", "aquariumId", "aquariumName", "speciesKey", "hatchedAt", "recordedAt", "averageLengthMm", "averageWeightG", "notes"],
+    required: [["fryBatchId", "aquariumId"], ["fryBatchId", "speciesKey"], ["fryBatchId", "hatchedAt"], ["recordedAt"]], numbers: ["averageLengthMm", "averageWeightG"], timestamps: ["recordedAt"],
     schema: z.object({ fryBatchId: uuid, recordedAt: dateTime, averageLengthMm: positive(100_000).nullable().optional(),
       averageWeightG: positive(10_000_000).nullable().optional(), notes: optionalText() }).strict()
       .refine((v) => v.averageLengthMm != null || v.averageWeightG != null, "At least one growth measurement is required"),
   },
   aquariumFryLosses: {
-    model: "aquariumFryLoss", category: "fish", fields: ["fryBatchId", "lostAt", "count", "reason", "notes"],
-    required: [["fryBatchId"], ["lostAt"], ["count"]], numbers: ["count"], timestamps: ["lostAt"],
+    model: "aquariumFryLoss", category: "fish", fields: ["fryBatchId", "aquariumId", "aquariumName", "speciesKey", "hatchedAt", "lostAt", "count", "reason", "notes"],
+    required: [["fryBatchId", "aquariumId"], ["fryBatchId", "speciesKey"], ["fryBatchId", "hatchedAt"], ["lostAt"], ["count"]], numbers: ["count"], timestamps: ["lostAt"],
     schema: z.object({ fryBatchId: uuid, lostAt: dateTime, count: z.number().int().positive().max(1_000_000),
       reason: optionalText(240), notes: optionalText() }).strict(),
   },
@@ -441,6 +441,9 @@ function persistRecord(entity: Entity, record: Record<string, unknown>) {
   if (entity === "aquariumFryObservations" || entity === "aquariumFryLosses") {
     output.batchId = output.fryBatchId;
     delete output.fryBatchId;
+    delete output.aquariumId;
+    delete output.speciesKey;
+    delete output.hatchedAt;
   }
   return output;
 }
@@ -542,6 +545,7 @@ export function createSpecialistImportRouter() {
 
     const aquariumIds = collectUuids(sourceRows, "aquariumId", "fromAquariumId", "toAquariumId");
     const aquariumNames = collect(sourceRows, "aquariumName", "fromAquariumName", "toAquariumName");
+    const aquariumSpeciesKeys = collect(sourceRows, "speciesKey");
     const aviaryIds = collectUuids(sourceRows, "aviaryId", "fromAviaryId", "toAviaryId");
     const aviaryNames = collect(sourceRows, "aviaryName", "fromAviaryName", "toAviaryName");
     const animalIds = collectUuids(sourceRows, "animalId", "femaleAnimalId", "maleAnimalId");
@@ -567,8 +571,18 @@ export function createSpecialistImportRouter() {
         ...(animalIdentifiers.length ? [{ identifier: { in: animalIdentifiers, mode: "insensitive" as const } }] : []),
       ] }, select: { id: true, identifier: true, category: true, sex: true, status: true, archivedAt: true } }) : Promise.resolve([]),
       populationIds.length ? prisma.aquariumPopulation.findMany({ where: { id: { in: populationIds }, aquarium: { is: { userId: auth.userId } } }, select: { id: true, aquariumId: true } }) : Promise.resolve([]),
-      reproductionIds.length ? prisma.aquariumReproduction.findMany({ where: { id: { in: reproductionIds }, aquarium: { is: { userId: auth.userId } } }, select: { id: true, aquariumId: true } }) : Promise.resolve([]),
-      fryBatchIds.length ? prisma.aquariumFryBatch.findMany({ where: { id: { in: fryBatchIds }, aquarium: { is: { userId: auth.userId } } }, select: { id: true } }) : Promise.resolve([]),
+      reproductionIds.length || aquariumSpeciesKeys.length ? prisma.aquariumReproduction.findMany({
+        where: { aquarium: { is: { userId: auth.userId } }, OR: [
+          ...(reproductionIds.length ? [{ id: { in: reproductionIds } }] : []),
+          ...(aquariumSpeciesKeys.length ? [{ speciesKey: { in: aquariumSpeciesKeys } }] : []),
+        ] }, select: { id: true, aquariumId: true, speciesKey: true, hatchedAt: true },
+      }) : Promise.resolve([]),
+      fryBatchIds.length || aquariumSpeciesKeys.length ? prisma.aquariumFryBatch.findMany({
+        where: { aquarium: { is: { userId: auth.userId } }, OR: [
+          ...(fryBatchIds.length ? [{ id: { in: fryBatchIds } }] : []),
+          ...(aquariumSpeciesKeys.length ? [{ speciesKey: { in: aquariumSpeciesKeys } }] : []),
+        ] }, select: { id: true, aquariumId: true, speciesKey: true, hatchedAt: true },
+      }) : Promise.resolve([]),
       cycleIds.length ? prisma.reproductionCycle.findMany({ where: { id: { in: cycleIds }, userId: auth.userId }, select: { id: true } }) : Promise.resolve([]),
     ]);
     const aquariumById = new Map(aquariums.map((row) => [row.id, row.id]));
@@ -579,7 +593,12 @@ export function createSpecialistImportRouter() {
     const animalByIdentifier = new Map(animals.filter((row) => row.identifier).map((row) => [row.identifier!.toLowerCase(), row]));
     const populationById = new Map(populations.map((row) => [row.id, row]));
     const aquariumReproductionById = new Map(aquariumReproductions.map((row) => [row.id, row]));
-    const fryBatchById = new Set(fryBatches.map((row) => row.id));
+    const aquariumReproductionByNaturalKey = new Map(aquariumReproductions
+      .filter((row) => row.hatchedAt)
+      .map((row) => [row.aquariumId + ":" + normalize(row.speciesKey) + ":" + row.hatchedAt!.toISOString().slice(0, 10), row]));
+    const fryBatchById = new Map(fryBatches.map((row) => [row.id, row]));
+    const fryBatchByNaturalKey = new Map(fryBatches
+      .map((row) => [row.aquariumId + ":" + normalize(row.speciesKey) + ":" + row.hatchedAt.toISOString().slice(0, 10), row]));
     const ownedCycleIds = new Set(cycles.map((row) => row.id));
 
     const resolvedFemaleIds = new Set<string>();
@@ -659,7 +678,7 @@ export function createSpecialistImportRouter() {
 
       if (["aquariumReadings", "aquariumParameterRanges", "aquariumWaterChanges", "aquariumFilterMaintenances", "aquariumProductDosages",
         "aquariumPopulations", "aquariumQuarantines", "aquariumTreatments", "aquariumReproductions",
-        "aquariumFeedingRecords", "aquariumFryBatches"].includes(entity)) {
+        "aquariumFeedingRecords", "aquariumFryBatches", "aquariumFryObservations", "aquariumFryLosses"].includes(entity)) {
         const aquariumId = resolveNamed(record, "aquariumId", "aquariumName", aquariumById, aquariumByName);
         if (!aquariumId) issue = { column: map.aquariumId ?? map.aquariumName ?? "aquariumId", reason: "Aquarium not found or name ambiguous in this account" };
         else record.aquariumId = aquariumId;
@@ -690,11 +709,30 @@ export function createSpecialistImportRouter() {
         if (!population || population.aquariumId !== record.aquariumId) issue = { column: map.populationId ?? "populationId", reason: "Population not found in the selected aquarium" };
       }
       if (entity === "aquariumFryBatches") {
-        const reproduction = aquariumReproductionById.get(getString(record, "reproductionId") ?? "");
-        if (!reproduction || reproduction.aquariumId !== record.aquariumId) issue = { column: map.reproductionId ?? "reproductionId", reason: "Reproduction not found in the selected aquarium" };
+        const naturalDate = getString(record, "hatchedAt");
+        const naturalKey = record.aquariumId && getString(record, "speciesKey") && naturalDate
+          ? String(record.aquariumId) + ":" + normalize(getString(record, "speciesKey")!) + ":" + new Date(naturalDate).toISOString().slice(0, 10)
+          : undefined;
+        const reproduction = aquariumReproductionById.get(getString(record, "reproductionId") ?? "")
+          ?? (naturalKey ? aquariumReproductionByNaturalKey.get(naturalKey) : undefined);
+        if (!reproduction || reproduction.aquariumId !== record.aquariumId || normalize(reproduction.speciesKey) !== normalize(String(record.speciesKey))) {
+          issue = { column: map.reproductionId ?? map.hatchedAt ?? "reproductionId", reason: "Matching reproduction not found in the selected aquarium. Import the aquarium reproduction first and match its species and hatching date" };
+        } else {
+          record.reproductionId = reproduction.id;
+        }
       }
-      if (["aquariumFryObservations", "aquariumFryLosses"].includes(entity) && !fryBatchById.has(String(record.fryBatchId ?? ""))) {
-        issue = { column: map.fryBatchId ?? "fryBatchId", reason: "Fry batch not found in this account" };
+      if (["aquariumFryObservations", "aquariumFryLosses"].includes(entity)) {
+        const naturalDate = getString(record, "hatchedAt");
+        const naturalKey = record.aquariumId && getString(record, "speciesKey") && naturalDate
+          ? String(record.aquariumId) + ":" + normalize(getString(record, "speciesKey")!) + ":" + new Date(naturalDate).toISOString().slice(0, 10)
+          : undefined;
+        const fryBatch = fryBatchById.get(getString(record, "fryBatchId") ?? "")
+          ?? (naturalKey ? fryBatchByNaturalKey.get(naturalKey) : undefined);
+        if (!fryBatch || (record.aquariumId && fryBatch.aquariumId !== record.aquariumId)) {
+          issue = { column: map.fryBatchId ?? map.speciesKey ?? "fryBatchId", reason: "Fry batch not found in this aquarium. Import the batch first and provide its aquarium, species and hatching date" };
+        } else {
+          record.fryBatchId = fryBatch.id;
+        }
       }
       if (entity === "companionLitters") {
         const female = getString(record, "femaleAnimalId") ? animalById.get(getString(record, "femaleAnimalId")!) :
