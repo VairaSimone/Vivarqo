@@ -608,6 +608,12 @@ export function createImportRouter() {
         const delegate = delegates[modelByEntity[entity]!];
         if (!delegate) throw new AppError(409, "IMPORT_ROLLBACK_UNSUPPORTED", "This import type does not support rollback");
         await deleteByIds(delegate, createdIds);
+        if (entity === "birdBreedingPairs") {
+          const relatedRows = Array.isArray(report.createdRelatedRows)
+            ? report.createdRelatedRows as Array<{ model?: unknown; id?: unknown }> : [];
+          const cycleIds = relatedRows.filter((row) => row.model === "reproductionCycle").map((row) => row.id);
+          await deleteByIds(tx.reproductionCycle, cycleIds);
+        }
       } else {
         throw new AppError(409, "IMPORT_ROLLBACK_UNSUPPORTED", "This import type does not support rollback");
       }
