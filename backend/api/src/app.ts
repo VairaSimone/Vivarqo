@@ -17,6 +17,7 @@ import { createWorkspaceAccessGuard } from "./modules/auth/workspace-access.js";
 import { createOnboardingRouter } from "./modules/onboarding/onboarding.routes.js";
 import { loadOptionalSession } from "./modules/auth/session.js";
 import { createAccountRouter } from "./modules/account/account.routes.js";
+import { createPrivacyRequestsRouter } from "./modules/account/privacy-requests.routes.js";
 import { createFeedbackRouter } from "./modules/feedback/feedback.routes.js";
 import type { EmailSender } from "./modules/auth/email-sender.js";
 import { createAnimalRouter } from "./modules/animals/animals.routes.js";
@@ -122,6 +123,7 @@ export function createApp(dependencies: AppDependencies = {}): Express {
   app.use("/api/v1", subscriptionAccessGuard);
   app.use("/api/v1/auth", createAuthRouter(dependencies.emailSender));
   app.use("/api/v1/account", createAccountRouter(dependencies.emailSender));
+  app.use("/api/v1/privacy-requests", createPrivacyRequestsRouter());
   app.use("/api/v1/feedback", createFeedbackRouter(
     dependencies.emailSender,
     dependencies.feedbackInboxEmail === undefined ? env.SUPPORT_INBOX_EMAIL ?? null : dependencies.feedbackInboxEmail,
