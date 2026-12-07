@@ -25,6 +25,18 @@ describe("support and legal publication readiness", () => {
     expect(feedback).toContain("replyTo: input.email");
   });
 
+  it("provides an authenticated privacy request form and account-scoped status tracking", () => {
+    const privacyPage = read("src/features/settings/PrivacyCenterPage.tsx");
+    const privacyRoute = read("../../backend/api/src/modules/account/privacy-requests.routes.ts");
+    expect(privacyPage).toContain('api.post<{ request: PrivacyRequestDto }>("/privacy-requests"');
+    expect(privacyPage).toContain('api.get<{ requests: PrivacyRequestDto[] }>("/privacy-requests")');
+    expect(privacyPage).toContain("privacyRequests.map");
+    expect(privacyPage).not.toContain("Canale formale non ancora configurato");
+    expect(privacyRoute).toContain("requireSession");
+    expect(privacyRoute).toContain("where: { userId: auth.userId }");
+    expect(privacyRoute).toContain('persistentRateLimit(5, "privacy-request-submit")');
+  });
+
   it("keeps legal pages clearly marked as drafts while controller/provider details are incomplete", () => {
     expect(legal).toContain("Documento in bozza");
     expect(legal).toContain("Draft document");
