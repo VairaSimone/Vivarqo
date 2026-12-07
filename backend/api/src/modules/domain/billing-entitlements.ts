@@ -210,7 +210,7 @@ export async function assertDocumentCapacity(
   }
 }
 export const isSubscriptionAccessExempt = (path: string) =>
-  path.startsWith("/auth/") || path === "/account" || path.startsWith("/account/") || path === "/collaborators" || path.startsWith("/collaborators/") ||
+  path.startsWith("/auth/") || path === "/account" || path.startsWith("/account/") || path === "/privacy-requests" || path.startsWith("/privacy-requests/") || path === "/collaborators" || path.startsWith("/collaborators/") ||
   path === "/billing" || path.startsWith("/billing/") || path === "/webhooks/stripe" ||
   path === "/push/public-key" || path.startsWith("/public/") ||
   // Animal-domain availability is controlled by account categories, not by a commercial tier.
