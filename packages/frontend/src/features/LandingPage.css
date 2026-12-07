@@ -294,6 +294,19 @@
 .lp-screenshot-image img { display: block; width: 100%; height: auto; }
 .lp-screenshot-card figcaption { padding: 13px 4px 3px; }
 .lp-screenshot-card h3 { margin: 0 0 5px; color: #2e4135; font-size: 15px; letter-spacing: -.025em; }
+.lp-screenshot-preview-label {
+  display: inline-flex;
+  margin: 0 0 8px;
+  border: 1px solid #ead9ca;
+  border-radius: 999px;
+  padding: 4px 8px;
+  color: #805c43;
+  background: #faf3ec;
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: .08em;
+  line-height: 1.2;
+}
 .lp-screenshot-card p { margin: 0; color: #637067; font-size: 12px; line-height: 1.6; }
 .lp-screenshots-note {
   display: flex;
