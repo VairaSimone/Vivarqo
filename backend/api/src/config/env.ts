@@ -48,6 +48,11 @@ const environmentSchema = z.object({
   BREVO_API_KEY: optionalString,
   EMAIL_FROM: optionalEmail,
   SUPPORT_INBOX_EMAIL: optionalEmail,
+  // Platform staff accounts permitted to access the privacy-request backoffice.
+  PRIVACY_ADMIN_EMAILS: z.preprocess((value) => {
+    if (typeof value !== "string" || !value.trim()) return [];
+    return value.split(",").map((email) => email.trim().toLowerCase()).filter(Boolean);
+  }, z.array(z.string().email()).max(50).default([])),
   STRIPE_SECRET_KEY: optionalString,
   STRIPE_WEBHOOK_SECRET: optionalString,
   STRIPE_PRICE_MONTHLY_ID: optionalString,
