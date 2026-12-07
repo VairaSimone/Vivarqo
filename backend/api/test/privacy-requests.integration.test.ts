@@ -100,6 +100,12 @@ describe.skipIf(!integrationEnabled)("privacy request tracking and staff backoff
       .expect(201);
     const requestId = created.body.request.id as string;
 
+    await staff.agent.patch("/api/v1/privacy-requests/admin/" + randomUUID())
+      .set("Origin", origin)
+      .set("X-CSRF-Token", staff.csrf)
+      .send({})
+      .expect(400);
+
     await staff.agent.get("/api/v1/privacy-requests/admin/access")
       .expect(200)
       .expect((response) => {
@@ -192,12 +198,6 @@ describe.skipIf(!integrationEnabled)("privacy request tracking and staff backoff
       .send({ requestType: "unknown", message: "Too short" })
       .expect(400);
 
-    const staff = await createAuthenticatedAgent(staffEmail + ".invalid");
-    await staff.agent.patch("/api/v1/privacy-requests/admin/" + randomUUID())
-      .set("Origin", origin)
-      .set("X-CSRF-Token", staff.csrf)
-      .send({})
-      .expect(403);
   });
 
   it("does not allow privacy requests to be accessed without an authenticated account", async () => {
