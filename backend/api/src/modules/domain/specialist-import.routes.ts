@@ -374,6 +374,7 @@ const aliasDefinitions: Array<[string, ...string[]]> = [
   ["setupDate", "data allestimento"], ["location", "posizione", "ubicazione"], ["measuredAt", "data misurazione", "data test"],
   ["temperatureC", "temperatura"], ["ph", "ph"], ["ghDkh", "gh"], ["khDkh", "kh"], ["ammoniaMgL", "ammoniaca"],
   ["parameter", "parametro"], ["minValue", "valore minimo", "minimo"], ["maxValue", "valore massimo", "massimo"],
+  ["speciesAKey", "specie a", "specie 1"], ["speciesBKey", "specie b", "specie 2"], ["compatibility", "compatibilita"],
   ["nitriteMgL", "nitriti"], ["nitrateMgL", "nitrati"], ["salinityPpt", "salinita"], ["tdsPpm", "tds"],
   ["occurredAt", "data evento", "data intervento"], ["percentage", "percentuale"], ["waterSource", "fonte acqua"],
   ["conditioner", "biocondizionatore"], ["filterName", "filtro", "nome filtro"], ["action", "azione", "intervento"],
@@ -812,7 +813,12 @@ export function createSpecialistImportRouter() {
         ...(animalIds.length ? [{ id: { in: animalIds } }] : []),
         ...(animalIdentifiers.length ? [{ identifier: { in: animalIdentifiers, mode: "insensitive" as const } }] : []),
       ] }, select: { id: true, identifier: true, category: true, species: true, sex: true, status: true, archivedAt: true } }) : Promise.resolve([]),
-      populationIds.length ? prisma.aquariumPopulation.findMany({ where: { id: { in: populationIds }, aquarium: { is: { userId: auth.userId } } }, select: { id: true, aquariumId: true } }) : Promise.resolve([]),
+      populationIds.length || aquariumSpeciesKeys.length ? prisma.aquariumPopulation.findMany({ where: {
+        aquarium: { is: { userId: auth.userId } }, OR: [
+          ...(populationIds.length ? [{ id: { in: populationIds } }] : []),
+          ...(aquariumSpeciesKeys.length ? [{ speciesKey: { in: aquariumSpeciesKeys, mode: "insensitive" as const } }] : []),
+        ],
+      }, select: { id: true, aquariumId: true, speciesKey: true } }) : Promise.resolve([]),
       reproductionIds.length || aquariumSpeciesKeys.length ? prisma.aquariumReproduction.findMany({
         where: { aquarium: { is: { userId: auth.userId } }, OR: [
           ...(reproductionIds.length ? [{ id: { in: reproductionIds } }] : []),
@@ -842,6 +848,9 @@ export function createSpecialistImportRouter() {
     const animalById = new Map(animals.map((row) => [row.id, row]));
     const animalByIdentifier = new Map(animals.filter((row) => row.identifier).map((row) => [row.identifier!.toLowerCase(), row]));
     const populationById = new Map(populations.map((row) => [row.id, row]));
+    const populationByNaturalKey = new Map(populations.map((row) => [
+      row.aquariumId + ":" + normalize(row.speciesKey), row,
+    ]));
     const aquariumReproductionById = new Map(aquariumReproductions.map((row) => [row.id, row]));
     const aquariumReproductionByNaturalKey = new Map(aquariumReproductions
       .filter((row) => row.hatchedAt)
