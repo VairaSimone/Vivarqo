@@ -187,6 +187,17 @@ describe.skipIf(!enabled)("Aquarium and aviary PostgreSQL integration", () => {
     expect(await prisma.aquariumPopulationIndividual.findUnique({ where: { id: populationIndividual.id } })).toBeNull();
     expect((await prisma.aquariumPopulation.findUniqueOrThrow({ where: { id: population.id } })).quantity).toBe(6);
 
+    const movement = await importCsv("aquariumPopulationMovements",
+      "fromAquariumName,speciesKey,movementType,quantity,occurredAt,reason\nTropical freshwater,Guppy,removal,2,2026-12-02T10:00:00.000Z,Imported mortality adjustment\n");
+    const storedMovement = await prisma.aquariumPopulationMovement.findUniqueOrThrow({ where: { id: movement.id } });
+    expect(storedMovement.fromAquariumId).toBe(aquarium.id);
+    expect(storedMovement.toAquariumId).toBeNull();
+    expect((await prisma.aquariumPopulation.findUniqueOrThrow({ where: { id: population.id } })).quantity).toBe(4);
+    await owner.agent.post("/api/v1/imports/" + movement.importId + "/undo")
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf).send({}).expect(200);
+    expect(await prisma.aquariumPopulationMovement.findUnique({ where: { id: movement.id } })).toBeNull();
+    expect((await prisma.aquariumPopulation.findUniqueOrThrow({ where: { id: population.id } })).quantity).toBe(6);
+
     const compatibility = await importCsv("aquariumCompatibilityRules",
       "speciesAKey,speciesBKey,compatibility\nGuppy,Betta,caution\n");
     const storedCompatibility = await prisma.aquariumCompatibilityRule.findUniqueOrThrow({ where: { id: compatibility.id } });
