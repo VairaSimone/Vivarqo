@@ -216,10 +216,10 @@ const definitions = {
       .refine((v) => v.ringType !== "none" || !v.ringNumber, "A ring number requires an identification ring type"),
   },
   birdBreedingPairs: {
-    model: "birdBreedingPair", category: "birds", fields: ["femaleAnimalId", "femaleAnimalIdentifier", "maleAnimalId", "maleAnimalIdentifier", "cycleId", "pairedAt", "separatedAt", "status", "notes"],
-    required: [["femaleAnimalId", "femaleAnimalIdentifier"], ["maleAnimalId", "maleAnimalIdentifier"], ["cycleId"], ["pairedAt"]],
+    model: "birdBreedingPair", category: "birds", fields: ["femaleAnimalId", "femaleAnimalIdentifier", "maleAnimalId", "maleAnimalIdentifier", "cycleId", "cycleName", "pairedAt", "separatedAt", "status", "notes"],
+    required: [["femaleAnimalId", "femaleAnimalIdentifier"], ["maleAnimalId", "maleAnimalIdentifier"], ["pairedAt"]],
     dates: ["pairedAt", "separatedAt"], userOwned: true,
-    schema: z.object({ femaleAnimalId: uuid, maleAnimalId: uuid, cycleId: uuid, pairedAt: dateOnly,
+    schema: z.object({ femaleAnimalId: uuid, maleAnimalId: uuid, cycleId: uuid.optional(), cycleName: optionalText(160), pairedAt: dateOnly,
       separatedAt: dateOnly.nullable().optional(), status: z.enum(["active", "paused", "completed", "cancelled"]).default("active"),
       notes: optionalText() }).strict()
       .refine((v) => v.femaleAnimalId !== v.maleAnimalId, "The two birds must be different")
@@ -379,7 +379,7 @@ for (const [field, ...names] of aliasDefinitions) addAlias(field, ...names);
 const numericFields = new Set((Object.values(definitions) as Definition[]).flatMap((item) => item.numbers ?? []));
 const booleanFields = new Set((Object.values(definitions) as Definition[]).flatMap((item) => item.booleans ?? []));
 const relationFields = new Set(["aquariumName", "aviaryName", "animalIdentifier", "femaleAnimalIdentifier", "maleAnimalIdentifier",
-  "fromAquariumName", "toAquariumName", "fromAviaryName", "toAviaryName"]);
+  "fromAquariumName", "toAquariumName", "fromAviaryName", "toAviaryName", "cycleName"]);
 function sourceRecord(entity: Entity, values: Record<string, string>, map: Record<string, string>): Record<string, unknown> {
   const record: Record<string, unknown> = {};
   for (const field of definitions[entity].fields) {
@@ -455,16 +455,32 @@ export async function processQueuedSpecialistImport(jobId: string, userId: strin
   const definition = definitions[entity] as Definition;
   await prisma.$transaction(async (tx) => {
     const createdRows: Array<{ row: number; id: string }> = [];
+    const createdRelatedRows: Array<{ model: string; id: string }> = [];
     const delegates = tx as unknown as Record<string, { create(args: { data: Record<string, unknown> }): Promise<{ id: string }> }>;
     for (const row of report.validRows) {
       const data = persistRecord(entity, row.record);
+      if (entity === "birdBreedingPairs" && typeof data.cycleId !== "string") {
+        const cycle = await tx.reproductionCycle.create({ data: {
+          userId,
+          name: typeof row.record.cycleName === "string" && row.record.cycleName.trim()
+            ? row.record.cycleName.trim() : "Coppia riproduttiva",
+          startedOn: data.pairedAt as Date,
+          endedOn: data.separatedAt instanceof Date ? data.separatedAt : null,
+          status: data.status === "completed" ? "completed" : data.status === "cancelled" ? "cancelled" : "active",
+          parentAAnimalId: data.femaleAnimalId as string,
+          parentBAnimalId: data.maleAnimalId as string,
+          notes: (data.notes as string | null | undefined) ?? null,
+        } });
+        data.cycleId = cycle.id;
+        createdRelatedRows.push({ model: "reproductionCycle", id: cycle.id });
+      }
       if (definition.userOwned) data.userId = userId;
       const delegate = delegates[definition.model];
       if (!delegate) throw new Error("Unsupported specialist import model: " + definition.model);
       const created = await delegate.create({ data });
       createdRows.push({ row: row.rowNumber, id: created.id });
     }
-    const finalReport = { ...report, createdRows, createdCount: createdRows.length, skippedCount: report.errors.length };
+    const finalReport = { ...report, createdRows, createdRelatedRows, createdCount: createdRows.length, skippedCount: report.errors.length };
     await tx.auditEvent.create({ data: {
       userId, action: "specialist_import.confirmed", entityType: "import_job", entityId: jobId,
       metadata: { entityType: entity, created: createdRows.length, errors: report.errors.length },
