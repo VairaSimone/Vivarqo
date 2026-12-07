@@ -538,12 +538,16 @@ function persistRecord(entity: Entity, record: Record<string, unknown>) {
   for (const field of relationFields) delete output[field];
   delete output.recurrenceIntervalDays;
   // Prisma uses batchId for the two fry-history models.
-  if (entity === "aquariumFryObservations" || entity === "aquariumFryLosses") {
+  if (entity === "aquariumFryObservations" || entity === "aquariumFryLosses" || entity === "aquariumFryIndividuals") {
     output.batchId = output.fryBatchId;
     delete output.fryBatchId;
     delete output.aquariumId;
     delete output.speciesKey;
     delete output.hatchedAt;
+  }
+  if (entity === "aquariumPopulationIndividuals") {
+    delete output.aquariumId;
+    delete output.speciesKey;
   }
   return output;
 }
@@ -646,7 +650,7 @@ export async function processQueuedSpecialistImport(jobId: string, userId: strin
             ? row.record.cycleName.trim() : "Coppia riproduttiva",
           startedOn: data.pairedAt as Date,
           endedOn: data.separatedAt instanceof Date ? data.separatedAt : null,
-          status: data.status === "completed" ? "completed" : data.status === "cancelled" ? "cancelled" : "active",
+          status: data.status === "completed" ? "completed" : data.status === "cancelled" ? "cancelled" : data.status === "paused" ? "planned" : "active",
           parentAAnimalId: data.femaleAnimalId as string,
           parentBAnimalId: data.maleAnimalId as string,
           notes: (data.notes as string | null | undefined) ?? null,
