@@ -607,6 +607,77 @@ export function createImportRouter() {
         }>;
         const delegate = delegates[modelByEntity[entity]!];
         if (!delegate) throw new AppError(409, "IMPORT_ROLLBACK_UNSUPPORTED", "This import type does not support rollback");
+        const assertNoDependents = async (label: string, checks: Array<Promise<number>>) => {
+          const counts = await Promise.all(checks);
+          if (counts.some((count) => count > 0)) {
+            throw new AppError(409, "IMPORT_ROLLBACK_CONFLICT", "Cannot roll back " + label + " while dependent records exist. Roll back the dependent imports first.");
+          }
+        };
+        if (entity === "aquariums") {
+          await assertNoDependents("aquariums", [
+            tx.aquariumWaterReading.count({ where: { aquariumId: { in: createdIds } } }),
+            tx.aquariumParameterRange.count({ where: { aquariumId: { in: createdIds } } }),
+            tx.aquariumWaterChange.count({ where: { aquariumId: { in: createdIds } } }),
+            tx.aquariumFilterMaintenance.count({ where: { aquariumId: { in: createdIds } } }),
+            tx.aquariumProductDosing.count({ where: { aquariumId: { in: createdIds } } }),
+            tx.aquariumPopulation.count({ where: { aquariumId: { in: createdIds } } }),
+            tx.aquariumPopulationMovement.count({ where: { OR: [{ fromAquariumId: { in: createdIds } }, { toAquariumId: { in: createdIds } }] } }),
+            tx.aquariumQuarantine.count({ where: { aquariumId: { in: createdIds } } }),
+            tx.aquariumTreatment.count({ where: { aquariumId: { in: createdIds } } }),
+            tx.aquariumReproduction.count({ where: { aquariumId: { in: createdIds } } }),
+            tx.aquariumFeedingRecord.count({ where: { aquariumId: { in: createdIds } } }),
+            tx.aquariumFryBatch.count({ where: { aquariumId: { in: createdIds } } }),
+          ]);
+        } else if (entity === "aviaries") {
+          await assertNoDependents("aviaries", [
+            tx.aviaryNote.count({ where: { aviaryId: { in: createdIds } } }),
+            tx.aviaryMaintenance.count({ where: { aviaryId: { in: createdIds } } }),
+            tx.aviaryMovement.count({ where: { OR: [{ fromAviaryId: { in: createdIds } }, { toAviaryId: { in: createdIds } }] } }),
+            tx.aviaryBird.count({ where: { aviaryId: { in: createdIds } } }),
+          ]);
+        } else if (entity === "aquariumPopulations") {
+          await assertNoDependents("aquarium populations", [
+            tx.aquariumPopulationIndividual.count({ where: { populationId: { in: createdIds } } }),
+            tx.aquariumFeedingRecord.count({ where: { populationId: { in: createdIds } } }),
+          ]);
+        } else if (entity === "aquariumReproductions") {
+          await assertNoDependents("aquarium reproductions", [
+            tx.aquariumFryBatch.count({ where: { reproductionId: { in: createdIds } } }),
+          ]);
+        } else if (entity === "aquariumFryBatches") {
+          await assertNoDependents("aquarium fry batches", [
+            tx.aquariumFryObservation.count({ where: { batchId: { in: createdIds } } }),
+            tx.aquariumFryLoss.count({ where: { batchId: { in: createdIds } } }),
+            tx.aquariumFryIndividual.count({ where: { batchId: { in: createdIds } } }),
+          ]);
+        } else if (entity === "companionReproductions") {
+          await assertNoDependents("companion reproductions", [
+            tx.companionLitter.count({ where: { reproductionId: { in: createdIds } } }),
+          ]);
+        } else if (entity === "companionLitters") {
+          await assertNoDependents("companion litters", [
+            tx.companionLitterPuppy.count({ where: { litterId: { in: createdIds } } }),
+          ]);
+        } else if (entity === "companionLitterPuppies") {
+          await assertNoDependents("individual puppies", [
+            tx.companionPuppyWeight.count({ where: { puppyId: { in: createdIds } } }),
+            tx.companionPuppyEvent.count({ where: { puppyId: { in: createdIds } } }),
+          ]);
+        }
+        if (entity === "birdBreedingPairs") {
+          const relatedRows = Array.isArray(report.createdRelatedRows)
+            ? report.createdRelatedRows as Array<{ model?: unknown; id?: unknown }> : [];
+          const cycleIds = relatedRows.filter((row) => row.model === "reproductionCycle")
+            .map((row) => row.id).filter((value): value is string =>
+              typeof value === "string" && z.string().uuid().safeParse(value).success);
+          if (cycleIds.length) {
+            await assertNoDependents("generated reproduction cycles", [
+              tx.reproductiveEvent.count({ where: { cycleId: { in: cycleIds } } }),
+              tx.clutch.count({ where: { cycleId: { in: cycleIds } } }),
+              tx.offspringBatch.count({ where: { cycleId: { in: cycleIds } } }),
+            ]);
+          }
+        }
         await deleteByIds(delegate, createdIds);
         if (entity === "birdBreedingPairs") {
           const relatedRows = Array.isArray(report.createdRelatedRows)
