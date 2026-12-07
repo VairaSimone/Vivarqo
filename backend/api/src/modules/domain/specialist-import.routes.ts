@@ -516,8 +516,78 @@ export async function processQueuedSpecialistImport(jobId: string, userId: strin
     const createdRows: Array<{ row: number; id: string }> = [];
     const createdRelatedRows: Array<{ model: string; id: string }> = [];
     const delegates = tx as unknown as Record<string, { create(args: { data: Record<string, unknown> }): Promise<{ id: string }> }>;
+    const aviaryAssignedCounts = new Map<string, number>();
     for (const row of report.validRows) {
       const data = persistRecord(entity, row.record);
+      if (entity === "aviaryBirds") {
+        const aviaryId = data.aviaryId as string;
+        let current = aviaryAssignedCounts.get(aviaryId);
+        if (current === undefined) {
+          const aviary = await tx.aviary.findFirst({
+            where: { id: aviaryId, userId, archivedAt: null },
+            select: { id: true, capacity: true, _count: { select: { birds: true } } },
+          });
+          if (!aviary) throw new Error("Aviary no longer exists in this account");
+          current = aviary._count.birds;
+        }
+        const animal = await tx.animal.findFirst({
+          where: { id: data.animalId as string, userId, category: "birds", status: "active", archivedAt: null },
+          select: { id: true },
+        });
+        if (!animal) throw new Error("Bird is no longer active in this account");
+        const aviary = await tx.aviary.findFirst({ where: { id: aviaryId, userId }, select: { capacity: true } });
+        if (!aviary || (aviary.capacity !== null && current >= aviary.capacity)) {
+          throw new Error("Aviary capacity changed after preview; import was rolled back");
+        }
+        aviaryAssignedCounts.set(aviaryId, current + 1);
+      }
+      if (entity === "aquariumFryBatches") {
+        const reproduction = await tx.aquariumReproduction.findFirst({
+          where: { id: data.reproductionId as string, aquariumId: data.aquariumId as string, aquarium: { is: { userId } } },
+          select: { speciesKey: true, commonName: true, hatchedCount: true, survivingCount: true, hatchedAt: true },
+        });
+        const available = reproduction?.survivingCount ?? reproduction?.hatchedCount ?? 0;
+        if (!reproduction || !reproduction.hatchedCount || reproduction.hatchedCount <= 0 || available <= 0) {
+          throw new Error("The aquarium reproduction is not ready for a fry batch");
+        }
+        if (Number(data.initialCount) !== available) {
+          throw new Error("Initial fry count must match the reproduction's surviving or hatched count");
+        }
+        if (Number(data.currentCount) + Number(data.lostCount ?? 0) + Number(data.convertedCount ?? 0) > Number(data.initialCount)) {
+          throw new Error("Current, lost and converted fry counts exceed the initial count");
+        }
+        if (data.stage === "completed" && Number(data.currentCount) > 0) {
+          throw new Error("A fry batch with remaining fry cannot be completed");
+        }
+        data.speciesKey = reproduction.speciesKey;
+        data.commonName = reproduction.commonName;
+        if (!data.hatchedAt && reproduction.hatchedAt) data.hatchedAt = reproduction.hatchedAt;
+      }
+      if (entity === "aquariumFryObservations" || entity === "aquariumFryLosses") {
+        const batchId = data.batchId as string;
+        const batch = await tx.aquariumFryBatch.findFirst({
+          where: { id: batchId, aquarium: { is: { userId } } },
+          select: { id: true, currentCount: true, lostCount: true },
+        });
+        if (!batch) throw new Error("The fry batch no longer exists in this account");
+        if (entity === "aquariumFryObservations" && batch.currentCount <= 0) {
+          throw new Error("Cannot add a growth observation to an empty or completed fry batch");
+        }
+        if (entity === "aquariumFryLosses") {
+          const lossCount = Number(data.count);
+          if (!Number.isInteger(lossCount) || lossCount <= 0 || lossCount > batch.currentCount) {
+            throw new Error("Fry loss count exceeds the current number of fry; import was rolled back");
+          }
+          await tx.aquariumFryBatch.update({
+            where: { id: batch.id },
+            data: {
+              currentCount: { decrement: lossCount },
+              lostCount: { increment: lossCount },
+              ...(batch.currentCount === lossCount ? { stage: "completed" } : {}),
+            },
+          });
+        }
+      }
       if (entity === "birdBreedingPairs" && typeof data.cycleId !== "string") {
         const cycle = await tx.reproductionCycle.create({ data: {
           userId,
@@ -538,6 +608,19 @@ export async function processQueuedSpecialistImport(jobId: string, userId: strin
       if (!delegate) throw new Error("Unsupported specialist import model: " + definition.model);
       const created = await delegate.create({ data });
       createdRows.push({ row: row.rowNumber, id: created.id });
+      if (entity === "aviaryBirds") {
+        const movement = await tx.aviaryMovement.create({
+          data: {
+            animalId: data.animalId as string,
+            fromAviaryId: null,
+            toAviaryId: data.aviaryId as string,
+            occurredAt: new Date(),
+            notes: "Assegnazione registrata tramite importazione CSV/XLSX",
+          },
+          select: { id: true },
+        });
+        createdRelatedRows.push({ model: "aviaryMovement", id: movement.id });
+      }
     }
     const finalReport = { ...report, createdRows, createdRelatedRows, createdCount: createdRows.length, skippedCount: report.errors.length };
     await tx.auditEvent.create({ data: {
@@ -621,7 +704,7 @@ export function createSpecialistImportRouter() {
       aviaryIds.length || aviaryNames.length ? prisma.aviary.findMany({ where: { userId: auth.userId, archivedAt: null, OR: [
         ...(aviaryIds.length ? [{ id: { in: aviaryIds } }] : []),
         ...(aviaryNames.length ? [{ name: { in: aviaryNames, mode: "insensitive" as const } }] : []),
-      ] }, select: { id: true, name: true } }) : Promise.resolve([]),
+      ] }, select: { id: true, name: true, capacity: true } }) : Promise.resolve([]),
       animalIds.length || animalIdentifiers.length ? prisma.animal.findMany({ where: { userId: auth.userId, OR: [
         ...(animalIds.length ? [{ id: { in: animalIds } }] : []),
         ...(animalIdentifiers.length ? [{ identifier: { in: animalIdentifiers, mode: "insensitive" as const } }] : []),
@@ -645,6 +728,14 @@ export function createSpecialistImportRouter() {
     const aquariumByName = indexNames(aquariums);
     const aviaryById = new Map(aviaries.map((row) => [row.id, row.id]));
     const aviaryByName = indexNames(aviaries);
+    const aviaryCapacityById = new Map(aviaries.map((row) => [row.id, row.capacity]));
+    const existingAviaryAssignments = aviaries.length
+      ? await prisma.aviaryBird.findMany({ where: { aviaryId: { in: aviaries.map((row) => row.id) } }, select: { aviaryId: true, animalId: true } })
+      : [];
+    const aviaryAssignedCounts = new Map<string, number>();
+    for (const assignment of existingAviaryAssignments) {
+      aviaryAssignedCounts.set(assignment.aviaryId, (aviaryAssignedCounts.get(assignment.aviaryId) ?? 0) + 1);
+    }
     const animalById = new Map(animals.map((row) => [row.id, row]));
     const animalByIdentifier = new Map(animals.filter((row) => row.identifier).map((row) => [row.identifier!.toLowerCase(), row]));
     const populationById = new Map(populations.map((row) => [row.id, row]));
@@ -952,6 +1043,16 @@ export function createSpecialistImportRouter() {
       if (uniqueConflictField) {
         errors.push({ row: row.rowNumber, column: map[uniqueConflictField] ?? uniqueConflictField, reason: "A record with this unique key already exists in the account or in this file" });
         continue;
+      }
+      if (entity === "aviaryBirds") {
+        const aviaryId = String(validated.aviaryId);
+        const capacity = aviaryCapacityById.get(aviaryId);
+        const assigned = aviaryAssignedCounts.get(aviaryId) ?? 0;
+        if (capacity != null && assigned >= capacity) {
+          errors.push({ row: row.rowNumber, column: map.aviaryId ?? "aviaryId", reason: "Aviary capacity would be exceeded by this assignment" });
+          continue;
+        }
+        aviaryAssignedCounts.set(aviaryId, assigned + 1);
       }
       const signature = JSON.stringify(validated);
       const firstRow = seenRows.get(signature);
