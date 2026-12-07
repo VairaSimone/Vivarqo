@@ -19,6 +19,7 @@ describe.skipIf(!integrationEnabled)("privacy request tracking and staff backoff
     app = createApp({
       checkDatabase: async () => undefined,
       privacyAdminEmails: [staffEmail],
+      privacyContactEmail: "simonevairavs@gmail.com",
     });
   });
 
@@ -53,6 +54,16 @@ describe.skipIf(!integrationEnabled)("privacy request tracking and staff backoff
       .expect(200);
     return { agent, csrf, userId: user.id };
   }
+
+  it("publishes the configured privacy contact without requiring authentication", async () => {
+    await request(app)
+      .get("/api/v1/privacy-requests/contact")
+      .expect(200)
+      .expect("Cache-Control", "public, max-age=300")
+      .expect((response) => {
+        expect(response.body).toEqual({ email: "simonevairavs@gmail.com" });
+      });
+  });
 
   it("creates requests, keeps them account-scoped and denies backoffice access to ordinary users", async () => {
     const first = await createAuthenticatedAgent("privacy-first-" + randomUUID() + "@example.com");
