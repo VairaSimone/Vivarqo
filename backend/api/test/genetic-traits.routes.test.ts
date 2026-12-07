@@ -126,6 +126,30 @@ describe("genetic traits API", () => {
     expect(mocks.geneticLocus.update).not.toHaveBeenCalled();
   });
 
+  it("backfills missing locus rules without replacing existing catalogue metadata", async () => {
+    mocks.geneticGene.findFirst.mockResolvedValue({ id: "gene-existing", species: "Python regius" });
+    mocks.geneticGene.upsert.mockResolvedValue({ id: "gene-existing", name: "My gene" });
+    mocks.geneticLocus.findUnique.mockResolvedValue({ id: "locus-existing" });
+    mocks.geneticLocus.upsert.mockResolvedValue({
+      id: "locus-existing", description: null, phenotypeRules: null,
+    });
+    mocks.geneticLocus.update.mockResolvedValue({
+      id: "locus-existing",
+      description: "Starter locus description",
+      phenotypeRules: { "WT|alb": "Carrier", "alb|alb": "Albino" },
+    });
+
+    await request(app()).post("/genetics/catalog/packs/ball-python/install").expect(200);
+
+    expect(mocks.geneticLocus.update).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: "locus-existing" },
+      data: expect.objectContaining({
+        description: expect.any(String),
+        phenotypeRules: expect.objectContaining({ "WT|alb": "Portatore (het) Albino" }),
+      }),
+    }));
+  });
+
   it("rejects unknown starter pack IDs without opening a database transaction", async () => {
     await request(app()).post("/genetics/catalog/packs/unknown/install").expect(404);
     expect(mocks.$transaction).not.toHaveBeenCalled();

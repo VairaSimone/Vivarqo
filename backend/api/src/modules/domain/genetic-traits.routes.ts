@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
+import { Prisma } from "../../generated/prisma/client.js";
 import { AppError } from "../../errors/app-error.js";
 import { prisma } from "../../db/prisma.js";
 import { requireSession, type AuthContext } from "../auth/session.js";
@@ -363,7 +364,9 @@ export function createGeneticTraitsRouter() {
     await ownedLocus(auth.userId, locusId);
     const locus = await prisma.geneticLocus.update({ where: { id: locusId }, data: {
       ...input,
-      ...(input.phenotypeRules !== undefined ? { phenotypeRules: input.phenotypeRules as never } : {}),
+      ...(input.phenotypeRules !== undefined
+        ? { phenotypeRules: input.phenotypeRules === null ? Prisma.DbNull : input.phenotypeRules as Prisma.InputJsonValue }
+        : {}),
     } });
     res.status(200).json({ locus });
   });

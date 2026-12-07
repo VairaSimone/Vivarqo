@@ -3225,11 +3225,17 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [id, name, scientificName, description, evidence, caveats, sources, geneCount, locusCount, alleleCount]
+                      required: [id, name, scientificName, aliases, geneSymbols, description, evidence, caveats, sources, geneCount, locusCount, alleleCount]
                       properties:
                         id: { type: string }
                         name: { type: string }
                         scientificName: { type: string }
+                        aliases:
+                          type: array
+                          items: { type: string }
+                        geneSymbols:
+                          type: array
+                          items: { type: string }
                         description: { type: object, properties: { it: { type: string }, en: { type: string } } }
                         evidence: { type: object, properties: { it: { type: string }, en: { type: string } } }
                         caveats: { type: object, properties: { it: { type: string }, en: { type: string } } }
