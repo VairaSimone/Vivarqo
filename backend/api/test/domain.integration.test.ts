@@ -375,11 +375,29 @@ describe.skipIf(!enabled)("Remaining domain modules PostgreSQL integration", () 
     const notification = await prisma.notification.create({
       data: { userId: owner.userId, category: "billing", title: "Subscription update", body: "Subscription status updated" },
     });
+    const inbox = await owner.agent.get("/api/v1/notifications?page=1&pageSize=25").expect(200);
+    expect(inbox.body.notifications.some((item: { id: string }) => item.id === notification.id)).toBe(true);
+    expect(inbox.body.unreadCount).toBe(1);
+    expect(inbox.headers["cache-control"]).toContain("no-store");
+
+    const otherInbox = await other.agent.get("/api/v1/notifications").expect(200);
+    expect(otherInbox.body.notifications.some((item: { id: string }) => item.id === notification.id)).toBe(false);
+
     const notificationRead = await owner.agent.patch(`/api/v1/notifications/${notification.id}/read`)
       .set("Origin", origin).set("X-CSRF-Token", owner.csrf).send({}).expect(200);
     expect(notificationRead.body.notification.readAt).toBeTruthy();
     await other.agent.patch(`/api/v1/notifications/${notification.id}/read`)
       .set("Origin", origin).set("X-CSRF-Token", other.csrf).send({}).expect(404);
+
+    await prisma.notification.create({
+      data: { userId: owner.userId, category: "system", title: "Second notification", body: "Read-all integration check" },
+    });
+    const readAll = await owner.agent.post("/api/v1/notifications/read-all")
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf).expect(200);
+    expect(readAll.body.updatedCount).toBe(1);
+    const unreadInbox = await owner.agent.get("/api/v1/notifications?unreadOnly=true").expect(200);
+    expect(unreadInbox.body.notifications).toHaveLength(0);
+    expect(unreadInbox.body.unreadCount).toBe(0);
 
     const endpoint = `https://fcm.googleapis.com/wp/${randomUUID()}`;
     await owner.agent.post("/api/v1/push-subscriptions")
