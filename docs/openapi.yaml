@@ -9523,7 +9523,7 @@ components:
         status: { type: string, enum: [received, in_review, waiting_for_information, completed, rejected] }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
-        resolvedAt: { type: string, format: date-time, nullable: true }
+        resolvedAt: { type: [string, "null"], format: date-time }
     PrivacyRequestResponse:
       type: object
       additionalProperties: false
