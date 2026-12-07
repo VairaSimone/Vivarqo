@@ -74,8 +74,6 @@ CREATE TABLE privacy_requests (
         status IN ('received', 'in_review', 'waiting_for_information', 'completed', 'rejected')
     )
 );
-CREATE INDEX privacy_requests_user_created_idx
-    ON privacy_requests(user_id, created_at DESC);
 CREATE INDEX privacy_requests_assigned_status_idx
     ON privacy_requests(assigned_to_user_id, status);
 
