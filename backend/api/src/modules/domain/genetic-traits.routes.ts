@@ -362,12 +362,14 @@ export function createGeneticTraitsRouter() {
       phenotypeRules: z.record(z.string(), z.string().trim().min(1).max(240)).nullable().optional(),
     }).strict().refine((value) => Object.keys(value).length > 0), req.body);
     await ownedLocus(auth.userId, locusId);
-    const locus = await prisma.geneticLocus.update({ where: { id: locusId }, data: {
-      ...input,
-      ...(input.phenotypeRules !== undefined
-        ? { phenotypeRules: input.phenotypeRules === null ? Prisma.DbNull : input.phenotypeRules as Prisma.InputJsonValue }
+    const { phenotypeRules, ...locusFields } = input;
+    const updateData = {
+      ...locusFields,
+      ...(phenotypeRules !== undefined
+        ? { phenotypeRules: phenotypeRules === null ? Prisma.DbNull : phenotypeRules as Prisma.InputJsonValue }
         : {}),
-    } });
+    };
+    const locus = await prisma.geneticLocus.update({ where: { id: locusId }, data: updateData });
     res.status(200).json({ locus });
   });
   router.delete("/genetics/loci/:locusId", requireSession, async (req, res) => {
