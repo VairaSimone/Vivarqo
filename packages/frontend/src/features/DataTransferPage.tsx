@@ -12,7 +12,14 @@ type Item = Record<string, unknown>;
 
 const importEntities = [
   "animals", "weights", "sheds", "notes", "feedings", "finance", "inventory",
-  "reproductionCycles", "reproductiveEvents", "clutches", "eggs", "incubationLogs", "offspringBatches"
+  "reproductionCycles", "reproductiveEvents", "clutches", "eggs", "incubationLogs", "offspringBatches",
+  "aquariums", "aquariumReadings", "aquariumParameterRanges", "aquariumWaterChanges",
+  "aquariumFilterMaintenances", "aquariumProductDosages", "aquariumPopulations", "aquariumPopulationMovements",
+  "aquariumQuarantines", "aquariumTreatments", "aquariumReproductions", "aquariumFeedingRecords",
+  "aquariumFryBatches", "aquariumFryObservations", "aquariumFryLosses",
+  "aviaries", "aviaryNotes", "aviaryMaintenance", "aviaryMovements", "aviaryBirds", "birdProfiles", "birdBreedingPairs",
+  "companionCareRecords", "companionCareLogs", "companionPolicies", "companionReproductions",
+  "companionLitters", "companionLitterPuppies", "companionPuppyWeights", "companionPuppyEvents"
 ];
 
 const animalPreviewFields = ["name", "identifier", "species", "sex", "morph", "birthDate", "locationLabel"];
@@ -114,23 +121,21 @@ function ImportPage({ locale }: { locale: Locale }) {
     scopeBadge: "CSV / XLSX",
     scopeAvailableTitle: "Già importabile",
     scopeAvailable: [
-      { title: "Schede animali", description: "Dati anagrafici e profilo di categoria in JSON per rettili, pesci, uccelli, cani e gatti, limitatamente alle categorie abilitate nell'account." },
-      { title: "Registri di cura generici", description: "Pesate in grammi, mute, note e alimentazioni, collegate a un animale già presente nell'account." },
-      { title: "Finanze e inventario", description: "Movimenti economici e articoli con giacenza iniziale; non viene ricostruito lo storico completo dei movimenti di magazzino." },
-      { title: "Riproduzione", description: "Cicli, eventi, covate, uova, registri di incubazione e gruppi di piccoli registrati come conteggio aggregato." }
+      { title: "Schede animali e registri generali", description: "Anagrafiche, pesate, mute, note, alimentazioni, finanze, inventario e registri riproduttivi generici." },
+      { title: "Acquari", description: "Vasche, parametri e intervalli dell'acqua, cambi, manutenzioni filtri, dosaggi, popolazioni e relativi movimenti, quarantene, trattamenti, riproduzioni, alimentazioni e registri degli avannotti." },
+      { title: "Voliere e registri ornitologici", description: "Voliere, note e manutenzioni, spostamenti, assegnazioni degli uccelli, profili con anello/CITES e coppie riproduttive." },
+      { title: "Cani e gatti", description: "Registri clinici, alimentazioni/attività, polizze e documenti, accoppiamenti, gravidanze, cucciolate e registri individuali dei cuccioli." }
     ],
-    scopeUnavailableTitle: "Non disponibile tramite CSV / XLSX",
+    scopeUnavailableTitle: "Non trasferibile con CSV / XLSX",
     scopeUnavailable: [
-      { title: "Acquari", description: "Vasche, popolazioni, parametri dell'acqua, cambi, filtri, dosaggi, trattamenti, quarantene e registri riproduttivi specifici dell'acquario." },
-      { title: "Voliere e gestione dedicata degli uccelli", description: "Registri delle voliere, movimenti, manutenzioni, schede ornitologiche dedicate (anello/CITES) e coppie riproduttive." },
-      { title: "Registri dedicati a cani e gatti", description: "Registri clinici strutturati (visite, cure e somministrazioni vaccinali), registri riproduttivi specifici del modulo, cucciolate e registri dei singoli cuccioli. I dati descrittivi del profilo (ad esempio veterinario, allergie e stato vaccinale) restano importabili nella scheda animale." }
+      { title: "Allegati e migrazione completa", description: "Fotografie, documenti binari e intero workspace con relazioni e cronologie: per questi dati usa il backup ZIP Vivarqo." }
     ],
     scopeRulesTitle: "Vincoli da conoscere prima di iniziare",
     scopeRules: [
       "Sono accettati CSV e XLSX fino a 25 MB e 10.000 righe per file. Ogni importazione riguarda una tipologia di registro; nei file XLSX si seleziona un foglio alla volta.",
-      "L'importazione CSV / XLSX crea nuovi record; non aggiorna quelli esistenti. Per aggiornare e unire un'esportazione completa Vivarqo, usa il backup ZIP dello stesso account.",
-      "Per CSV / XLSX, i collegamenti devono riferirsi a record già presenti nello stesso account. Importa prima gli animali, poi i registri e i cicli collegati. Il backup ZIP completo conserva automaticamente tutte le relazioni.",
-      "I CSV / XLSX di altri gestionali devono essere adattati ai modelli e ai campi disponibili. La migrazione ZIP completa è dedicata ai backup Vivarqo: non importa direttamente database o formati proprietari di altri prodotti."
+      "L'importazione crea nuovi record e non aggiorna quelli esistenti. Usa il backup ZIP dello stesso account per unire un'esportazione Vivarqo completa.",
+      "Le relazioni devono riferirsi a record già presenti nello stesso account. Crea prima animali, acquari e voliere; importa poi registri e movimenti collegati. Per le cucciolate e i registri dei piccoli importa prima accoppiamenti e cucciolate.",
+      "Gli identificativi e i nomi di acquari/voliere possono essere usati per collegare i record. Se un nome non è univoco, usa l'ID. File di altri gestionali devono essere adattati ai campi e ai valori ammessi nei modelli scaricabili."
     ],
     startOver: "Nuova importazione"
   } : {
@@ -224,23 +229,21 @@ function ImportPage({ locale }: { locale: Locale }) {
     scopeBadge: "CSV / XLSX",
     scopeAvailableTitle: "Currently supported",
     scopeAvailable: [
-      { title: "Animal profiles", description: "Core animal data and category profile in JSON for reptiles, fish, birds, dogs and cats, limited to categories enabled in the account." },
-      { title: "General care records", description: "Weights in grams, sheds, notes and feedings, linked to an animal already in the account." },
-      { title: "Finance and inventory", description: "Financial entries and inventory items with opening quantity; the full stock movement history is not reconstructed." },
-      { title: "Reproduction", description: "Cycles, events, clutches, eggs, incubation logs and offspring groups recorded as aggregate counts." }
+      { title: "Animal profiles and general registers", description: "Animal profiles, weights, sheds, notes, feedings, finance, inventory and general reproduction registers." },
+      { title: "Aquariums", description: "Tanks, water parameters and ranges, water changes, filter maintenance, product dosing, populations and movements, quarantine, treatments, reproduction, feeding and fry records." },
+      { title: "Aviaries and bird registers", description: "Aviaries, notes and maintenance, movements, bird assignments, ring/CITES profiles and breeding pairs." },
+      { title: "Dogs and cats", description: "Clinical records, feeding/activity logs, policies and documents, matings, pregnancies, litters and individual puppy records." }
     ],
-    scopeUnavailableTitle: "Not available through CSV / XLSX",
+    scopeUnavailableTitle: "Not transferable through CSV / XLSX",
     scopeUnavailable: [
-      { title: "Aquariums", description: "Tanks, populations, water parameters, water changes, filters, product dosing, treatments, quarantine and aquarium-specific reproduction records." },
-      { title: "Aviaries and dedicated bird management", description: "Aviary records, movements, maintenance, dedicated ornithological profile records (ring/CITES) and breeding pairs." },
-      { title: "Dedicated dog and cat records", description: "Structured clinical records (visits, treatments and vaccine administrations), module-specific reproductive records, litters and individual puppy records. Descriptive profile data (such as veterinarian, allergies and vaccination status) can still be imported in the animal profile." }
+      { title: "Attachments and full-workspace migration", description: "Photos, binary documents and the complete workspace with its relationships and histories require a Vivarqo ZIP backup." }
     ],
     scopeRulesTitle: "Important constraints",
     scopeRules: [
       "CSV and XLSX files up to 25 MB and 10,000 rows are accepted. Each import handles one record type; XLSX imports read one selected worksheet at a time.",
-      "CSV / XLSX imports create new records; they do not update existing ones. To update and merge a complete Vivarqo export, use a ZIP backup created by the same account.",
-      "For CSV / XLSX, relationships must point to records already in the same account. Import animals before linked registers and cycles. A complete ZIP backup preserves all relationships automatically.",
-      "CSV / XLSX files from other management systems must be adapted to the available templates and fields. Full ZIP migration is for Vivarqo backups; it does not directly import databases or proprietary formats from other products."
+      "Imports create new records and do not update existing ones. Use a ZIP backup from the same account to merge a complete Vivarqo export.",
+      "Relationships must point to records already in the same account. Create animals, aquariums and aviaries first, then import linked registers and movements. For litters and puppy records, import matings and litters first.",
+      "Aquarium and aviary names or IDs can link records. Use IDs when names are not unique. Files from other management systems must be adapted to the fields and allowed values in the downloadable templates."
     ],
     startOver: "Start a new import"
   };
@@ -285,12 +288,42 @@ function ImportPage({ locale }: { locale: Locale }) {
     animals: "Animali", weights: "Pesate", sheds: "Mute", notes: "Note", feedings: "Alimentazioni",
     finance: "Registro economico", inventory: "Inventario", reproductionCycles: "Cicli riproduttivi",
     reproductiveEvents: "Eventi riproduttivi", clutches: "Covate", eggs: "Uova",
-    incubationLogs: "Registri incubazione", offspringBatches: "Gruppi di nascita"
+    reproductiveEvents: "Eventi riproduttivi", clutches: "Covate", eggs: "Uova",
+    incubationLogs: "Registri incubazione", offspringBatches: "Gruppi di nascita",
+    aquariums: "Acquari", aquariumReadings: "Parametri acqua", aquariumParameterRanges: "Intervalli parametri",
+    aquariumWaterChanges: "Cambi acqua", aquariumFilterMaintenances: "Manutenzione filtri",
+    aquariumProductDosages: "Dosaggi prodotti", aquariumPopulations: "Popolazioni acquario",
+    aquariumPopulationMovements: "Movimenti popolazioni", aquariumQuarantines: "Quarantene acquario",
+    aquariumTreatments: "Trattamenti acquario", aquariumReproductions: "Riproduzioni acquario",
+    aquariumFeedingRecords: "Alimentazioni acquario", aquariumFryBatches: "Gruppi avannotti",
+    aquariumFryObservations: "Osservazioni avannotti", aquariumFryLosses: "Perdite avannotti",
+    aviaries: "Voliere", aviaryNotes: "Note voliera", aviaryMaintenance: "Manutenzioni voliera",
+    aviaryMovements: "Spostamenti voliera", aviaryBirds: "Assegnazioni uccelli",
+    birdProfiles: "Profili ornitologici", birdBreedingPairs: "Coppie riproduttive",
+    companionCareRecords: "Registro clinico", companionCareLogs: "Diario attività e alimentazione",
+    companionPolicies: "Polizze e documenti", companionReproductions: "Accoppiamenti e gravidanze",
+    companionLitters: "Cucciolate", companionLitterPuppies: "Singoli cuccioli",
+    companionPuppyWeights: "Pesate cuccioli", companionPuppyEvents: "Eventi cuccioli"
   } : {
     animals: "Animals", weights: "Weights", sheds: "Sheds", notes: "Notes", feedings: "Feedings",
     finance: "Financial entries", inventory: "Inventory", reproductionCycles: "Reproduction cycles",
     reproductiveEvents: "Reproductive events", clutches: "Clutches", eggs: "Eggs",
-    incubationLogs: "Incubation logs", offspringBatches: "Offspring batches"
+    reproductiveEvents: "Reproductive events", clutches: "Clutches", eggs: "Eggs",
+    incubationLogs: "Incubation logs", offspringBatches: "Offspring batches",
+    aquariums: "Aquariums", aquariumReadings: "Water readings", aquariumParameterRanges: "Parameter ranges",
+    aquariumWaterChanges: "Water changes", aquariumFilterMaintenances: "Filter maintenance",
+    aquariumProductDosages: "Product dosing", aquariumPopulations: "Aquarium populations",
+    aquariumPopulationMovements: "Population movements", aquariumQuarantines: "Aquarium quarantine",
+    aquariumTreatments: "Aquarium treatments", aquariumReproductions: "Aquarium reproduction",
+    aquariumFeedingRecords: "Aquarium feedings", aquariumFryBatches: "Fry batches",
+    aquariumFryObservations: "Fry observations", aquariumFryLosses: "Fry losses",
+    aviaries: "Aviaries", aviaryNotes: "Aviary notes", aviaryMaintenance: "Aviary maintenance",
+    aviaryMovements: "Aviary movements", aviaryBirds: "Aviary bird assignments",
+    birdProfiles: "Bird profiles", birdBreedingPairs: "Breeding pairs",
+    companionCareRecords: "Clinical records", companionCareLogs: "Activity and feeding log",
+    companionPolicies: "Policies and documents", companionReproductions: "Matings and pregnancies",
+    companionLitters: "Litters", companionLitterPuppies: "Individual puppies",
+    companionPuppyWeights: "Puppy weights", companionPuppyEvents: "Puppy events"
   };
 
   const fieldLabels: Record<string, string> = locale === "it" ? {
@@ -311,7 +344,37 @@ function ImportPage({ locale }: { locale: Locale }) {
     laidOn: "Data deposizione", eggCount: "Numero uova", incubatorLabel: "Incubatrice",
     incubationStartedAt: "Inizio incubazione", clutchId: "ID covata", code: "Codice",
     recordedAt: "Data registrazione", bornOn: "Data nascita", count: "Numero piccoli",
-    documentId: "ID documento", unitCostCents: "Costo unitario in centesimi", reference: "Riferimento"
+    documentId: "ID documento", unitCostCents: "Costo unitario in centesimi", reference: "Riferimento",
+    aquariumId: "ID acquario", aquariumName: "Nome acquario", waterType: "Tipo acqua", volumeLiters: "Volume in litri",
+    setupDate: "Data allestimento", location: "Ubicazione", ph: "pH", ghDkh: "GH (dKH)", khDkh: "KH (dKH)",
+    ammoniaMgL: "Ammoniaca (mg/l)", nitriteMgL: "Nitriti (mg/l)", nitrateMgL: "Nitrati (mg/l)",
+    salinityPpt: "Salinità (ppt)", tdsPpm: "TDS (ppm)", parameter: "Parametro", minValue: "Valore minimo",
+    maxValue: "Valore massimo", percentage: "Percentuale", waterSource: "Fonte acqua", conditioner: "Biocondizionatore",
+    filterName: "Nome filtro", action: "Azione", material: "Materiale", materialChanged: "Materiale sostituito",
+    nextDueAt: "Prossima scadenza", productName: "Nome prodotto", productType: "Tipo prodotto", doseAmount: "Quantità dose",
+    doseUnit: "Unità dose", targetVolumeL: "Volume trattato (l)", reason: "Motivo", speciesKey: "Specie",
+    commonName: "Nome comune", scientificName: "Nome scientifico", quantity: "Quantità", movementType: "Tipo movimento",
+    startedAt: "Data inizio", source: "Provenienza", observations: "Osservazioni", treatmentType: "Tipo trattamento",
+    activeIngredient: "Principio attivo", targetSpecies: "Specie trattata", instructions: "Istruzioni", spawnedAt: "Data deposizione",
+    hatchedAt: "Data schiusa", eggsCount: "Numero uova", hatchedCount: "Uova schiuse", survivingCount: "Sopravvissuti",
+    populationId: "ID popolazione", unit: "Unità", reproductionId: "ID riproduzione", fryBatchId: "ID gruppo avannotti",
+    averageLengthMm: "Lunghezza media (mm)", averageWeightG: "Peso medio (g)", lostAt: "Data perdita",
+    environment: "Ambiente", capacity: "Capienza", aviaryId: "ID voliera", aviaryName: "Nome voliera",
+    fromAquariumId: "ID acquario origine", fromAquariumName: "Acquario origine", toAquariumId: "ID acquario destinazione",
+    toAquariumName: "Acquario destinazione", fromAviaryId: "ID voliera origine", fromAviaryName: "Voliera origine",
+    toAviaryId: "ID voliera destinazione", toAviaryName: "Voliera destinazione", ringType: "Tipo anello",
+    ringNumber: "Numero anello", ringYear: "Anno anello", citesNumber: "Numero CITES", citesAnnex: "Allegato CITES",
+    citesAuthority: "Autorità CITES", citesIssuedAt: "Data rilascio CITES", citesExpiresAt: "Scadenza CITES",
+    femaleAnimalId: "ID femmina", femaleAnimalIdentifier: "Identificativo femmina", maleAnimalId: "ID maschio",
+    maleAnimalIdentifier: "Identificativo maschio", pairedAt: "Data accoppiamento", separatedAt: "Data separazione",
+    kind: "Tipo", clinic: "Clinica", treatmentStartAt: "Inizio terapia", treatmentEndAt: "Fine terapia",
+    isOngoing: "In corso", dosage: "Dosaggio", frequency: "Frequenza", quantityUnit: "Unità quantità",
+    durationMinutes: "Durata (minuti)", distanceKm: "Distanza (km)", mood: "Umore/comportamento", startsAt: "Inizio validità",
+    expiresAt: "Data scadenza", reminderDays: "Giorni promemoria", matedAt: "Data monta",
+    pregnancyConfirmedAt: "Gravidanza confermata il", expectedDueAt: "Data parto prevista", deliveredAt: "Data parto",
+    totalBorn: "Totale nati", liveBorn: "Nati vivi", stillborn: "Nati morti", bornAt: "Data nascita cucciolata",
+    litterId: "ID cucciolata", ordinal: "Numero progressivo", coat: "Mantello", stage: "Fase",
+    birthWeightG: "Peso alla nascita (g)", puppyId: "ID cucciolo", weightG: "Peso (g)"
   } : {
     name: "Name", identifier: "Identifier", species: "Species", animalType: "Dog/cat type", sex: "Sex", morph: "Morph",
     geneticsNotes: "Genetic notes", birthDate: "Birth date", birthDateEstimated: "Estimated birth date",
@@ -330,7 +393,37 @@ function ImportPage({ locale }: { locale: Locale }) {
     laidOn: "Laying date", eggCount: "Egg count", incubatorLabel: "Incubator",
     incubationStartedAt: "Incubation start", clutchId: "Clutch ID", code: "Code",
     recordedAt: "Recorded at", bornOn: "Birth date", count: "Offspring count",
-    documentId: "Document ID", unitCostCents: "Unit cost in cents", reference: "Reference"
+    documentId: "Document ID", unitCostCents: "Unit cost in cents", reference: "Reference",
+    aquariumId: "Aquarium ID", aquariumName: "Aquarium name", waterType: "Water type", volumeLiters: "Volume (litres)",
+    setupDate: "Setup date", location: "Location", ph: "pH", ghDkh: "GH (dKH)", khDkh: "KH (dKH)",
+    ammoniaMgL: "Ammonia (mg/L)", nitriteMgL: "Nitrite (mg/L)", nitrateMgL: "Nitrate (mg/L)",
+    salinityPpt: "Salinity (ppt)", tdsPpm: "TDS (ppm)", parameter: "Parameter", minValue: "Minimum value",
+    maxValue: "Maximum value", percentage: "Percentage", waterSource: "Water source", conditioner: "Water conditioner",
+    filterName: "Filter name", action: "Action", material: "Material", materialChanged: "Material changed",
+    nextDueAt: "Next due date", productName: "Product name", productType: "Product type", doseAmount: "Dose amount",
+    doseUnit: "Dose unit", targetVolumeL: "Treated volume (L)", reason: "Reason", speciesKey: "Species",
+    commonName: "Common name", scientificName: "Scientific name", quantity: "Quantity", movementType: "Movement type",
+    startedAt: "Start date", source: "Source", observations: "Observations", treatmentType: "Treatment type",
+    activeIngredient: "Active ingredient", targetSpecies: "Target species", instructions: "Instructions", spawnedAt: "Spawning date",
+    hatchedAt: "Hatching date", eggsCount: "Egg count", hatchedCount: "Hatched", survivingCount: "Survivors",
+    populationId: "Population ID", unit: "Unit", reproductionId: "Reproduction ID", fryBatchId: "Fry batch ID",
+    averageLengthMm: "Average length (mm)", averageWeightG: "Average weight (g)", lostAt: "Loss date",
+    environment: "Environment", capacity: "Capacity", aviaryId: "Aviary ID", aviaryName: "Aviary name",
+    fromAquariumId: "Source aquarium ID", fromAquariumName: "Source aquarium", toAquariumId: "Destination aquarium ID",
+    toAquariumName: "Destination aquarium", fromAviaryId: "Source aviary ID", fromAviaryName: "Source aviary",
+    toAviaryId: "Destination aviary ID", toAviaryName: "Destination aviary", ringType: "Ring type",
+    ringNumber: "Ring number", ringYear: "Ring year", citesNumber: "CITES number", citesAnnex: "CITES annex",
+    citesAuthority: "CITES authority", citesIssuedAt: "CITES issue date", citesExpiresAt: "CITES expiry",
+    femaleAnimalId: "Female ID", femaleAnimalIdentifier: "Female identifier", maleAnimalId: "Male ID",
+    maleAnimalIdentifier: "Male identifier", pairedAt: "Pairing date", separatedAt: "Separation date",
+    kind: "Type", clinic: "Clinic", treatmentStartAt: "Treatment start", treatmentEndAt: "Treatment end",
+    isOngoing: "Ongoing", dosage: "Dosage", frequency: "Frequency", quantityUnit: "Quantity unit",
+    durationMinutes: "Duration (minutes)", distanceKm: "Distance (km)", mood: "Mood/behaviour", startsAt: "Validity start",
+    expiresAt: "Expiry date", reminderDays: "Reminder days", matedAt: "Mating date",
+    pregnancyConfirmedAt: "Pregnancy confirmed", expectedDueAt: "Expected delivery", deliveredAt: "Delivery date",
+    totalBorn: "Total born", liveBorn: "Live-born", stillborn: "Stillborn", bornAt: "Litter birth date",
+    litterId: "Litter ID", ordinal: "Ordinal", coat: "Coat", stage: "Stage",
+    birthWeightG: "Birth weight (g)", puppyId: "Puppy ID", weightG: "Weight (g)"
   };
 
   function mapFromResponse(value: unknown): Record<string, string> {
