@@ -712,6 +712,63 @@ export function createImportRouter() {
           }
         }
         await deleteByIds(delegate, createdIds);
+        if (entity === "aquariumPopulationIndividuals" || entity === "aquariumFryIndividuals") {
+          const relatedRows = Array.isArray(report.createdRelatedRows)
+            ? report.createdRelatedRows as Array<{ model?: unknown; id?: unknown; previous?: Record<string, unknown>; after?: Record<string, unknown> }> : [];
+          const movementIds = relatedRows.filter((row) => row.model === "aquariumPopulationMovement").map((row) => row.id);
+          await deleteByIds(tx.aquariumPopulationMovement, movementIds);
+
+          if (entity === "aquariumPopulationIndividuals") {
+            const counterUpdates = relatedRows.filter((row) => row.model === "aquariumPopulationQuantity");
+            for (const row of counterUpdates.reverse()) {
+              if (typeof row.id !== "string" || !row.previous || !row.after) continue;
+              const current = await tx.aquariumPopulation.findFirst({
+                where: { id: row.id, aquarium: { is: { userId } } }, select: { quantity: true },
+              });
+              if (!current || current.quantity !== row.after.quantity) {
+                throw new AppError(409, "IMPORT_ROLLBACK_CONFLICT", "The aquarium population changed after this individual-link import; its quantity was not restored");
+              }
+              await tx.aquariumPopulation.update({
+                where: { id: row.id }, data: { quantity: Number(row.previous.quantity) },
+              });
+            }
+          } else {
+            const populationIndividualIds = relatedRows.filter((row) => row.model === "aquariumPopulationIndividual").map((row) => row.id);
+            await deleteByIds(tx.aquariumPopulationIndividual, populationIndividualIds);
+
+            const counterUpdates = relatedRows.filter((row) => row.model === "aquariumFryBatchConversionCounter");
+            for (const row of counterUpdates.reverse()) {
+              if (typeof row.id !== "string" || !row.previous || !row.after) continue;
+              const current = await tx.aquariumFryBatch.findFirst({
+                where: { id: row.id, aquarium: { is: { userId } } },
+                select: { currentCount: true, convertedCount: true, stage: true },
+              });
+              if (!current || current.currentCount !== row.after.currentCount
+                || current.convertedCount !== row.after.convertedCount || current.stage !== row.after.stage) {
+                throw new AppError(409, "IMPORT_ROLLBACK_CONFLICT", "The fry batch changed after this individual-link import; its counters were not restored");
+              }
+              await tx.aquariumFryBatch.update({
+                where: { id: row.id },
+                data: {
+                  currentCount: Number(row.previous.currentCount),
+                  convertedCount: Number(row.previous.convertedCount),
+                  stage: String(row.previous.stage),
+                },
+              });
+            }
+
+            const importedPopulationIds = relatedRows.filter((row) => row.model === "aquariumPopulation").map((row) => row.id);
+            const safePopulationIds = importedPopulationIds.filter((value): value is string =>
+              typeof value === "string" && z.string().uuid().safeParse(value).success);
+            if (safePopulationIds.length) {
+              await assertNoDependents("aquarium populations created by this fry import", [
+                tx.aquariumPopulationIndividual.count({ where: { populationId: { in: safePopulationIds } } }),
+                tx.aquariumFeedingRecord.count({ where: { populationId: { in: safePopulationIds } } }),
+              ]);
+              await deleteByIds(tx.aquariumPopulation, safePopulationIds);
+            }
+          }
+        }
         if (entity === "birdBreedingPairs") {
           const relatedRows = Array.isArray(report.createdRelatedRows)
             ? report.createdRelatedRows as Array<{ model?: unknown; id?: unknown }> : [];
