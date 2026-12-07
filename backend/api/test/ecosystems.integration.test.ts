@@ -152,7 +152,7 @@ describe.skipIf(!enabled)("Aquarium and aviary PostgreSQL integration", () => {
       const preview = await owner.agent.post("/api/v1/imports?entity=" + entity)
         .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
         .set("Content-Type", "text/csv").send(Buffer.from(csv, "utf8")).expect(201);
-      expect(preview.body.validRows).toBe(1);
+      expect(preview.body.validRows, JSON.stringify(preview.body.errors)).toBe(1);
       expect(preview.body.invalidRows).toBe(0);
       const queued = await owner.agent.post("/api/v1/imports/" + preview.body.importId + "/confirm")
         .set("Origin", origin).set("X-CSRF-Token", owner.csrf).send({}).expect(202);
