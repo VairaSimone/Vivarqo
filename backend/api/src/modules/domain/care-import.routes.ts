@@ -301,13 +301,12 @@ export function createCareImportRouter() {
     });
   });
 
-  router.post("/:id/confirm", requireSession, persistentRateLimit(30, "import-confirm"), async (req, res) => {
+  router.post("/:id/confirm", requireSession, persistentRateLimit(30, "import-confirm"), async (req, res, next) => {
     const auth = res.locals.auth as AuthContext;
     const jobId = routeUuid(req.params.id);
-    const current = await prisma.importJob.findFirst({
-      where: { id: jobId, userId: auth.userId, entityType: { in: [...supportedEntities] } },
-    });
+    const current = await prisma.importJob.findFirst({ where: { id: jobId, userId: auth.userId } });
     if (!current) throw new AppError(404, "IMPORT_NOT_FOUND", "Import not found");
+    if (!supportedEntities.includes(current.entityType as CareEntity)) { next(); return; }
     if (current.status !== "preview" || current.expiresAt <= new Date()) {
       throw new AppError(409, "IMPORT_NOT_CONFIRMABLE", "The import preview is no longer available");
     }
