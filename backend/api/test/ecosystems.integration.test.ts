@@ -288,6 +288,39 @@ describe.skipIf(!enabled)("Aquarium and aviary PostgreSQL integration", () => {
     const storedClinical = await prisma.companionCareRecord.findUniqueOrThrow({ where: { id: clinical.id } });
     expect(storedClinical.userId).toBe(owner.userId);
     expect(storedClinical.animalId).toBe(companion.id);
+
+    const femaleDog = await prisma.animal.create({ data: {
+      userId: owner.userId, name: "Luna cane", identifier: "DOG-F-001", species: "Cane",
+      category: "dogs_cats", sex: "female",
+    } });
+    const mating = await importCsv("companionReproductions",
+      "femaleAnimalIdentifier,maleAnimalIdentifier,matedAt,pregnancyConfirmedAt,expectedDueAt,deliveredAt,status,totalBorn,liveBorn,stillborn\nDOG-F-001,DOG-001,2026-03-01,2026-03-20,2026-05-01,2026-05-02,delivered,3,2,1\n");
+    const storedMating = await prisma.companionReproduction.findUniqueOrThrow({ where: { id: mating.id } });
+    expect(storedMating.femaleAnimalId).toBe(femaleDog.id);
+    expect(storedMating.maleAnimalId).toBe(companion.id);
+
+    const litter = await importCsv("companionLitters",
+      "femaleAnimalIdentifier,maleAnimalIdentifier,matedAt,bornAt,totalBorn,liveBorn,stillborn\nDOG-F-001,DOG-001,2026-03-01,2026-05-02,3,2,1\n");
+    const storedLitter = await prisma.companionLitter.findUniqueOrThrow({ where: { id: litter.id } });
+    expect(storedLitter.reproductionId).toBe(mating.id);
+
+    const puppy = await importCsv("companionLitterPuppies",
+      "femaleAnimalIdentifier,maleAnimalIdentifier,matedAt,ordinal,name,sex\nDOG-F-001,DOG-001,2026-03-01,1,Cucciolo 01,male\n");
+    const storedPuppy = await prisma.companionLitterPuppy.findUniqueOrThrow({ where: { id: puppy.id } });
+    expect(storedPuppy.litterId).toBe(litter.id);
+    expect(storedPuppy.ordinal).toBe(1);
+
+    const puppyWeight = await importCsv("companionPuppyWeights",
+      "femaleAnimalIdentifier,maleAnimalIdentifier,matedAt,ordinal,measuredAt,weightG\nDOG-F-001,DOG-001,2026-03-01,1,2026-05-03T10:00:00.000Z,510\n");
+    const storedPuppyWeight = await prisma.companionPuppyWeight.findUniqueOrThrow({ where: { id: puppyWeight.id } });
+    expect(storedPuppyWeight.puppyId).toBe(puppy.id);
+    expect(Number(storedPuppyWeight.weightG)).toBe(510);
+
+    const puppyEvent = await importCsv("companionPuppyEvents",
+      "femaleAnimalIdentifier,maleAnimalIdentifier,matedAt,ordinal,occurredAt,kind,title\nDOG-F-001,DOG-001,2026-03-01,1,2026-05-03T12:00:00.000Z,vaccination,Prima vaccinazione\n");
+    const storedPuppyEvent = await prisma.companionPuppyEvent.findUniqueOrThrow({ where: { id: puppyEvent.id } });
+    expect(storedPuppyEvent.puppyId).toBe(puppy.id);
+    expect(storedPuppyEvent.kind).toBe("vaccination");
   });
 
   it("manages bird identification, breeding cycles, health and aviary maintenance with account isolation", async () => {
