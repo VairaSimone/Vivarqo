@@ -570,11 +570,11 @@ export function createImportRouter() {
         else if (entity === "offspringBatches") await deleteByIds(tx.offspringBatch, createdIds);
         else if (entity === "reproductionCycles") await deleteByIds(tx.reproductionCycle, createdIds);
       } else if ([
-        "aquariums", "aquariumReadings", "aquariumParameterRanges", "aquariumWaterChanges",
+        "aquariums", "aquariumReadings", "aquariumParameterRanges", "aquariumCompatibilityRules", "aquariumWaterChanges",
         "aquariumFilterMaintenances", "aquariumProductDosages", "aquariumPopulations",
-        "aquariumPopulationMovements", "aquariumQuarantines", "aquariumTreatments",
+        "aquariumPopulationMovements", "aquariumPopulationIndividuals", "aquariumQuarantines", "aquariumTreatments",
         "aquariumReproductions", "aquariumFeedingRecords", "aquariumFryBatches",
-        "aquariumFryObservations", "aquariumFryLosses", "aviaries", "aviaryNotes",
+        "aquariumFryObservations", "aquariumFryLosses", "aquariumFryIndividuals", "aviaries", "aviaryNotes",
         "aviaryMaintenance", "aviaryMovements", "aviaryBirds", "birdProfiles",
         "birdBreedingPairs", "companionCareRecords", "companionCareLogs", "companionPolicies",
         "companionReproductions", "companionLitters", "companionLitterPuppies",
@@ -588,13 +588,13 @@ export function createImportRouter() {
         }
         const modelByEntity: Record<string, string> = {
           aquariums: "aquarium", aquariumReadings: "aquariumWaterReading",
-          aquariumParameterRanges: "aquariumParameterRange", aquariumWaterChanges: "aquariumWaterChange",
+          aquariumParameterRanges: "aquariumParameterRange", aquariumCompatibilityRules: "aquariumCompatibilityRule", aquariumWaterChanges: "aquariumWaterChange",
           aquariumFilterMaintenances: "aquariumFilterMaintenance", aquariumProductDosages: "aquariumProductDosing",
-          aquariumPopulations: "aquariumPopulation", aquariumPopulationMovements: "aquariumPopulationMovement",
+          aquariumPopulations: "aquariumPopulation", aquariumPopulationMovements: "aquariumPopulationMovement", aquariumPopulationIndividuals: "aquariumPopulationIndividual",
           aquariumQuarantines: "aquariumQuarantine", aquariumTreatments: "aquariumTreatment",
           aquariumReproductions: "aquariumReproduction", aquariumFeedingRecords: "aquariumFeedingRecord",
           aquariumFryBatches: "aquariumFryBatch", aquariumFryObservations: "aquariumFryObservation",
-          aquariumFryLosses: "aquariumFryLoss", aviaries: "aviary", aviaryNotes: "aviaryNote",
+          aquariumFryLosses: "aquariumFryLoss", aquariumFryIndividuals: "aquariumFryIndividual", aviaries: "aviary", aviaryNotes: "aviaryNote",
           aviaryMaintenance: "aviaryMaintenance", aviaryMovements: "aviaryMovement", aviaryBirds: "aviaryBird",
           birdProfiles: "birdProfile", birdBreedingPairs: "birdBreedingPair",
           companionCareRecords: "companionCareRecord", companionCareLogs: "companionCareLog",
