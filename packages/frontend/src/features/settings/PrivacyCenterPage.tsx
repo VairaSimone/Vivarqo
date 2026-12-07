@@ -21,6 +21,15 @@ type PrivacyRequestStatus =
   | "completed"
   | "rejected";
 
+type PrivacyRequestEventDto = {
+  id: string;
+  eventType: "status_changed" | "public_response";
+  previousStatus: PrivacyRequestStatus | null;
+  newStatus: PrivacyRequestStatus | null;
+  publicMessage: string | null;
+  createdAt: string;
+};
+
 type PrivacyRequestDto = {
   id: string;
   requestType: PrivacyRequestType;
@@ -29,6 +38,7 @@ type PrivacyRequestDto = {
   createdAt: string;
   updatedAt: string;
   resolvedAt: string | null;
+  events: PrivacyRequestEventDto[];
 };
 
 const privacyRequestTypes: Record<Locale, Array<{ value: PrivacyRequestType; label: string }>> = {
@@ -58,6 +68,7 @@ const privacyRequestTypes: Record<Locale, Array<{ value: PrivacyRequestType; lab
 export function PrivacyCenterPage({ locale, navigate }: { locale: Locale; navigate: (path: string) => void }) {
   const it = locale === "it";
   const [personalWorkspace, setPersonalWorkspace] = useState(false);
+  const [isPrivacyAdmin, setIsPrivacyAdmin] = useState(false);
   const [privacyRequests, setPrivacyRequests] = useState<PrivacyRequestDto[]>([]);
   const [requestsLoading, setRequestsLoading] = useState(true);
   const [requestType, setRequestType] = useState<PrivacyRequestType>("access");
@@ -74,6 +85,14 @@ export function PrivacyCenterPage({ locale, navigate }: { locale: Locale; naviga
       .catch(() => { if (active) setPersonalWorkspace(false); });
     return () => { active = false; };
   }, []);
+  useEffect(() => {
+    let active = true;
+    api.get<{ isPrivacyAdmin: boolean }>("/privacy-requests/admin/access")
+      .then((result) => { if (active) setIsPrivacyAdmin(result.isPrivacyAdmin); })
+      .catch(() => { if (active) setIsPrivacyAdmin(false); });
+    return () => { active = false; };
+  }, []);
+
   useEffect(() => {
     let active = true;
     api.get<{ requests: PrivacyRequestDto[] }>("/privacy-requests")
@@ -94,7 +113,8 @@ export function PrivacyCenterPage({ locale, navigate }: { locale: Locale; naviga
   const requestTypeLabel = (value: PrivacyRequestType) =>
     privacyRequestTypes[locale].find((item) => item.value === value)?.label ?? value;
 
-  const requestStatusLabel = (value: PrivacyRequestStatus) => {
+  const requestStatusLabel = (value: PrivacyRequestStatus | null) => {
+    if (!value) return "—";
     const labels: Record<PrivacyRequestStatus, { it: string; en: string }> = {
       received: { it: "Ricevuta", en: "Received" },
       in_review: { it: "In lavorazione", en: "In review" },
@@ -153,6 +173,21 @@ export function PrivacyCenterPage({ locale, navigate }: { locale: Locale; naviga
           ? "Gestisci direttamente i dati disponibili nell’app e distingui queste operazioni dalle richieste che richiedono l’intervento del titolare."
           : "Manage the data available in the app and distinguish these actions from requests that require the controller's involvement."}
       />
+
+      {isPrivacyAdmin && (
+        <Panel className="privacy-center-panel privacy-admin-entry">
+          <div className="privacy-center-admin-entry-copy">
+            <div>
+              <strong>{it ? "Area riservata al team privacy" : "Privacy team area"}</strong>
+              <p>{it ? "Gestisci la coda delle richieste, le assegnazioni, gli stati e le comunicazioni ai richiedenti." : "Manage the request queue, assignments, statuses and requester-facing messages."}</p>
+            </div>
+            <Button variant="secondary" onClick={() => navigate("/admin/privacy-requests")}>
+              <Icon name="shield-check" size={16} />
+              {it ? "Apri gestione pratiche" : "Open case management"}
+            </Button>
+          </div>
+        </Panel>
+      )}
 
       <Alert tone="info">
         <div className="privacy-center-alert-copy">
@@ -350,8 +385,22 @@ export function PrivacyCenterPage({ locale, navigate }: { locale: Locale; naviga
                   <p>{item.message}</p>
                   <div className="privacy-request-meta">
                     <span>{it ? "Registrata il" : "Submitted"}: {formatRequestDate(item.createdAt)}</span>
+                    <span>{it ? "Ultimo aggiornamento" : "Last updated"}: {formatRequestDate(item.updatedAt)}</span>
                     {item.resolvedAt && <span>{it ? "Conclusa il" : "Resolved"}: {formatRequestDate(item.resolvedAt)}</span>}
                   </div>
+                  {item.events.length > 0 && (
+                    <div className="privacy-request-public-history">
+                      <strong>{it ? "Aggiornamenti del titolare" : "Controller updates"}</strong>
+                      {item.events.map((event) => (
+                        <div key={event.id}>
+                          <span>{formatRequestDate(event.createdAt)}</span>
+                          {event.eventType === "status_changed"
+                            ? <p>{it ? "Stato aggiornato" : "Status updated"}: {requestStatusLabel(event.newStatus)}</p>
+                            : <p>{event.publicMessage}</p>}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </article>
               ))}
             </div>
