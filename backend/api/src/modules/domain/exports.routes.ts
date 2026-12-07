@@ -104,7 +104,7 @@ const EMPTY_HEADERS: Record<string, string[]> = {
         "hatchling_care.csv": ["id", "animalId", "firstFeedingAt", "firstFeedingAccepted", "firstShedAt", "readyForRehomingAt", "availabilityStatus", "healthStatus", "healthNotes", "notes", "createdAt", "updatedAt"],
         "animal_genetic_trait_history.csv": ["id", "traitId", "animalId", "changedBy", "snapshot", "changedAt"],
         "genetic_genes.csv": ["id", "userId", "species", "symbol", "name", "description", "createdAt", "updatedAt"],
-        "genetic_loci.csv": ["id", "geneId", "symbol", "name", "inheritanceMode", "description"],
+        "genetic_loci.csv": ["id", "geneId", "symbol", "name", "inheritanceMode", "description", "phenotypeRules"],
         "genetic_alleles.csv": ["id", "locusId", "symbol", "name", "description", "isReference"],
         "incubators.csv": ["id", "userId", "name", "identifier", "capacity", "maintenanceIntervalDays", "nextMaintenanceAt", "notes", "isActive", "createdAt", "updatedAt"],
         "incubator_maintenance.csv": ["id", "incubatorId", "occurredAt", "eventType", "notes", "createdAt"],

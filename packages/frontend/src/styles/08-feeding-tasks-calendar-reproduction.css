@@ -832,6 +832,11 @@
 .genetics-form-action { display:flex; align-items:end; }
 .genetics-catalog-heading,.genetics-locus-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
 .genetics-catalog-heading h3 { margin:0; }
+.genetics-starter-pack { display:grid; gap:9px; padding:12px 0; border-bottom:1px solid var(--border); }
+.genetics-starter-pack > p { margin:0; }
+.genetics-starter-pack details { color:var(--muted); font-size:12px; line-height:1.55; }
+.genetics-starter-pack summary { cursor:pointer; font-weight:650; color:var(--text); }
+.genetics-starter-pack details ul { display:grid; gap:4px; margin:7px 0 0; padding-left:19px; }
 .genetics-locus-heading > div:first-child { display:grid; gap:3px; }
 .genetics-locus-heading small { color:var(--muted); font-size:11px; }
 .genetics-inline-edit { display:flex; align-items:end; flex-wrap:wrap; gap:8px; margin:10px 0; padding:10px; border-radius:9px; background:var(--surface-muted); }

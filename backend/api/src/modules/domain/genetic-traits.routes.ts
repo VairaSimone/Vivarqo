@@ -4,6 +4,7 @@ import { AppError } from "../../errors/app-error.js";
 import { prisma } from "../../db/prisma.js";
 import { requireSession, type AuthContext } from "../auth/session.js";
 import { calculateGenetics, calculateInbreeding, type GeneticLocusInput } from "./genetic-engine.js";
+import { getGeneticStarterPack, getGeneticStarterPackSummaries, sameGeneticSpecies } from "./genetic-starter-packs.js";
 
 function parseBody<T extends z.ZodType>(schema: T, value: unknown): z.output<T> {
   const result = schema.safeParse(value);
@@ -111,7 +112,7 @@ export function createGeneticTraitsRouter() {
     const input = parseBody(traitCreate, req.body);
     await ownedSource(auth.userId, input.sourceAnimalId, animalId);
     const locus = await ownedLocus(auth.userId, input.locusId);
-    if (locus && locus.species.toLocaleLowerCase() !== animal.species.toLocaleLowerCase()) throw new AppError(400, "GENETIC_SPECIES_MISMATCH", "Genetic locus species does not match the animal species");
+    if (locus && !sameGeneticSpecies(locus.species, animal.species)) throw new AppError(400, "GENETIC_SPECIES_MISMATCH", "Genetic locus species does not match the animal species");
     validateGenotypes([input.genotype, input.theoreticalGenotype, input.confirmedGenotype], locus?.alleles ?? []);
     if (input.confirmedGenotype && input.certainty !== "confirmed") throw new AppError(400, "CONFIRMED_GENOTYPE_REQUIRES_CONFIRMATION", "A confirmed genotype requires certainty=confirmed");
     const trait = await prisma.$transaction(async (tx) => {
@@ -141,7 +142,7 @@ export function createGeneticTraitsRouter() {
     await ownedSource(auth.userId, source, existing.animalId);
     const animal = await ownedAnimal(auth.userId, existing.animalId);
     const locus = await ownedLocus(auth.userId, input.locusId !== undefined ? input.locusId : existing.locusId);
-    if (locus && locus.species.toLocaleLowerCase() !== animal.species.toLocaleLowerCase()) throw new AppError(400, "GENETIC_SPECIES_MISMATCH", "Genetic locus species does not match the animal species");
+    if (locus && !sameGeneticSpecies(locus.species, animal.species)) throw new AppError(400, "GENETIC_SPECIES_MISMATCH", "Genetic locus species does not match the animal species");
     validateGenotypes([
       input.genotype !== undefined ? input.genotype : existing.genotype,
       input.theoreticalGenotype !== undefined ? input.theoreticalGenotype : existing.theoreticalGenotype,
@@ -172,6 +173,107 @@ export function createGeneticTraitsRouter() {
     res.status(204).send();
   });
 
+
+  router.get("/genetics/catalog/packs", requireSession, async (_req, res) => {
+    res.status(200).json({ packs: getGeneticStarterPackSummaries() });
+  });
+
+  router.post("/genetics/catalog/packs/:packId/install", requireSession, async (req, res) => {
+    const auth = res.locals.auth as AuthContext;
+    const packId = typeof req.params.packId === "string" ? req.params.packId : "";
+    const pack = getGeneticStarterPack(packId);
+    if (!pack) throw new AppError(404, "GENETIC_STARTER_PACK_NOT_FOUND", "Genetic starter pack not found");
+
+    const installation = await prisma.$transaction(async (tx) => {
+      const created = { genes: 0, loci: 0, alleles: 0 };
+      for (const starterGene of pack.genes) {
+        const existingGene = await tx.geneticGene.findFirst({
+          where: {
+            userId: auth.userId,
+            symbol: starterGene.symbol,
+            OR: [pack.scientificName, ...pack.aliases].map((species) => ({
+              species: { equals: species, mode: "insensitive" as const },
+            })),
+          },
+          select: { id: true, species: true },
+        });
+        const geneKey = {
+          userId: auth.userId,
+          species: existingGene?.species ?? pack.scientificName,
+          symbol: starterGene.symbol,
+        };
+        if (!existingGene) created.genes += 1;
+        const gene = await tx.geneticGene.upsert({
+          where: { userId_species_symbol: geneKey },
+          create: {
+            ...geneKey,
+            name: starterGene.name,
+            description: starterGene.description,
+          },
+          // Never reset a breeder's name or description when a pack is installed again.
+          update: {},
+        });
+
+        const starterLocus = starterGene.locus;
+        const locusKey = { geneId: gene.id, symbol: starterLocus.symbol };
+        const existingLocus = await tx.geneticLocus.findUnique({
+          where: { geneId_symbol: locusKey },
+          select: { id: true },
+        });
+        if (!existingLocus) created.loci += 1;
+        const locus = await tx.geneticLocus.upsert({
+          where: { geneId_symbol: locusKey },
+          create: {
+            ...locusKey,
+            name: starterLocus.name,
+            inheritanceMode: starterLocus.inheritanceMode,
+            description: starterLocus.description,
+            phenotypeRules: starterLocus.phenotypeRules as never,
+          },
+          // User edits win. Missing starter metadata is backfilled just below.
+          update: {},
+        });
+        let reference = await tx.geneticAllele.findFirst({
+          where: { locusId: locus.id, isReference: true },
+          select: { id: true },
+        });
+        for (const starterAllele of starterLocus.alleles) {
+          const alleleKey = { locusId: locus.id, symbol: starterAllele.symbol };
+          const existingAllele = await tx.geneticAllele.findUnique({
+            where: { locusId_symbol: alleleKey },
+            select: { id: true, description: true, isReference: true },
+          });
+          if (!existingAllele) created.alleles += 1;
+          const shouldBeReference = starterAllele.isReference &&
+            (!reference || reference.id === existingAllele?.id);
+          const allele = await tx.geneticAllele.upsert({
+            where: { locusId_symbol: alleleKey },
+            create: {
+              ...alleleKey,
+              name: starterAllele.name,
+              description: starterAllele.description,
+              isReference: shouldBeReference,
+            },
+            update: shouldBeReference && !existingAllele?.isReference ? { isReference: true } : {},
+          });
+          if (shouldBeReference) reference = { id: allele.id };
+        }
+      }
+      return created;
+    });
+
+    res.status(200).json({
+      pack: { id: pack.id, name: pack.name, scientificName: pack.scientificName },
+      installation: {
+        created: installation,
+        totals: {
+          genes: pack.genes.length,
+          loci: pack.genes.length,
+          alleles: pack.genes.reduce((total, gene) => total + gene.locus.alleles.length, 0),
+        },
+      },
+    });
+  });
 
   router.get("/genetics/catalog", requireSession, async (req, res) => {
     const auth = res.locals.auth as AuthContext;
@@ -256,9 +358,13 @@ export function createGeneticTraitsRouter() {
       name: z.string().trim().min(1).max(160).optional(),
       inheritanceMode: z.enum(["autosomal_recessive", "dominant", "incomplete_dominant", "codominant"]).optional(),
       description: z.string().max(10000).nullable().optional(),
+      phenotypeRules: z.record(z.string(), z.string().trim().min(1).max(240)).nullable().optional(),
     }).strict().refine((value) => Object.keys(value).length > 0), req.body);
     await ownedLocus(auth.userId, locusId);
-    const locus = await prisma.geneticLocus.update({ where: { id: locusId }, data: input });
+    const locus = await prisma.geneticLocus.update({ where: { id: locusId }, data: {
+      ...input,
+      ...(input.phenotypeRules !== undefined ? { phenotypeRules: input.phenotypeRules as never } : {}),
+    } });
     res.status(200).json({ locus });
   });
   router.delete("/genetics/loci/:locusId", requireSession, async (req, res) => {
@@ -327,6 +433,7 @@ export function createGeneticTraitsRouter() {
         motherGenotype: item.motherGenotype, fatherGenotype: item.fatherGenotype,
         referenceAllele: locus.alleles.find((allele) => allele.isReference)?.symbol ?? null,
         allowedAlleles: locus.alleles.map((allele) => allele.symbol),
+        phenotypeRules: (locus.phenotypeRules as Record<string, string> | null) ?? null,
       };
     }));
     res.status(200).json({ calculation });
@@ -342,13 +449,13 @@ export function createGeneticTraitsRouter() {
     const motherAnimal = await ownedAnimal(auth.userId, input.motherAnimalId);
     const fatherAnimal = await ownedAnimal(auth.userId, input.fatherAnimalId);
     if (motherAnimal.sex !== "female" || fatherAnimal.sex !== "male") throw new AppError(400, "INVALID_PAIRING_SEX", "Select a female mother and a male father");
-    if (motherAnimal.species.toLocaleLowerCase() !== fatherAnimal.species.toLocaleLowerCase()) throw new AppError(400, "GENETIC_SPECIES_MISMATCH", "Pairing parents must belong to the same species");
+    if (!sameGeneticSpecies(motherAnimal.species, fatherAnimal.species)) throw new AppError(400, "GENETIC_SPECIES_MISMATCH", "Pairing parents must belong to the same species");
     const [catalog, traits] = await Promise.all([
       prisma.geneticLocus.findMany({ where: { id: { in: input.locusIds }, gene: { is: { userId: auth.userId } } }, include: { alleles: true, gene: { select: { species: true } } } }),
       prisma.animalGeneticTrait.findMany({ where: { animalId: { in: [input.motherAnimalId, input.fatherAnimalId] }, locusId: { in: input.locusIds } } }),
     ]);
     if (catalog.length !== input.locusIds.length || new Set(input.locusIds).size !== input.locusIds.length) throw new AppError(400, "GENETIC_LOCUS_INVALID", "One or more loci are unavailable");
-    if (catalog.some((locus) => locus.gene.species.toLocaleLowerCase() !== motherAnimal.species.toLocaleLowerCase())) throw new AppError(400, "GENETIC_SPECIES_MISMATCH", "Selected loci do not belong to the parents species");
+    if (catalog.some((locus) => !sameGeneticSpecies(locus.gene.species, motherAnimal.species))) throw new AppError(400, "GENETIC_SPECIES_MISMATCH", "Selected loci do not belong to the parents species");
     const inputs: GeneticLocusInput[] = catalog.map((locus) => {
       const motherTraits = traits.filter((trait) => trait.animalId === input.motherAnimalId && trait.locusId === locus.id);
       const fatherTraits = traits.filter((trait) => trait.animalId === input.fatherAnimalId && trait.locusId === locus.id);
@@ -368,16 +475,23 @@ export function createGeneticTraitsRouter() {
         if (verified.length === 1) return verified[0]!;
         return "?|?";
       };
-      const rules: Record<string, string> = {};
+      const parentRuleSets = [...motherTraits.map((trait) => trait.phenotypeRules), ...fatherTraits.map((trait) => trait.phenotypeRules)]
+        .filter((ruleSet) => Boolean(ruleSet && typeof ruleSet === "object" && !Array.isArray(ruleSet))) as Array<Record<string, unknown>>;
+      const parentRules: Record<string, string> = {};
       let conflict = false;
-      for (const ruleSet of [...motherTraits.map((trait) => trait.phenotypeRules), ...fatherTraits.map((trait) => trait.phenotypeRules)]) {
-        if (!ruleSet || typeof ruleSet !== "object" || Array.isArray(ruleSet)) continue;
-        for (const [genotype, value] of Object.entries(ruleSet as Record<string, unknown>)) {
+      for (const ruleSet of parentRuleSets) {
+        for (const [genotype, value] of Object.entries(ruleSet)) {
           if (typeof value !== "string") continue;
-          if (rules[genotype] && rules[genotype] !== value) conflict = true;
-          else rules[genotype] = value;
+          if (parentRules[genotype] && parentRules[genotype] !== value) conflict = true;
+          else parentRules[genotype] = value;
         }
       }
+      // Explicit parental records override the starter mapping for matching genotypes;
+      // disagreements between the two parents still make the phenotype unresolved.
+      const rules: Record<string, string> = {
+        ...((locus.phenotypeRules as Record<string, string> | null) ?? {}),
+        ...parentRules,
+      };
       return {
         locusId: locus.id, name: locus.name,
         inheritanceMode: locus.inheritanceMode as GeneticLocusInput["inheritanceMode"],

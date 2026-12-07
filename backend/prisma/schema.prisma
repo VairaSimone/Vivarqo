@@ -1123,6 +1123,7 @@ model GeneticLocus {
   name        String                 @db.VarChar(160)
   inheritanceMode String             @map("inheritance_mode") @db.VarChar(32)
   description String?
+  phenotypeRules Json?               @map("phenotype_rules") @db.JsonB
   gene        GeneticGene            @relation(fields: [geneId], references: [id], onDelete: Cascade)
   alleles     GeneticAllele[]
   traits      AnimalGeneticTrait[]

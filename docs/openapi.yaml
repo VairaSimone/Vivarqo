@@ -3207,6 +3207,88 @@ paths:
       responses:
         '204':
           description: Tratto eliminato.
+  /api/v1/genetics/catalog/packs:
+    get:
+      operationId: getGeneticStarterPacks
+      tags: [Genetics]
+      summary: Elenca i pacchetti genetici iniziali disponibili
+      responses:
+        '200':
+          description: Pacchetti con specie, ambito, fonti e conteggi.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [packs]
+                properties:
+                  packs:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, scientificName, description, evidence, caveats, sources, geneCount, locusCount, alleleCount]
+                      properties:
+                        id: { type: string }
+                        name: { type: string }
+                        scientificName: { type: string }
+                        description: { type: object, properties: { it: { type: string }, en: { type: string } } }
+                        evidence: { type: object, properties: { it: { type: string }, en: { type: string } } }
+                        caveats: { type: object, properties: { it: { type: string }, en: { type: string } } }
+                        sources:
+                          type: array
+                          items:
+                            type: object
+                            required: [title, url]
+                            properties:
+                              title: { type: string }
+                              url: { type: string, format: uri }
+                        geneCount: { type: integer }
+                        locusCount: { type: integer }
+                        alleleCount: { type: integer }
+  /api/v1/genetics/catalog/packs/{packId}/install:
+    parameters:
+      - name: packId
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      operationId: installGeneticStarterPack
+      tags: [Genetics]
+      summary: Installa in modo idempotente un pacchetto nel catalogo personale
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '200':
+          description: Pacchetto installato; elementi esistenti e personalizzazioni non vengono sovrascritti.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [pack, installation]
+                properties:
+                  pack:
+                    type: object
+                    required: [id, name, scientificName]
+                    properties:
+                      id: { type: string }
+                      name: { type: string }
+                      scientificName: { type: string }
+                  installation:
+                    type: object
+                    required: [created, totals]
+                    properties:
+                      created:
+                        type: object
+                        properties:
+                          genes: { type: integer }
+                          loci: { type: integer }
+                          alleles: { type: integer }
+                      totals:
+                        type: object
+                        properties:
+                          genes: { type: integer }
+                          loci: { type: integer }
+                          alleles: { type: integer }
+        '404': { description: Pacchetto non trovato. }
   /api/v1/genetics/catalog:
     get:
       operationId: getGeneticsCatalog
@@ -3218,10 +3300,43 @@ paths:
           schema: { type: string, maxLength: 160 }
       responses:
         '200':
-          description: Catalogo genetico.
+          description: Catalogo genetico personale, incluse le regole genotipo-fenotipo definite sui loci.
           content:
             application/json:
-              schema: { type: object, properties: { genes: { type: array, items: { type: object } } } }
+              schema:
+                type: object
+                required: [genes]
+                properties:
+                  genes:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, format: uuid }
+                        species: { type: string }
+                        symbol: { type: string }
+                        name: { type: string }
+                        loci:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              id: { type: string, format: uuid }
+                              symbol: { type: string }
+                              name: { type: string }
+                              inheritanceMode: { type: string, enum: [autosomal_recessive, dominant, incomplete_dominant, codominant] }
+                              phenotypeRules:
+                                type: [object, 'null']
+                                additionalProperties: { type: string }
+                              alleles:
+                                type: array
+                                items:
+                                  type: object
+                                  properties:
+                                    id: { type: string, format: uuid }
+                                    symbol: { type: string }
+                                    name: { type: string }
+                                    isReference: { type: boolean }
   /api/v1/genetics/genes:
     post:
       operationId: createGeneticGene
@@ -3335,6 +3450,10 @@ paths:
                 name: { type: string, maxLength: 160 }
                 inheritanceMode: { type: string, enum: [autosomal_recessive, dominant, incomplete_dominant, codominant] }
                 description: { type: [string, 'null'] }
+                phenotypeRules:
+                  type: [object, 'null']
+                  additionalProperties: { type: string, minLength: 1, maxLength: 240 }
+                  description: Mappatura esplicita genotipo-fenotipo del locus.
       responses:
         '200': { description: Locus aggiornato. }
     delete:
