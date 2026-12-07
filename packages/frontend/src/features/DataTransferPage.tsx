@@ -134,7 +134,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     scopeRules: [
       "Sono accettati CSV e XLSX fino a 25 MB e 10.000 righe per file. Ogni importazione riguarda una tipologia di registro; nei file XLSX si seleziona un foglio alla volta.",
       "L'importazione crea nuovi record e non aggiorna quelli esistenti. Usa il backup ZIP dello stesso account per unire un'esportazione Vivarqo completa.",
-      "Le relazioni devono riferirsi a record già presenti nello stesso account. Crea prima animali, acquari e voliere; importa poi registri e movimenti collegati. Per le cucciolate e i registri dei piccoli importa prima accoppiamenti e cucciolate.",
+      "Le relazioni devono riferirsi a record già presenti nello stesso account. Crea prima animali, acquari e voliere; importa poi registri e movimenti collegati. Per i movimenti delle popolazioni, importa prima le giacenze iniziali e poi i movimenti in ordine cronologico: ogni movimento aggiorna le quantità nelle vasche. Per le cucciolate e i registri dei piccoli importa prima accoppiamenti e cucciolate.",
       "Gli identificativi e i nomi di acquari/voliere possono essere usati per collegare i record. Se un nome non è univoco, usa l'ID. File di altri gestionali devono essere adattati ai campi e ai valori ammessi nei modelli scaricabili."
     ],
     startOver: "Nuova importazione"
@@ -242,7 +242,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     scopeRules: [
       "CSV and XLSX files up to 25 MB and 10,000 rows are accepted. Each import handles one record type; XLSX imports read one selected worksheet at a time.",
       "Imports create new records and do not update existing ones. Use a ZIP backup from the same account to merge a complete Vivarqo export.",
-      "Relationships must point to records already in the same account. Create animals, aquariums and aviaries first, then import linked registers and movements. For litters and puppy records, import matings and litters first.",
+      "Relationships must point to records already in the same account. Create animals, aquariums and aviaries first, then import linked registers and movements. For population movements, import opening balances first and then movements in chronological order; each movement updates aquarium counts. For litters and puppy records, import matings and litters first.",
       "Aquarium and aviary names or IDs can link records. Use IDs when names are not unique. Files from other management systems must be adapted to the fields and allowed values in the downloadable templates."
     ],
     startOver: "Start a new import"
