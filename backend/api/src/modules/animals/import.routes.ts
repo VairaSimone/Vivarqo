@@ -686,6 +686,31 @@ export function createImportRouter() {
           await deleteByIds(tx.task, taskIds);
           await deleteByIds(tx.reminderRule, reminderIds);
         }
+        if (entity === "aquariumFryLosses") {
+          const relatedRows = Array.isArray(report.createdRelatedRows)
+            ? report.createdRelatedRows as Array<{ model?: unknown; id?: unknown; previous?: Record<string, unknown>; after?: Record<string, unknown> }> : [];
+          const counterUpdates = relatedRows.filter((row) => row.model === "aquariumFryBatchLossCounter");
+          for (const row of counterUpdates.reverse()) {
+            if (typeof row.id !== "string" || !row.previous || !row.after) continue;
+            const current = await tx.aquariumFryBatch.findFirst({
+              where: { id: row.id, aquarium: { is: { userId } } },
+              select: { currentCount: true, lostCount: true, stage: true },
+            });
+            if (!current || current.currentCount !== row.after.currentCount
+              || current.lostCount !== row.after.lostCount
+              || current.stage !== (row.after.stage ?? row.previous.stage)) {
+              throw new AppError(409, "IMPORT_ROLLBACK_CONFLICT", "The fry batch changed after this loss import; the counters were not restored");
+            }
+            await tx.aquariumFryBatch.update({
+              where: { id: row.id },
+              data: {
+                currentCount: Number(row.previous.currentCount),
+                lostCount: Number(row.previous.lostCount),
+                stage: String(row.previous.stage),
+              },
+            });
+          }
+        }
         await deleteByIds(delegate, createdIds);
         if (entity === "birdBreedingPairs") {
           const relatedRows = Array.isArray(report.createdRelatedRows)
