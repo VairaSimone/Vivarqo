@@ -572,6 +572,7 @@ test("captures the real genetics workspace for the product gallery", async ({ pa
   await enableAllAnimalCategories(page);
 
   const animal = await createAnimal(page, "Aurora", {
+    category: "reptiles",
     species: "Python regius",
     sex: "female",
     domainProfile: { brumation: "not_applicable" },
