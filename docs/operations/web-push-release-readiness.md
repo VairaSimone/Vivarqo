@@ -1,6 +1,6 @@
 # Web Push — stato e criteri per il rilascio
 
-**Stato attuale: SPERIMENTALE.** Le notifiche interne di Vivarqo sono la modalità ordinaria e restano disponibili indipendentemente da Web Push.
+Le notifiche interne di Vivarqo restano disponibili indipendentemente da Web Push. Le notifiche Web Push possono essere inviate al browser o al dispositivo, ma la ricezione effettiva dipende dal provider, dal browser, dal sistema operativo e dalle autorizzazioni dell'utente.
 
 ## Cosa è già implementato
 
@@ -19,7 +19,7 @@ Uno stato `sent` significa che il provider ha accettato la richiesta HTTP. Non p
 
 Il repository contiene lo script `pnpm verify:web-push:live`. Lo script invia un payload cifrato a una sottoscrizione reale e controlla una risposta HTTP 2xx del provider, ma la ricezione deve essere confermata manualmente nel browser. La presenza dello script non equivale a una verifica già eseguita.
 
-## Criteri obbligatori prima di dichiarare Web Push disponibile
+## Verifiche operative per documentare il comportamento di Web Push
 
 1. Eseguire la prova su staging con chiavi VAPID e provider reali, usando una sottoscrizione temporanea dedicata; conservare esito, provider, browser, sistema operativo e data.
 2. Verificare la ricezione effettiva con Vivarqo chiuso o non in primo piano, non soltanto la risposta HTTP del provider.
@@ -44,10 +44,10 @@ Il file delle regole non attiva da solo un sistema di allarme: deve essere caric
 
 ## Regola di prodotto fino al superamento dei criteri
 
-- Mostrare Web Push come **sperimentale** sia in italiano sia in inglese.
+- Descrivere Web Push senza promettere consegna o visualizzazione garantite.
 - Consentire l'attivazione volontaria, ma esplicitare che consegna e visualizzazione non sono garantite.
 - Non presentare lo stato `sent` o il test accodato come prova di ricezione.
 - Non raccomandare Web Push come unico canale per avvisi importanti.
 - Mantenere il Centro notifiche interno indipendente e pienamente utilizzabile.
 
-Solo dopo aver raccolto le prove operative sopra indicate si potrà valutare la rimozione dell'etichetta sperimentale. Anche allora, non va promessa una garanzia assoluta di consegna: Web Push dipende dal provider, dal browser, dal sistema operativo e dalle autorizzazioni dell'utente.
+Le prove operative servono a documentare le combinazioni effettivamente supportate e i limiti riscontrati. In ogni caso, non va promessa una garanzia assoluta di consegna: Web Push dipende dal provider, dal browser, dal sistema operativo e dalle autorizzazioni dell'utente.
