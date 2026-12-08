@@ -140,17 +140,31 @@ async function processOne(now: Date): Promise<boolean> {
       p256dh: attempt.pushSubscription.p256dh,
       authSecret: attempt.pushSubscription.authSecret,
     }, {
-      // Push alerts may appear on a locked device. Never expose user-entered task titles there.
+      // Push alerts may appear on a locked device. Never expose user-entered task
+      // titles, animal names, medication details or inventory quantities there.
       title: attempt.notification.category === "task_due"
         ? (english ? "Vivarqo reminder" : "Promemoria Vivarqo")
-        : attempt.notification.category === "inventory"
-          ? (english ? "Inventory alert" : "Avviso inventario")
-          : "Vivarqo",
-      // Inventory item names and quantities can be sensitive on a locked screen.
-      // Keep details in the authenticated in-app notification center only.
+        : attempt.notification.category === "reproduction"
+          ? (english ? "Breeding reminder" : "Promemoria riproduzione")
+          : attempt.notification.category === "health"
+            ? (english ? "Health reminder" : "Promemoria sanitario")
+            : attempt.notification.category === "care"
+              ? (english ? "Care reminder" : "Promemoria cura")
+              : attempt.notification.category === "inventory"
+                ? (english ? "Inventory alert" : "Avviso inventario")
+                : "Vivarqo",
+      // Keep category-specific details inside the authenticated in-app centre.
       body: attempt.notification.category === "inventory"
         ? (english ? "Check your stock levels and expiry dates." : "Controlla le scorte e le date di scadenza.")
-        : attempt.notification.body,
+        : attempt.notification.category === "reproduction"
+          ? (english ? "Check your breeding and incubation tasks." : "Controlla le attività di riproduzione e incubazione.")
+          : attempt.notification.category === "health"
+            ? (english ? "Check your animal healthcare tasks." : "Controlla le attività sanitarie dei tuoi animali.")
+            : attempt.notification.category === "care"
+              ? (english ? "Check your feeding and care tasks." : "Controlla le attività di alimentazione e cura.")
+              : attempt.notification.category === "task_due"
+                ? (english ? "You have a task that needs attention." : "Hai un'attività che richiede attenzione.")
+                : attempt.notification.body,
       url: attempt.notification.targetPath ?? "/",
       category: attempt.notification.category,
     }, getVapidCredentials());
