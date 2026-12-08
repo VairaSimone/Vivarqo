@@ -63,7 +63,7 @@ function constantTimeEqual(left: string, right: string): boolean {
 }
 
 async function queueMetrics(): Promise<string[]> {
-  const [jobRows, workerRows] = await Promise.all([
+  const [jobRows, workerRows, pushHealthRows] = await Promise.all([
     prisma.$queryRaw<Array<{ queue: string; status: string; count: bigint }>>`
       SELECT 'imports' AS queue, status::text AS status, count(*)::bigint AS count
       FROM import_jobs GROUP BY status
@@ -78,7 +78,39 @@ async function queueMetrics(): Promise<string[]> {
       SELECT count(*)::bigint AS count FROM api_rate_limit_buckets
       WHERE namespace = 'worker-heartbeat' AND reset_at > now()
     `,
+    prisma.$queryRaw<Array<{
+      oldest_pending_age_seconds: number;
+      failed_attempts_15m: bigint;
+      retry_scheduled_15m: bigint;
+      provider_errors_10m: bigint;
+    }>>`
+      SELECT
+        COALESCE(
+          EXTRACT(EPOCH FROM (now() - MIN(CASE
+            WHEN status = 'queued' AND scheduled_at <= now() THEN scheduled_at
+            WHEN status = 'processing' AND attempted_at <= now() - interval '2 minutes' THEN attempted_at
+            ELSE NULL
+          END))),
+          0
+        )::double precision AS oldest_pending_age_seconds,
+        COUNT(*) FILTER (
+          WHERE status = 'failed' AND created_at >= now() - interval '15 minutes'
+        )::bigint AS failed_attempts_15m,
+        COUNT(*) FILTER (
+          WHERE status = 'retry_scheduled' AND created_at >= now() - interval '15 minutes'
+        )::bigint AS retry_scheduled_15m,
+        COUNT(*) FILTER (
+          WHERE created_at >= now() - interval '10 minutes'
+            AND (
+              http_status IN (408, 425, 429)
+              OR http_status >= 500
+              OR error_code IN ('TimeoutError', 'TypeError', 'AbortError', 'network_error', 'push_provider_retryable')
+            )
+        )::bigint AS provider_errors_10m
+      FROM push_delivery_attempts
+    `,
   ]);
+  const health = pushHealthRows[0];
   const lines = [
     "# HELP vivarqo_jobs Number of jobs by queue and state.",
     "# TYPE vivarqo_jobs gauge",
@@ -89,6 +121,18 @@ async function queueMetrics(): Promise<string[]> {
   lines.push("# HELP vivarqo_background_workers_live Background worker processes with a fresh PostgreSQL heartbeat.");
   lines.push("# TYPE vivarqo_background_workers_live gauge");
   lines.push(`vivarqo_background_workers_live ${Number(workerRows[0]?.count ?? 0n)}`);
+  lines.push("# HELP vivarqo_push_queue_oldest_age_seconds Age of the oldest due queued or stale processing push attempt.");
+  lines.push("# TYPE vivarqo_push_queue_oldest_age_seconds gauge");
+  lines.push(`vivarqo_push_queue_oldest_age_seconds ${Number(health?.oldest_pending_age_seconds ?? 0).toFixed(3)}`);
+  lines.push("# HELP vivarqo_push_failed_attempts_15m Push delivery attempts that failed during the last 15 minutes.");
+  lines.push("# TYPE vivarqo_push_failed_attempts_15m gauge");
+  lines.push(`vivarqo_push_failed_attempts_15m ${Number(health?.failed_attempts_15m ?? 0n)}`);
+  lines.push("# HELP vivarqo_push_retry_scheduled_attempts_15m Push retry attempts scheduled during the last 15 minutes.");
+  lines.push("# TYPE vivarqo_push_retry_scheduled_attempts_15m gauge");
+  lines.push(`vivarqo_push_retry_scheduled_attempts_15m ${Number(health?.retry_scheduled_15m ?? 0n)}`);
+  lines.push("# HELP vivarqo_push_provider_errors_10m Push provider/network errors observed during the last 10 minutes.");
+  lines.push("# TYPE vivarqo_push_provider_errors_10m gauge");
+  lines.push(`vivarqo_push_provider_errors_10m ${Number(health?.provider_errors_10m ?? 0n)}`);
   return lines;
 }
 
