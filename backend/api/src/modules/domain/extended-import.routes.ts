@@ -338,10 +338,14 @@ function rowError(row: Row, column: string, reason: string) {
 function validateCustomFieldValue(field: { fieldType: string; options: unknown }, value: unknown): string | null {
   const options = Array.isArray(field.options) ? field.options.filter((item): item is string => typeof item === "string") : [];
   switch (field.fieldType) {
-    case "text": return typeof value === "string" ? null : "Text fields require a string";
+    case "text": return typeof value === "string" && value.length <= 5000 ? null : "Text fields require a string of at most 5,000 characters";
     case "number": return typeof value === "number" && Number.isFinite(value) ? null : "Number fields require a valid number";
-    case "date": return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value))
-      ? null : "Date fields require YYYY-MM-DD";
+    case "date": {
+      if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return "Date fields require YYYY-MM-DD";
+      const parsed = new Date(value + "T00:00:00.000Z");
+      return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
+        ? null : "Date fields require a valid YYYY-MM-DD date";
+    }
     case "select": return typeof value === "string" && options.includes(value) ? null : "Value must match one of the configured options";
     case "multi_select": return Array.isArray(value) && value.every((item) => typeof item === "string" && options.includes(item))
       ? null : "Values must be an array of configured options";
@@ -526,7 +530,7 @@ export function createExtendedImportRouter() {
           ...(locusIds.length ? [{ id: { in: locusIds } }] : []),
           ...(geneIds.length ? [{ geneId: { in: geneIds } }] : []),
         ] },
-        include: { gene: { select: { id: true, species: true, symbol: true } } },
+        include: { gene: { select: { id: true, species: true, symbol: true } }, alleles: { select: { symbol: true } } },
       }) : prisma.geneticLocus.findMany({ where: { gene: { is: { userId: auth.userId } } }, include: { gene: { select: { id: true, species: true, symbol: true } } } }),
       prisma.animalTag.findMany({ where: { userId: auth.userId } }),
       prisma.speciesTemplate.findMany({ where: { userId: auth.userId } }),
@@ -656,17 +660,37 @@ export function createExtendedImportRouter() {
         }
       } else if (entity === "animalGeneticTraits") {
         const animal = resolveAnimal("animalId", "animalIdentifier", ["reptiles"]);
-        const sourceAnimalId = getString(record, "sourceAnimalId");
-        if (sourceAnimalId || getString(record, "sourceAnimalIdentifier")) {
-          const sourceAnimal = resolveAnimal("sourceAnimalId", "sourceAnimalIdentifier");
+        let sourceAnimal: typeof animal;
+        if (getString(record, "sourceAnimalId") || getString(record, "sourceAnimalIdentifier")) {
+          sourceAnimal = resolveAnimal("sourceAnimalId", "sourceAnimalIdentifier");
           if (!sourceAnimal && !issue) issue = { column: map.sourceAnimalIdentifier ?? map.sourceAnimalId ?? "sourceAnimalId", reason: "Source animal not found in this account" };
+          if (animal && sourceAnimal?.id === animal.id) issue = { column: map.sourceAnimalIdentifier ?? map.sourceAnimalId ?? "sourceAnimalId", reason: "An animal cannot be its own genetic source" };
         }
         if (getString(record, "locusId") || getString(record, "locusSymbol")) {
           const locus = resolveLocus();
           if (!locus && !issue) issue = { column: map.locusId ?? map.locusSymbol ?? "locusId", reason: "Genetic locus not found or ambiguous; import the gene and locus first" };
+          if (locus && animal && normalize(locus.gene.species) !== normalize(animal.species)) {
+            issue = { column: map.locusId ?? map.locusSymbol ?? "locusId", reason: "Genetic locus species does not match the animal species" };
+          }
+          if (locus && locus.alleles.length) {
+            const allowedAlleles = new Set(locus.alleles.map((allele) => allele.symbol));
+            for (const field of ["genotype", "theoreticalGenotype", "confirmedGenotype"]) {
+              const genotype = getString(record, field);
+              if (!genotype) continue;
+              const alleles = genotype.includes("|") ? genotype.split("|").map((part) => part.trim())
+                : genotype.length === 2 ? [...genotype] : [];
+              if (alleles.length !== 2 || alleles.some((allele) => allele !== "?" && !allowedAlleles.has(allele))) {
+                issue = { column: map[field] ?? field, reason: "Genotype contains an allele not defined for this locus" };
+                break;
+              }
+            }
+          }
         } else {
           delete record.geneSpecies;
           delete record.geneSymbol;
+        }
+        if (getString(record, "confirmedGenotype") && record.certainty !== "confirmed") {
+          issue = { column: map.confirmedGenotype ?? "confirmedGenotype", reason: "A confirmed genotype requires certainty=confirmed" };
         }
         if (animal && animal.category !== "reptiles") issue = { column: map.animalIdentifier ?? "animalId", reason: "Genetic traits are currently supported for reptiles" };
       } else if (entity === "geneticLoci") {
