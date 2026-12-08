@@ -26,19 +26,21 @@ const categories: CategoryCopy[] = [
         "Registri di alimentazione, pesi, mute e note",
         "Cicli riproduttivi, eventi, covate, uova e incubazione",
         "Gruppi di piccoli e conversione in schede individuali",
-        "Caratteri genetici, genealogia e calcoli degli accoppiamenti"
+        "Caratteri genetici, genealogia e calcoli degli accoppiamenti",
+        "Organizzazione visiva di stanze, rack, ripiani, terrari e collocazioni"
       ],
       en: [
         "Individual profiles, photos, identifiers and history",
         "Feeding, weight, shedding and notes registers",
         "Breeding cycles, events, clutches, eggs and incubation",
         "Offspring groups and conversion into individual profiles",
-        "Genetic traits, pedigrees and pairing calculations"
+        "Genetic traits, pedigrees and pairing calculations",
+        "Visual organisation of rooms, racks, shelves, enclosures and animal locations"
       ]
     },
     scopeNote: {
-      it: "Non è presente un modulo autonomo per progettare terrari o rack oppure per acquisire automaticamente temperatura e umidità da sensori.",
-      en: "There is no standalone module for designing terrariums or racks, or for automatically collecting temperature and humidity from sensors."
+      it: "Non sono ancora disponibili letture automatiche di temperatura e umidità tramite sensori collegati.",
+      en: "Automatic temperature and humidity readings from connected sensors are not available yet."
     }
   },
   {
