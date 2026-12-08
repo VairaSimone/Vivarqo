@@ -1634,6 +1634,7 @@ CREATE TABLE IF NOT EXISTS genetic_loci (
   name VARCHAR(160) NOT NULL,
   inheritance_mode VARCHAR(32) NOT NULL,
   description TEXT,
+  phenotype_rules JSONB,
   CONSTRAINT genetic_loci_pkey PRIMARY KEY (id),
   CONSTRAINT genetic_loci_gene_id_fkey FOREIGN KEY (gene_id) REFERENCES genetic_genes(id) ON DELETE CASCADE ON UPDATE CASCADE
 );

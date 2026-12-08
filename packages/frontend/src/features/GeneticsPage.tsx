@@ -4,9 +4,15 @@ import type { Locale } from "../lib/domain";
 import { Alert, Badge, Button, Field, LoadingState, PageHeader, Panel, PanelHeader, Input, Select, Textarea } from "../components/ui";
 import { requestConfirmation } from "../components/GlobalDialogHost";
 
-type Allele = { id: string; symbol: string; name: string; isReference: boolean };
-type Locus = { id: string; symbol: string; name: string; inheritanceMode: string; alleles: Allele[] };
-type Gene = { id: string; species: string; symbol: string; name: string; loci: Locus[] };
+type Allele = { id: string; symbol: string; name: string; isReference: boolean; description?: string | null };
+type Locus = { id: string; symbol: string; name: string; inheritanceMode: string; description?: string | null; phenotypeRules?: Record<string, string> | null; alleles: Allele[] };
+type Gene = { id: string; species: string; symbol: string; name: string; description?: string | null; loci: Locus[] };
+type StarterPackSummary = {
+  id: string; name: string; scientificName: string; aliases: string[];
+  description: Record<"it" | "en", string>; evidence: Record<"it" | "en", string>;
+  caveats: Record<"it" | "en", string>; sources: Array<{ title: string; url: string }>;
+  geneSymbols: string[]; geneCount: number; locusCount: number; alleleCount: number;
+};
 type Animal = { id: string; name: string; species: string; sex: "female" | "male" | "unknown" };
 type Trait = {
   id: string; animalId: string; traitName: string; traitValue: string;
@@ -61,7 +67,18 @@ const emptyTraitForm: TraitForm = {
 };
 
 function normalize(value: string): string {
-  return value.trim().toLocaleLowerCase();
+  return value.trim().toLocaleLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
+}
+
+function sameSpecies(first: string, second: string, packs: StarterPackSummary[]): boolean {
+  const left = normalize(first);
+  const right = normalize(second);
+  if (!left || !right) return false;
+  if (left === right) return true;
+  return packs.some((pack) => {
+    const aliases = [pack.scientificName, ...pack.aliases].map(normalize);
+    return aliases.includes(left) && aliases.includes(right);
+  });
 }
 
 function genotypeParts(value: string): string[] | null {
@@ -147,6 +164,9 @@ function CalculationResults({ calculation, locale, loci }: { calculation: Calcul
 export function GeneticsPage({ locale, navigate }: { locale: Locale; navigate: (path: string) => void }) {
   const en = locale === "en";
   const [genes, setGenes] = useState<Gene[]>([]);
+  const [starterPacks, setStarterPacks] = useState<StarterPackSummary[]>([]);
+  const [catalogNotice, setCatalogNotice] = useState("");
+  const [installingPackId, setInstallingPackId] = useState("");
   const [animals, setAnimals] = useState<Animal[]>([]);
   const [animalId, setAnimalId] = useState(() => new URLSearchParams(window.location.search).get("animalId") ?? "");
   const [traits, setTraits] = useState<Trait[]>([]);
@@ -161,6 +181,7 @@ export function GeneticsPage({ locale, navigate }: { locale: Locale; navigate: (
   const [locusForm, setLocusForm] = useState({ geneId: "", symbol: "", name: "", inheritanceMode: "autosomal_recessive" });
   const [alleleForm, setAlleleForm] = useState({ locusId: "", symbol: "", name: "", isReference: false });
   const [catalogEdit, setCatalogEdit] = useState<CatalogEdit | null>(null);
+  const [locusPhenotypeRulesText, setLocusPhenotypeRulesText] = useState("{}");
   const [pair, setPair] = useState({ motherAnimalId: "", fatherAnimalId: "" });
   const [selectedLocusIds, setSelectedLocusIds] = useState<string[]>([]);
   const [calculation, setCalculation] = useState<Calculation | null>(null);
@@ -198,10 +219,12 @@ export function GeneticsPage({ locale, navigate }: { locale: Locale; navigate: (
     Promise.all([
       api.get<{ animals: Animal[] }>("/animals?page=1&pageSize=100&status=all"),
       api.get<{ genes: Gene[] }>("/genetics/catalog"),
-    ]).then(([animalResult, catalogResult]) => {
+      api.get<{ packs: StarterPackSummary[] }>("/genetics/catalog/packs"),
+    ]).then(([animalResult, catalogResult, packResult]) => {
       if (!active) return;
       setAnimals(animalResult.animals);
       setGenes(catalogResult.genes);
+      setStarterPacks(packResult.packs);
       const requestedId = animalId;
       setAnimalId(animalResult.animals.some((animal) => animal.id === requestedId)
         ? requestedId
@@ -237,13 +260,13 @@ export function GeneticsPage({ locale, navigate }: { locale: Locale; navigate: (
     ...locus, geneName: gene.name, geneSymbol: gene.symbol, species: gene.species,
   }))), [genes]);
   const selectedAnimal = animals.find((animal) => animal.id === animalId);
-  const animalLoci = useMemo(() => loci.filter((locus) => selectedAnimal && normalize(locus.species) === normalize(selectedAnimal.species)), [loci, selectedAnimal?.species]);
+  const animalLoci = useMemo(() => loci.filter((locus) => selectedAnimal && sameSpecies(locus.species, selectedAnimal.species, starterPacks)), [loci, selectedAnimal?.species, starterPacks]);
   const mother = animals.find((animal) => animal.id === pair.motherAnimalId);
   const father = animals.find((animal) => animal.id === pair.fatherAnimalId);
-  const pairSpeciesMismatch = Boolean(mother && father && normalize(mother.species) !== normalize(father.species));
+  const pairSpeciesMismatch = Boolean(mother && father && !sameSpecies(mother.species, father.species, starterPacks));
   const pairLoci = useMemo(() => mother && father && !pairSpeciesMismatch
-    ? loci.filter((locus) => normalize(locus.species) === normalize(mother.species))
-    : [], [loci, mother?.species, father?.species, pairSpeciesMismatch]);
+    ? loci.filter((locus) => sameSpecies(locus.species, mother.species, starterPacks))
+    : [], [loci, mother?.species, father?.species, pairSpeciesMismatch, starterPacks]);
   const manualLocus = loci.find((locus) => locus.id === manualInput.locusId);
   const rulesValidation = parsePhenotypeRules(phenotypeRulesText);
 
@@ -346,6 +369,22 @@ export function GeneticsPage({ locale, navigate }: { locale: Locale; navigate: (
     finally { setBusy(false); }
   }
 
+  async function installStarterPack(packId: string) {
+    setBusy(true); setError(""); setCatalogNotice(""); setInstallingPackId(packId);
+    try {
+      const result = await api.post<{ pack: { name: string }; installation: { created: { genes: number; loci: number; alleles: number } } }>(
+        "/genetics/catalog/packs/" + encodeURIComponent(packId) + "/install",
+      );
+      await loadCatalog();
+      const { genes: geneCount, loci: locusCount, alleles: alleleCount } = result.installation.created;
+      setCatalogNotice(en
+        ? result.pack.name + ": added " + geneCount + " genes, " + locusCount + " loci and " + alleleCount + " alleles. Existing custom entries were kept."
+        : result.pack.name + ": aggiunti " + geneCount + " geni, " + locusCount + " loci e " + alleleCount + " alleli. Le voci già personalizzate sono state mantenute.");
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : (en ? "Could not install this starter pack." : "Impossibile installare il pacchetto genetico."));
+    } finally { setBusy(false); setInstallingPackId(""); }
+  }
+
   async function createGene(event: FormEvent) {
     event.preventDefault();
     await runCatalogAction(async () => {
@@ -382,6 +421,15 @@ export function GeneticsPage({ locale, navigate }: { locale: Locale; navigate: (
     event.preventDefault();
     if (!catalogEdit?.value.trim()) return;
     const endpoint = catalogEdit.kind === "gene" ? "/genetics/genes/" : catalogEdit.kind === "locus" ? "/genetics/loci/" : "/genetics/alleles/";
+    if (catalogEdit.kind === "locus") {
+      const parsed = parsePhenotypeRules(locusPhenotypeRulesText);
+      if (parsed.error) { setError(en ? "Invalid phenotype rules JSON. Check that each key is a two-allele genotype and each value is non-empty text." : parsed.error); return; }
+      await runCatalogAction(async () => {
+        await api.patch(endpoint + catalogEdit.id, { name: catalogEdit.value.trim(), phenotypeRules: parsed.rules });
+        setCatalogEdit(null);
+      });
+      return;
+    }
     await runCatalogAction(async () => {
       await api.patch(endpoint + catalogEdit.id, { name: catalogEdit.value.trim() });
       setCatalogEdit(null);
@@ -666,6 +714,38 @@ export function GeneticsPage({ locale, navigate }: { locale: Locale; navigate: (
 
     {activeSection === "catalog" && <div className="genetics-section-stack">
       <Panel>
+        <PanelHeader title={en ? "Species starter packs" : "Pacchetti genetici per specie"}
+          description={en ? "Install a curated starting catalogue. The data is copied into your private catalogue and stays editable." : "Installa un catalogo iniziale selezionato. I dati vengono copiati nel tuo catalogo personale e restano modificabili."} />
+        {catalogNotice && <Alert tone="success">{catalogNotice}</Alert>}
+        <div className="genetics-catalog">
+          {starterPacks.map((pack) => {
+            const alreadyPresent = pack.geneSymbols.every((symbol) =>
+              genes.some((gene) => gene.symbol === symbol && sameSpecies(gene.species, pack.scientificName, starterPacks)),
+            );
+            return <article className="genetics-starter-pack" key={pack.id}>
+              <header className="genetics-catalog-heading">
+                <div>
+                  <h3>{pack.name}</h3>
+                  <small>{pack.scientificName} · {pack.geneCount} {en ? "genes" : "geni"} · {pack.locusCount} loci · {pack.alleleCount} {en ? "alleles" : "alleli"}</small>
+                </div>
+                <Button type="button" disabled={busy} onClick={() => void installStarterPack(pack.id)}>
+                  {installingPackId === pack.id ? (en ? "Installing…" : "Installazione…")
+                    : alreadyPresent ? (en ? "Complete / restore pack data" : "Completa / ripristina dati")
+                    : (en ? "Install pack" : "Installa pacchetto")}
+                </Button>
+              </header>
+              <p>{pack.description[locale]}</p>
+              <p className="muted-note">{pack.evidence[locale]}</p>
+              <details>
+                <summary>{en ? "Scope, limitations and sources" : "Ambito, limiti e fonti"}</summary>
+                <p>{pack.caveats[locale]}</p>
+                <ul>{pack.sources.map((source) => <li key={source.url}><a href={source.url} target="_blank" rel="noreferrer">{source.title}</a></li>)}</ul>
+              </details>
+            </article>;
+          })}
+        </div>
+      </Panel>
+      <Panel>
         <PanelHeader title={en ? "Advanced gene catalog" : "Catalogo avanzato dei geni"} description={en ? "Manage the species, genes, loci, inheritance modes and allowed alleles used by validations and calculators." : "Gestisci specie, geni, loci, modalità ereditarie e alleli ammessi usati da validazioni e calcolatori."} />
         <form className="form-grid genetics-form-grid" onSubmit={(event) => void createGene(event)}>
           <Field label={en ? "Species" : "Specie"} required><Input required maxLength={160} value={geneForm.species} onChange={(event) => setGeneForm({ ...geneForm, species: event.target.value })} /></Field>
@@ -702,12 +782,16 @@ export function GeneticsPage({ locale, navigate }: { locale: Locale; navigate: (
             <header className="genetics-locus-heading">
               <div><strong>{locus.name} ({locus.symbol})</strong><small>{modeLabels[locus.inheritanceMode] ?? locus.inheritanceMode}</small></div>
               <div className="inline-actions">
-                <Button type="button" size="sm" variant="ghost" onClick={() => setCatalogEdit({ kind: "locus", id: locus.id, value: locus.name })}>{en ? "Edit" : "Modifica"}</Button>
+                <Button type="button" size="sm" variant="ghost" onClick={() => { setCatalogEdit({ kind: "locus", id: locus.id, value: locus.name }); setLocusPhenotypeRulesText(JSON.stringify(locus.phenotypeRules ?? {}, null, 2)); }}>{en ? "Edit" : "Modifica"}</Button>
                 <Button type="button" size="sm" variant="danger" onClick={() => void deleteCatalogItem("locus", locus.id)}>{en ? "Delete" : "Elimina"}</Button>
               </div>
             </header>
             {catalogEdit?.kind === "locus" && catalogEdit.id === locus.id && <form className="genetics-inline-edit" onSubmit={(event) => void saveCatalogEdit(event)}>
               <Field label={en ? "Locus name" : "Nome locus"}><Input autoFocus value={catalogEdit.value} onChange={(event) => setCatalogEdit({ ...catalogEdit, value: event.target.value })} /></Field>
+              <Field label={en ? "Genotype → phenotype rules (JSON)" : "Regole genotipo → fenotipo (JSON)"}>
+                <Textarea rows={5} value={locusPhenotypeRulesText} onChange={(event) => setLocusPhenotypeRulesText(event.target.value)} />
+              </Field>
+              <p className="muted-note">{en ? 'Example: {"WT|alb":"Carrier Albino","alb|alb":"Albino"}' : 'Esempio: {"WT|alb":"Portatore Albino","alb|alb":"Albino"}'}</p>
               <Button type="submit" size="sm" disabled={busy}>{en ? "Save" : "Salva"}</Button><Button type="button" size="sm" variant="ghost" onClick={() => setCatalogEdit(null)}>{en ? "Cancel" : "Annulla"}</Button>
             </form>}
             {locus.alleles.length ? <ul className="genetics-allele-list">{locus.alleles.map((allele) => <li key={allele.id}>
