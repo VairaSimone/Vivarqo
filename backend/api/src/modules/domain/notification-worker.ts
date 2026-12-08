@@ -117,7 +117,18 @@ export async function dispatchDueTaskNotifications(now = new Date()): Promise<Re
       AND NOT EXISTS (
         SELECT 1 FROM notification_preferences p
         WHERE p.user_id = t.user_id
-          AND NOT p.in_app_enabled AND NOT p.push_enabled
+          AND (
+            (NOT p.in_app_enabled AND NOT p.push_enabled)
+            OR COALESCE(
+              p.categories -> CASE
+                WHEN t.category IN ('reproduction', 'incubation') THEN 'reproduction'
+                WHEN t.category = 'health' THEN 'health'
+                WHEN t.category IN ('feeding', 'weighing', 'shed_check', 'cleaning') THEN 'care'
+                ELSE 'task_due'
+              END,
+              'true'::jsonb
+            ) = 'false'::jsonb
+          )
       )
     ORDER BY t.due_at ASC, t.id ASC
     LIMIT 100
