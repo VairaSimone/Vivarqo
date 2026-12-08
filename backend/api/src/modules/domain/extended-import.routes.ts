@@ -211,7 +211,6 @@ const definitions = {
     model: "animalCustomFieldValue", categories: allCategories,
     fields: ["animalId", "animalIdentifier", "fieldId", "fieldCategory", "fieldKey", "value"],
     required: [["animalId", "animalIdentifier"], ["fieldId", "fieldKey"], ["value"]],
-    json: ["value"],
     unique: [["animalId", "fieldId"]],
     schema: z.object({
       animalId: uuid,
@@ -715,7 +714,20 @@ export function createExtendedImportRouter() {
           record.fieldId = field.id;
           if (!animal || field.category !== animal.category) issue = { column: map.fieldCategory ?? map.fieldKey ?? "fieldId", reason: "Custom field category does not match the selected animal" };
           else {
-            const validationError = validateCustomFieldValue(field, record.value);
+            let customValue = record.value;
+            if (typeof customValue === "string") {
+              if (field.fieldType === "number") {
+                customValue = Number(customValue.replace(",", "."));
+              } else if (field.fieldType === "boolean") {
+                const normalized = normalize(customValue);
+                if (["true", "1", "si", "yes", "vero"].includes(normalized)) customValue = true;
+                else if (["false", "0", "no", "falso"].includes(normalized)) customValue = false;
+              } else if (field.fieldType === "multi_select") {
+                try { customValue = JSON.parse(customValue) as unknown; } catch { /* Validation below reports the expected array. */ }
+              }
+            }
+            record.value = customValue;
+            const validationError = validateCustomFieldValue(field, customValue);
             if (validationError) issue = { column: map.value ?? "value", reason: validationError };
           }
         }
