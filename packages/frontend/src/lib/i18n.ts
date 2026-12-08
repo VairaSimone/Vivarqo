@@ -4,7 +4,7 @@ const messages = {
   it: {
     brandTagline: "Gestione professionale dell'allevamento",
     navWorkspace: "Workspace", navToday: "Oggi", navTodayShort: "Oggi", navCalendar: "Calendario", navTasks: "Attività", navTasksShort: "Attività",
-    navAnimals: "Animali", navAnimalsShort: "Animali", navFeeding: "Alimentazioni", navFeedingShort: "Pasti", navBreeding: "Riproduzioni", navGenetics: "Genetica", navAquariums: "Acquari", navAquariumsShort: "Acquari", navAviaries: "Voliere", navAviariesShort: "Voliere", navCompanionCare: "Cura e salute", navCompanionCareShort: "Cura", navBreedingShort: "Riproduz.",
+    navAnimals: "Animali", navAnimalsShort: "Animali", navSpaces: "Spazi", navFeeding: "Alimentazioni", navFeedingShort: "Pasti", navBreeding: "Riproduzioni", navGenetics: "Genetica", navAquariums: "Acquari", navAquariumsShort: "Acquari", navAviaries: "Voliere", navAviariesShort: "Voliere", navCompanionCare: "Cura e salute", navCompanionCareShort: "Cura", navBreedingShort: "Riproduz.",
     navResources: "Risorse / Dati", navInventory: "Inventario", navDocuments: "Documenti",
     navFinance: "Registro economico", navAdmin: "Amministrazione", navManagement: "Gestione", navAccount: "Account", navImports: "Importazione",
     navExports: "Esportazione", navPreferences: "Preferenze", navSettings: "Impostazioni", animalDetailTitle: "Scheda animale",
@@ -272,7 +272,7 @@ const messages = {
   en: {
     brandTagline: "Professional breeding management",
     navWorkspace: "Workspace", navToday: "Today", navTodayShort: "Today", navCalendar: "Calendar", navTasks: "Tasks", navTasksShort: "Tasks",
-    navAnimals: "Animals", navAnimalsShort: "Animals", navFeeding: "Feeding", navFeedingShort: "Feed", navBreeding: "Reproduction", navGenetics: "Genetics", navAquariums: "Aquariums", navAquariumsShort: "Aquariums", navAviaries: "Aviaries", navAviariesShort: "Aviaries", navCompanionCare: "Health & care", navCompanionCareShort: "Care", navBreedingShort: "Breeding",
+    navAnimals: "Animals", navAnimalsShort: "Animals", navSpaces: "Spaces", navFeeding: "Feeding", navFeedingShort: "Feed", navBreeding: "Reproduction", navGenetics: "Genetics", navAquariums: "Aquariums", navAquariumsShort: "Aquariums", navAviaries: "Aviaries", navAviariesShort: "Aviaries", navCompanionCare: "Health & care", navCompanionCareShort: "Care", navBreedingShort: "Breeding",
     navResources: "Resources / Data", navInventory: "Inventory", navDocuments: "Documents",
     navFinance: "Financial log", navAdmin: "Administration", navManagement: "Management", navAccount: "Account", navImports: "Import",
     navExports: "Export", navPreferences: "Preferences", navSettings: "Settings", animalDetailTitle: "Animal profile",
