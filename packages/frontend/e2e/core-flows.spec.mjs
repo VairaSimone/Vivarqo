@@ -363,8 +363,10 @@ test("real API authentication, CSRF, animal persistence, account isolation and r
   expect(await page.evaluate(() => Notification.permission)).toBe(permissionBeforePushSetup);
 
   await page.goto("/today");
+  // Keep the authenticated SPA mounted: reloading offline intentionally loses
+  // the uncached private session and redirects to sign-in. This assertion is
+  // specifically about reacting to the browser's offline event.
   await page.context().setOffline(true);
-  await page.reload();
   await expect(page.getByText(/Sei offline/)).toBeVisible();
   const apiOfflineResult = await page.evaluate(async () => {
     try {
@@ -1319,7 +1321,10 @@ test("private document upload, expiry filters, metadata edit, download and delet
 });
 test("profile and language preferences persist across reloads", async ({ page }) => {
   await signIn(page, owner);
+  await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/settings");
+  // The account default must be light even when the host/browser prefers dark.
+  await expect.poll(() => page.locator("html").getAttribute("data-theme")).toBe("light");
   const preferenceForm = page.locator("#display-preferences form");
   await page.getByLabel("Nome visualizzato").fill("Vivarqo E2E User");
   const profilePatchPromise = page.waitForResponse((response) =>
@@ -1392,13 +1397,16 @@ test("profile and language preferences persist across reloads", async ({ page })
   expect((await restorePreferencesPromise).status()).toBe(200);
 
   await page.emulateMedia({ colorScheme: "dark" });
-  await preferenceForm.getByLabel("Tema").selectOption("system");
-  const systemThemeResponse = page.waitForResponse((response) =>
+  await preferenceForm.getByLabel("Tema").selectOption("light");
+  const lightThemeResponse = page.waitForResponse((response) =>
     response.url().endsWith("/api/v1/account/preferences") && response.request().method() === "PATCH"
   );
   await preferenceForm.getByRole("button", { name: /^(Save|Salva)( changes| modifiche)?$/ }).click();
-  expect((await systemThemeResponse).status()).toBe(200);
-  await expect.poll(() => page.locator("html").getAttribute("data-theme")).toBe("dark");
+  expect((await lightThemeResponse).status()).toBe(200);
+  const lightThemePreferences = await page.context().request.get("http://127.0.0.1:4173/api/v1/account/preferences");
+  expect((await lightThemePreferences.json()).preferences.theme).toBe("light");
+  // An explicit light selection must remain light regardless of later OS changes.
+  await expect.poll(() => page.locator("html").getAttribute("data-theme")).toBe("light");
 
   await page.emulateMedia({ colorScheme: "light" });
   await expect.poll(() => page.locator("html").getAttribute("data-theme")).toBe("light");
