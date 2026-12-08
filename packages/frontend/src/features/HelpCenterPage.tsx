@@ -211,7 +211,7 @@ const guideGroups: Record<Locale, HelpGuideGroup[]> = {
         {
           id: "notification-settings",
           title: "Notifiche interne e notifiche push",
-          description: "Gestisci categorie, dispositivi autorizzati e fasce silenziose. Le notifiche interne sono consultabili nell'app; Web Push è sperimentale e l'accodamento non garantisce la consegna al dispositivo.",
+          description: "Gestisci categorie, dispositivi autorizzati, permessi del browser e fasce silenziose. I promemoria possono riguardare attività generiche, riproduzione, salute, alimentazione e cura. La risposta positiva del provider non garantisce la visualizzazione sul dispositivo.",
           path: "/settings/notifications",
           keywords: ["notifiche", "push", "web push", "dispositivi", "permesso browser", "fasce silenziose", "diagnostica", "consegna", "worker"]
         }
@@ -385,7 +385,7 @@ const guideGroups: Record<Locale, HelpGuideGroup[]> = {
         {
           id: "notification-settings",
           title: "In-app and push notifications",
-          description: "Manage categories, authorised devices and quiet hours. In-app notifications remain available; Web Push is experimental and queueing a message does not guarantee delivery to a device.",
+          description: "Manage categories, authorised devices, browser permissions and quiet hours. Reminders can cover general tasks, breeding, health, feeding and care. A successful provider response does not guarantee display on the device.",
           path: "/settings/notifications",
           keywords: ["notifications", "push", "web push", "devices", "browser permission", "quiet hours", "diagnostics", "delivery", "worker"]
         }
@@ -470,6 +470,24 @@ const faqs: Record<Locale, HelpFaq[]> = {
       question: "Come funziona il ripristino di un backup?",
       answer: "Un backup dello stesso account viene unito tramite ID: i record presenti vengono aggiornati con i valori del backup e quelli mancanti vengono aggiunti. I record creati successivamente e non presenti nell'archivio restano intatti. Per gli ID corrispondenti prevalgono i valori del backup: crea una copia attuale prima di procedere. Un backup di un altro account richiede una destinazione vuota.",
       keywords: ["backup", "ripristino", "restore", "zip", "merge", "moduli", "importazione completa"]
+    },
+    {
+      id: "push-categories",
+      question: "Quali eventi generano notifiche push?",
+      answer: "Oltre agli avvisi di inventario, Vivarqo può inviare promemoria quando scadono attività generiche, di riproduzione o incubazione, sanitarie, di alimentazione e di cura. Le categorie si attivano separatamente in Impostazioni > Notifiche. Non viene inviata una push per ogni modifica a una scheda o a un registro: gli avvisi di queste categorie dipendono dalle attività con una scadenza.",
+      keywords: ["notifiche", "push", "promemoria", "riproduzione", "incubazione", "salute", "alimentazione", "cura"]
+    },
+    {
+      id: "push-enable",
+      question: "Come attivo le notifiche push e quali browser posso usare?",
+      answer: "Apri Impostazioni > Notifiche, attiva Push e concedi il permesso quando il browser lo richiede. Web Push richiede HTTPS, un browser con supporto a Push API, Notifications API e Service Worker (ad esempio Chrome, Edge e Firefox sui sistemi supportati; Safari su macOS 13 o successivo). Su iPhone e iPad serve iOS/iPadOS 16.4 o successivo: aggiungi prima Vivarqo alla schermata Home e aprilo dalla sua icona, poi attiva le notifiche dall'app. La disponibilità può variare in base alla versione del browser e del sistema operativo.",
+      keywords: ["attivare", "abilitare", "browser", "chrome", "edge", "firefox", "safari", "iphone", "ipad", "ios", "schermata home", "permesso"]
+    },
+    {
+      id: "push-troubleshooting",
+      question: "Perché non vedo una notifica push?",
+      answer: "Controlla che Push sia attivo in Vivarqo, che la categoria sia abilitata e che il browser e il sistema operativo consentano le notifiche. Verifica anche le fasce silenziose e le impostazioni di risparmio energetico del dispositivo. In Impostazioni > Notifiche puoi inviare una prova e consultare i dettagli dei tentativi. Lo stato Accettato dal servizio push indica che il provider ha accettato la richiesta, non che il dispositivo l'abbia ricevuta o mostrata. Il Centro notifiche interno resta disponibile separatamente.",
+      keywords: ["notifica mancante", "non arriva", "push", "permesso", "fascia silenziosa", "diagnostica", "consegna"]
     }
   ],
   en: [
@@ -520,6 +538,24 @@ const faqs: Record<Locale, HelpFaq[]> = {
       question: "How does backup restoration work?",
       answer: "A backup from the same account is merged by ID: matching records are updated with values from the backup and missing records are added. Records created later and not present in the archive remain untouched. Backup values take precedence for matching IDs, so create a current backup first. A backup from another account requires an empty destination.",
       keywords: ["backup", "restore", "zip", "merge", "modules", "full import"]
+    },
+    {
+      id: "push-categories",
+      question: "Which events generate push notifications?",
+      answer: "Alongside inventory alerts, Vivarqo can send reminders when general, breeding or incubation, health, feeding and care tasks become due. Enable each category separately under Settings > Notifications. A push is not sent for every profile or register edit: these categories are driven by tasks with a due date.",
+      keywords: ["notifications", "push", "reminders", "breeding", "incubation", "health", "feeding", "care"]
+    },
+    {
+      id: "push-enable",
+      question: "How do I enable push notifications and which browsers are supported?",
+      answer: "Open Settings > Notifications, enable Push and grant permission when your browser asks. Web Push requires HTTPS and a browser that supports the Push API, Notifications API and Service Workers (for example Chrome, Edge and Firefox on supported systems; Safari on macOS 13 or later). On iPhone and iPad, iOS/iPadOS 16.4 or later is required: first add Vivarqo to the Home Screen, open it from its icon, then enable notifications in the app. Availability can vary with browser and operating-system versions.",
+      keywords: ["enable", "browser", "chrome", "edge", "firefox", "safari", "iphone", "ipad", "ios", "home screen", "permission"]
+    },
+    {
+      id: "push-troubleshooting",
+      question: "Why am I not seeing a push notification?",
+      answer: "Check that Push is enabled in Vivarqo, the relevant category is enabled, and your browser and operating system allow notifications. Also review quiet hours and device battery or background restrictions. In Settings > Notifications you can send a test and inspect delivery attempts. The status Accepted by push service means the provider accepted the request; it does not prove that the device received or displayed it. The in-app notification centre remains available separately.",
+      keywords: ["missing notification", "not received", "push", "permission", "quiet hours", "diagnostics", "delivery"]
     }
   ]
 };
