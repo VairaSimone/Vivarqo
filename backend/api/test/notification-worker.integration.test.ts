@@ -143,7 +143,7 @@ describe.skipIf(!enabled)("Due-task notification worker", () => {
     { taskCategory: "feeding", notificationCategory: "care" },
     { taskCategory: "weighing", notificationCategory: "care" },
     { taskCategory: "incubation", notificationCategory: "reproduction" },
-  ])("maps $taskCategory reminders to the $notificationCategory notification category", async ({ taskCategory, notificationCategory }) => {
+  ] as const)("maps $taskCategory reminders to the $notificationCategory notification category", async ({ taskCategory, notificationCategory }) => {
     const user = await prisma.user.create({
       data: {
         email: "notification-category-" + randomUUID() + "@example.com",
