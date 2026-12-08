@@ -159,6 +159,7 @@ export function ReptileSpacesPage({ locale, navigate }: { locale: Locale; naviga
                     </div>
                     {!room.isActive && <Badge tone="warning">{it ? "Inattiva" : "Inactive"}</Badge>}
                   </header>
+                  <EnvironmentSummary profile={room.environmentProfile} locale={locale} />
                   {racks.length === 0 ? (
                     <p className="reptile-space-empty-note">{it ? "Nessun rack in questa stanza. Aggiungilo nella gestione qui sotto." : "No racks in this room. Add one in the management section below."}</p>
                   ) : (
@@ -242,6 +243,12 @@ export function ReptileSpacesPage({ locale, navigate }: { locale: Locale; naviga
                           </article>
                         );
                       })}
+                    </div>
+                  )}
+                  {(animalsByLocation.get(room.id) ?? []).length > 0 && (
+                    <div className="reptile-space-direct-animals">
+                      <small>{it ? "Assegnati direttamente alla stanza" : "Assigned directly to room"}</small>
+                      {(animalsByLocation.get(room.id) ?? []).map((animal) => <button type="button" key={animal.id} onClick={() => navigate("/animals/" + animal.id)}>{animal.name}</button>)}
                     </div>
                   )}
                 </section>
