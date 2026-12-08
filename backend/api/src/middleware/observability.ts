@@ -102,7 +102,7 @@ async function queueMetrics(): Promise<string[]> {
         COUNT(*) FILTER (
           WHERE created_at >= now() - interval '10 minutes'
             AND (
-              http_status IN (408, 425, 429)
+              http_status IN (400, 401, 403, 408, 425, 429)
               OR http_status >= 500
               OR error_code IN ('TimeoutError', 'TypeError', 'AbortError', 'network_error', 'push_provider_retryable')
             )
