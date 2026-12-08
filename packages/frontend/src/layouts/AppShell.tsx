@@ -33,6 +33,7 @@ const roleWriteAreas: Record<string, string[]> = {
 function requiredWorkspaceAreas(path: string): string[] | "owner-only" | null {
   const starts = (prefix: string) => path === prefix || path.startsWith(prefix + "/");
   if (starts("/finance") || starts("/exports")) return "owner-only";
+  if (starts("/spaces")) return ["animals"];
   if (starts("/genetics") || starts("/genetic-traits") ||
       /^\/animals\/[^/]+\/(?:genetic-traits|genetic-history|pedigree|inbreeding)$/.test(path)) return ["genetics"];
   if ([
@@ -102,6 +103,7 @@ function groupsForCategories(categories: string[], context: WorkspaceContext | n
     { path: "/animals", label: "navAnimals", icon: "snake" },
     { path: "/feeding", label: "navFeeding", icon: "feed" },
     ...(has("reptiles") ? [
+      { path: "/spaces", label: "navSpaces", icon: "layout-grid" },
       { path: "/reproduction", label: "navBreeding", icon: "egg" },
       { path: "/genetics", label: "navGenetics", icon: "grid" },
     ] : []),
@@ -140,7 +142,7 @@ function groupsForCategories(categories: string[], context: WorkspaceContext | n
 
 const routeTitles: Record<string, string> = {
   "/today": "navToday", "/calendar": "navCalendar", "/tasks": "navTasks",
-  "/animals": "navAnimals", "/feeding": "navFeeding", "/reproduction": "navBreeding",
+  "/animals": "navAnimals", "/spaces": "navSpaces", "/feeding": "navFeeding", "/reproduction": "navBreeding",
   "/aquariums": "navAquariums", "/aviaries": "navAviaries", "/companion-care": "navCompanionCare", "/companion-reproduction": "navBreeding",
   "/reproduction-cycles": "navBreeding", "/clutches": "navBreeding", "/genetics": "navGenetics",
   "/inventory": "navInventory", "/documents": "navDocuments", "/finance": "navFinance",
@@ -269,7 +271,7 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
   const titleKey = Object.entries(routeTitles).find(([prefix]) => route === prefix || route.startsWith(prefix + "/"))?.[1] ?? "navToday";
   const routeGroupKey = route === "/today" || route === "/calendar" || route === "/tasks" || route.startsWith("/tasks/")
     ? "navWorkspace"
-    : ["/animals", "/feeding", "/reproduction", "/reproduction-cycles", "/clutches", "/genetics", "/aquariums", "/aviaries", "/companion-care", "/companion-reproduction"]
+    : ["/animals", "/spaces", "/feeding", "/reproduction", "/reproduction-cycles", "/clutches", "/genetics", "/aquariums", "/aviaries", "/companion-care", "/companion-reproduction"]
       .some((prefix) => route === prefix || route.startsWith(prefix + "/")) ? "navAnimals"
     : ["/inventory", "/documents", "/finance", "/imports", "/exports"]
       .some((prefix) => route === prefix || route.startsWith(prefix + "/")) ? "navManagement"
