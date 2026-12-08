@@ -514,8 +514,6 @@ export function createExtendedImportRouter() {
 
     const animalIds = collectIds(sourceRows, "animalId", "sourceAnimalId");
     const animalIdentifiers = uniqueStrings(sourceRows, "animalIdentifier", "sourceAnimalIdentifier");
-    const geneIds = collectIds(sourceRows, "geneId");
-    const locusIds = collectIds(sourceRows, "locusId");
     const speciesIds = collectIds(sourceRows, "speciesId");
     const [animals, genes, loci, tags, templates, fields, speciesCatalog] = await Promise.all([
       animalIds.length || animalIdentifiers.length ? prisma.animal.findMany({
@@ -526,13 +524,10 @@ export function createExtendedImportRouter() {
         select: { id: true, identifier: true, category: true, species: true, status: true, archivedAt: true },
       }) : Promise.resolve([]),
       prisma.geneticGene.findMany({ where: { userId: auth.userId } }),
-      locusIds.length || geneIds.length ? prisma.geneticLocus.findMany({
-        where: { gene: { is: { userId: auth.userId } }, OR: [
-          ...(locusIds.length ? [{ id: { in: locusIds } }] : []),
-          ...(geneIds.length ? [{ geneId: { in: geneIds } }] : []),
-        ] },
+      prisma.geneticLocus.findMany({
+        where: { gene: { is: { userId: auth.userId } } },
         include: { gene: { select: { id: true, species: true, symbol: true } }, alleles: { select: { symbol: true } } },
-      }) : prisma.geneticLocus.findMany({ where: { gene: { is: { userId: auth.userId } } }, include: { gene: { select: { id: true, species: true, symbol: true } }, alleles: { select: { symbol: true } } } }),
+      }),
       prisma.animalTag.findMany({ where: { userId: auth.userId } }),
       prisma.speciesTemplate.findMany({ where: { userId: auth.userId } }),
       prisma.customFieldDefinition.findMany({ where: { userId: auth.userId } }),
@@ -607,11 +602,12 @@ export function createExtendedImportRouter() {
         const id = getString(record, idField);
         const identifier = getString(record, identifierField);
         if (!id && !identifier) return undefined;
-        const animal = id ? animalById.get(id) : (() => {
-          const matches = animalByIdentifier.get(identifier!.toLocaleLowerCase("it-IT")) ?? [];
-          return matches.length === 1 ? matches[0] : undefined;
-        })();
-        if (!animal || (identifier && !id && (animalByIdentifier.get(identifier.toLocaleLowerCase("it-IT")) ?? []).length !== 1)) {
+        const byId = id ? animalById.get(id) : undefined;
+        const identifierMatches = identifier
+          ? animalByIdentifier.get(identifier.toLocaleLowerCase("it-IT")) ?? []
+          : [];
+        const animal = byId ?? (identifierMatches.length === 1 ? identifierMatches[0] : undefined);
+        if (!animal || (!byId && identifier !== undefined && identifierMatches.length !== 1)) {
           issue = { column: map[idField] ?? map[identifierField] ?? idField, reason: "Animal not found in this account or identifier is ambiguous" };
           return undefined;
         }
@@ -631,9 +627,10 @@ export function createExtendedImportRouter() {
         const id = getString(record, "geneId");
         const species = getString(record, "geneSpecies");
         const symbol = getString(record, "geneSymbol");
-        const matches = id ? (geneById.has(id) ? [geneById.get(id)!] : [])
-          : genes.filter((gene) => (!species || normalize(gene.species) === normalize(species))
-            && symbol && normalize(gene.symbol) === normalize(symbol));
+        const byId = id ? geneById.get(id) : undefined;
+        const matches = byId ? [byId] : genes.filter((gene) =>
+          (!species || normalize(gene.species) === normalize(species))
+          && Boolean(symbol) && normalize(gene.symbol) === normalize(symbol!));
         if (matches.length !== 1) return undefined;
         record.geneId = matches[0]!.id;
         delete record.geneSpecies; delete record.geneSymbol;
@@ -644,10 +641,11 @@ export function createExtendedImportRouter() {
         const geneSpecies = getString(record, "geneSpecies");
         const geneSymbol = getString(record, "geneSymbol");
         const symbol = getString(record, "locusSymbol");
-        const matches = id ? (locusById.has(id) ? [locusById.get(id)!] : [])
-          : loci.filter((locus) => symbol && normalize(locus.symbol) === normalize(symbol)
-            && (!geneSpecies || normalize(locus.gene.species) === normalize(geneSpecies))
-            && (!geneSymbol || normalize(locus.gene.symbol) === normalize(geneSymbol)));
+        const byId = id ? locusById.get(id) : undefined;
+        const matches = byId ? [byId] : loci.filter((locus) =>
+          Boolean(symbol) && normalize(locus.symbol) === normalize(symbol!)
+          && (!geneSpecies || normalize(locus.gene.species) === normalize(geneSpecies))
+          && (!geneSymbol || normalize(locus.gene.symbol) === normalize(geneSymbol)));
         if (matches.length !== 1) return undefined;
         record.locusId = matches[0]!.id;
         delete record.geneSpecies; delete record.geneSymbol; delete record.locusSymbol;
@@ -707,8 +705,8 @@ export function createExtendedImportRouter() {
         resolveAnimal("animalId", "animalIdentifier");
         const tagId = getString(record, "tagId");
         const tagName = getString(record, "tagName");
-        const matches = tagId ? (tagById.has(tagId) ? [tagById.get(tagId)!] : [])
-          : tagName ? (tagsByName.get(normalize(tagName)) ?? []) : [];
+        const byId = tagId ? tagById.get(tagId) : undefined;
+        const matches = byId ? [byId] : tagName ? (tagsByName.get(normalize(tagName)) ?? []) : [];
         if (matches.length !== 1 && !issue) issue = { column: map.tagId ?? map.tagName ?? "tagId", reason: "Tag not found or ambiguous; import the tag first" };
         if (matches.length === 1) record.tagId = matches[0]!.id;
         delete record.tagName;
@@ -735,10 +733,10 @@ export function createExtendedImportRouter() {
         const templateId = getString(record, "speciesTemplateId");
         const templateName = getString(record, "speciesTemplateName");
         if (templateId || templateName) {
-          const matches = templateId ? (templateById.has(templateId) ? [templateById.get(templateId)!] : [])
-            : templates.filter((template) => template.category === category
-              && normalize(template.name) === normalize(templateName!)
-              && (!getString(record, "speciesTemplateSpecies") || normalize(template.species) === normalize(getString(record, "speciesTemplateSpecies")!)));
+          const byId = templateId ? templateById.get(templateId) : undefined;
+          const matches = byId ? [byId] : templates.filter((template) => template.category === category
+            && normalize(template.name) === normalize(templateName!)
+            && (!getString(record, "speciesTemplateSpecies") || normalize(template.species) === normalize(getString(record, "speciesTemplateSpecies")!)));
           if (matches.length !== 1) issue = { column: map.speciesTemplateId ?? map.speciesTemplateName ?? "speciesTemplateId", reason: "Species template not found or ambiguous" };
           else record.speciesTemplateId = matches[0]!.id;
         } else record.speciesTemplateId = null;
@@ -748,7 +746,8 @@ export function createExtendedImportRouter() {
         const fieldId = getString(record, "fieldId");
         const fieldKey = getString(record, "fieldKey");
         const fieldCategory = getString(record, "fieldCategory") ?? animal?.category;
-        const matches = fieldId ? (fieldById.has(fieldId) ? [fieldById.get(fieldId)!] : [])
+        const byId = fieldId ? fieldById.get(fieldId) : undefined;
+        const matches = byId ? [byId]
           : fieldKey && fieldCategory ? (fieldByKey.get(fieldCategory + ":" + fieldKey) ?? []) : [];
         if (matches.length !== 1 && !issue) issue = { column: map.fieldId ?? map.fieldKey ?? "fieldId", reason: "Custom field not found or ambiguous; import its definition first" };
         if (matches.length === 1) {
