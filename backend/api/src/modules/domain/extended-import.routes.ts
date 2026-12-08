@@ -507,7 +507,8 @@ export function createExtendedImportRouter() {
     const animalIdentifiers = uniqueStrings(sourceRows, "animalIdentifier", "sourceAnimalIdentifier");
     const geneIds = collectIds(sourceRows, "geneId");
     const locusIds = collectIds(sourceRows, "locusId");
-    const [animals, genes, loci, tags, templates, fields] = await Promise.all([
+    const speciesIds = collectIds(sourceRows, "speciesId");
+    const [animals, genes, loci, tags, templates, fields, speciesCatalog] = await Promise.all([
       animalIds.length || animalIdentifiers.length ? prisma.animal.findMany({
         where: { userId: auth.userId, OR: [
           ...(animalIds.length ? [{ id: { in: animalIds } }] : []),
@@ -526,6 +527,7 @@ export function createExtendedImportRouter() {
       prisma.animalTag.findMany({ where: { userId: auth.userId } }),
       prisma.speciesTemplate.findMany({ where: { userId: auth.userId } }),
       prisma.customFieldDefinition.findMany({ where: { userId: auth.userId } }),
+      speciesIds.length ? prisma.speciesCatalog.findMany({ where: { id: { in: speciesIds } }, select: { id: true, category: true } }) : Promise.resolve([]),
     ]);
     const animalById = new Map(animals.map((animal) => [animal.id, animal]));
     const animalByIdentifier = new Map<string, typeof animals>();
@@ -542,6 +544,7 @@ export function createExtendedImportRouter() {
     const templateById = new Map(templates.map((template) => [template.id, template]));
     const fieldById = new Map(fields.map((field) => [field.id, field]));
     const fieldByKey = new Map<string, typeof fields>();
+    const speciesById = new Map(speciesCatalog.map((species) => [species.id, species]));
     for (const field of fields) {
       const key = field.category + ":" + field.key;
       fieldByKey.set(key, [...(fieldByKey.get(key) ?? []), field]);
@@ -687,6 +690,15 @@ export function createExtendedImportRouter() {
         if (!animal) record.animalId = null;
         else if (animal.status !== "active" || animal.archivedAt) {
           issue = { column: map.animalIdentifier ?? map.animalId ?? "animalId", reason: "Tasks and reminders can only be linked to active animals" };
+        }
+      } else if (entity === "speciesTemplates") {
+        const speciesId = getString(record, "speciesId");
+        const category = getString(record, "category");
+        if (speciesId) {
+          const species = speciesById.get(speciesId);
+          if (!species || species.category !== category) {
+            issue = { column: map.speciesId ?? "speciesId", reason: "Species catalogue ID does not exist or belongs to a different category" };
+          }
         }
       } else if (entity === "customFieldDefinitions") {
         const category = getString(record, "category");
