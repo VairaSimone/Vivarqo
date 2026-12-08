@@ -49,8 +49,8 @@ type Copy = {
   inAppDescription: string;
   push: string;
   pushDescription: string;
-  experimentalBadge: string;
-  experimentalNotice: string;
+  pushDeliveryTitle: string;
+  pushDeliveryNotice: string;
   enabled: string;
   disabled: string;
   unsupported: string;
@@ -112,15 +112,15 @@ type Copy = {
 const copy: Record<Locale, Copy> = {
   it: {
     title: "Preferenze notifiche",
-    description: "Gestisci separatamente il Centro notifiche interno e Web Push. Le notifiche interne restano disponibili nell'app; Web Push è una funzione sperimentale.",
+    description: "Gestisci separatamente il Centro notifiche interno e Web Push. Le notifiche interne restano disponibili nell'app; Web Push invia avvisi al browser o al dispositivo anche quando Vivarqo non è aperto.",
     preferences: "Preferenze",
     preferencesDescription: "Decidi cosa viene registrato nell'app e quali categorie possono generare avvisi.",
     inApp: "Centro notifiche",
     inAppDescription: "Salva gli avvisi nella inbox interna di Vivarqo, consultabile dall'app.",
     push: "Notifiche push",
-    pushDescription: "Sperimentale: prova a inviare avvisi al browser o al dispositivo anche quando Vivarqo non è aperto. L'attivazione non garantisce che il provider consegni o che il dispositivo mostri la notifica.",
-    experimentalBadge: "Sperimentale",
-    experimentalNotice: "Web Push è disponibile in modalità sperimentale. Il server accoda e invia richieste cifrate al servizio push; una risposta positiva del provider non dimostra che la notifica sia arrivata o sia stata mostrata. Non usarlo come unico canale per avvisi importanti. Il Centro notifiche interno continua a funzionare separatamente.",
+    pushDescription: "Ricevi avvisi sul browser o sul dispositivo anche quando Vivarqo non è aperto. La ricezione dipende dal servizio push, dal browser e dalle impostazioni del dispositivo.",
+    pushDeliveryTitle: "Nota sulla consegna",
+    pushDeliveryNotice: "Il server invia richieste cifrate al servizio push, ma l'accettazione da parte del provider non conferma che il browser o il dispositivo abbia ricevuto o mostrato la notifica. Per gli avvisi importanti, consulta anche il Centro notifiche interno.",
     enabled: "Attive",
     disabled: "Disattive",
     unsupported: "Non supportato",
@@ -184,15 +184,15 @@ const copy: Record<Locale, Copy> = {
   },
   en: {
     title: "Notification preferences",
-    description: "Manage the in-app notification centre and Web Push separately. In-app notifications remain available; Web Push is experimental.",
+    description: "Manage the in-app notification centre and Web Push separately. In-app notifications remain available, while Web Push can send alerts to your browser or device when Vivarqo is closed.",
     preferences: "Preferences",
     preferencesDescription: "Choose what is saved in the app and which categories can generate alerts.",
     inApp: "Notification centre",
     inAppDescription: "Save alerts in Vivarqo's in-app inbox, available from the application.",
     push: "Push notifications",
-    pushDescription: "Experimental: attempts to send alerts to your browser or device while Vivarqo is closed. Enabling it does not guarantee that the provider delivers or the device displays a notification.",
-    experimentalBadge: "Experimental",
-    experimentalNotice: "Web Push is available as an experimental feature. The server queues and sends encrypted requests to the push service; a successful provider response does not prove that the notification reached or was displayed by your device. Do not rely on it as the only channel for important alerts. The in-app notification centre continues to work independently.",
+    pushDescription: "Receive alerts in your browser or on your device while Vivarqo is closed. Receipt depends on the push service, browser and device settings.",
+    pushDeliveryTitle: "Delivery information",
+    pushDeliveryNotice: "The server sends encrypted requests to the push service, but provider acceptance does not confirm that the browser or device received or displayed the notification. For important alerts, also check the in-app notification centre.",
     enabled: "Enabled",
     disabled: "Disabled",
     unsupported: "Not supported",
@@ -624,9 +624,9 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
       />
 
       <Alert tone="warning">
-        <div className="notification-push-experimental-notice">
-          <strong>{text.experimentalBadge}</strong>
-          <p>{text.experimentalNotice}</p>
+        <div className="notification-push-delivery-notice">
+          <strong>{text.pushDeliveryTitle}</strong>
+          <p>{text.pushDeliveryNotice}</p>
         </div>
       </Alert>
 
@@ -657,7 +657,7 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
 
               <label className="notification-switch-row">
                 <span className="notification-switch-copy">
-                  <strong>{text.push} <Badge tone="warning">{text.experimentalBadge}</Badge></strong>
+                  <strong>{text.push}</strong>
                   <small>{text.pushDescription}</small>
                 </span>
                 <span className="notification-switch-control">
