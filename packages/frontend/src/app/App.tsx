@@ -12,6 +12,7 @@ const AuthPage = lazy(() => import("../features/AuthPage").then((module) => ({ d
 const LandingPage = lazy(() => import("../features/LandingPage").then((module) => ({ default: module.LandingPage })));
 const DashboardPage = lazy(() => import("../features/DashboardPage").then((module) => ({ default: module.DashboardPage })));
 const AnimalsPage = lazy(() => import("../features/AnimalsPage").then((module) => ({ default: module.AnimalsPage })));
+const ReptileSpacesPage = lazy(() => import("../features/animals/ReptileSpacesPage").then((module) => ({ default: module.ReptileSpacesPage })));
 const CarePage = lazy(() => import("../features/CarePage").then((module) => ({ default: module.CarePage })));
 const OperationsPage = lazy(() => import("../features/OperationsPage").then((module) => ({ default: module.OperationsPage })));
 const ReproductionPage = lazy(() => import("../features/ReproductionPage").then((module) => ({ default: module.ReproductionPage })));
@@ -329,6 +330,7 @@ export function App() {
   }
   let page;
   if (route === "/today" || route === "/") page = <DashboardPage locale={locale} timezone={timezone} navigate={navigate} />;
+  else if (matches("/spaces")) page = <ReptileSpacesPage locale={locale} navigate={navigate} />;
   else if (matches("/animals")) page = <AnimalsPage locale={locale} path={path} navigate={navigate} />;
   else if (matches("/aquariums") || matches("/aviaries")) page = <EcosystemsPage locale={locale} path={path} navigate={navigate} />;
   else if (matches("/companion-care")) page = <CompanionCarePage locale={locale} path={path} navigate={navigate} />;
