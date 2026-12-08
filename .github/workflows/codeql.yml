@@ -37,11 +37,16 @@ jobs:
         uses: github/codeql-action/analyze@v4
         with:
           category: "/language:javascript-typescript"
+      - name: Stage CodeQL SARIF diagnostic report
+        if: always()
+        run: |
+          mkdir -p .codeql-results
+          cp ../results/javascript.sarif .codeql-results/javascript.sarif
       - name: Upload CodeQL SARIF diagnostic report
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: codeql-sarif-diagnostic
-          path: ../results/javascript.sarif
+          path: .codeql-results/javascript.sarif
           if-no-files-found: error
           retention-days: 1
