@@ -125,6 +125,8 @@ function ImportPage({ locale }: { locale: Locale }) {
     scopeAvailableTitle: "Registri importabili con CSV / XLSX",
     scopeAvailable: [
       { title: "Schede animali e registri generali", description: "Anagrafiche, pesate, mute, note, alimentazioni, finanze, inventario e registri riproduttivi generici." },
+      { title: "Genetica e salute", description: "Catalogo genetico (geni, loci e alleli), caratteri genetici e genotipi degli animali, cartelle sanitarie di rettili e uccelli con visite, diagnosi, trattamenti e prossimi controlli." },
+      { title: "Organizzazione e personalizzazione", description: "Attività, promemoria ricorrenti, tag e assegnazioni agli animali, modelli di specie, definizioni dei campi personalizzati e relativi valori." },
       { title: "Acquari", description: "Vasche, parametri e intervalli dell'acqua, cambi, manutenzioni filtri, dosaggi, compatibilità tra specie, popolazioni e relativi movimenti/individui, quarantene, trattamenti, riproduzioni, alimentazioni e registri individuali o di gruppo degli avannotti." },
       { title: "Voliere e registri ornitologici", description: "Voliere, note e manutenzioni, spostamenti, assegnazioni degli uccelli, profili con anello/CITES e coppie riproduttive." },
       { title: "Cani e gatti", description: "Registri clinici, alimentazioni/attività, polizze e documenti, accoppiamenti, gravidanze, cucciolate e registri individuali dei cuccioli." }
@@ -138,7 +140,8 @@ function ImportPage({ locale }: { locale: Locale }) {
       "Sono accettati CSV e XLSX fino a 25 MB e 10.000 righe per file. Ogni importazione riguarda una tipologia di registro; nei file XLSX si seleziona un foglio alla volta.",
       "L'importazione crea nuovi record e non aggiorna quelli esistenti. Usa il backup ZIP dello stesso account per unire un'esportazione Vivarqo completa.",
       "Le relazioni devono riferirsi a record già presenti nello stesso account. Crea prima animali, acquari e voliere; importa poi registri e movimenti collegati. Per i movimenti delle popolazioni, importa prima le giacenze iniziali e poi i movimenti in ordine cronologico: ogni movimento aggiorna le quantità nelle vasche. Per le cucciolate e i registri dei piccoli importa prima accoppiamenti e cucciolate.",
-      "Gli identificativi e i nomi di acquari/voliere possono essere usati per collegare i record. Se un nome non è univoco, usa l'ID. File di altri gestionali devono essere adattati ai campi e ai valori ammessi nei modelli scaricabili."
+      "Gli identificativi e i nomi di acquari/voliere possono essere usati per collegare i record. Se un nome non è univoco, usa l'ID. File di altri gestionali devono essere adattati ai campi e ai valori ammessi nei modelli scaricabili.",
+      "Per i nuovi registri importa nell'ordine: geni → loci → alleli → caratteri genetici; tag → assegnazioni tag; modelli di specie → definizioni dei campi → valori dei campi. Le cartelle sanitarie, le attività e i promemoria richiedono prima la scheda dell'animale. Gli animali collegati possono essere identificati con ID Vivarqo o identificativo univoco."
     ],
     startOver: "Nuova importazione"
   } : {
@@ -233,6 +236,8 @@ function ImportPage({ locale }: { locale: Locale }) {
     scopeAvailableTitle: "Registers importable with CSV / XLSX",
     scopeAvailable: [
       { title: "Animal profiles and general registers", description: "Animal profiles, weights, sheds, notes, feedings, finance, inventory and general reproduction registers." },
+      { title: "Genetics and health", description: "Genetic catalogue (genes, loci and alleles), animal genetic traits and genotypes, reptile and bird health records including visits, diagnoses, treatments and next checks." },
+      { title: "Organisation and customisation", description: "Tasks, recurring reminders, animal tags and assignments, species templates, custom-field definitions and their values." },
       { title: "Aquariums", description: "Tanks, water parameters and ranges, water changes, filter maintenance, product dosing, species compatibility, populations and movements/individuals, quarantine, treatments, reproduction, feeding and individual or batch fry records." },
       { title: "Aviaries and bird registers", description: "Aviaries, notes and maintenance, movements, bird assignments, ring/CITES profiles and breeding pairs." },
       { title: "Dogs and cats", description: "Clinical records, feeding/activity logs, policies and documents, matings, pregnancies, litters and individual puppy records." }
@@ -246,7 +251,8 @@ function ImportPage({ locale }: { locale: Locale }) {
       "CSV and XLSX files up to 25 MB and 10,000 rows are accepted. Each import handles one record type; XLSX imports read one selected worksheet at a time.",
       "Imports create new records and do not update existing ones. Use a ZIP backup from the same account to merge a complete Vivarqo export.",
       "Relationships must point to records already in the same account. Create animals, aquariums and aviaries first, then import linked registers and movements. For population movements, import opening balances first and then movements in chronological order; each movement updates aquarium counts. For litters and puppy records, import matings and litters first.",
-      "Aquarium and aviary names or IDs can link records. Use IDs when names are not unique. Files from other management systems must be adapted to the fields and allowed values in the downloadable templates."
+      "Aquarium and aviary names or IDs can link records. Use IDs when names are not unique. Files from other management systems must be adapted to the fields and allowed values in the downloadable templates.",
+      "Import new dependent registers in this order: genes → loci → alleles → animal genetic traits; tags → tag assignments; species templates → custom-field definitions → field values. Health records, tasks and reminders require the animal profile first. Linked animals can be identified by Vivarqo ID or unique identifier."
     ],
     startOver: "Start a new import"
   };
