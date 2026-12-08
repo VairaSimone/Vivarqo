@@ -513,7 +513,7 @@ export function createExtendedImportRouter() {
           ...(animalIds.length ? [{ id: { in: animalIds } }] : []),
           ...(animalIdentifiers.length ? [{ identifier: { in: animalIdentifiers, mode: "insensitive" as const } }] : []),
         ] },
-        select: { id: true, identifier: true, category: true },
+        select: { id: true, identifier: true, category: true, status: true, archivedAt: true },
       }) : Promise.resolve([]),
       prisma.geneticGene.findMany({ where: { userId: auth.userId } }),
       locusIds.length || geneIds.length ? prisma.geneticLocus.findMany({
@@ -643,7 +643,10 @@ export function createExtendedImportRouter() {
       };
 
       if (entity === "healthRecords") {
-        resolveAnimal("animalId", "animalIdentifier", ["reptiles", "birds"]);
+        const animal = resolveAnimal("animalId", "animalIdentifier", ["reptiles", "birds"]);
+        if (animal && (animal.status !== "active" || animal.archivedAt)) {
+          issue = { column: map.animalIdentifier ?? map.animalId ?? "animalId", reason: "Health records cannot be added to archived animals" };
+        }
       } else if (entity === "animalGeneticTraits") {
         const animal = resolveAnimal("animalId", "animalIdentifier", ["reptiles"]);
         const sourceAnimalId = getString(record, "sourceAnimalId");
@@ -678,8 +681,13 @@ export function createExtendedImportRouter() {
         if (matches.length === 1) record.tagId = matches[0]!.id;
         delete record.tagName;
       } else if (entity === "tasks" || entity === "reminderRules") {
-        if (getString(record, "animalId") || getString(record, "animalIdentifier")) resolveAnimal("animalId", "animalIdentifier");
-        else record.animalId = null;
+        const animal = getString(record, "animalId") || getString(record, "animalIdentifier")
+          ? resolveAnimal("animalId", "animalIdentifier")
+          : undefined;
+        if (!animal) record.animalId = null;
+        else if (animal.status !== "active" || animal.archivedAt) {
+          issue = { column: map.animalIdentifier ?? map.animalId ?? "animalId", reason: "Tasks and reminders can only be linked to active animals" };
+        }
       } else if (entity === "customFieldDefinitions") {
         const category = getString(record, "category");
         if (!category || !enabled.includes(category)) issue = { column: map.category ?? "category", reason: "The custom-field category is not enabled in this workspace" };
