@@ -6,6 +6,7 @@ import { requireSession, type AuthContext } from "../auth/session.js";
 import { persistentRateLimit } from "../../middleware/persistent-rate-limit.js";
 import { parseAnimalFile } from "../animals/animal-file-parser.js";
 import { resolveImportColumnMapping } from "../animals/import-column-mapping.js";
+import { sameGeneticSpecies } from "./genetic-starter-packs.js";
 
 const uploadBody = raw({
   type: ["text/csv", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream"],
@@ -669,7 +670,7 @@ export function createExtendedImportRouter() {
         if (getString(record, "locusId") || getString(record, "locusSymbol")) {
           const locus = resolveLocus();
           if (!locus && !issue) issue = { column: map.locusId ?? map.locusSymbol ?? "locusId", reason: "Genetic locus not found or ambiguous; import the gene and locus first" };
-          if (locus && animal && normalize(locus.gene.species) !== normalize(animal.species)) {
+          if (locus && animal && !sameGeneticSpecies(locus.gene.species, animal.species)) {
             issue = { column: map.locusId ?? map.locusSymbol ?? "locusId", reason: "Genetic locus species does not match the animal species" };
           }
           if (locus && locus.alleles.length) {
