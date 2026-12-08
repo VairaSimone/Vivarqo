@@ -3,16 +3,16 @@
   min-width: 0;
 }
 
-.notification-push-experimental-notice {
+.notification-push-delivery-notice {
   display: grid;
   gap: 4px;
 }
 
-.notification-push-experimental-notice > strong {
+.notification-push-delivery-notice > strong {
   font-size: 14px;
 }
 
-.notification-push-experimental-notice > p {
+.notification-push-delivery-notice > p {
   margin: 0;
   font-size: 13px;
   line-height: 1.55;
