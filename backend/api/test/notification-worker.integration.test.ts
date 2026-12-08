@@ -99,14 +99,14 @@ describe.skipIf(!enabled)("Due-task notification worker", () => {
     const first = await dispatchDueTaskNotifications(new Date());
     expect(first.created).toBe(1);
     const alert = await prisma.notification.findFirstOrThrow({
-      where: { userId: user.id, category: "task_due", targetPath: "/tasks/" + task.id },
+      where: { userId: user.id, category: "reproduction", targetPath: "/tasks/" + task.id },
     });
     expect(alert.title).toContain("Check incubator");
     expect(alert.body).toBe("È scaduta.");
 
     const second = await dispatchDueTaskNotifications(new Date());
     expect(second.created).toBe(0);
-    expect(await prisma.notification.count({ where: { userId: user.id, category: "task_due" } })).toBe(1);
+    expect(await prisma.notification.count({ where: { userId: user.id, category: "reproduction" } })).toBe(1);
   });
 
   it("creates due-task notifications in the account language", async () => {
@@ -132,9 +132,40 @@ describe.skipIf(!enabled)("Due-task notification worker", () => {
     const result = await dispatchDueTaskNotifications(new Date());
     expect(result.created).toBe(1);
     const alert = await prisma.notification.findFirstOrThrow({
-      where: { userId: user.id, category: "task_due", targetPath: "/tasks/" + task.id },
+      where: { userId: user.id, category: "reproduction", targetPath: "/tasks/" + task.id },
     });
     expect(alert.title).toBe("Task to complete: Check incubator");
     expect(alert.body).toBe("It is overdue.");
+  });
+
+  it.each([
+    { taskCategory: "health", notificationCategory: "health" },
+    { taskCategory: "feeding", notificationCategory: "care" },
+    { taskCategory: "weighing", notificationCategory: "care" },
+    { taskCategory: "incubation", notificationCategory: "reproduction" },
+  ])("maps $taskCategory reminders to the $notificationCategory notification category", async ({ taskCategory, notificationCategory }) => {
+    const user = await prisma.user.create({
+      data: {
+        email: "notification-category-" + randomUUID() + "@example.com",
+        passwordHash: await argon2.hash("Test-Password-42!", { type: argon2.argon2id, memoryCost: 19_456, timeCost: 2, parallelism: 1 }),
+        displayName: "Notification Category Worker",
+        emailVerifiedAt: new Date(),
+      },
+    });
+    userIds.push(user.id);
+    const task = await prisma.task.create({
+      data: {
+        userId: user.id,
+        title: "Category mapping check",
+        category: taskCategory,
+        dueAt: new Date(Date.now() - 10 * 60_000),
+      },
+    });
+
+    await dispatchDueTaskNotifications(new Date());
+    const alert = await prisma.notification.findFirstOrThrow({
+      where: { userId: user.id, category: notificationCategory, targetPath: "/tasks/" + task.id },
+    });
+    expect(alert.title).toContain("Category mapping check");
   });
 });
