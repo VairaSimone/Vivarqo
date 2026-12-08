@@ -4,13 +4,14 @@ import { formatDate } from "../../lib/domain";
 import type { DateFormat, Locale, TemperatureUnit, WeightUnit } from "../../lib/domain";
 import type { AccountPreferencesDto, SettingsUserDto } from "@vivarqo/contracts/settings";
 import { translate } from "../../lib/i18n";
+import { normalizeThemePreference, type ThemePreference } from "../../lib/theme-preference";
 import { useResource } from "../../hooks/useResource";
 import { Alert, Badge, Button, Field, Icon, Input, Modal, PageHeader, Panel, PanelHeader, Select, useToast } from "../../components/ui";
 import "./AccountSettingsPage.css";
 
 type PreferencesForm = {
   locale: Locale;
-  theme: string;
+  theme: ThemePreference;
   weightUnit: string;
   temperatureUnit: string;
   dateFormat: string;
@@ -45,7 +46,7 @@ export function AccountSettingsPage({ locale, user, onLocaleChange, onUserUpdate
   user: SettingsUserDto;
   onLocaleChange: (locale: Locale, options?: { persist?: boolean }) => void;
   onUserUpdated: (user: SettingsUserDto) => void;
-  onThemeChange: (theme: "system" | "light" | "dark") => void;
+  onThemeChange: (theme: ThemePreference) => void;
   onDisplayPreferencesChange: (preferences: { weightUnit: WeightUnit; temperatureUnit: TemperatureUnit; dateFormat: DateFormat; compactTables: boolean; timezone: string }) => void;
   navigate: (path: string) => void;
 }) {
@@ -58,7 +59,7 @@ export function AccountSettingsPage({ locale, user, onLocaleChange, onUserUpdate
   });
   const [preferences, setPreferences] = useState<PreferencesForm>({
     locale,
-    theme: "system",
+    theme: "light",
     weightUnit: "g",
     temperatureUnit: "c",
     dateFormat: "locale",
@@ -96,7 +97,7 @@ export function AccountSettingsPage({ locale, user, onLocaleChange, onUserUpdate
     const dirty = dirtyPreferenceFieldsRef.current;
     setPreferences((current) => ({
       ...current,
-      theme: dirty.has("theme") ? current.theme : String(value.theme ?? "system"),
+      theme: dirty.has("theme") ? current.theme : normalizeThemePreference(value.theme),
       weightUnit: dirty.has("weightUnit") ? current.weightUnit : String(value.weightUnit ?? "g"),
       temperatureUnit: dirty.has("temperatureUnit") ? current.temperatureUnit : String(value.temperatureUnit ?? "c"),
       dateFormat: dirty.has("dateFormat") ? current.dateFormat : String(value.dateFormat ?? "locale"),
@@ -197,7 +198,7 @@ export function AccountSettingsPage({ locale, user, onLocaleChange, onUserUpdate
       // Preferences are persisted; later revalidations can safely hydrate
       // these values from the authoritative server response again.
       dirtyPreferenceFieldsRef.current.clear();
-      onThemeChange(preferences.theme === "dark" || preferences.theme === "light" ? preferences.theme : "system");
+      onThemeChange(preferences.theme);
       onDisplayPreferencesChange({
         weightUnit: (["g", "kg", "oz", "lb"].includes(preferences.weightUnit) ? preferences.weightUnit : "g") as WeightUnit,
         temperatureUnit: (["c", "f"].includes(preferences.temperatureUnit) ? preferences.temperatureUnit : "c") as TemperatureUnit,
@@ -421,8 +422,7 @@ export function AccountSettingsPage({ locale, user, onLocaleChange, onUserUpdate
                     </Select>
                   </Field>
                   <Field label={t("theme")}>
-                    <Select value={preferences.theme} onChange={(event) => updatePreference("theme", event.target.value)}>
-                      <option value="system">{t("system")}</option>
+                    <Select value={preferences.theme} onChange={(event) => updatePreference("theme", event.target.value as ThemePreference)}>
                       <option value="light">{t("light")}</option>
                       <option value="dark">{t("dark")}</option>
                     </Select>

@@ -1,5 +1,6 @@
 import type { Locale, WeightUnit, TemperatureUnit, DateFormat } from "../lib/domain";
 import type { SettingsUserDto } from "@vivarqo/contracts/settings";
+import type { ThemePreference } from "../lib/theme-preference";
 import { AccountSettingsPage } from "./settings/AccountSettingsPage";
 import { NotificationsPage } from "./settings/NotificationsPage";
 import { NotificationSettingsPage } from "./settings/NotificationSettingsPage";
@@ -9,7 +10,7 @@ import { CollaboratorsPage } from "./settings/CollaboratorsPage";
 
 export function SettingsPage({ locale, path, user, onLocaleChange, onUserUpdated, onThemeChange, onDisplayPreferencesChange, navigate }: {
   locale: Locale; path: string; user: SettingsUserDto; onLocaleChange: (locale: Locale, options?: { persist?: boolean }) => void; onUserUpdated: (user: SettingsUserDto) => void;
-  onThemeChange: (theme: "system" | "light" | "dark") => void;
+  onThemeChange: (theme: ThemePreference) => void;
   onDisplayPreferencesChange: (preferences: { weightUnit: WeightUnit; temperatureUnit: TemperatureUnit; dateFormat: DateFormat; compactTables: boolean; timezone: string }) => void;
   navigate: (path: string) => void;
 }) {
