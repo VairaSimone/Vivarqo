@@ -156,6 +156,7 @@ const definitions = {
     model: "animalTag", categories: allCategories,
     fields: ["name", "color"],
     required: [["name"]],
+    unique: [["slug"]],
     schema: z.object({
       name: z.string().trim().min(1).max(60),
       color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default("#64748b"),
@@ -473,7 +474,11 @@ export function createExtendedImportRouter() {
     res.status(200).send(csv);
   });
 
-  router.post("/", requireSession, persistentRateLimit(10, "extended-import-create"), (req, res, next) => {
+  router.post("/", requireSession, (req, res, next) => {
+    const entityValue = typeof req.query.entity === "string" ? req.query.entity : "";
+    if (!extendedImportEntities.includes(entityValue as Entity)) { next(); return; }
+    persistentRateLimit(10, "extended-import-create")(req, res, next);
+  }, (req, res, next) => {
     const entityValue = typeof req.query.entity === "string" ? req.query.entity : "";
     if (!extendedImportEntities.includes(entityValue as Entity)) { next(); return; }
     uploadBody(req, res, next);
