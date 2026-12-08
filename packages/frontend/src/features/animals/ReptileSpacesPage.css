@@ -1,0 +1,298 @@
+.reptile-spaces-page { min-width: 0; }
+.reptile-space-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.reptile-space-metric {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.reptile-space-metric > span {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.reptile-space-metric > strong {
+  color: var(--text);
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+.reptile-space-board { min-width: 0; }
+.reptile-space-rooms { display: grid; gap: 18px; }
+.reptile-space-room {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--surface-soft);
+}
+.reptile-space-room.is-inactive,
+.reptile-rack-card.is-inactive,
+.reptile-enclosure-slot.is-inactive { opacity: .68; }
+.reptile-space-room-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.reptile-space-room-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  border-radius: 11px;
+  background: var(--surface);
+  color: var(--forest-2);
+}
+.reptile-space-heading-copy { display: grid; min-width: 0; gap: 2px; }
+.reptile-space-eyebrow {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .09em;
+}
+.reptile-space-heading-copy h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 17px;
+  line-height: 1.3;
+}
+.reptile-space-heading-copy small,
+.reptile-rack-heading-copy small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.reptile-space-room-heading > .badge { margin-left: auto; }
+.reptile-space-racks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+}
+.reptile-rack-card {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 11px;
+  background: var(--surface);
+}
+.reptile-rack-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.reptile-rack-number {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: 46px;
+  flex: 0 0 46px;
+  color: var(--forest-2);
+}
+.reptile-rack-number > span {
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: .04em;
+}
+.reptile-rack-heading-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.reptile-rack-heading-copy h4 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-size: 15px;
+}
+.reptile-rack-heading > .badge { margin-left: auto; }
+.reptile-space-environment {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+}
+.reptile-space-environment svg { color: var(--forest-2); }
+.reptile-rack-shelves {
+  display: grid;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-soft);
+}
+.reptile-rack-shelf {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.reptile-rack-shelf-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.reptile-rack-shelf-heading > strong {
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-size: 13px;
+}
+.reptile-rack-shelf-heading > small {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.reptile-shelf-index,
+.reptile-enclosure-index {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 23px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: var(--surface-soft);
+  color: var(--forest-2);
+  font-size: 10px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.reptile-enclosure-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.reptile-enclosure-slot {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  min-width: 0;
+  min-height: 78px;
+  padding: 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface-soft);
+}
+.reptile-enclosure-slot-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.reptile-enclosure-slot-top > strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-size: 12px;
+}
+.reptile-enclosure-slot-top > .badge { margin-left: auto; }
+.reptile-enclosure-animals {
+  display: grid;
+  gap: 4px;
+}
+.reptile-enclosure-animals button,
+.reptile-space-direct-animals button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 28px;
+  padding: 4px 7px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--forest-2);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+}
+.reptile-enclosure-animals button span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reptile-enclosure-animals button:hover,
+.reptile-space-direct-animals button:hover { background: var(--surface-soft); }
+.reptile-enclosure-vacant {
+  color: var(--muted);
+  font-size: 11px;
+  font-style: italic;
+}
+.reptile-space-direct-animals {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.reptile-space-direct-animals > small {
+  width: 100%;
+  color: var(--muted);
+  font-size: 11px;
+}
+.reptile-rack-path {
+  color: var(--muted);
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+.reptile-space-empty-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.reptile-space-environment-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  margin-top: 16px;
+  padding: 13px 15px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-soft);
+  color: var(--forest-2);
+}
+.reptile-space-environment-note > svg { flex: 0 0 auto; margin-top: 1px; }
+.reptile-space-environment-note > div { display: grid; gap: 3px; min-width: 0; }
+.reptile-space-environment-note strong {
+  color: var(--text);
+  font-size: 13px;
+}
+.reptile-space-environment-note p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+@media (max-width: 900px) {
+  .reptile-space-racks { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 620px) {
+  .reptile-space-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .reptile-space-metric { padding: 12px; }
+  .reptile-space-metric > strong { font-size: 21px; }
+  .reptile-space-room { padding: 12px; }
+  .reptile-enclosure-grid { grid-template-columns: minmax(0, 1fr); }
+  .reptile-enclosure-slot { min-height: 70px; }
+}
