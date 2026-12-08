@@ -19,7 +19,10 @@ const importEntities = [
   "aquariumFryBatches", "aquariumFryObservations", "aquariumFryLosses", "aquariumFryIndividuals",
   "aviaries", "aviaryNotes", "aviaryMaintenance", "aviaryMovements", "aviaryBirds", "birdProfiles", "birdBreedingPairs",
   "companionCareRecords", "companionCareLogs", "companionPolicies", "companionReproductions",
-  "companionLitters", "companionLitterPuppies", "companionPuppyWeights", "companionPuppyEvents"
+  "companionLitters", "companionLitterPuppies", "companionPuppyWeights", "companionPuppyEvents",
+  "healthRecords", "geneticGenes", "geneticLoci", "geneticAlleles", "animalGeneticTraits",
+  "tasks", "reminderRules", "animalTags", "animalTagAssignments", "speciesTemplates",
+  "customFieldDefinitions", "animalCustomFieldValues"
 ];
 
 const animalPreviewFields = ["name", "identifier", "species", "sex", "morph", "birthDate", "locationLabel"];
@@ -122,6 +125,8 @@ function ImportPage({ locale }: { locale: Locale }) {
     scopeAvailableTitle: "Registri importabili con CSV / XLSX",
     scopeAvailable: [
       { title: "Schede animali e registri generali", description: "Anagrafiche, pesate, mute, note, alimentazioni, finanze, inventario e registri riproduttivi generici." },
+      { title: "Genetica e salute", description: "Catalogo genetico (geni, loci e alleli), caratteri genetici e genotipi degli animali, cartelle sanitarie di rettili e uccelli con visite, diagnosi, trattamenti e prossimi controlli." },
+      { title: "Organizzazione e personalizzazione", description: "Attività, promemoria ricorrenti, tag e assegnazioni agli animali, modelli di specie, definizioni dei campi personalizzati e relativi valori." },
       { title: "Acquari", description: "Vasche, parametri e intervalli dell'acqua, cambi, manutenzioni filtri, dosaggi, compatibilità tra specie, popolazioni e relativi movimenti/individui, quarantene, trattamenti, riproduzioni, alimentazioni e registri individuali o di gruppo degli avannotti." },
       { title: "Voliere e registri ornitologici", description: "Voliere, note e manutenzioni, spostamenti, assegnazioni degli uccelli, profili con anello/CITES e coppie riproduttive." },
       { title: "Cani e gatti", description: "Registri clinici, alimentazioni/attività, polizze e documenti, accoppiamenti, gravidanze, cucciolate e registri individuali dei cuccioli." }
@@ -135,7 +140,8 @@ function ImportPage({ locale }: { locale: Locale }) {
       "Sono accettati CSV e XLSX fino a 25 MB e 10.000 righe per file. Ogni importazione riguarda una tipologia di registro; nei file XLSX si seleziona un foglio alla volta.",
       "L'importazione crea nuovi record e non aggiorna quelli esistenti. Usa il backup ZIP dello stesso account per unire un'esportazione Vivarqo completa.",
       "Le relazioni devono riferirsi a record già presenti nello stesso account. Crea prima animali, acquari e voliere; importa poi registri e movimenti collegati. Per i movimenti delle popolazioni, importa prima le giacenze iniziali e poi i movimenti in ordine cronologico: ogni movimento aggiorna le quantità nelle vasche. Per le cucciolate e i registri dei piccoli importa prima accoppiamenti e cucciolate.",
-      "Gli identificativi e i nomi di acquari/voliere possono essere usati per collegare i record. Se un nome non è univoco, usa l'ID. File di altri gestionali devono essere adattati ai campi e ai valori ammessi nei modelli scaricabili."
+      "Gli identificativi e i nomi di acquari/voliere possono essere usati per collegare i record. Se un nome non è univoco, usa l'ID. File di altri gestionali devono essere adattati ai campi e ai valori ammessi nei modelli scaricabili.",
+      "Per i nuovi registri importa nell'ordine: geni → loci → alleli → caratteri genetici; tag → assegnazioni tag; modelli di specie → definizioni dei campi → valori dei campi. Le cartelle sanitarie, le attività e i promemoria richiedono prima la scheda dell'animale. Gli animali collegati possono essere identificati con ID Vivarqo o identificativo univoco."
     ],
     startOver: "Nuova importazione"
   } : {
@@ -230,6 +236,8 @@ function ImportPage({ locale }: { locale: Locale }) {
     scopeAvailableTitle: "Registers importable with CSV / XLSX",
     scopeAvailable: [
       { title: "Animal profiles and general registers", description: "Animal profiles, weights, sheds, notes, feedings, finance, inventory and general reproduction registers." },
+      { title: "Genetics and health", description: "Genetic catalogue (genes, loci and alleles), animal genetic traits and genotypes, reptile and bird health records including visits, diagnoses, treatments and next checks." },
+      { title: "Organisation and customisation", description: "Tasks, recurring reminders, animal tags and assignments, species templates, custom-field definitions and their values." },
       { title: "Aquariums", description: "Tanks, water parameters and ranges, water changes, filter maintenance, product dosing, species compatibility, populations and movements/individuals, quarantine, treatments, reproduction, feeding and individual or batch fry records." },
       { title: "Aviaries and bird registers", description: "Aviaries, notes and maintenance, movements, bird assignments, ring/CITES profiles and breeding pairs." },
       { title: "Dogs and cats", description: "Clinical records, feeding/activity logs, policies and documents, matings, pregnancies, litters and individual puppy records." }
@@ -243,7 +251,8 @@ function ImportPage({ locale }: { locale: Locale }) {
       "CSV and XLSX files up to 25 MB and 10,000 rows are accepted. Each import handles one record type; XLSX imports read one selected worksheet at a time.",
       "Imports create new records and do not update existing ones. Use a ZIP backup from the same account to merge a complete Vivarqo export.",
       "Relationships must point to records already in the same account. Create animals, aquariums and aviaries first, then import linked registers and movements. For population movements, import opening balances first and then movements in chronological order; each movement updates aquarium counts. For litters and puppy records, import matings and litters first.",
-      "Aquarium and aviary names or IDs can link records. Use IDs when names are not unique. Files from other management systems must be adapted to the fields and allowed values in the downloadable templates."
+      "Aquarium and aviary names or IDs can link records. Use IDs when names are not unique. Files from other management systems must be adapted to the fields and allowed values in the downloadable templates.",
+      "Import new dependent registers in this order: genes → loci → alleles → animal genetic traits; tags → tag assignments; species templates → custom-field definitions → field values. Health records, tasks and reminders require the animal profile first. Linked animals can be identified by Vivarqo ID or unique identifier."
     ],
     startOver: "Start a new import"
   };
@@ -302,7 +311,13 @@ function ImportPage({ locale }: { locale: Locale }) {
     companionCareRecords: "Registro clinico", companionCareLogs: "Diario attività e alimentazione",
     companionPolicies: "Polizze e documenti", companionReproductions: "Accoppiamenti e gravidanze",
     companionLitters: "Cucciolate", companionLitterPuppies: "Singoli cuccioli",
-    companionPuppyWeights: "Pesate cuccioli", companionPuppyEvents: "Eventi cuccioli"
+    companionPuppyWeights: "Pesate cuccioli", companionPuppyEvents: "Eventi cuccioli",
+    healthRecords: "Cartelle sanitarie", geneticGenes: "Catalogo genetico · geni",
+    geneticLoci: "Catalogo genetico · loci", geneticAlleles: "Catalogo genetico · alleli",
+    animalGeneticTraits: "Caratteri genetici degli animali", tasks: "Attività",
+    reminderRules: "Promemoria ricorrenti", animalTags: "Tag animali",
+    animalTagAssignments: "Associazione tag agli animali", speciesTemplates: "Modelli di specie",
+    customFieldDefinitions: "Definizioni campi personalizzati", animalCustomFieldValues: "Valori campi personalizzati"
   } : {
     animals: "Animals", weights: "Weights", sheds: "Sheds", notes: "Notes", feedings: "Feedings",
     finance: "Financial entries", inventory: "Inventory", reproductionCycles: "Reproduction cycles",
@@ -321,7 +336,13 @@ function ImportPage({ locale }: { locale: Locale }) {
     companionCareRecords: "Clinical records", companionCareLogs: "Activity and feeding log",
     companionPolicies: "Policies and documents", companionReproductions: "Matings and pregnancies",
     companionLitters: "Litters", companionLitterPuppies: "Individual puppies",
-    companionPuppyWeights: "Puppy weights", companionPuppyEvents: "Puppy events"
+    companionPuppyWeights: "Puppy weights", companionPuppyEvents: "Puppy events",
+    healthRecords: "Health records", geneticGenes: "Genetic catalogue · genes",
+    geneticLoci: "Genetic catalogue · loci", geneticAlleles: "Genetic catalogue · alleles",
+    animalGeneticTraits: "Animal genetic traits", tasks: "Tasks",
+    reminderRules: "Recurring reminders", animalTags: "Animal tags",
+    animalTagAssignments: "Animal tag assignments", speciesTemplates: "Species templates",
+    customFieldDefinitions: "Custom-field definitions", animalCustomFieldValues: "Custom-field values"
   };
 
   const fieldLabels: Record<string, string> = locale === "it" ? {
@@ -330,7 +351,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     acquiredDate: "Data acquisizione", originDescription: "Provenienza", previousBreeder: "Allevatore precedente",
     locationLabel: "Posizione", status: "Stato", notes: "Note", animalId: "ID animale",
     animalIdentifier: "Identificativo animale", measuredAt: "Data pesata", weightG: "Peso animale",
-    occurredAt: "Data evento", outcome: "Esito", category: "Categoria", body: "Testo",
+    occurredAt: "Data evento", dueAt: "Scadenza", outcome: "Esito", category: "Categoria", body: "Testo",
     title: "Titolo", performedAt: "Data alimentazione", foodType: "Tipo alimento", foodSize: "Dimensione",
     foodWeightG: "Peso alimento", entryType: "Tipo movimento", occurredOn: "Data operazione",
     amountCents: "Importo in centesimi", amountEUR: "Importo in euro", currency: "Valuta",
@@ -356,7 +377,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     activeIngredient: "Principio attivo", targetSpecies: "Specie trattata", instructions: "Istruzioni", spawnedAt: "Data deposizione",
     hatchedAt: "Data schiusa", eggsCount: "Numero uova", hatchedCount: "Uova schiuse", survivingCount: "Sopravvissuti",
     initialCount: "Numero iniziale", currentCount: "Numero attuale", lostCount: "Numero perso", convertedCount: "Convertiti",
-    populationId: "ID popolazione", reproductionId: "ID riproduzione", fryBatchId: "ID gruppo avannotti",
+    populationId: "ID popolazione", reproductionId: "ID riproduzione", fryBatchId: "ID gruppo avannotti", geneId: "ID gene", speciesId: "ID specie catalogo",
     averageLengthMm: "Lunghezza media (mm)", averageWeightG: "Peso medio (g)", lostAt: "Data perdita",
     environment: "Ambiente", capacity: "Capienza", aviaryId: "ID voliera", aviaryName: "Nome voliera",
     fromAquariumId: "ID acquario origine", fromAquariumName: "Acquario origine", toAquariumId: "ID acquario destinazione",
@@ -373,14 +394,28 @@ function ImportPage({ locale }: { locale: Locale }) {
     pregnancyConfirmedAt: "Gravidanza confermata il", expectedDueAt: "Data parto prevista", deliveredAt: "Data parto",
     totalBorn: "Totale nati", liveBorn: "Nati vivi", stillborn: "Nati morti", bornAt: "Data nascita cucciolata",
     litterId: "ID cucciolata", ordinal: "Numero progressivo", coat: "Mantello", stage: "Fase",
-    birthWeightG: "Peso alla nascita (g)", puppyId: "ID cucciolo"
+    birthWeightG: "Peso alla nascita (g)", puppyId: "ID cucciolo",
+    recordType: "Tipo registrazione", symptoms: "Sintomi", diagnosis: "Diagnosi",
+    suspectedCondition: "Condizione sospetta", veterinarian: "Veterinario", medication: "Farmaco",
+    geneSpecies: "Specie del gene", geneSymbol: "Simbolo gene", symbol: "Simbolo",
+    locusId: "ID locus", locusSymbol: "Simbolo locus", inheritanceMode: "Modalità ereditarietà",
+    phenotypeRules: "Regole fenotipo", traitName: "Nome carattere", traitValue: "Valore carattere",
+    sourceAnimalId: "ID animale origine", sourceAnimalIdentifier: "Identificativo animale origine",
+    genotype: "Genotipo", theoreticalGenotype: "Genotipo teorico", observedPhenotype: "Fenotipo osservato",
+    confirmedGenotype: "Genotipo confermato", certainty: "Attendibilità", confidenceNote: "Nota attendibilità",
+    intervalDays: "Intervallo in giorni", isEnabled: "Attivo", isReference: "Allele di riferimento", tagId: "ID tag", tagName: "Nome tag",
+    color: "Colore", speciesTemplateId: "ID modello specie", speciesTemplateName: "Nome modello specie",
+    speciesTemplateSpecies: "Specie modello", defaults: "Valori predefiniti", fieldId: "ID campo",
+    fieldCategory: "Categoria campo", fieldKey: "Chiave campo", fieldType: "Tipo campo",
+    options: "Opzioni", isSearchable: "Ricercabile", isRequired: "Obbligatorio",
+    sortOrder: "Ordine", value: "Valore", completedAt: "Completato il"
   } : {
     name: "Name", identifier: "Identifier", species: "Species", animalType: "Dog/cat type", sex: "Sex", morph: "Morph",
     geneticsNotes: "Genetic notes", birthDate: "Birth date", birthDateEstimated: "Estimated birth date",
     acquiredDate: "Acquired date", originDescription: "Origin", previousBreeder: "Previous breeder",
     locationLabel: "Location", status: "Status", notes: "Notes", animalId: "Animal ID",
     animalIdentifier: "Animal identifier", measuredAt: "Weigh-in date", weightG: "Animal weight",
-    occurredAt: "Event date", outcome: "Outcome", category: "Category", body: "Text",
+    occurredAt: "Event date", dueAt: "Due date", outcome: "Outcome", category: "Category", body: "Text",
     title: "Title", performedAt: "Feeding date", foodType: "Food type", foodSize: "Food size",
     foodWeightG: "Food weight", entryType: "Entry type", occurredOn: "Operation date",
     amountCents: "Amount in cents", amountEUR: "Amount in EUR", currency: "Currency",
@@ -406,7 +441,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     activeIngredient: "Active ingredient", targetSpecies: "Target species", instructions: "Instructions", spawnedAt: "Spawning date",
     hatchedAt: "Hatching date", eggsCount: "Egg count", hatchedCount: "Hatched", survivingCount: "Survivors",
     initialCount: "Initial count", currentCount: "Current count", lostCount: "Lost count", convertedCount: "Converted count",
-    populationId: "Population ID", reproductionId: "Reproduction ID", fryBatchId: "Fry batch ID",
+    populationId: "Population ID", reproductionId: "Reproduction ID", fryBatchId: "Fry batch ID", geneId: "Gene ID", speciesId: "Species catalogue ID",
     averageLengthMm: "Average length (mm)", averageWeightG: "Average weight (g)", lostAt: "Loss date",
     environment: "Environment", capacity: "Capacity", aviaryId: "Aviary ID", aviaryName: "Aviary name",
     fromAquariumId: "Source aquarium ID", fromAquariumName: "Source aquarium", toAquariumId: "Destination aquarium ID",
@@ -423,7 +458,21 @@ function ImportPage({ locale }: { locale: Locale }) {
     pregnancyConfirmedAt: "Pregnancy confirmed", expectedDueAt: "Expected delivery", deliveredAt: "Delivery date",
     totalBorn: "Total born", liveBorn: "Live-born", stillborn: "Stillborn", bornAt: "Litter birth date",
     litterId: "Litter ID", ordinal: "Ordinal", coat: "Coat", stage: "Stage",
-    birthWeightG: "Birth weight (g)", puppyId: "Puppy ID"
+    birthWeightG: "Birth weight (g)", puppyId: "Puppy ID",
+    recordType: "Record type", symptoms: "Symptoms", diagnosis: "Diagnosis",
+    suspectedCondition: "Suspected condition", veterinarian: "Veterinarian", medication: "Medication",
+    geneSpecies: "Gene species", geneSymbol: "Gene symbol", symbol: "Symbol",
+    locusId: "Locus ID", locusSymbol: "Locus symbol", inheritanceMode: "Inheritance mode",
+    phenotypeRules: "Phenotype rules", traitName: "Trait name", traitValue: "Trait value",
+    sourceAnimalId: "Source animal ID", sourceAnimalIdentifier: "Source animal identifier",
+    genotype: "Genotype", theoreticalGenotype: "Theoretical genotype", observedPhenotype: "Observed phenotype",
+    confirmedGenotype: "Confirmed genotype", certainty: "Certainty", confidenceNote: "Confidence note",
+    intervalDays: "Interval in days", isEnabled: "Enabled", isReference: "Reference allele", tagId: "Tag ID", tagName: "Tag name",
+    color: "Colour", speciesTemplateId: "Species template ID", speciesTemplateName: "Species template name",
+    speciesTemplateSpecies: "Template species", defaults: "Defaults", fieldId: "Field ID",
+    fieldCategory: "Field category", fieldKey: "Field key", fieldType: "Field type",
+    options: "Options", isSearchable: "Searchable", isRequired: "Required",
+    sortOrder: "Sort order", value: "Value", completedAt: "Completed at"
   };
 
   function mapFromResponse(value: unknown): Record<string, string> {

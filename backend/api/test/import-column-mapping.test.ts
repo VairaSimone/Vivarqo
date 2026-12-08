@@ -79,6 +79,35 @@ describe("Import column mapping", () => {
     expect(result.unmappedHeaders).toEqual(["Campo sconosciuto"]);
   });
 
+
+  it("treats prototype property names as ordinary unmapped headers", () => {
+    const result = resolveImportColumnMapping(
+      ["constructor", "toString", "__proto__"],
+      Object.create(null) as Record<string, string>,
+      ["name"],
+      [["name"]],
+      undefined,
+    );
+
+    expect(result.mappedHeaders).toEqual({});
+    expect(result.missingFields).toEqual([["name"]]);
+    expect(result.unmappedHeaders).toEqual(["constructor", "toString", "__proto__"]);
+    expect(Object.getPrototypeOf(result.mappedHeaders)).toBeNull();
+  });
+
+  it("rejects prototype property names as manually mapped target fields", () => {
+    const maliciousFields = JSON.parse('{"__proto__":"Nome"}') as Record<string, unknown>;
+    const mapping = JSON.stringify({ fields: maliciousFields, ignoredHeaders: [] });
+
+    expect(() => resolveImportColumnMapping(
+      ["Nome"],
+      Object.create(null) as Record<string, string>,
+      ["name"],
+      [["name"]],
+      mapping,
+    )).toThrow("IMPORT_MAPPING_INVALID");
+  });
+
   it("rejects duplicate source columns and invalid field/header names", () => {
     expect(() => resolveImportColumnMapping(
       ["Nome", "Specie"],

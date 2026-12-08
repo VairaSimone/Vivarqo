@@ -16,7 +16,10 @@ export function resolveImportColumnMapping(
   requestedMapping: unknown,
 ): ImportColumnMapping {
   const allowed = new Set(availableFields);
-  const manual: Record<string, string> = {};
+  // Null-prototype dictionaries prevent imported header/field names from
+  // interacting with Object.prototype when a file contains keys such as
+  // "__proto__", "constructor" or "toString".
+  const manual = Object.create(null) as Record<string, string>;
   const ignoredHeaders = new Set<string>();
 
   if (requestedMapping !== undefined) {
@@ -62,15 +65,15 @@ export function resolveImportColumnMapping(
     }
   }
 
-  const mappedHeaders: Record<string, string> = {};
-  const autoClaims: Record<string, string[]> = {};
+  const mappedHeaders = Object.create(null) as Record<string, string>;
+  const autoClaims = Object.create(null) as Record<string, string[]>;
   for (const header of headers) {
     if (ignoredHeaders.has(header)) continue;
     const normalized = header.toLocaleLowerCase("it-IT")
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .replace(/[^a-z0-9]/g, "");
-    const field = aliases[normalized];
+    const field = Object.hasOwn(aliases, normalized) ? aliases[normalized] : undefined;
     if (!field || !allowed.has(field) || Object.prototype.hasOwnProperty.call(manual, field)) continue;
     (autoClaims[field] ??= []).push(header);
   }
