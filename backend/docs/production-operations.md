@@ -100,7 +100,21 @@ Lo script invia una push cifrata e verifica che il provider la accetti con rispo
 
 Non usare endpoint o chiavi appartenenti a utenti reali.
 
-## 6. Limiti ed evidenze
+## 6. Prometheus — monitoraggio Web Push
+
+Le metriche Push sono esposte dall'endpoint protetto `/metrics`. Oltre ai contatori di coda, sono disponibili:
+
+- `vivarqo_background_workers_live`: heartbeat dei processi worker.
+- `vivarqo_push_queue_oldest_age_seconds`: età della richiesta Push più vecchia in coda o rimasta bloccata in elaborazione.
+- `vivarqo_push_failed_attempts_15m`: tentativi falliti negli ultimi 15 minuti.
+- `vivarqo_push_retry_scheduled_attempts_15m`: retry programmati negli ultimi 15 minuti.
+- `vivarqo_push_provider_errors_10m`: errori provider/rete negli ultimi 10 minuti.
+
+Le regole iniziali sono in `backend/infra/monitoring/vivarqo-push-alerts.yml`. Aggiungi questo file alle `rule_files` della configurazione Prometheus e associa gli alert a un receiver Alertmanager realmente presidiato. Le regole rilevano worker non attivo, coda in ritardo, fallimenti elevati, retry ripetuti, errori del provider e assenza delle metriche.
+
+Le soglie incluse sono valori iniziali da tarare sui volumi reali: worker senza heartbeat per 2 minuti, coda più vecchia di 3 minuti per 5 minuti, almeno 5 fallimenti in 15 minuti, almeno 10 retry in 15 minuti e almeno 3 errori provider/rete in 10 minuti. Senza scrape Prometheus e receiver Alertmanager, il file delle regole non genera notifiche operative.
+
+## 7. Limiti ed evidenze
 
 - Il backup/restore drill della CI dimostra che gli script possono creare e ripristinare un dump nel PostgreSQL effimero; non verifica cifratura, retention o accessi del backup off-site reale.
 - Il drill staging verifica un restore nello stesso cluster, non un disaster recovery completo verso una regione alternativa o un cluster sostitutivo.
