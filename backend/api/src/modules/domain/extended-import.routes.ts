@@ -17,8 +17,6 @@ type AnimalCategory = typeof categories[number];
 const categorySchema = z.enum(categories);
 const dateTime = z.string().datetime({ offset: true });
 const optionalText = (max = 10_000) => z.string().trim().max(max).nullable().optional();
-const optionalNumber = (min = -Number.MAX_SAFE_INTEGER, max = Number.MAX_SAFE_INTEGER) =>
-  z.number().finite().min(min).max(max).nullable().optional();
 
 type Definition = {
   model: string;
@@ -509,9 +507,6 @@ export function createExtendedImportRouter() {
     const animalIdentifiers = uniqueStrings(sourceRows, "animalIdentifier", "sourceAnimalIdentifier");
     const geneIds = collectIds(sourceRows, "geneId");
     const locusIds = collectIds(sourceRows, "locusId");
-    const tagIds = collectIds(sourceRows, "tagId");
-    const templateIds = collectIds(sourceRows, "speciesTemplateId");
-    const fieldIds = collectIds(sourceRows, "fieldId");
     const [animals, genes, loci, tags, templates, fields] = await Promise.all([
       animalIds.length || animalIdentifiers.length ? prisma.animal.findMany({
         where: { userId: auth.userId, OR: [
@@ -545,11 +540,6 @@ export function createExtendedImportRouter() {
     const tagsByName = new Map<string, typeof tags>();
     for (const tag of tags) tagsByName.set(normalize(tag.name), [...(tagsByName.get(normalize(tag.name)) ?? []), tag]);
     const templateById = new Map(templates.map((template) => [template.id, template]));
-    const templatesByKey = new Map<string, typeof templates>();
-    for (const template of templates) {
-      const key = normalize(template.category + ":" + template.species + ":" + template.name);
-      templatesByKey.set(key, [...(templatesByKey.get(key) ?? []), template]);
-    }
     const fieldById = new Map(fields.map((field) => [field.id, field]));
     const fieldByKey = new Map<string, typeof fields>();
     for (const field of fields) {
@@ -664,6 +654,9 @@ export function createExtendedImportRouter() {
         if (getString(record, "locusId") || getString(record, "locusSymbol")) {
           const locus = resolveLocus();
           if (!locus && !issue) issue = { column: map.locusId ?? map.locusSymbol ?? "locusId", reason: "Genetic locus not found or ambiguous; import the gene and locus first" };
+        } else {
+          delete record.geneSpecies;
+          delete record.geneSymbol;
         }
         if (animal && animal.category !== "reptiles") issue = { column: map.animalIdentifier ?? "animalId", reason: "Genetic traits are currently supported for reptiles" };
       } else if (entity === "geneticLoci") {
