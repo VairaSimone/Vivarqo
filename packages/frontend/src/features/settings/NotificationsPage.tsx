@@ -21,7 +21,11 @@ type NotificationGroup = {
 
 const notificationCategoryLabels: Record<string, Record<Locale, string>> = {
   task_due: { it: "Attività", en: "Task" },
-  inventory: { it: "Inventario", en: "Inventory" }
+  reproduction: { it: "Riproduzione", en: "Breeding" },
+  health: { it: "Salute", en: "Health" },
+  care: { it: "Alimentazione e cura", en: "Feeding and care" },
+  inventory: { it: "Inventario", en: "Inventory" },
+  system: { it: "Sistema", en: "System" }
 };
 
 function notificationCategoryLabel(category: string, locale: Locale): string {
@@ -91,7 +95,7 @@ const copy: Record<Locale, {
     markAllRead: "Segna tutte come lette",
     preferences: "Preferenze notifiche",
     emptyTitle: "Non ci sono notifiche",
-    emptyDescription: "Quando ci saranno aggiornamenti su attività o scorte, li troverai qui.",
+    emptyDescription: "Qui trovi promemoria di attività, riproduzione, salute, alimentazione, cura e aggiornamenti sulle scorte.",
     markRead: "Segna come letta",
     markedRead: "Notifica segnata come letta.",
     markedAllRead: "Tutte le notifiche sono state segnate come lette.",
@@ -108,7 +112,7 @@ const copy: Record<Locale, {
     markAllRead: "Mark all as read",
     preferences: "Notification preferences",
     emptyTitle: "No notifications",
-    emptyDescription: "Updates about tasks or inventory will appear here.",
+    emptyDescription: "Task, breeding, health, feeding, care and inventory updates will appear here.",
     markRead: "Mark as read",
     markedRead: "Notification marked as read.",
     markedAllRead: "All notifications have been marked as read.",
