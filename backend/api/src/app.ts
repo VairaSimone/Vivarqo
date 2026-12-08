@@ -148,11 +148,13 @@ export function createApp(dependencies: AppDependencies = {}): Express {
   app.use("/api/v1", createWeightGrowthRouter());
   app.use("/api/v1", createHealthRouter());
   app.use("/api/v1", createReptileCareRouter());
+  // Extended imports must run first so their undo handler can claim its entity types.
+  // Unsupported types call next() and continue through the existing import routers.
+  app.use("/api/v1/imports", createExtendedImportRouter());
   app.use("/api/v1/imports", createImportRouter());
   app.use("/api/v1/imports", createDomainImportRouter());
   app.use("/api/v1/imports", createCareImportRouter());
   app.use("/api/v1/imports", createSpecialistImportRouter());
-  app.use("/api/v1/imports", createExtendedImportRouter());
   app.use("/api/v1/tasks", createTasksRouter());
   app.use("/api/v1", createHomeCalendarRouter());
   app.use("/api/v1", createReproductionRouter());
