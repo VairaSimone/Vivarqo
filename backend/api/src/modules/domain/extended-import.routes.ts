@@ -431,6 +431,9 @@ export async function processQueuedExtendedImport(jobId: string, userId: string,
         || definition.model === "animalTag" || definition.model === "geneticGene" || definition.model === "task") {
         data.userId = userId;
       }
+      for (const field of definition.json ?? []) {
+        if (data[field] === null) delete data[field];
+      }
       const delegate = delegates[definition.model];
       if (!delegate) throw new Error("Unsupported extended import model: " + definition.model);
       const created = await delegate.create({ data });
@@ -721,7 +724,6 @@ export function createExtendedImportRouter() {
         const value = getString(record, "name") ?? "";
         const tagSlug = slug(value);
         if (!tagSlug) issue = { column: map.name ?? "name", reason: "Tag name must contain letters or numbers" };
-        else record.slug = tagSlug;
       }
 
       if (issue) { errors.push(rowError(source, issue.column, issue.reason)); continue; }
@@ -734,15 +736,11 @@ export function createExtendedImportRouter() {
         continue;
       }
       const validated = parsed.data as Record<string, unknown>;
-      if (entity === "animalTags") validated.slug = record.slug;
+      if (entity === "animalTags") validated.slug = slug(String(validated.name ?? ""));
 
-      if (entity === "animalCustomFieldValues") {
-        const error = existingRows.length === 0 ? undefined : undefined;
-        void error;
-      }
       for (const uniqueFields of definition.unique ?? []) {
         const key = keyFor(entity, validated, uniqueFields);
-        if (key && existingUnique.has(key)) {
+        if (key && (existingUnique.has(key) || uniqueValues.has(key))) {
           issue = { column: map[uniqueFields[0]!] ?? uniqueFields[0]!, reason: "A record with this unique key already exists in the account or this file" };
           break;
         }
