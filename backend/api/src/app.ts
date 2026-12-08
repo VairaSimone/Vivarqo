@@ -44,6 +44,7 @@ import { createBackupRestoreRouter } from "./modules/domain/backup-restore.route
 import { createCareImportRouter } from "./modules/domain/care-import.routes.js";
 import { createDomainImportRouter } from "./modules/domain/domain-import.routes.js";
 import { createSpecialistImportRouter } from "./modules/domain/specialist-import.routes.js";
+import { createExtendedImportRouter } from "./modules/domain/extended-import.routes.js";
 import { createGeneticTraitsRouter } from "./modules/domain/genetic-traits.routes.js";
 import { createEcosystemRouter } from "./modules/domain/ecosystems.routes.js";
 import { createAquariumManagementRouter } from "./modules/domain/aquarium-management.routes.js";
@@ -151,6 +152,7 @@ export function createApp(dependencies: AppDependencies = {}): Express {
   app.use("/api/v1/imports", createDomainImportRouter());
   app.use("/api/v1/imports", createCareImportRouter());
   app.use("/api/v1/imports", createSpecialistImportRouter());
+  app.use("/api/v1/imports", createExtendedImportRouter());
   app.use("/api/v1/tasks", createTasksRouter());
   app.use("/api/v1", createHomeCalendarRouter());
   app.use("/api/v1", createReproductionRouter());
