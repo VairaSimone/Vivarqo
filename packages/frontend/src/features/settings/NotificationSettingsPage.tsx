@@ -125,7 +125,7 @@ const copy: Record<Locale, Copy> = {
     disabled: "Disattive",
     unsupported: "Non supportato",
     categories: "Categorie di notifica",
-    categoriesDescription: "Le categorie disattivate non generano avvisi. Le fasce silenziose riguardano il Web Push, non la inbox interna.",
+    categoriesDescription: "Le categorie disattivate non generano avvisi. Riproduzione e incubazione, salute, alimentazione e cura avvisano quando le relative attività raggiungono la scadenza; non inviano una push per ogni modifica a un registro. Le fasce silenziose riguardano Web Push, non il Centro notifiche interno.",
     quietHours: "Fascia silenziosa Web Push",
     quietHoursDescription: "Durante questa fascia le notifiche push vengono rinviate. Lascia entrambi i campi vuoti per non impostare una fascia silenziosa.",
     quietHoursPairError: "Per impostare una fascia silenziosa, compila sia l'ora iniziale sia quella finale.",
@@ -134,10 +134,10 @@ const copy: Record<Locale, Copy> = {
     to: "Alle",
     save: "Salva preferenze",
     devices: "Browser e dispositivi autorizzati",
-    devicesDescription: "Ogni browser autorizzato mantiene una propria sottoscrizione Web Push. Disattivare il push non rimuove i dispositivi registrati.",
+    devicesDescription: "Ogni browser autorizzato mantiene una propria sottoscrizione Web Push. La data dell’ultimo invio indica l’accettazione da parte del provider, non la ricezione sul dispositivo. Disattivare il push non rimuove i dispositivi registrati.",
     noDevices: "Nessun browser registrato",
-    registered: "Registrato",
-    lastDelivery: "Ultimo invio accettato",
+    registered: "Sottoscrizione registrata",
+    lastDelivery: "Ultima accettazione dal provider",
     neverDelivered: "Nessun invio accettato registrato",
     remove: "Rimuovi dispositivo",
     removeConfirm: (name) => "Rimuovere " + name + " dai dispositivi autorizzati? Questo browser non riceverà più notifiche push da Vivarqo.",
@@ -156,7 +156,7 @@ const copy: Record<Locale, Copy> = {
       "Imposta Notifiche su Consenti.",
       "Ricarica Vivarqo e attiva di nuovo le notifiche push."
     ],
-    browserUnsupported: "Questo browser non offre le API necessarie per Web Push. Puoi comunque usare il Centro notifiche interno.",
+    browserUnsupported: "Questo browser non offre le API necessarie per Web Push. Su iPhone e iPad installa prima Vivarqo sulla schermata Home e aprilo dalla relativa icona. Puoi comunque usare il Centro notifiche interno.",
     diagnostics: "Dettagli tecnici",
     diagnosticsDescription: "Informazioni per verificare i tentativi di consegna e condividere un codice con il supporto.",
     diagnosticsDisclaimer: "“Accettato dal servizio push” indica una risposta positiva del provider. Non equivale alla conferma di visualizzazione sul dispositivo.",
@@ -197,7 +197,7 @@ const copy: Record<Locale, Copy> = {
     disabled: "Disabled",
     unsupported: "Not supported",
     categories: "Notification categories",
-    categoriesDescription: "Disabled categories do not generate alerts. Quiet hours apply to Web Push, not the in-app inbox.",
+    categoriesDescription: "Disabled categories do not generate alerts. Breeding/incubation, health, feeding and care alerts are generated when their related tasks become due; they are not sent for every register edit. Quiet hours apply to Web Push, not the in-app inbox.",
     quietHours: "Web Push quiet hours",
     quietHoursDescription: "Push notifications are deferred during this period. Leave both fields empty to avoid setting quiet hours.",
     quietHoursPairError: "Enter both a start time and an end time to set quiet hours.",
@@ -206,10 +206,10 @@ const copy: Record<Locale, Copy> = {
     to: "To",
     save: "Save preferences",
     devices: "Authorised browsers and devices",
-    devicesDescription: "Each authorised browser has its own Web Push subscription. Disabling push does not remove registered devices.",
+    devicesDescription: "Each authorised browser has its own Web Push subscription. The last-send timestamp means the provider accepted the request; it does not confirm device receipt. Disabling push does not remove registered devices.",
     noDevices: "No browsers registered",
-    registered: "Registered",
-    lastDelivery: "Last accepted delivery",
+    registered: "Subscription registered",
+    lastDelivery: "Last provider acceptance",
     neverDelivered: "No accepted delivery recorded",
     remove: "Remove device",
     removeConfirm: (name) => "Remove " + name + " from authorised devices? This browser will no longer receive push notifications from Vivarqo.",
@@ -228,7 +228,7 @@ const copy: Record<Locale, Copy> = {
       "Set Notifications to Allow.",
       "Reload Vivarqo and enable push notifications again."
     ],
-    browserUnsupported: "This browser does not provide the APIs required for Web Push. You can still use the in-app notification centre.",
+    browserUnsupported: "This browser does not provide the APIs required for Web Push. On iPhone and iPad, first add Vivarqo to the Home Screen and open it from its icon. You can still use the in-app notification centre.",
     diagnostics: "Technical details",
     diagnosticsDescription: "Information for checking delivery attempts and sharing a code with support.",
     diagnosticsDisclaimer: "“Accepted by push service” means the provider returned a successful response. It does not confirm that the notification was displayed on the device.",
@@ -257,12 +257,15 @@ const copy: Record<Locale, Copy> = {
 };
 
 const categoryLabels: Record<string, Record<Locale, string>> = {
-  task_due: { it: "Promemoria attività", en: "Task reminders" },
+  task_due: { it: "Promemoria attività generiche", en: "General task reminders" },
+  reproduction: { it: "Riproduzione e incubazione", en: "Breeding and incubation" },
+  health: { it: "Salute e trattamenti", en: "Health and treatments" },
+  care: { it: "Alimentazione e cura", en: "Feeding and care" },
   inventory: { it: "Scorte e inventario", en: "Inventory alerts" },
   system: { it: "Avvisi di sistema e test", en: "System alerts and tests" }
 };
 
-const defaultCategories = ["task_due", "inventory", "system"];
+const defaultCategories = ["task_due", "reproduction", "health", "care", "inventory", "system"];
 
 const statusLabels: Record<string, Record<Locale, { label: string; description: string; tone: "success" | "warning" | "danger" | "info" | "neutral" }>> = {
   queued: {
@@ -673,6 +676,9 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
 
             {permissionUnsupported && (
               <Alert tone="warning">{text.browserUnsupported}</Alert>
+            )}
+            {permission === "granted" && (
+              <p className="muted-note">{locale === "it" ? "Il browser ha concesso il permesso alle notifiche. L'invio resta subordinato all'attivazione di Web Push in Vivarqo." : "The browser has granted notification permission. Sending still requires Web Push to be enabled in Vivarqo."}</p>
             )}
             {permissionDenied && (
               <div className="notification-permission-help">
