@@ -74,7 +74,7 @@ export function createHealthRouter() {
         await tx.task.create({ data: {
           userId: auth.userId, animalId, healthRecordId: record.id, title: "Controllo sanitario: " + input.title,
           description: input.medication ? "Trattamento/farmaco: " + input.medication : "Controllo sanitario programmato",
-          category: "custom", dueAt: new Date(input.nextDueAt),
+          category: "health", dueAt: new Date(input.nextDueAt),
         } });
       }
       await tx.auditEvent.create({ data: { userId: auth.userId, action: "health_record.created", entityType: "health_record", entityId: record.id } });
