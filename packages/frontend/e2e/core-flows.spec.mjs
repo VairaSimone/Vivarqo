@@ -1773,7 +1773,7 @@ test("animal hierarchy, bulk moves, QR, printable profile and transfer workflow"
   await expect(management.getByLabel("Destinazione").locator("option").filter({ hasText: room })).toHaveCount(1);
 
   await management.getByLabel("Livello").selectOption("rack");
-  await management.getByLabel("Posizione superiore", { exact: true }).selectOption({ label: room });
+  await management.locator(".form-grid").first().locator("select").nth(1).selectOption({ label: room });
   await management.getByLabel("Nome posizione").fill(rack);
   await management.getByRole("button", { name: "Crea posizione" }).click();
   await expect(management.getByLabel("Destinazione").locator("option").filter({ hasText: rack })).toHaveCount(1);
