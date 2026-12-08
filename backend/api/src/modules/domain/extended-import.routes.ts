@@ -248,7 +248,7 @@ function slug(value: string): string {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("it-IT")
     .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
 }
-const aliases: Record<string, string> = {};
+const aliases = Object.create(null) as Record<string, string>;
 function addAlias(field: string, ...names: string[]) {
   for (const name of [field, ...names]) aliases[normalize(name)] = field;
 }
@@ -301,9 +301,11 @@ function parseJsonCell(value: string): unknown {
 }
 function sourceRecord(entity: Entity, values: Record<string, string>, map: Record<string, string>): Record<string, unknown> {
   const definition = definitions[entity] as Definition;
-  const record: Record<string, unknown> = {};
+  const record = Object.create(null) as Record<string, unknown>;
+  const valuesByHeader = new Map(Object.entries(values));
   for (const field of definition.fields) {
-    const rawValue = values[map[field] ?? ""]?.trim() ?? "";
+    const header = Object.hasOwn(map, field) ? map[field] : undefined;
+    const rawValue = (header ? valuesByHeader.get(header) : undefined)?.trim() ?? "";
     if (!rawValue) continue;
     if (definition.numbers?.includes(field)) record[field] = Number(rawValue.replace(",", "."));
     else if (definition.booleans?.includes(field)) {
@@ -374,7 +376,7 @@ export async function processQueuedExtendedImport(jobId: string, userId: string,
     const createdRelatedRows: Array<{ model: string; id: string }> = [];
     const delegates = tx as unknown as Record<string, { create(args: { data: Record<string, unknown> }): Promise<{ id: string }> }>;
     for (const row of report.validRows) {
-      const data = { ...row.record };
+      const data = Object.assign(Object.create(null) as Record<string, unknown>, row.record);
       if (entity === "animalTags") {
         const tagSlug = slug(String(data.name ?? ""));
         if (!tagSlug) throw new Error("Tag name must contain letters or numbers");
@@ -500,7 +502,7 @@ export function createExtendedImportRouter() {
     }
     const mime = (req.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
     const file = parseAnimalFile(req.body, mime, typeof req.query.sheet === "string" ? req.query.sheet : undefined);
-    const entityAliases = { ...aliases };
+    const entityAliases = Object.assign(Object.create(null) as Record<string, string>, aliases);
     for (const field of definition.fields) entityAliases[normalize(field)] = field;
     let mapping;
     try {
@@ -601,7 +603,7 @@ export function createExtendedImportRouter() {
     const seenRows = new Map<string, number>();
     const possibleDuplicates: ImportReport["possibleDuplicates"] = [];
     for (const source of sourceRows) {
-      const record = { ...source.record };
+      const record = Object.assign(Object.create(null) as Record<string, unknown>, source.record);
       let issue: { column: string; reason: string } | undefined;
       const resolveAnimal = (idField: string, identifierField: string, allowed?: AnimalCategory[]) => {
         const id = getString(record, idField);
