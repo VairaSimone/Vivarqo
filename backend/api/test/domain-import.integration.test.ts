@@ -129,13 +129,13 @@ describe.skipIf(!enabled)("Domain CSV/XLSX import integration", () => {
     });
 
     const geneId = await importCsv(owner, "geneticGenes",
-      "species,symbol,name,description\\nPython regius,TYR,Tyrosinase,Colour gene\\n");
+      "species,symbol,name,description\nPython regius,TYR,Tyrosinase,Colour gene\n");
     const locusId = await importCsv(owner, "geneticLoci",
-      "geneSpecies,geneSymbol,symbol,name,inheritanceMode\\nPython regius,TYR,albino,Albino,autosomal_recessive\\n");
+      "geneSpecies,geneSymbol,symbol,name,inheritanceMode\nPython regius,TYR,albino,Albino,autosomal_recessive\n");
     const alleleId = await importCsv(owner, "geneticAlleles",
-      "geneSpecies,geneSymbol,locusSymbol,symbol,name,isReference\\nPython regius,TYR,albino,a,Reference,true\\n");
+      "geneSpecies,geneSymbol,locusSymbol,symbol,name,isReference\nPython regius,TYR,albino,a,Reference,true\n");
     const traitId = await importCsv(owner, "animalGeneticTraits",
-      "animalIdentifier,traitName,traitValue,geneSpecies,geneSymbol,locusSymbol,genotype,certainty\\nGEN-IMPORT-1,Albino,Visual,Python regius,TYR,albino,a|a,confirmed\\n");
+      "animalIdentifier,traitName,traitValue,geneSpecies,geneSymbol,locusSymbol,genotype,certainty\nGEN-IMPORT-1,Albino,Visual,Python regius,TYR,albino,a|a,confirmed\n");
     expect((await prisma.geneticGene.findUniqueOrThrow({ where: { id: geneId } })).symbol).toBe("TYR");
     expect((await prisma.geneticLocus.findUniqueOrThrow({ where: { id: locusId } })).geneId).toBe(geneId);
     expect((await prisma.geneticAllele.findUniqueOrThrow({ where: { id: alleleId } })).isReference).toBe(true);
@@ -145,30 +145,30 @@ describe.skipIf(!enabled)("Domain CSV/XLSX import integration", () => {
     expect(trait.genotype).toBe("a|a");
 
     const healthId = await importCsv(owner, "healthRecords",
-      "animalIdentifier,recordType,occurredAt,title,nextDueAt\\nGEN-IMPORT-1,visit,2026-11-01T10:00:00Z,Annual check,2027-11-01T10:00:00Z\\n");
+      "animalIdentifier,recordType,occurredAt,title,nextDueAt\nGEN-IMPORT-1,visit,2026-11-01T10:00:00Z,Annual check,2027-11-01T10:00:00Z\n");
     const health = await prisma.healthRecord.findUniqueOrThrow({ where: { id: healthId } });
     expect(health.animalId).toBe(animal.id);
     expect(await prisma.task.count({ where: { healthRecordId: healthId, userId: owner.userId } })).toBe(1);
 
     const taskId = await importCsv(owner, "tasks",
-      "animalIdentifier,title,category,dueAt,status\\nGEN-IMPORT-1,Check enclosure,custom,2027-01-01T10:00:00Z,open\\n");
+      "animalIdentifier,title,category,dueAt,status\nGEN-IMPORT-1,Check enclosure,custom,2027-01-01T10:00:00Z,open\n");
     expect((await prisma.task.findUniqueOrThrow({ where: { id: taskId } })).animalId).toBe(animal.id);
     const reminderId = await importCsv(owner, "reminderRules",
-      "animalIdentifier,title,category,intervalDays,nextDueAt,isEnabled\\nGEN-IMPORT-1,Monthly weighing,weighing,30,2027-01-02T10:00:00Z,true\\n");
+      "animalIdentifier,title,category,intervalDays,nextDueAt,isEnabled\nGEN-IMPORT-1,Monthly weighing,weighing,30,2027-01-02T10:00:00Z,true\n");
     expect((await prisma.reminderRule.findUniqueOrThrow({ where: { id: reminderId } })).animalId).toBe(animal.id);
     expect(await prisma.task.count({ where: { reminderRuleId: reminderId, status: "open" } })).toBe(1);
 
-    const tagId = await importCsv(owner, "animalTags", "name,color\\nBreeding,#aabbcc\\n");
-    await importCsv(owner, "animalTagAssignments", "animalIdentifier,tagName\\nGEN-IMPORT-1,Breeding\\n");
+    const tagId = await importCsv(owner, "animalTags", "name,color\nBreeding,#aabbcc\n");
+    await importCsv(owner, "animalTagAssignments", "animalIdentifier,tagName\nGEN-IMPORT-1,Breeding\n");
     expect(await prisma.animalTagAssignment.count({ where: { animalId: animal.id, tagId } })).toBe(1);
 
     const templateId = await importCsv(owner, "speciesTemplates",
-      "name,category,species\\nPython profile,reptiles,Python regius\\n");
+      "name,category,species\nPython profile,reptiles,Python regius\n");
     const fieldId = await importCsv(owner, "customFieldDefinitions",
-      'category,speciesTemplateName,speciesTemplateSpecies,key,label,fieldType,options\\nreptiles,Python profile,Python regius,temperament,Temperament,select,"[""calmo""]"\\n');
+      'category,speciesTemplateName,speciesTemplateSpecies,key,label,fieldType,options\nreptiles,Python profile,Python regius,temperament,Temperament,select,"[""calmo""]"\n');
     expect((await prisma.customFieldDefinition.findUniqueOrThrow({ where: { id: fieldId } })).speciesTemplateId).toBe(templateId);
     const valueId = await importCsv(owner, "animalCustomFieldValues",
-      "animalIdentifier,fieldCategory,fieldKey,value\\nGEN-IMPORT-1,reptiles,temperament,calmo\\n");
+      "animalIdentifier,fieldCategory,fieldKey,value\nGEN-IMPORT-1,reptiles,temperament,calmo\n");
     const value = await prisma.animalCustomFieldValue.findUniqueOrThrow({ where: { id: valueId } });
     expect(value.animalId).toBe(animal.id);
     expect(value.fieldId).toBe(fieldId);
@@ -179,7 +179,7 @@ describe.skipIf(!enabled)("Domain CSV/XLSX import integration", () => {
     const owner = await account();
     const preview = await owner.agent.post("/api/v1/imports?entity=animalTags")
       .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
-      .set("Content-Type", "text/csv").send(Buffer.from("name,color\\nTemporary,#112233\\n", "utf8")).expect(201);
+      .set("Content-Type", "text/csv").send(Buffer.from("name,color\nTemporary,#112233\n", "utf8")).expect(201);
     await owner.agent.post("/api/v1/imports/" + preview.body.importId + "/confirm")
       .set("Origin", origin).set("X-CSRF-Token", owner.csrf).send({}).expect(202);
     await dispatchImportJob(preview.body.importId);
