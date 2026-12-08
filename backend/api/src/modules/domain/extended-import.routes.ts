@@ -523,7 +523,7 @@ export function createExtendedImportRouter() {
           ...(animalIds.length ? [{ id: { in: animalIds } }] : []),
           ...(animalIdentifiers.length ? [{ identifier: { in: animalIdentifiers, mode: "insensitive" as const } }] : []),
         ] },
-        select: { id: true, identifier: true, category: true, status: true, archivedAt: true },
+        select: { id: true, identifier: true, category: true, species: true, status: true, archivedAt: true },
       }) : Promise.resolve([]),
       prisma.geneticGene.findMany({ where: { userId: auth.userId } }),
       locusIds.length || geneIds.length ? prisma.geneticLocus.findMany({
@@ -532,7 +532,7 @@ export function createExtendedImportRouter() {
           ...(geneIds.length ? [{ geneId: { in: geneIds } }] : []),
         ] },
         include: { gene: { select: { id: true, species: true, symbol: true } }, alleles: { select: { symbol: true } } },
-      }) : prisma.geneticLocus.findMany({ where: { gene: { is: { userId: auth.userId } } }, include: { gene: { select: { id: true, species: true, symbol: true } } } }),
+      }) : prisma.geneticLocus.findMany({ where: { gene: { is: { userId: auth.userId } } }, include: { gene: { select: { id: true, species: true, symbol: true } }, alleles: { select: { symbol: true } } } }),
       prisma.animalTag.findMany({ where: { userId: auth.userId } }),
       prisma.speciesTemplate.findMany({ where: { userId: auth.userId } }),
       prisma.customFieldDefinition.findMany({ where: { userId: auth.userId } }),
@@ -928,6 +928,7 @@ export function createExtendedImportRouter() {
       };
       const delegates = tx as unknown as Record<string, { deleteMany(args: { where: { id: { in: string[] } } }): Promise<{ count: number }> }>;
       const delegate = delegates[modelByEntity[entity]];
+      if (!delegate) throw new AppError(409, "IMPORT_ROLLBACK_UNSUPPORTED", "This import type does not support rollback");
       const deleted = createdIds.length ? await delegate.deleteMany({ where: { id: { in: createdIds } } }) : { count: 0 };
       await tx.auditEvent.create({
         data: { userId: auth.userId, action: "extended_import.rolled_back", entityType: "import_job", entityId: id,
