@@ -119,7 +119,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     scopeTitle: "Scegli il percorso di importazione adatto",
     scopeIntro: "Questa procedura guidata importa registri singoli da CSV o XLSX. Per trasferire in una sola operazione l’intero workspace Vivarqo, inclusi moduli specialistici, cronologie e allegati, usa la migrazione da backup ZIP qui sopra.",
     scopeBadge: "CSV / XLSX",
-    scopeAvailableTitle: "Già importabile",
+    scopeAvailableTitle: "Registri importabili con CSV / XLSX",
     scopeAvailable: [
       { title: "Schede animali e registri generali", description: "Anagrafiche, pesate, mute, note, alimentazioni, finanze, inventario e registri riproduttivi generici." },
       { title: "Acquari", description: "Vasche, parametri e intervalli dell'acqua, cambi, manutenzioni filtri, dosaggi, compatibilità tra specie, popolazioni e relativi movimenti/individui, quarantene, trattamenti, riproduzioni, alimentazioni e registri individuali o di gruppo degli avannotti." },
@@ -227,7 +227,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     scopeTitle: "Choose the right import method",
     scopeIntro: "This guided workflow imports individual registers from CSV or XLSX. To transfer an entire Vivarqo workspace in one operation, including specialist modules, histories and attachments, use the ZIP backup migration above.",
     scopeBadge: "CSV / XLSX",
-    scopeAvailableTitle: "Currently supported",
+    scopeAvailableTitle: "Registers importable with CSV / XLSX",
     scopeAvailable: [
       { title: "Animal profiles and general registers", description: "Animal profiles, weights, sheds, notes, feedings, finance, inventory and general reproduction registers." },
       { title: "Aquariums", description: "Tanks, water parameters and ranges, water changes, filter maintenance, product dosing, species compatibility, populations and movements/individuals, quarantine, treatments, reproduction, feeding and individual or batch fry records." },
