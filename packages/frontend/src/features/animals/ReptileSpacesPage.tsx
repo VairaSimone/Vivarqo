@@ -26,16 +26,17 @@ type Location = {
 };
 type Animal = { id: string; name: string; species: string; identifier?: string | null; locationId?: string | null };
 
-function range(min: number | null | undefined, max: number | null | undefined, suffix: string): string | null {
+function range(min: number | null | undefined, max: number | null | undefined, suffix: string, locale: Locale): string | null {
   if (min == null && max == null) return null;
-  if (min != null && max != null) return min + "–" + max + suffix;
-  return (min ?? max) + suffix;
+  const format = (value: number) => new Intl.NumberFormat(locale === "it" ? "it-IT" : "en-GB", { maximumFractionDigits: 1 }).format(value);
+  if (min != null && max != null) return format(min) + "–" + format(max) + suffix;
+  return format((min ?? max)! ) + suffix;
 }
 
 function EnvironmentSummary({ profile, locale }: { profile?: EnvironmentProfile | null; locale: Locale }) {
   const values = [
-    range(profile?.temperatureMinC, profile?.temperatureMaxC, " °C"),
-    range(profile?.humidityMinPct, profile?.humidityMaxPct, " %"),
+    range(profile?.temperatureMinC, profile?.temperatureMaxC, " °C", locale),
+    range(profile?.humidityMinPct, profile?.humidityMaxPct, " %", locale),
   ].filter((value): value is string => Boolean(value));
   if (!values.length) return null;
   return <span className="reptile-space-environment"><Icon name="thermometer" size={13} />{values.join(" · ")}</span>;
@@ -95,7 +96,7 @@ export function ReptileSpacesPage({ locale, navigate }: { locale: Locale; naviga
   }, [animals]);
 
   const rooms = useMemo(() => locations
-    .filter((location) => location.kind === "room" && !location.parentId)
+     .filter((location) => location.kind === "room" && (!location.parentId || !locations.some((parent) => parent.id === location.parentId)))
     .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, locale)), [locations, locale]);
 
   function countAnimals(locationId: string): number {
