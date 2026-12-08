@@ -21,6 +21,15 @@ export interface ReminderDispatchSummary {
   pushFailed: number;
 }
 
+type ReminderNotificationCategory = "task_due" | "reproduction" | "health" | "care";
+
+function notificationCategoryForTask(category: string): ReminderNotificationCategory {
+  if (category === "reproduction" || category === "incubation") return "reproduction";
+  if (category === "health") return "health";
+  if (["feeding", "weighing", "shed_check", "cleaning"].includes(category)) return "care";
+  return "task_due";
+}
+
 async function createDueNotification(task: DueTask, now: Date): Promise<{ id: string; queuedCount: number } | null> {
   return prisma.$transaction(async (tx) => {
     // Lock per task across replicas; notification and push outbox entries commit atomically.
@@ -30,8 +39,9 @@ async function createDueNotification(task: DueTask, now: Date): Promise<{ id: st
     if (!locks[0]?.locked) return null;
 
     const path = `/tasks/${task.id}`;
+    const notificationCategory = notificationCategoryForTask(task.category);
     const existing = await tx.notification.findFirst({
-      where: { userId: task.userId, category: "task_due", targetPath: path },
+      where: { userId: task.userId, category: notificationCategory, targetPath: path },
       select: { id: true },
     });
     if (existing) return null;
@@ -43,7 +53,7 @@ async function createDueNotification(task: DueTask, now: Date): Promise<{ id: st
     const inAppEnabled = preferences?.inAppEnabled ?? true;
     const pushEnabled = preferences?.pushEnabled ?? false;
     const categories = preferences?.categories as Record<string, unknown> | null;
-    if ((!inAppEnabled && !pushEnabled) || categories?.task_due === false) return null;
+    if ((!inAppEnabled && !pushEnabled) || categories?.[notificationCategory] === false) return null;
 
     const english = task.locale === "en";
     const lateness = Math.max(0, now.getTime() - task.dueAt.getTime());
@@ -53,7 +63,7 @@ async function createDueNotification(task: DueTask, now: Date): Promise<{ id: st
     const notification = await tx.notification.create({
       data: {
         userId: task.userId,
-        category: "task_due",
+        category: notificationCategory,
         title: (english ? `Task to complete: ${task.title}` : `Attività da completare: ${task.title}`).slice(0, 160),
         body: dueText,
         targetPath: path,
@@ -100,14 +110,14 @@ export async function dispatchDueTaskNotifications(now = new Date()): Promise<Re
       AND u.account_status = 'active'
       AND NOT EXISTS (
         SELECT 1 FROM notifications n
-        WHERE n.user_id = t.user_id AND n.category = 'task_due'
+        WHERE n.user_id = t.user_id
+          AND n.category IN ('task_due', 'reproduction', 'health', 'care')
           AND n.target_path = '/tasks/' || t.id::text
       )
       AND NOT EXISTS (
         SELECT 1 FROM notification_preferences p
         WHERE p.user_id = t.user_id
-          AND ((NOT p.in_app_enabled AND NOT p.push_enabled)
-            OR p.categories -> 'task_due' = 'false'::jsonb)
+          AND NOT p.in_app_enabled AND NOT p.push_enabled
       )
     ORDER BY t.due_at ASC, t.id ASC
     LIMIT 100
