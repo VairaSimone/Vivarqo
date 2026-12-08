@@ -490,7 +490,14 @@ export function createExtendedImportRouter() {
     const entity = entityValue as Entity;
     const definition = definitions[entity] as Definition;
     const auth = res.locals.auth as AuthContext;
-    if (!Buffer.isBuffer(req.body)) throw new AppError(400, "IMPORT_FILE_REQUIRED", "Upload a CSV or XLSX file as the request body");
+    // Capture and narrow the request body once. Express types req.body as any,
+    // and re-reading that mutable property after a guard does not give static
+    // analyzers a stable Buffer type. Copy only after the runtime check.
+    const requestBody: unknown = req.body;
+    if (!Buffer.isBuffer(requestBody)) {
+      throw new AppError(400, "IMPORT_FILE_REQUIRED", "Upload a CSV or XLSX file as the request body");
+    }
+    const uploadBuffer: Buffer = Buffer.from(requestBody);
     const account = await prisma.accountConfiguration.findUnique({
       where: { userId: auth.userId }, select: { animalCategories: true },
     });
@@ -501,7 +508,7 @@ export function createExtendedImportRouter() {
       });
     }
     const mime = (req.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
-    const file = parseAnimalFile(req.body, mime, typeof req.query.sheet === "string" ? req.query.sheet : undefined);
+    const file = parseAnimalFile(uploadBuffer, mime, typeof req.query.sheet === "string" ? req.query.sheet : undefined);
     const entityAliases = Object.assign(Object.create(null) as Record<string, string>, aliases);
     for (const field of definition.fields) entityAliases[normalize(field)] = field;
     let mapping;
