@@ -13,7 +13,7 @@ export function AnimalManagementPanel({ locale, scope = "all" }: { locale: Local
   const it = locale === "it";
   const labels: Record<string, string> = it
     ? { room: "Stanza", rack: "Rack", shelf: "Ripiano", container: scope === "reptiles" ? "Terrario / box" : "Contenitore", structure: "Struttura", aviary: "Voliera", cage: "Gabbia", aquarium: "Acquario", tank: "Vasca", home: "Abitazione", area: "Area" }
-    : { room: "Room", rack: "Rack", shelf: "Shelf", container: "Container", structure: "Structure", aviary: "Aviary", cage: "Cage", aquarium: "Aquarium", tank: "Tank", home: "Home", area: "Area" };
+    : { room: "Room", rack: "Rack", shelf: "Shelf", container: scope === "reptiles" ? "Enclosure / box" : "Container", structure: "Structure", aviary: "Aviary", cage: "Cage", aquarium: "Aquarium", tank: "Tank", home: "Home", area: "Area" };
   const parentKinds: Record<string, string[]> = scope === "reptiles"
     ? { room: [], rack: ["room"], shelf: ["rack"], container: ["shelf"] }
     : { room: ["home"], rack: ["room"], shelf: ["rack"], container: ["shelf"], structure: [], aviary: ["structure"], cage: ["aviary"], aquarium: ["room"], tank: ["aquarium"], home: [], area: ["home"] };
