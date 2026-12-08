@@ -1,0 +1,63 @@
+groups:
+  - name: vivarqo-push
+    interval: 30s
+    rules:
+      - alert: VivarqoBackgroundWorkerDown
+        expr: max(vivarqo_background_workers_live) < 1
+        for: 2m
+        labels:
+          severity: critical
+          service: vivarqo
+        annotations:
+          summary: "Vivarqo background worker heartbeat is missing"
+          description: "No background worker heartbeat has been seen for at least 2 minutes. Task reminders, inventory notifications and push delivery may be stalled."
+
+      - alert: VivarqoPushQueueDelayed
+        expr: max(vivarqo_push_queue_oldest_age_seconds) > 180
+        for: 5m
+        labels:
+          severity: warning
+          service: vivarqo
+        annotations:
+          summary: "Vivarqo push queue is delayed"
+          description: "The oldest due or stale-processing push attempt has been waiting for more than 3 minutes for at least 5 minutes. Check the worker and PostgreSQL queue."
+
+      - alert: VivarqoPushFailuresHigh
+        expr: max(vivarqo_push_failed_attempts_15m) >= 5
+        for: 5m
+        labels:
+          severity: warning
+          service: vivarqo
+        annotations:
+          summary: "Vivarqo push delivery failures are increasing"
+          description: "At least 5 push attempts failed in the rolling 15-minute window. Inspect push-delivery diagnostics and provider responses."
+
+      - alert: VivarqoPushRetriesRepeated
+        expr: max(vivarqo_push_retry_scheduled_attempts_15m) >= 10
+        for: 5m
+        labels:
+          severity: warning
+          service: vivarqo
+        annotations:
+          summary: "Vivarqo push delivery is retrying repeatedly"
+          description: "At least 10 push retries were scheduled in the rolling 15-minute window. Check transient provider errors, rate limits and network connectivity."
+
+      - alert: VivarqoPushProviderUnreachable
+        expr: max(vivarqo_push_provider_errors_10m) >= 3
+        for: 3m
+        labels:
+          severity: critical
+          service: vivarqo
+        annotations:
+          summary: "Vivarqo cannot reliably reach the push provider"
+          description: "At least 3 provider or network errors were recorded in the rolling 10-minute window. Check provider availability, egress networking and VAPID authorisation."
+
+      - alert: VivarqoPushMetricsMissing
+        expr: absent(vivarqo_push_queue_oldest_age_seconds)
+        for: 5m
+        labels:
+          severity: warning
+          service: vivarqo
+        annotations:
+          summary: "Vivarqo push health metrics are missing"
+          description: "The push delivery health metrics have not been scraped for 5 minutes. Check the Vivarqo API target and its metrics endpoint."
