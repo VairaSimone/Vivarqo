@@ -468,7 +468,11 @@ export function createExtendedImportRouter() {
     res.status(200).send(csv);
   });
 
-  router.post("/", requireSession, persistentRateLimit(10, "extended-import-create"), uploadBody, async (req, res, next) => {
+  router.post("/", requireSession, persistentRateLimit(10, "extended-import-create"), (req, res, next) => {
+    const entityValue = typeof req.query.entity === "string" ? req.query.entity : "";
+    if (!extendedImportEntities.includes(entityValue as Entity)) { next(); return; }
+    uploadBody(req, res, next);
+  }, async (req, res, next) => {
     const entityValue = typeof req.query.entity === "string" ? req.query.entity : "";
     if (!extendedImportEntities.includes(entityValue as Entity)) { next(); return; }
     const entity = entityValue as Entity;
