@@ -19,7 +19,10 @@ const importEntities = [
   "aquariumFryBatches", "aquariumFryObservations", "aquariumFryLosses", "aquariumFryIndividuals",
   "aviaries", "aviaryNotes", "aviaryMaintenance", "aviaryMovements", "aviaryBirds", "birdProfiles", "birdBreedingPairs",
   "companionCareRecords", "companionCareLogs", "companionPolicies", "companionReproductions",
-  "companionLitters", "companionLitterPuppies", "companionPuppyWeights", "companionPuppyEvents"
+  "companionLitters", "companionLitterPuppies", "companionPuppyWeights", "companionPuppyEvents",
+  "healthRecords", "geneticGenes", "geneticLoci", "geneticAlleles", "animalGeneticTraits",
+  "tasks", "reminderRules", "animalTags", "animalTagAssignments", "speciesTemplates",
+  "customFieldDefinitions", "animalCustomFieldValues"
 ];
 
 const animalPreviewFields = ["name", "identifier", "species", "sex", "morph", "birthDate", "locationLabel"];
@@ -302,7 +305,13 @@ function ImportPage({ locale }: { locale: Locale }) {
     companionCareRecords: "Registro clinico", companionCareLogs: "Diario attività e alimentazione",
     companionPolicies: "Polizze e documenti", companionReproductions: "Accoppiamenti e gravidanze",
     companionLitters: "Cucciolate", companionLitterPuppies: "Singoli cuccioli",
-    companionPuppyWeights: "Pesate cuccioli", companionPuppyEvents: "Eventi cuccioli"
+    companionPuppyWeights: "Pesate cuccioli", companionPuppyEvents: "Eventi cuccioli",
+    healthRecords: "Cartelle sanitarie", geneticGenes: "Catalogo genetico · geni",
+    geneticLoci: "Catalogo genetico · loci", geneticAlleles: "Catalogo genetico · alleli",
+    animalGeneticTraits: "Caratteri genetici degli animali", tasks: "Attività",
+    reminderRules: "Promemoria ricorrenti", animalTags: "Tag animali",
+    animalTagAssignments: "Associazione tag agli animali", speciesTemplates: "Modelli di specie",
+    customFieldDefinitions: "Definizioni campi personalizzati", animalCustomFieldValues: "Valori campi personalizzati"
   } : {
     animals: "Animals", weights: "Weights", sheds: "Sheds", notes: "Notes", feedings: "Feedings",
     finance: "Financial entries", inventory: "Inventory", reproductionCycles: "Reproduction cycles",
@@ -321,7 +330,13 @@ function ImportPage({ locale }: { locale: Locale }) {
     companionCareRecords: "Clinical records", companionCareLogs: "Activity and feeding log",
     companionPolicies: "Policies and documents", companionReproductions: "Matings and pregnancies",
     companionLitters: "Litters", companionLitterPuppies: "Individual puppies",
-    companionPuppyWeights: "Puppy weights", companionPuppyEvents: "Puppy events"
+    companionPuppyWeights: "Puppy weights", companionPuppyEvents: "Puppy events",
+    healthRecords: "Health records", geneticGenes: "Genetic catalogue · genes",
+    geneticLoci: "Genetic catalogue · loci", geneticAlleles: "Genetic catalogue · alleles",
+    animalGeneticTraits: "Animal genetic traits", tasks: "Tasks",
+    reminderRules: "Recurring reminders", animalTags: "Animal tags",
+    animalTagAssignments: "Animal tag assignments", speciesTemplates: "Species templates",
+    customFieldDefinitions: "Custom-field definitions", animalCustomFieldValues: "Custom-field values"
   };
 
   const fieldLabels: Record<string, string> = locale === "it" ? {
@@ -373,7 +388,21 @@ function ImportPage({ locale }: { locale: Locale }) {
     pregnancyConfirmedAt: "Gravidanza confermata il", expectedDueAt: "Data parto prevista", deliveredAt: "Data parto",
     totalBorn: "Totale nati", liveBorn: "Nati vivi", stillborn: "Nati morti", bornAt: "Data nascita cucciolata",
     litterId: "ID cucciolata", ordinal: "Numero progressivo", coat: "Mantello", stage: "Fase",
-    birthWeightG: "Peso alla nascita (g)", puppyId: "ID cucciolo"
+    birthWeightG: "Peso alla nascita (g)", puppyId: "ID cucciolo",
+    recordType: "Tipo registrazione", symptoms: "Sintomi", diagnosis: "Diagnosi",
+    suspectedCondition: "Condizione sospetta", veterinarian: "Veterinario", medication: "Farmaco",
+    geneSpecies: "Specie del gene", geneSymbol: "Simbolo gene", symbol: "Simbolo",
+    locusId: "ID locus", locusSymbol: "Simbolo locus", inheritanceMode: "Modalità ereditarietà",
+    phenotypeRules: "Regole fenotipo", traitName: "Nome carattere", traitValue: "Valore carattere",
+    sourceAnimalId: "ID animale origine", sourceAnimalIdentifier: "Identificativo animale origine",
+    genotype: "Genotipo", theoreticalGenotype: "Genotipo teorico", observedPhenotype: "Fenotipo osservato",
+    confirmedGenotype: "Genotipo confermato", certainty: "Attendibilità", confidenceNote: "Nota attendibilità",
+    intervalDays: "Intervallo in giorni", isEnabled: "Attivo", tagId: "ID tag", tagName: "Nome tag",
+    color: "Colore", speciesTemplateId: "ID modello specie", speciesTemplateName: "Nome modello specie",
+    speciesTemplateSpecies: "Specie modello", defaults: "Valori predefiniti", fieldId: "ID campo",
+    fieldCategory: "Categoria campo", fieldKey: "Chiave campo", fieldType: "Tipo campo",
+    options: "Opzioni", isSearchable: "Ricercabile", isRequired: "Obbligatorio",
+    sortOrder: "Ordine", value: "Valore", completedAt: "Completato il"
   } : {
     name: "Name", identifier: "Identifier", species: "Species", animalType: "Dog/cat type", sex: "Sex", morph: "Morph",
     geneticsNotes: "Genetic notes", birthDate: "Birth date", birthDateEstimated: "Estimated birth date",
@@ -423,7 +452,21 @@ function ImportPage({ locale }: { locale: Locale }) {
     pregnancyConfirmedAt: "Pregnancy confirmed", expectedDueAt: "Expected delivery", deliveredAt: "Delivery date",
     totalBorn: "Total born", liveBorn: "Live-born", stillborn: "Stillborn", bornAt: "Litter birth date",
     litterId: "Litter ID", ordinal: "Ordinal", coat: "Coat", stage: "Stage",
-    birthWeightG: "Birth weight (g)", puppyId: "Puppy ID"
+    birthWeightG: "Birth weight (g)", puppyId: "Puppy ID",
+    recordType: "Record type", symptoms: "Symptoms", diagnosis: "Diagnosis",
+    suspectedCondition: "Suspected condition", veterinarian: "Veterinarian", medication: "Medication",
+    geneSpecies: "Gene species", geneSymbol: "Gene symbol", symbol: "Symbol",
+    locusId: "Locus ID", locusSymbol: "Locus symbol", inheritanceMode: "Inheritance mode",
+    phenotypeRules: "Phenotype rules", traitName: "Trait name", traitValue: "Trait value",
+    sourceAnimalId: "Source animal ID", sourceAnimalIdentifier: "Source animal identifier",
+    genotype: "Genotype", theoreticalGenotype: "Theoretical genotype", observedPhenotype: "Observed phenotype",
+    confirmedGenotype: "Confirmed genotype", certainty: "Certainty", confidenceNote: "Confidence note",
+    intervalDays: "Interval in days", isEnabled: "Enabled", tagId: "Tag ID", tagName: "Tag name",
+    color: "Colour", speciesTemplateId: "Species template ID", speciesTemplateName: "Species template name",
+    speciesTemplateSpecies: "Template species", defaults: "Defaults", fieldId: "Field ID",
+    fieldCategory: "Field category", fieldKey: "Field key", fieldType: "Field type",
+    options: "Options", isSearchable: "Searchable", isRequired: "Required",
+    sortOrder: "Sort order", value: "Value", completedAt: "Completed at"
   };
 
   function mapFromResponse(value: unknown): Record<string, string> {
