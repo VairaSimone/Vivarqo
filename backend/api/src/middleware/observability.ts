@@ -94,13 +94,13 @@ async function queueMetrics(): Promise<string[]> {
           0
         )::double precision AS oldest_pending_age_seconds,
         COUNT(*) FILTER (
-          WHERE status = 'failed' AND created_at >= now() - interval '15 minutes'
+          WHERE status = 'failed' AND updated_at >= now() - interval '15 minutes'
         )::bigint AS failed_attempts_15m,
         COUNT(*) FILTER (
-          WHERE status = 'retry_scheduled' AND created_at >= now() - interval '15 minutes'
+          WHERE status = 'retry_scheduled' AND updated_at >= now() - interval '15 minutes'
         )::bigint AS retry_scheduled_15m,
         COUNT(*) FILTER (
-          WHERE created_at >= now() - interval '10 minutes'
+          WHERE updated_at >= now() - interval '10 minutes'
             AND (
               http_status IN (400, 401, 403, 408, 425, 429)
               OR http_status >= 500
