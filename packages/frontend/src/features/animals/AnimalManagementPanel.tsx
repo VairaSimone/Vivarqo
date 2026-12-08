@@ -9,12 +9,14 @@ type EnvironmentProfile = { temperatureMinC?: number | null; temperatureMaxC?: n
 type Location = { id: string; name: string; kind: string; parentId: string | null; sortOrder: number; isActive: boolean; environmentProfile?: EnvironmentProfile | null; _count?: { animals: number; children: number } };
 type Animal = { id: string; name: string; species: string; identifier?: string | null; locationId?: string | null; status: string };
 
-export function AnimalManagementPanel({ locale }: { locale: Locale }) {
+export function AnimalManagementPanel({ locale, scope = "all" }: { locale: Locale; scope?: "all" | "reptiles" }) {
   const it = locale === "it";
   const labels: Record<string, string> = it
-    ? { room: "Stanza", rack: "Rack", shelf: "Ripiano", container: "Contenitore", structure: "Struttura", aviary: "Voliera", cage: "Gabbia", aquarium: "Acquario", tank: "Vasca", home: "Abitazione", area: "Area" }
+    ? { room: "Stanza", rack: "Rack", shelf: "Ripiano", container: scope === "reptiles" ? "Terrario / box" : "Contenitore", structure: "Struttura", aviary: "Voliera", cage: "Gabbia", aquarium: "Acquario", tank: "Vasca", home: "Abitazione", area: "Area" }
     : { room: "Room", rack: "Rack", shelf: "Shelf", container: "Container", structure: "Structure", aviary: "Aviary", cage: "Cage", aquarium: "Aquarium", tank: "Tank", home: "Home", area: "Area" };
-  const parentKinds: Record<string, string[]> = { room: ["home"], rack: ["room"], shelf: ["rack"], container: ["shelf"], structure: [], aviary: ["structure"], cage: ["aviary"], aquarium: ["room"], tank: ["aquarium"], home: [], area: ["home"] };
+  const parentKinds: Record<string, string[]> = scope === "reptiles"
+    ? { room: [], rack: ["room"], shelf: ["rack"], container: ["shelf"] }
+    : { room: ["home"], rack: ["room"], shelf: ["rack"], container: ["shelf"], structure: [], aviary: ["structure"], cage: ["aviary"], aquarium: ["room"], tank: ["aquarium"], home: [], area: ["home"] };
   const [locations, setLocations] = useState<Location[]>([]);
   const [animals, setAnimals] = useState<Animal[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
@@ -33,14 +35,14 @@ export function AnimalManagementPanel({ locale }: { locale: Locale }) {
   async function reload() {
     const [l, a] = await Promise.all([
       api.get<{ locations: Location[] }>("/animals/locations"),
-      api.get<{ animals: Animal[]; pagination?: { totalPages: number } }>("/animals?page=1&pageSize=100&status=active")
+      api.get<{ animals: Animal[]; pagination?: { totalPages: number } }>("/animals?page=1&pageSize=100&status=active" + (scope === "reptiles" ? "&category=reptiles" : ""))
     ]);
     const allAnimals = [...a.animals];
     for (let page = 2; page <= (a.pagination?.totalPages ?? 1); page++) {
-      const next = await api.get<{ animals: Animal[] }>("/animals?page=" + page + "&pageSize=100&status=active");
+      const next = await api.get<{ animals: Animal[] }>("/animals?page=" + page + "&pageSize=100&status=active" + (scope === "reptiles" ? "&category=reptiles" : ""));
       allAnimals.push(...next.animals);
     }
-    setLocations(l.locations);
+    setLocations(scope === "reptiles" ? l.locations.filter((location) => ["room", "rack", "shelf", "container"].includes(location.kind)) : l.locations);
     setAnimals(allAnimals);
   }
   useEffect(() => { void reload().catch((e) => setError(e instanceof ApiError ? e.message : "Unable to load animal locations")); }, []);
@@ -109,7 +111,7 @@ export function AnimalManagementPanel({ locale }: { locale: Locale }) {
   }
   const locationOptions = locations.map((l) => ({ id: l.id, label: pathOf(l.id), isActive: l.isActive }));
   return <Panel>
-    <PanelHeader title={it ? "Posizioni e movimentazione" : "Locations and animal moves"} description={it ? "Organizza le strutture in base alla categoria: stanza → rack, struttura → voliera, stanza → acquario o abitazione → area." : "Organize locations by category: room → rack, structure → aviary, room → aquarium or home → area."} />
+    <PanelHeader title={it ? (scope === "reptiles" ? "Gestione delle postazioni" : "Posizioni e movimentazione") : (scope === "reptiles" ? "Enclosure management" : "Locations and animal moves")} description={it ? (scope === "reptiles" ? "Crea stanze, rack, ripiani e terrari. Imposta i parametri ambientali condivisi e sposta rapidamente gli esemplari." : "Organizza le strutture in base alla categoria: stanza → rack, struttura → voliera, stanza → acquario o abitazione → area.") : (scope === "reptiles" ? "Create rooms, racks, shelves and enclosures. Set shared environmental targets and move animals in bulk." : "Organize locations by category: room → rack, structure → aviary, room → aquarium or home → area.")} />
     {error && <Alert tone="danger">{error}</Alert>}
     <div className="form-grid">
       <Field label={it ? "Livello" : "Level"}><Select value={kind} onChange={(e) => { setKind(e.target.value); setParentId(""); }}>
