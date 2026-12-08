@@ -31,6 +31,7 @@ import { setDisplayPreferences as applyDisplayPreferences } from "../lib/domain"
 import { browserLocale, translate } from "../lib/i18n";
 import { applyPublicMetadata } from "../lib/public-metadata";
 import { getString } from "../lib/domain";
+import { normalizeThemePreference, type ThemePreference } from "../lib/theme-preference";
 import { useResource } from "../hooks/useResource";
 import { Alert, Button, Icon, LoadingState, NotFoundState } from "../components/ui";
 
@@ -87,7 +88,7 @@ export function App() {
   const [authReady, setAuthReady] = useState(false);
   const [authError, setAuthError] = useState("");
   const [online, setOnline] = useState(navigator.onLine);
-  const [themePreference, setThemePreference] = useState<"system" | "light" | "dark">("system");
+  const [themePreference, setThemePreference] = useState<ThemePreference>("light");
   const [displayPreferences, setDisplayPreferencesState] = useState<DisplayPreferences>({
     weightUnit: "g", temperatureUnit: "c", dateFormat: "locale", compactTables: false, timezone: "Europe/Rome"
   });
@@ -207,8 +208,8 @@ export function App() {
       compactTables: Boolean(value.compactTables),
       timezone
     });
-    const storedTheme = getString(value, "theme", "system");
-    setThemePreference(storedTheme === "dark" || storedTheme === "light" ? storedTheme : "system");
+    const storedTheme = getString(value, "theme", "light");
+    setThemePreference(normalizeThemePreference(storedTheme));
   }, [accountPrefs.data, timezone]);
 
   useEffect(() => {
@@ -217,15 +218,7 @@ export function App() {
   }, [displayPreferences]);
 
   useEffect(() => {
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const apply = () => {
-      document.documentElement.dataset.theme = themePreference === "system"
-        ? (media.matches ? "dark" : "light")
-        : themePreference;
-    };
-    apply();
-    if (themePreference === "system") media.addEventListener("change", apply);
-    return () => media.removeEventListener("change", apply);
+    document.documentElement.dataset.theme = themePreference;
   }, [themePreference]);
 
   async function changeLocale(nextLocale: Locale, options: { persist?: boolean } = {}) {
