@@ -331,14 +331,14 @@ Questo arresta **solo il supervisore e la dashboard**. Non arresta API, worker, 
 Per fermare intenzionalmente lo stack applicativo durante una manutenzione:
 
 ```bash
-cd /opt/vivarqo
-docker compose --env-file /etc/vivarqo/production.env -f backend/infra/docker/compose.production.yaml stop
+cd /opt/vivarqo/app
+docker compose --env-file .env.production -f backend/infra/docker/compose.production.yaml stop
 ```
 
 Per riavviarlo:
 
 ```bash
-docker compose --env-file /etc/vivarqo/production.env -f backend/infra/docker/compose.production.yaml up -d
+docker compose --env-file .env.production -f backend/infra/docker/compose.production.yaml up -d
 sudo systemctl start vivarqo-manager
 ```
 
@@ -358,9 +358,9 @@ tail -f /opt/vivarqo/.dev-manager/logs/manager.log
 Log dei container:
 
 ```bash
-cd /opt/vivarqo
-docker compose --env-file /etc/vivarqo/production.env -f backend/infra/docker/compose.production.yaml ps
-docker compose --env-file /etc/vivarqo/production.env -f backend/infra/docker/compose.production.yaml logs --tail=200 api worker postgres
+cd /opt/vivarqo/app
+docker compose --env-file .env.production -f backend/infra/docker/compose.production.yaml ps
+docker compose --env-file .env.production -f backend/infra/docker/compose.production.yaml logs --tail=200 api worker postgres
 ```
 
 La dashboard mostra:
