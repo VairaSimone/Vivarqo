@@ -78,6 +78,8 @@ const environmentSchema = z.object({
   S3_ACCESS_KEY_ID: optionalString,
   S3_SECRET_ACCESS_KEY: optionalString,
   SENTRY_DSN: z.preprocess(emptyStringToUndefined, z.string().url().optional()),
+  // Prometheus scraping is opt-in and remains disabled unless the monitoring stack is ready.
+  METRICS_ENABLED: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
   METRICS_BEARER_TOKEN: z.preprocess(emptyStringToUndefined, z.string().min(32).optional()),
   PRIVATE_STORAGE_PATH: z.string().min(1).default("./var/private"),
   EXPORT_MAX_ARCHIVE_BYTES: z.coerce.number().int().min(1024 * 1024).max(Number.MAX_SAFE_INTEGER).default(20 * 1024 * 1024 * 1024),
