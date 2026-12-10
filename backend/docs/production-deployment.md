@@ -100,6 +100,27 @@ Il ruolo S3 usato da API/worker deve essere limitato al bucket applicativo e all
 
 Non considerare completo il disaster recovery finché non sono stati provati insieme il ripristino del database e il recupero degli oggetti S3 corrispondenti allo stesso punto temporale. Il checksum SHA-256 dei dump PostgreSQL verifica l'integrità dell'archivio, ma non cifra i backup: il filesystem locale dei dump deve essere cifrato a riposo e la copia off-site deve usare cifratura end-to-end o del client di backup.
 
+## Monitoraggio Prometheus (disattivato)
+
+Il monitoraggio applicativo è implementato nel backend, ma non è ancora collegato a un'infrastruttura operativa. Il Compose di produzione non include Prometheus né Alertmanager; il file `backend/infra/monitoring/vivarqo-push-alerts.yml` contiene soltanto regole di riferimento e non genera notifiche. Non è stato configurato un destinatario reale per gli alert.
+
+Fino a quando non saranno disponibili raccolta privata e notifiche verificate, il monitoraggio resta esplicitamente disattivato:
+
+- `METRICS_ENABLED` ha default `false`; l'API risponde 404 su `/metrics` se il flag è disattivato oppure se manca il Bearer token.
+- Il Compose di produzione e staging imposta `METRICS_ENABLED=false` nel servizio API. Il valore prevale su quello dell'env file: aggiungere un token a `.env.production` non abilita lo scraping.
+- Nginx ha una location esatta per `/metrics` che restituisce 404 e non inoltra la richiesta all'API pubblica.
+- Le regole Prometheus sono archiviate, ma non vengono caricate da alcun servizio attivo.
+
+**Non impostare `METRICS_ENABLED=true` e non pubblicare `/metrics` su Internet** per aggirare questa disattivazione. Quando l'infrastruttura sarà pronta, riattivare il monitoraggio con una modifica deliberata al Compose e al relativo controllo CI. L'assetto previsto è:
+
+1. Eseguire Prometheus e Alertmanager su una rete Docker dedicata con `internal: true`. Collegare il servizio API anche a questa rete; non pubblicare porte host e non usare il proxy HTTPS pubblico per lo scraping.
+2. Creare un Bearer token casuale di almeno 32 caratteri, salvarlo come Docker secret e montarlo soltanto nel servizio API tramite `METRICS_BEARER_TOKEN_FILE`. Configurare il target Prometheus `http://api:3000/metrics` sulla rete privata e leggere lo stesso token da un file protetto tramite `bearer_token_file`; non inserirlo nel repository, nei log o in chiaro nella configurazione.
+3. Caricare le regole da `vivarqo-push-alerts.yml` e verificare che Prometheus acquisisca le metriche attese e valuti correttamente gli alert.
+4. Configurare in Alertmanager una route e un receiver con un indirizzo email o webhook effettivamente presidiato. Conservare password/API token in secret separati, non usare destinatari di esempio e verificare la consegna di un alert controllato.
+5. Solo dopo aver verificato scraping, autenticazione, rete e consegna end-to-end, impostare `METRICS_ENABLED=true` nel servizio API e aggiornare consapevolmente il controllo `check-production-compose.sh`. La regola Nginx che blocca l'accesso pubblico a `/metrics` deve rimanere.
+
+Senza un destinatario reale e un alert consegnato, il monitoraggio non può essere considerato operativo. L'eventuale configurazione Sentry è separata e non sostituisce Prometheus/Alertmanager.
+
 ## Deploy manuale tramite GitHub Actions
 
 Il workflow `.github/workflows/deploy-production.yml` è intenzionalmente solo `workflow_dispatch`: un push su `main` non distribuisce automaticamente. Il job usa l'environment GitHub `production`; configura eventuali required reviewers nelle impostazioni del repository prima di abilitarlo.
