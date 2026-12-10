@@ -22,7 +22,7 @@ Quando un cliente utilizza il proprio workspace per registrare dati personali di
 
 - **Account e autenticazione:** nome visualizzato, email, lingua, fuso orario, hash della password, stato di verifica email, versione e data di accettazione dei Termini, token di sessione memorizzati come hash e dati tecnici di sessione. Le password sono sottoposte ad hashing Argon2id e non sono conservate in chiaro.
 - **Workspace:** schede di animali e altri soggetti gestiti, identificativi, specie, genealogia, cure, alimentazioni, pesi, mute, salute animale, riproduzione, incubazione, inventario, attività, note, dati economici, documenti, fotografie, registri e dati relativi ai collaboratori.
-- **Documenti e media:** PDF, JPEG, PNG e WebP, metadati, nome originale, dimensione, categoria, note, scadenze e riferimenti di archiviazione. In produzione i file sono indirizzati tramite chiavi casuali in uno storage privato compatibile S3; il database conserva i riferimenti e i metadati.
+- **Documenti e media:** PDF, JPEG, PNG e WebP, metadati, nome originale, dimensione, categoria, note, scadenze e riferimenti di archiviazione. La configurazione production predefinita salva i file con chiavi casuali in uno storage privato persistente gestito dal VPS (volume Docker); il database conserva i riferimenti e i metadati. Il driver S3 è opzionale.
 - **Pagamenti e assistenza:** identificativi cliente e abbonamento Stripe, piano, stato e periodo di fatturazione; nome, email e messaggi inviati attraverso i moduli di assistenza; richieste privacy e relativo storico di gestione. I dati completi della carta sono raccolti dal checkout del provider di pagamento e non sono previsti nel database applicativo.
 - **Dati tecnici:** user-agent, hash HMAC dell'indirizzo IP nelle sessioni, timestamp, identificativi di richiesta, eventi di sicurezza, tentativi di notifica e dati diagnostici strettamente necessari.
 
@@ -49,9 +49,9 @@ L'utente deve caricare soltanto dati che è autorizzato a trattare e non deve in
 
 ## 6. Destinatari e fornitori
 
-I dati possono essere trattati da personale autorizzato e da fornitori tecnici nei limiti necessari. L'architettura del repository prevede API, worker e PostgreSQL gestiti in container Docker, storage privato compatibile S3, invio email transazionale, Stripe per i pagamenti, backup Restic e servizi browser push.
+I dati possono essere trattati da personale autorizzato e da fornitori tecnici nei limiti necessari. L'architettura prevede API, worker e PostgreSQL gestiti in container Docker, file privati persistenti sul VPS, invio email transazionale, Stripe per i pagamenti, backup Restic cifrati conservati sullo stesso VPS e servizi browser push. Il driver S3 è opzionale e non è attivo nella configurazione predefinita.
 
-Il repository non identifica ancora la società che fornisce il VPS, il provider S3 effettivo, il destinatario del repository Restic né il gestore DNS. Queste entità e i relativi paesi devono essere inseriti nel registro dei sub-responsabili prima della pubblicazione definitiva.
+Il repository non identifica ancora la società che fornisce il VPS/hosting né il gestore DNS. Queste entità e i relativi paesi devono essere inseriti nel registro dei sub-responsabili prima della pubblicazione definitiva. Se in futuro viene attivato S3, anche quel provider dovrà essere identificato.
 
 Il provider email è selezionato tramite `EMAIL_PROVIDER`: il Compose di produzione usa Brevo come valore predefinito, mentre il codice supporta anche Resend. Il provider realmente attivo dipende dalla configurazione del server. Stripe gestisce checkout e portale abbonamenti; il suo ruolo privacy e l'entità contrattuale applicabile devono essere verificati nell'account Stripe. Sentry è opzionale e non va indicato come attivo se `SENTRY_DSN` non è configurato. Prometheus e Alertmanager non sono attualmente inclusi nell'infrastruttura di produzione.
 
@@ -59,7 +59,7 @@ I servizi push dei browser possono ricevere endpoint e payload cifrati per conse
 
 ## 7. Luogo del trattamento e trasferimenti
 
-La regione effettiva del database, del VPS, dello storage, delle email e dei backup dipende dai contratti e dai valori configurati in produzione. Il template prevede S3 nella regione `eu-west-1`, ma bucket e provider non sono ancora identificati: il solo valore del template non prova dove siano conservati i dati. Non viene quindi dichiarato che tutti i dati restino nello Spazio economico europeo.
+La regione effettiva del database, dei file privati e dei backup coincide con quella dell'infrastruttura VPS configurata; il fornitore, la regione fisica e gli eventuali accessi di supporto devono essere verificati nel contratto e nel pannello del provider. Email, Stripe, DNS e servizi push seguono le rispettive configurazioni e contratti. Non viene dichiarato che tutti i dati restino nello Spazio economico europeo senza verificare tutti i fornitori e i relativi sub-responsabili.
 
 Prima dell'attivazione devono essere verificate località, entità contrattuali, sub-responsabili e trasferimenti fuori SEE. Quando necessario, i trasferimenti devono basarsi su una decisione di adeguatezza o su garanzie appropriate, come le clausole contrattuali tipo, con valutazione delle misure supplementari applicabili.
 
@@ -71,10 +71,10 @@ Prima dell'attivazione devono essere verificate località, entità contrattuali,
 - Esportazioni ZIP: scadenza di 24 ore; il worker rimuove l'oggetto privato e il relativo record dopo la scadenza.
 - Importazioni e relative anteprime/report: la data di scadenza è registrata nel job e il worker elimina i job scaduti; il periodo specifico è impostato alla creazione del job.
 - Tentativi di consegna Web Push completati, falliti o non più validi: 90 giorni.
-- Backup PostgreSQL locali: retention predefinita di 30 giorni. Lo script Restic off-site applica, quando configurato e attivo, 7 snapshot giornalieri, 5 settimanali e 12 mensili.
+- Backup production: snapshot Restic cifrati con retention di 7 giornalieri, 5 settimanali e 12 mensili, quando il timer systemd è attivo. Ogni snapshot include un dump PostgreSQL e i file privati.
 - Richieste privacy, log del server, record contabili del provider di pagamento e tombstone tecnico creato alla cancellazione dell'account: criteri distinti che il titolare deve approvare e configurare prima di dichiarare la cancellazione completa da tutti i sistemi.
 
-I backup possono contenere dati già cancellati dai sistemi operativi fino alla scadenza delle copie. La replica/versioning dello storage S3 deve essere configurata separatamente e non è dimostrata dal solo codice applicativo.
+Il repository Restic è conservato sullo stesso filesystem della VPS: non è una copia off-site e non protegge dalla perdita del disco o dell'host. I backup possono contenere dati già cancellati dai sistemi primari fino alla scadenza delle copie. Se viene attivato il driver S3, la protezione degli oggetti richiede una procedura separata.
 
 ## 9. Diritti degli interessati
 
