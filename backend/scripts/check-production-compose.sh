@@ -73,7 +73,7 @@ EOF
 validate_environment() {
   local environment_file="$1"
   local output_file="$2"
-  docker compose --env-file "$environment_file" -f backend/infra/docker/compose.production.yaml config --format json > "$output_file"
+  docker compose --profile manual-backup --env-file "$environment_file" -f backend/infra/docker/compose.production.yaml config --format json > "$output_file"
   node - "$output_file" <<'NODE'
 const fs = require("node:fs");
 const config = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
