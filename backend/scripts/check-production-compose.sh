@@ -42,6 +42,7 @@ VIVARQO_ENV_FILE=../../../.env.$environment
 COMPOSE_PROJECT_NAME=$project
 VIVARQO_NODE_ENV=$node_environment
 VIVARQO_SECRETS_DIR=$secrets_dir
+PRIVATE_STORAGE_DRIVER=local
 VIVARQO_BACKUP_DIR=$backup_dir
 PUBLIC_DOMAIN=$domain
 ACME_EMAIL=ops@example.test
@@ -64,8 +65,7 @@ S3_BUCKET=vivarqo-ci-$environment
 PRIVATE_STORAGE_PATH=/app/var/private
 EXPORT_MAX_ARCHIVE_BYTES=21474836480
 EXPORT_MAX_ENTRIES=100000
-BACKUP_RETENTION_DAYS=$retention
-BACKUP_INTERVAL_SECONDS=86400
+BACKUP_MIN_FREE_KIB=1048576
 EOF
   chmod 600 ".env.$environment"
 }
@@ -140,6 +140,25 @@ if (services.worker.environment?.DATABASE_PASSWORD_FILE !== "/run/secrets/postgr
 }
 if (services.migrate.environment?.DATABASE_PASSWORD_FILE !== "/run/secrets/postgres_admin_password") {
   throw new Error("Migrations must use the separate database administration secret");
+}
+if (services.backup.environment?.PRIVATE_STORAGE_DRIVER !== "local" ||
+    services.api.environment?.PRIVATE_STORAGE_DRIVER !== "local" ||
+    services.worker.environment?.PRIVATE_STORAGE_DRIVER !== "local") {
+  throw new Error("Production/staging CI must validate local private storage as the default");
+}
+const backupVolumes = services.backup.volumes ?? [];
+if (!backupVolumes.some((volume) =>
+  volume.type === "volume" && volume.target === "/private-data" && volume.read_only === true
+)) {
+  throw new Error("Backup must mount the persistent private-data volume read-only");
+}
+if (!backupVolumes.some((volume) =>
+  volume.type === "bind" && volume.target === "/backups"
+)) {
+  throw new Error("Backup must write its verified archive pair to the configured host directory");
+}
+if (services.backup.restart !== "no") {
+  throw new Error("The backup container must be one-shot; systemd owns its schedule");
 }
 if (services.backup.environment?.POSTGRES_USER === services.postgres.environment?.POSTGRES_USER) {
   throw new Error("Backup must not use the PostgreSQL administration role");
