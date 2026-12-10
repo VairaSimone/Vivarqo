@@ -29,8 +29,10 @@ create_random_secret csrf_secret
 
 cat <<EOF
 Created/verified database and CSRF secrets in: $secrets_dir
-Provision provider secrets in this directory via your secret manager:
-  brevo_api_key
+Provision only the selected email provider secret in this directory via your secret manager:
+  brevo_api_key (when EMAIL_PROVIDER=brevo)
+  resend_api_key (when EMAIL_PROVIDER=resend)
+Also provision:
   stripe_secret_key
   stripe_webhook_secret
   vapid_private_key
