@@ -138,7 +138,7 @@ async function queueMetrics(): Promise<string[]> {
 
 export async function metricsHandler(req: Request, res: Response): Promise<void> {
   const expectedToken = env.METRICS_BEARER_TOKEN;
-  if (!expectedToken) { res.status(404).end(); return; }
+  if (!env.METRICS_ENABLED || !expectedToken) { res.status(404).end(); return; }
   const authorization = req.get("authorization") ?? "";
   const suppliedToken = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
   if (!constantTimeEqual(suppliedToken, expectedToken)) { res.status(404).end(); return; }
