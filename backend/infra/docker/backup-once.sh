@@ -57,7 +57,7 @@ fi
 
 stamp="$(date -u +%Y%m%dT%H%M%SZ)-$(cat /proc/sys/kernel/random/uuid)"
 dump="/backups/vivarqo-$stamp.dump"
-files="/backups/vivarqo-$stamp.files.tar.gz"
+files="/backups/vivarqo-$stamp.files.tar"
 dump_tmp="$dump.partial"
 files_tmp="$files.partial"
 dump_sum_tmp="$dump.sha256.partial"
@@ -79,8 +79,8 @@ pg_dump --host="$POSTGRES_HOST" --port="$POSTGRES_PORT" \
 pg_restore --list "$dump_tmp" >/dev/null
 
 echo "Archiving private file volume"
-tar -czf "$files_tmp" -C /private-data .
-tar -tzf "$files_tmp" >/dev/null
+tar -cf "$files_tmp" -C /private-data .
+tar -tf "$files_tmp" >/dev/null
 
 dump_hash="$(sha256sum "$dump_tmp" | awk '{print $1}')"
 files_hash="$(sha256sum "$files_tmp" | awk '{print $1}')"
@@ -98,7 +98,7 @@ mv "$files_sum_tmp" "$files.sha256"
   sha256sum --check "$(basename "$dump").sha256"
   sha256sum --check "$(basename "$files").sha256"
 )
-tar -tzf "$files" >/dev/null
+tar -tf "$files" >/dev/null
 pg_restore --list "$dump" >/dev/null
 
 completed=1
