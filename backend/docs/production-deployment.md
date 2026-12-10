@@ -11,7 +11,7 @@ Usare `backend/infra/docker/compose.production.yaml` sia per staging sia per pro
 - PostgreSQL è solo sulla rete Docker `database`, dichiarata `internal`; non ha porte pubblicate.
 - API e worker non pubblicano porte host. Nginx, API e worker comunicano su reti Docker private; API e worker hanno connettività in uscita per email, Stripe e S3.
 - Le API e i worker usano il ruolo PostgreSQL applicativo (`vivarqo_app` o l'equivalente staging), senza privilegi amministrativi. Le migrazioni usano il ruolo admin. Il backup usa un terzo account dedicato, membro soltanto del ruolo predefinito `pg_read_all_data` e con attributo `BYPASSRLS`: resta non-superuser e senza privilegi di scrittura, ma può leggere tutte le righe anche quando saranno introdotte policy Row-Level Security. Il ruolo applicativo rimane `NOBYPASSRLS`.
-- I file applicativi e i documenti restano in un volume privato; in produzione il backend richiede anche il bucket S3 privato configurato.
+- Documenti, fotografie, allegati ed export sono salvati per impostazione predefinita nel volume Docker privato `private-data`, tramite `PRIVATE_STORAGE_DRIVER=local`. Il backup locale cifrato include sia PostgreSQL sia questo volume; S3 è una modalità opzionale e non viene usata dalla configurazione predefinita.
 
 Con Caddy → Nginx → Express impostare `TRUST_PROXY_HOPS=2`. Se cambia la catena proxy, ricalcolare il numero; non usare `true` o fiducia indiscriminata negli header forwarded.
 
@@ -40,30 +40,26 @@ Oltre ai quattro file generati, provisionare tramite secret manager:
 - `stripe_secret_key` (`sk_live_...` in produzione, `sk_test_...` in staging)
 - `stripe_webhook_secret`
 - `vapid_private_key`
-- `s3_access_key_id`
-- `s3_secret_access_key`
+- `s3_access_key_id` e `s3_secret_access_key` vengono creati come valori casuali segnaposto per mantenere compatibile il Compose; con `PRIVATE_STORAGE_DRIVER=local` non vengono usati. Non sono credenziali S3 valide.
 
 La chiave VAPID pubblica, i Price ID Stripe mensile e annuale (`STRIPE_PRICE_MONTHLY_ID` e `STRIPE_PRICE_ANNUAL_ID`), `EMAIL_PROVIDER` (esattamente `brevo` oppure `resend`) e le configurazioni dei provider non segrete restano nei rispettivi file environment. Le chiavi, i bucket, gli account Stripe e le directory secret di staging e produzione devono essere distinti.
 
-Il loader applicativo supporta `VARIABLE_FILE`; legge i file a runtime e non inserisce i percorsi *_FILE o i valori dei segreti nell'ambiente del processo. Sia staging sia produzione esigono HTTPS, email, Stripe, VAPID e storage S3 reali; staging rifiuta chiavi Stripe Live e richiede Test Mode, mentre produzione richiede Live Mode. Il container Caddy riceve soltanto dominio pubblico ed email ACME, non l'intera configurazione applicativa. La password DB viene usata per costruire la URL PostgreSQL in memoria. Le chiavi Stripe Test Mode sono rifiutate quando `VIVARQO_NODE_ENV=production`.
+Il loader applicativo supporta `VARIABLE_FILE`; legge i file a runtime e non inserisce i percorsi *_FILE o i valori dei segreti nell'ambiente del processo. Staging e produzione richiedono HTTPS, email, Stripe e VAPID reali. Lo storage predefinito è `PRIVATE_STORAGE_DRIVER=local` e non richiede un account S3; se si imposta esplicitamente `PRIVATE_STORAGE_DRIVER=s3`, diventano obbligatorie le credenziali S3 complete. Staging rifiuta chiavi Stripe Live e richiede Test Mode, mentre produzione richiede Live Mode. Il container Caddy riceve soltanto dominio pubblico ed email ACME, non l'intera configurazione applicativa. La password DB viene usata per costruire la URL PostgreSQL in memoria. Le chiavi Stripe Test Mode sono rifiutate quando `VIVARQO_NODE_ENV=production`.
 
-## Verifica obbligatoria del filesystem backup
+## Verifica della directory di backup locale
 
-Prima di avviare ogni stack, crea e monta il filesystem dedicato indicato da `VIVARQO_BACKUP_DIR`. Il path deve essere il mountpoint stesso, non una sottocartella sul disco del Docker data root.
+La configurazione predefinita usa una directory sul filesystem locale della VPS: non serve un secondo disco né un mountpoint. Il percorso deve però esistere, essere posseduto da root con permessi `0700` e rimanere fuori da `DockerRootDir`. La verifica consente che il backup condivida lo stesso filesystem del Docker data root e stampa un avviso esplicito: è una copia locale, non un disaster recovery.
 
-```bash
-sudo backend/scripts/verify-production-backup-mount.sh /mnt/vivarqo-staging-backups
-sudo backend/scripts/verify-production-backup-mount.sh /mnt/vivarqo-prod-backups
-```
+Creare le directory con `sudo install -d -o root -g root -m 0700 /var/backups/vivarqo /var/backups/vivarqo-restic /var/cache/vivarqo-restic`, quindi verificare con `sudo bash backend/scripts/verify-production-backup-dir.sh /var/backups/vivarqo`.
 
-Il controllo richiede un mountpoint e rifiuta lo stesso device filesystem del Docker data root. Se staging e produzione sono su host differenti, eseguilo su ciascun host. Questo dimostra la separazione locale; non sostituisce replica off-site cifrata e restore drill su un host indipendente.
+Per staging usare una directory distinta, ad esempio `/var/backups/vivarqo-staging`, e un repository Restic separato. Non riutilizzare il repository o le directory di produzione.
 
 ## Avvio staging
 
 ```bash
 cp .env.staging.example .env.staging
 chmod 600 .env.staging
-# Modificare dominio, email, bucket, path e provider; provisionare i segreti staging.
+# Modificare dominio, email e Price ID; provisionare i segreti staging.
 docker compose --env-file .env.staging -f backend/infra/docker/compose.production.yaml config --quiet
 docker compose --env-file .env.staging -f backend/infra/docker/compose.production.yaml up -d --build
 docker compose --env-file .env.staging -f backend/infra/docker/compose.production.yaml ps
@@ -76,7 +72,7 @@ Usare un dominio staging con DNS verso l'host e porte 80/443 raggiungibili. Eseg
 ```bash
 cp .env.production.example .env.production
 chmod 600 .env.production
-# Modificare dominio, email, bucket, path e Price ID; provisionare i segreti live.
+# Modificare dominio, email e Price ID; provisionare i segreti live.
 docker compose --env-file .env.production -f backend/infra/docker/compose.production.yaml config --quiet
 docker compose --env-file .env.production -f backend/infra/docker/compose.production.yaml up -d --build
 docker compose --env-file .env.production -f backend/infra/docker/compose.production.yaml ps
@@ -85,20 +81,15 @@ docker compose --env-file .env.production -f backend/infra/docker/compose.produc
 
 Il firewall del provider e dell'host deve consentire pubblicamente solo 80/443 e l'accesso SSH amministrativo limitato. Non aprire 5432, 3000 o 8080. Caddy ottiene e rinnova i certificati automaticamente quando DNS e porte sono corretti.
 
-## Backup degli oggetti S3
+## Storage privato locale
 
-Il servizio `backup` descritto sopra esegue **soltanto il backup PostgreSQL**. Non copia i documenti, le immagini o gli altri oggetti presenti in `S3_BUCKET`: questi dati vivono fuori dal database.
+Con `PRIVATE_STORAGE_DRIVER=local`, documenti, fotografie degli animali, fotografie delle uova ed export vengono salvati sotto `PRIVATE_STORAGE_PATH=/app/var/private`, che in Compose è il volume persistente `private-data`. API e worker possono scriverci; il container `backup` monta lo stesso volume in sola lettura.
 
-Prima del lancio, configurare direttamente sul provider S3-compatible:
-- Bucket di origine privato, cifratura server-side abilitata e access log/monitoraggio degli accessi.
-- Versioning del bucket e protezione contro cancellazioni/overwrite accidentali.
-- Replica o backup cifrato verso un secondo account e/o una seconda regione, con policy e credenziali indipendenti.
-- Retention coerente con la policy approvata e con quella del database; evitare che la normale retention o un lifecycle cancelli tutte le versioni recuperabili.
-- Test di ripristino di un oggetto usando la sua `storageKey` e verifica che il documento associato nel database ripristinato sia nuovamente scaricabile.
+Il job crea due archivi abbinati con lo stesso identificativo temporale: un dump PostgreSQL in formato custom, verificato con `pg_restore --list`, e un archivio `.files.tar.gz` dell'intero volume `private-data`, verificato con `tar -tzf`. Entrambi hanno checksum SHA-256.
 
-Il ruolo S3 usato da API/worker deve essere limitato al bucket applicativo e alle operazioni necessarie al runtime. La replica/backup deve usare credenziali separate: non riutilizzare le chiavi applicative per amministrare il bucket di destinazione. La copia locale PostgreSQL, il versioning S3 e la replica off-site devono essere monitorati come tre controlli distinti.
+La pipeline locale si rifiuta di partire se il driver non è `local`: non deve mai dichiarare un backup completo mentre i file sono altrove su S3. Non cancellare o ricreare il volume `private-data` durante un deploy o una manutenzione ordinaria.
 
-Non considerare completo il disaster recovery finché non sono stati provati insieme il ripristino del database e il recupero degli oggetti S3 corrispondenti allo stesso punto temporale. Il checksum SHA-256 dei dump PostgreSQL verifica l'integrità dell'archivio, ma non cifra i backup: il filesystem locale dei dump deve essere cifrato a riposo e la copia off-site deve usare cifratura end-to-end o del client di backup.
+Se in futuro si sceglie S3, bisognerà predisporre un backup/versioning/replica separato per gli oggetti e una procedura di restore coerente con il database. Il backup locale descritto qui non copre il bucket S3.
 
 ## Monitoraggio Prometheus (disattivato)
 
@@ -125,7 +116,7 @@ Senza un destinatario reale e un alert consegnato, il monitoraggio non può esse
 
 Il workflow `.github/workflows/deploy-production.yml` è intenzionalmente solo `workflow_dispatch`: un push su `main` non distribuisce automaticamente. Il job usa l'environment GitHub `production`; configura eventuali required reviewers nelle impostazioni del repository prima di abilitarlo.
 
-Provisionare sul server un checkout Git in `/opt/vivarqo/app`, con remote `origin` puntato al repository. L'utente SSH di deploy deve poter leggere il repository Git (chiave deploy read-only o credenziale equivalente), aggiornare il checkout e usare Docker Compose. L'utente deve avere accesso ai file `.env.production` e alle directory configurate, ma non deve poter modificare segreti condivisi da altri servizi. Deve inoltre poter avviare esclusivamente il job Restic tramite sudo non interattivo: aggiungere in `/etc/sudoers.d/vivarqo-deploy` una regola `NOME_UTENTE ALL=(root) NOPASSWD: /usr/bin/systemctl start vivarqo-offsite-backup.service` e verificarla con `visudo -cf /etc/sudoers.d/vivarqo-deploy`. L'accesso al gruppo Docker equivale di fatto a privilegi root: non esporre il socket Docker a utenti non fidati. Configurare questi GitHub Actions secrets:
+Provisionare sul server un checkout Git in `/opt/vivarqo/app`, con remote `origin` puntato al repository. L'utente SSH di deploy deve poter leggere il repository Git (chiave deploy read-only o credenziale equivalente), aggiornare il checkout e usare Docker Compose. L'utente deve avere accesso ai file `.env.production` e alle directory configurate, ma non deve poter modificare segreti condivisi da altri servizi. Deve inoltre poter avviare esclusivamente il backup locale cifrato tramite sudo non interattivo: aggiungere in `/etc/sudoers.d/vivarqo-deploy` una regola `vivarqo ALL=(root) NOPASSWD: /usr/bin/systemctl start vivarqo-local-backup.service` (sostituire `vivarqo` se il nome dell'utente deploy è diverso) e verificarla con `visudo -cf /etc/sudoers.d/vivarqo-deploy`. L'accesso al gruppo Docker equivale di fatto a privilegi root: non esporre il socket Docker a utenti non fidati. Configurare questi GitHub Actions secrets:
 
 - `VIVARQO_DEPLOY_HOST`: hostname/IP del VPS.
 - `VIVARQO_DEPLOY_USER`: utente SSH di deploy.
@@ -137,52 +128,49 @@ Avviare da Actions → Vivarqo production deployment → Run workflow e incollar
 
 Il deploy:
 1. aggiorna il checkout al commit selezionato e valida la configurazione Compose;
-2. verifica che il percorso backup sia un mountpoint dedicato;
+2. verifica che la directory backup esista, sia root-owned con permessi `0700` e sia esterna al Docker data root;
 3. avvia PostgreSQL solo se necessario, senza ricreare un container DB già attivo, e attende `pg_isready`;
 4. produce un dump pre-deploy, verifica `pg_restore --list` e pubblica checksum e archivio in modo che il dump sia visibile solo quando entrambi sono pronti;
-5. avvia il servizio systemd Restic e attende il completamento della copia cifrata off-site: se il repository remoto non è raggiungibile o la verifica fallisce, le migrazioni non partono;
+5. avvia `vivarqo-local-backup.service`, che crea e verifica il dump PostgreSQL e l'archivio dei file, quindi li salva nel repository Restic locale cifrato. Se il backup locale o il controllo del repository falliscono, le migrazioni non partono;
 6. costruisce le immagini applicative;
 7. esegue `migrate` in foreground senza dipendenze Compose aggiuntive: un exit code non zero interrompe il deploy prima dell'aggiornamento di API/web/worker;
 8. aggiorna i servizi e attende `/readyz` tramite HTTPS.
 
 **Le migrazioni Prisma non vengono annullate automaticamente.** Prima di ogni rilascio, revisionare il SQL delle nuove migration e applicare la strategia expand/contract: aggiungere prima strutture compatibili, distribuire codice che supporti vecchio e nuovo schema, migrare i dati, rimuovere colonne/indici solo in un rilascio successivo. Evitare rename/drop o cambi di tipo incompatibili nello stesso deploy. Il dump pre-deploy è una rete di sicurezza, non un rollback automatico né garanzia di compatibilità. Se readiness fallisce dopo una migration, il workflow mostra log e stato ma non tenta un ripristino distruttivo del database.
 
-## Backup PostgreSQL off-site cifrato con Restic
+## Backup locale cifrato con Restic
 
-Il backup Compose continua a creare dump locali verificati su `VIVARQO_BACKUP_DIR`. Per replicarli fuori dal VPS, installare Restic sul server e usare il nuovo script `backend/scripts/backup-offsite-restic.sh`. Restic cifra e autentica i dati sul client prima dell'upload: il provider remoto non riceve dump in chiaro.
+La VPS può conservare le copie sul proprio disco senza un servizio cloud a pagamento. La soluzione usa due directory sullo stesso filesystem: `VIVARQO_BACKUP_DIR=/var/backups/vivarqo` per lo staging temporaneo di dump e archivio file, e `RESTIC_REPOSITORY=/var/backups/vivarqo-restic` per il repository Restic locale, cifrato e deduplicato.
 
-Creare un repository remoto dedicato (ad esempio un bucket S3-compatible o un repository Restic su storage remoto) e inizializzarlo una sola volta, in modo interattivo e controllato:
+Il job rimuove gli archivi temporanei in chiaro soltanto dopo il completamento di `restic backup`, della retention e di `restic check`. Il repository mantiene 7 snapshot giornalieri, 5 settimanali e 12 mensili. Viene mantenuto almeno 1 GiB di spazio libero, oltre a una stima prudenziale dello spazio necessario per archiviare DB e file. Il timer esegue il job ogni giorno alle 03:15 con un ritardo casuale fino a 30 minuti.
 
-```bash
-sudo bash -c 'set -a; . /etc/vivarqo/offsite-backup.env; set +a; restic init'
-```
+### Configurazione host
 
-Creare `/etc/vivarqo/offsite-backup.env`, root-owned e mode `0600`, con almeno:
+1. Crea le directory root-only con `sudo install -d -o root -g root -m 0700 /var/backups/vivarqo /var/backups/vivarqo-restic /var/cache/vivarqo-restic` e verifica il percorso con `sudo bash backend/scripts/verify-production-backup-dir.sh /var/backups/vivarqo`.
 
-```dotenv
-VIVARQO_BACKUP_DIR=/mnt/vivarqo-prod-backups
-RESTIC_REPOSITORY=s3:https://s3.eu-central-003.backblazeb2.com/vivarqo-backups
-RESTIC_PASSWORD_FILE=/etc/vivarqo/restic-repository-password
-AWS_ACCESS_KEY_ID=...
-AWS_SECRET_ACCESS_KEY=...
-```
+2. Genera i segreti con `sudo backend/scripts/init-production-secrets.sh /etc/vivarqo/prod/secrets`. Il comando crea `restic_repository_password` con permessi `0600`. **Conservane una copia offline sicura**: senza la password il repository cifrato non è recuperabile. Il file non viene montato nei container applicativi.
 
-Per un endpoint diverso, sostituire URL e variabili richieste dal backend Restic scelto. La password Restic deve essere generata casualmente, salvata in un secret manager e custodita anche in una copia offline sicura: senza di essa il repository non è recuperabile. Non inserirla nel repository Git, nei log o in un backup non cifrato. Limitare le credenziali remote al bucket dedicato; se il provider supporta versioning/Object Lock, abilitarli con una retention coerente e credenziali amministrative separate.
+3. Crea `/etc/vivarqo/local-backup.env`, posseduto da root e con modalità `0600`, con questi valori:
 
-Installare il timer:
+    COMPOSE_ENV_FILE=/opt/vivarqo/app/.env.production
+    COMPOSE_FILE=/opt/vivarqo/app/backend/infra/docker/compose.production.yaml
+    VIVARQO_BACKUP_DIR=/var/backups/vivarqo
+    RESTIC_REPOSITORY=/var/backups/vivarqo-restic
+    RESTIC_PASSWORD_FILE=/etc/vivarqo/prod/secrets/restic_repository_password
+    RESTIC_HOSTNAME=vivarqo-prod
+    BACKUP_MIN_FREE_KIB=1048576
 
-```bash
-sudo install -m 0644 backend/systemd/vivarqo-offsite-backup.service /etc/systemd/system/
-sudo install -m 0644 backend/systemd/vivarqo-offsite-backup.timer /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now vivarqo-offsite-backup.timer
-sudo systemctl start vivarqo-offsite-backup.service
-sudo systemctl status vivarqo-offsite-backup.service
-```
+   Il valore di `VIVARQO_BACKUP_DIR` deve coincidere con quello in `.env.production`. Proteggi il file con `sudo chown root:root /etc/vivarqo/local-backup.env` e `sudo chmod 0600 /etc/vivarqo/local-backup.env`.
 
-Il servizio verifica anche che `/mnt/vivarqo-prod-backups` sia ancora un mountpoint, ha un timeout di sei ore e riprova automaticamente in caso di errore (fino a tre avvii nell'intervallo configurato), così un problema temporaneo di rete non lascia il backup fermo fino al giorno successivo. La prima esecuzione non inizializza il repository automaticamente: fallisce se `restic init` non è stato eseguito, evitando di creare per errore un repository nuovo al posto di quello esistente. Il job mantiene 7 snapshot giornalieri, 5 settimanali e 12 mensili, quindi esegue prune e un controllo del repository. Monitorare `systemctl status`, i log e lo spazio/quote del provider; un timer attivo non dimostra che gli upload siano riusciti.
+4. Inizializza il repository una sola volta: `sudo bash -c 'set -a; . /etc/vivarqo/local-backup.env; set +a; restic init'`. Il job non lo inizializza automaticamente: se il percorso o la password sono sbagliati, deve fallire invece di creare un repository vuoto al posto di uno esistente.
 
-Il backup Restic copre i dump PostgreSQL locali e i relativi checksum. **Non copia gli oggetti del bucket applicativo S3**: configurare versioning e replica/backup separati per documenti e immagini, con credenziali distinte. Per un disaster recovery reale, effettuare periodicamente un restore drill su un host separato, ripristinando database e oggetti S3 dello stesso punto temporale e verificando i documenti dall'applicazione.
+5. Installa e abilita service e timer: `sudo install -m 0644 backend/systemd/vivarqo-local-backup.service /etc/systemd/system/` e `sudo install -m 0644 backend/systemd/vivarqo-local-backup.timer /etc/systemd/system/`; poi esegui `sudo systemctl daemon-reload`, `sudo systemctl enable --now vivarqo-local-backup.timer` e `sudo systemctl start vivarqo-local-backup.service`. Controlla con `sudo systemctl status vivarqo-local-backup.service` e `sudo journalctl -u vivarqo-local-backup.service --no-pager -n 100`.
+
+Il service avvia PostgreSQL senza ricrearlo, attende `pg_isready`, esegue il container one-shot `backup`, verifica entrambe le coppie archivio/checksum e invia la directory temporanea a Restic. Usa un lock per impedire due backup simultanei. Se una fase fallisce, non cancella le copie temporanee; un'esecuzione successiva può riprovare.
+
+### Deploy e backup prima delle migrazioni
+
+Il workflow GitHub Actions richiede che service e repository locale siano già configurati. Prima di abilitare i deploy, verifica che l'utente SSH di deploy possa eseguire soltanto `sudo -n /usr/bin/systemctl start vivarqo-local-backup.service`. Il workflow esegue il backup completo prima delle migrazioni e blocca il deploy in caso di errore. Un push su `main` non avvia automaticamente la distribuzione: il workflow rimane manuale.
 
 ## Database e privilegi
 
@@ -192,122 +180,35 @@ Gli script init PostgreSQL vengono eseguiti soltanto quando il volume dati viene
 
 ## Backup e disaster recovery
 
-Il servizio `backup` esegue `pg_dump` giornaliero (intervallo configurabile), valida il dump con `pg_restore --list`, calcola SHA-256 e applica la retention locale. Lo script host `verify-production-backup-mount.sh` rifiuta una directory non montata o sullo stesso device del Docker data root. Il container usa un account database read-only dedicato e non monta la password dell'admin. La directory `VIVARQO_BACKUP_DIR` è un bind mount host indipendente dal volume `postgres-data`; deve essere montata su un secondo disco/volume persistente cifrato a riposo e monitorata per spazio libero.
+Il backup automatico comprende database e file privati: PostgreSQL viene esportato in formato custom con il ruolo dedicato read-only; documenti, foto ed export vengono archiviati dal volume Docker `private-data`; entrambi gli archivi hanno checksum SHA-256, controlli di leggibilità e cifratura tramite repository Restic locale.
 
-**La copia su disco separato nello stesso host non è un backup off-site e da sola non basta per il disaster recovery.** Configurare una replica esterna cifrata (secret manager/backup agent aziendale, restic o equivalente) verso un account e una regione separati, verificare i checksum dopo il trasferimento e fare restore drill periodici su un host/cluster differente. Il repository non può creare credenziali o attivare l'off-site senza il provider scelto e i relativi segreti. Non considerare il rilascio pronto finché questa replica e il relativo ripristino non sono provati.
+Le copie cifrate sono conservate sullo stesso filesystem della VPS. Questo protegge da alcuni errori logici o da deploy problematici finché il repository resta intatto, ma **non** protegge da guasto/perdita del disco, cancellazione o compromissione dell'intera VPS, ransomware con privilegi root o perdita della password Restic. Non è un backup off-site e non soddisfa da solo un piano di disaster recovery.
 
-Verificare localmente un dump trasferito:
+Il dump PostgreSQL e l'archivio file vengono creati in sequenza mentre l'applicazione resta attiva: non sono uno snapshot transazionale unico. Per questo motivo può esistere una breve finestra di inconsistenza per upload o cancellazioni effettuati durante il backup. Eseguire i backup in una fascia di basso utilizzo, ripristinare sempre la coppia con lo stesso timestamp e svolgere periodicamente un restore drill isolato.
 
-```bash
-cd /mnt/vivarqo-prod-backups
-sha256sum -c vivarqo-<timestamp>.dump.sha256
-pg_restore --list vivarqo-<timestamp>.dump
-```
+Il repository locale è cifrato, ma i dati applicativi in esecuzione (volume PostgreSQL e volume `private-data`) non diventano automaticamente cifrati dal fatto che Restic cifri le copie. Verificare separatamente la cifratura del disco/host offerta dal provider e limitare gli accessi root. Per protezione da perdita fisica della VPS servirà in futuro una seconda copia esterna o su un dispositivo indipendente; quella copia non è prevista in questa configurazione gratuita.
 
+## Ripristino dal repository Restic locale
 
+Il restore va provato prima in un ambiente isolato. Non ripristinare direttamente sul database o sul volume file attualmente in uso.
 
-## Ripristino PostgreSQL da Restic
+1. Elenca gli snapshot disponibili con `sudo bash -c 'set -a; . /etc/vivarqo/local-backup.env; set +a; restic snapshots --tag vivarqo'`.
 
-Il ripristino deve essere eseguito su un host/volume separato, senza sovrascrivere il database di produzione. Installare la stessa versione principale di Restic o una versione compatibile e i client PostgreSQL 18. Recuperare la password Restic dal secret manager offline e predisporre un repository accessibile in sola lettura.
+2. Prepara una directory vuota su un filesystem con spazio sufficiente e ripristina uno snapshot esplicito:
 
-1. Elencare gli snapshot e scegliere esplicitamente quello desiderato:
+    sudo install -d -o root -g root -m 0700 /mnt/vivarqo-restore
+    sudo bash -c 'set -a; . /etc/vivarqo/local-backup.env; set +a; export RESTIC_SNAPSHOT="<snapshot-id>" VIVARQO_RESTORE_ROOT=/mnt/vivarqo-restore; exec bash /opt/vivarqo/app/backend/scripts/restore-postgres-restic.sh'
 
-   ```bash
-   sudo bash -c 'set -a; . /etc/vivarqo/offsite-backup.env; set +a; restic snapshots --tag vivarqo --tag postgres'
-   ```
+   Lo script rifiuta una directory non vuota, ripristina soltanto la directory di backup selezionata e verifica checksum, leggibilità del dump e integrità dell'archivio `.files.tar.gz`. Non modifica alcun database né volume Docker.
 
-2. Creare una directory vuota su un filesystem con spazio sufficiente e ripristinare/verificare i dump:
+3. Individua il dump e l'archivio `.files.tar.gz` con lo stesso timestamp. Ripristina il dump in un database nuovo e vuoto usando PostgreSQL 18 e `pg_restore`; estrai l'archivio file in un volume `private-data` nuovo e vuoto. Non mescolare file di snapshot diversi.
 
-   ```bash
-   sudo install -d -m 0700 /mnt/vivarqo-restore
-   sudo env RESTIC_SNAPSHOT='<snapshot-id>' VIVARQO_RESTORE_ROOT=/mnt/vivarqo-restore \
-     bash -c 'set -a; . /etc/vivarqo/offsite-backup.env; set +a; exec bash /opt/vivarqo/app/backend/scripts/restore-postgres-restic.sh'
-   ```
+4. Avvia un ambiente Compose isolato con database e volume ripristinati. Verifica login, record principali, download di documenti, immagini animali/uova ed export. Registra snapshot, durata, risultati e anomalie. Solo dopo un controllo completo pianifica un cutover separato.
 
-   Lo script richiede uno snapshot esplicito, rifiuta una directory di destinazione non vuota, verifica tutti i checksum SHA-256 e controlla la leggibilità dei dump con `pg_restore --list`. Non modifica alcun database.
+Per un restore su un host diverso occorrono anche una copia esterna del repository Restic e la password salvata offline. Il repository sul disco della VPS non aiuta se la VPS o il disco sono persi.
 
-3. Creare un database nuovo e vuoto sul PostgreSQL di ripristino con un ruolo amministrativo. Non puntare mai il comando al database di produzione. Dopo aver individuato il dump corretto nella directory ripristinata:
+## File privati: restore locale e modalità S3 opzionale
 
-   ```bash
-   createdb --host=<restore-db-host> --username=<restore-admin> vivarqo_restore
-   pg_restore --host=<restore-db-host> --username=<restore-admin> \
-     --dbname=vivarqo_restore --no-owner --no-acl --exit-on-error \
-     /mnt/vivarqo-restore/mnt/vivarqo-prod-backups/<dump-scelto>.dump
-   ```
+La modalità predefinita `PRIVATE_STORAGE_DRIVER=local` salva gli oggetti con chiavi casuali sotto `/app/var/private`, sul volume persistente Compose `private-data`. L'archivio `.files.tar.gz` contiene il contenuto di quel volume. Durante un restore usa sempre il file archivio abbinato al dump PostgreSQL dello stesso snapshot: i record DB contengono le chiavi degli oggetti e devono corrispondere ai file recuperati.
 
-   Se si ripristina su un servizio PostgreSQL remoto, usare un secret manager o `PGPASSFILE` con permessi `0600`; non inserire password nelle opzioni della riga di comando.
-
-4. Eseguire controlli applicativi su un ambiente isolato: migrazioni compatibili, conteggi e relazioni principali, login, accesso a documenti e immagini, processi worker e integrità degli allegati. Conservare log e durata del test. Solo dopo la validazione si può pianificare un cutover separato.
-
-## Strategia operativa per backup e restore S3
-
-Lo storage applicativo usa oggetti privati con chiavi generate e persistite nei record PostgreSQL. Gli oggetti non sono inclusi nei dump del database né nel repository Restic dei dump. Le chiavi sono immutabili e il codice esegue PUT/GET/DELETE sul bucket configurato da `S3_ENDPOINT`, `S3_REGION` e `S3_BUCKET`.
-
-Prima della produzione, applicare sul provider S3-compatible una configurazione equivalente a questa:
-
-- Bucket sorgente privato, accesso pubblico bloccato, TLS obbligatorio e cifratura server-side.
-- Versioning abilitato sul bucket sorgente. Conservare le versioni non correnti e i delete marker per un periodo almeno pari alla retention del database; evitare lifecycle che elimini versioni recuperabili prima della scadenza.
-- Replica cross-account o backup verso un secondo bucket in un account/credenziali separati, preferibilmente in una regione o provider indipendente. La replica deve includere le versioni nuove e le cancellazioni devono essere configurate in modo da non propagare una cancellazione accidentale in modo irreversibile.
-- Se il provider lo supporta, abilitare Object Lock/immutability sul bucket di destinazione con una retention approvata. Le credenziali runtime dell'applicazione non devono poter modificare policy, retention o replica.
-- Ruolo runtime dell'applicazione limitato al bucket sorgente e alle sole operazioni oggetto necessarie. Ruolo di replica/backup separato e con permessi minimi; access key distinte da quelle API.
-- Monitorare esito e ritardo della replica, errori di autorizzazione, quota/spazio, versioni non replicate e accessi anomali. Un semplice stato "versioning enabled" non dimostra che la replica funzioni.
-
-**Attenzione alle cancellazioni:** il backend invia DELETE per la chiave oggetto. Con versioning S3 questo normalmente crea un delete marker, quindi un GET sulla chiave può continuare a restituire 404 anche se la versione precedente è conservata. Per ripristinare un documento cancellato occorre recuperare la versione precedente e renderla nuovamente corrente (o copiarla su una nuova chiave aggiornando il record DB). Eseguire questa operazione prima o insieme al ripristino del database, mantenendo coerenti record e oggetti.
-
-### Prova periodica di ripristino S3
-
-1. Scegliere uno snapshot DB e il punto temporale corrispondente alla replica S3.
-2. Ripristinare il database in un ambiente isolato.
-3. Selezionare documenti e immagini campione dai relativi record e leggere le loro `storageKey`.
-4. Recuperare le versioni oggetto dal bucket di replica in un bucket di restore isolato; verificare dimensione, MIME e checksum quando disponibili.
-5. Rendere disponibili gli oggetti con le chiavi attese dal database ripristinato e verificare download tramite API autenticata e link pubblici autorizzati.
-6. Registrare RPO effettivo, tempo di ripristino, oggetti mancanti e correzioni necessarie.
-
-Le API S3-compatible non espongono tutte le stesse funzionalità di versioning, replica, Object Lock e gestione dei delete marker. Il provider effettivo non è specificato nei file di configurazione: prima di scrivere policy automatiche o comandi provider-specifici bisogna identificare il servizio e verificare quali API supporta. Non è corretto dichiarare il backup S3 attivo finché non sono presenti una replica configurata e un restore drill riuscito.
-
-
-### Configurazione AWS S3 consigliata (bucket di produzione)
-
-Nel file di esempio `.env.production.example`, `S3_ENDPOINT` è vuoto e la regione predefinita è `eu-west-1`: con questi valori il codice usa l'endpoint AWS S3 standard. Il bucket è ancora un placeholder, quindi non è possibile verificare o attivare una replica reale finché non vengono scelti il nome/account del bucket e le credenziali.
-
-Per AWS S3, prima del lancio:
-
-1. Creare un bucket sorgente privato in `eu-west-1` e un bucket di destinazione in un account AWS separato, preferibilmente in una seconda regione.
-2. Abilitare versioning su entrambi i bucket e bloccare l'accesso pubblico sul bucket sorgente:
-
-   ```bash
-   aws s3api put-bucket-versioning --bucket "$SOURCE_BUCKET" \
-     --versioning-configuration Status=Enabled
-   aws s3api put-bucket-versioning --bucket "$REPLICA_BUCKET" \
-     --versioning-configuration Status=Enabled
-   aws s3api put-public-access-block --bucket "$SOURCE_BUCKET" \
-     --public-access-block-configuration \
-     BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
-   aws s3api get-bucket-versioning --bucket "$SOURCE_BUCKET"
-   aws s3api get-bucket-versioning --bucket "$REPLICA_BUCKET"
-   ```
-
-3. Abilitare la cifratura server-side su entrambi i bucket (SSE-S3 o SSE-KMS con chiavi e permessi separati). La cifratura server-side è aggiuntiva rispetto alla cifratura client-side Restic dei dump PostgreSQL.
-4. Configurare una regola di Cross-Region o Cross-Account Replication con un ruolo IAM dedicato. La regola deve replicare tutte le versioni oggetto ma **non replicare i delete marker**: una cancellazione applicativa nel bucket sorgente non deve nascondere anche la copia recuperabile nel bucket di destinazione. Entrambi i bucket devono avere versioning attivo prima di creare la regola.
-5. Applicare una retention delle versioni non correnti coerente con quella del database. Con 12 snapshot Restic mensili, mantenere le versioni S3 recuperabili per almeno 400 giorni; non applicare lifecycle che elimini prima le versioni necessarie al ripristino. Valutare Object Lock sul bucket di destinazione se serve protezione immutabile e il piano/costo AWS lo consente.
-6. Usare credenziali diverse per API, replica e amministrazione del bucket. Il ruolo applicativo non deve poter modificare versioning, replica, lifecycle o policy del bucket di destinazione.
-
-Verificare che la regola sia effettivamente attiva:
-
-```bash
-aws s3api get-bucket-replication --bucket "$SOURCE_BUCKET"
-aws s3api list-object-versions --bucket "$REPLICA_BUCKET" --prefix documents/
-aws s3api list-object-versions --bucket "$REPLICA_BUCKET" --prefix animal-photos/
-aws s3api list-object-versions --bucket "$REPLICA_BUCKET" --prefix exports/
-```
-
-Il codice genera chiavi casuali e nuove per ogni upload (ad esempio `documents/<uuid>.pdf`, `animal-photos/<uuid>.jpg` ed `exports/<uuid>.zip`), quindi gli oggetti non vengono normalmente sovrascritti. Le cancellazioni producono delete marker sul sorgente; con la replica dei delete marker disabilitata, la versione precedente resta recuperabile nel bucket secondario. Per ripristinare un file, identificare la versione corretta nel bucket di replica e copiarla nuovamente sulla stessa chiave del bucket sorgente:
-
-```bash
-aws s3api copy-object --bucket "$SOURCE_BUCKET" --key "$STORAGE_KEY" \
-  --copy-source "$REPLICA_BUCKET/$STORAGE_KEY?versionId=$VERSION_ID"
-```
-
-Dopo il ripristino, verificare il download tramite API e confrontare il documento con il record del database ripristinato. Le chiavi S3 presenti nel DB e gli oggetti devono appartenere allo stesso punto temporale; le copie create dopo lo snapshot DB possono rimanere come oggetti orfani e vanno eliminate solo dopo aver concluso la verifica.
-
-Per provider S3-compatible diversi da AWS, verificare che siano supportati versioning, replica cross-account, delete marker e lifecycle; non tutte le implementazioni offrono le stesse garanzie o API.
+Il codice conserva anche il driver S3 per eventuali deployment futuri. Se si imposta `PRIVATE_STORAGE_DRIVER=s3`, occorrono `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID` e `S3_SECRET_ACCESS_KEY`; l'endpoint personalizzato deve usare HTTPS. **La pipeline locale descritta in questa guida si rifiuta di eseguire il backup completo in modalità S3**, perché il volume `private-data` non contiene quegli oggetti. Prima di passare a S3 bisogna implementare e verificare una strategia separata di backup/replica degli oggetti e il restore coordinato con PostgreSQL.
