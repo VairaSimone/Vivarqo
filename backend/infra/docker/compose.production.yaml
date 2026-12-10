@@ -196,6 +196,7 @@ services:
   # One-shot backup: PostgreSQL dump plus the complete private-data volume.
   # Scheduling and local Restic encryption are handled by the host systemd timer.
   backup:
+    profiles: ["manual-backup"]
     image: postgres:18-alpine
     restart: "no"
     user: "0:0"
