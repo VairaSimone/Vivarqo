@@ -86,6 +86,8 @@ services:
     environment:
       <<: *application-environment
       PORT: "3000"
+      # Hard-disabled until private Prometheus scraping and a real Alertmanager receiver exist.
+      METRICS_ENABLED: "false"
     secrets:
       - postgres_app_password
       - csrf_secret
