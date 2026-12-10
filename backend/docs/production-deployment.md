@@ -129,12 +129,10 @@ Avviare da Actions → Vivarqo production deployment → Run workflow e incollar
 Il deploy:
 1. aggiorna il checkout al commit selezionato e valida la configurazione Compose;
 2. verifica che la directory backup esista, sia root-owned con permessi `0700` e sia esterna al Docker data root;
-3. avvia PostgreSQL solo se necessario, senza ricreare un container DB già attivo, e attende `pg_isready`;
-4. produce un dump pre-deploy, verifica `pg_restore --list` e pubblica checksum e archivio in modo che il dump sia visibile solo quando entrambi sono pronti;
-5. avvia `vivarqo-local-backup.service`, che crea e verifica il dump PostgreSQL e l'archivio dei file, quindi li salva nel repository Restic locale cifrato. Se il backup locale o il controllo del repository falliscono, le migrazioni non partono;
-6. costruisce le immagini applicative;
-7. esegue `migrate` in foreground senza dipendenze Compose aggiuntive: un exit code non zero interrompe il deploy prima dell'aggiornamento di API/web/worker;
-8. aggiorna i servizi e attende `/readyz` tramite HTTPS.
+3. avvia `vivarqo-local-backup.service`: il servizio porta PostgreSQL in stato healthy, crea dump DB + archivio del volume `private-data`, verifica checksum e archivi e registra uno snapshot Restic cifrato. Un errore blocca il deploy prima delle migrazioni;
+4. costruisce le immagini applicative;
+5. esegue `migrate` in foreground senza dipendenze Compose aggiuntive: un exit code non zero interrompe il deploy prima dell'aggiornamento di API/web/worker;
+6. aggiorna i servizi e attende `/readyz` tramite HTTPS.
 
 **Le migrazioni Prisma non vengono annullate automaticamente.** Prima di ogni rilascio, revisionare il SQL delle nuove migration e applicare la strategia expand/contract: aggiungere prima strutture compatibili, distribuire codice che supporti vecchio e nuovo schema, migrare i dati, rimuovere colonne/indici solo in un rilascio successivo. Evitare rename/drop o cambi di tipo incompatibili nello stesso deploy. Il dump pre-deploy è una rete di sicurezza, non un rollback automatico né garanzia di compatibilità. Se readiness fallisce dopo una migration, il workflow mostra log e stato ma non tenta un ripristino distruttivo del database.
 
