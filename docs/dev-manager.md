@@ -188,14 +188,18 @@ Devi inoltre provisionare tramite secret manager o procedura sicura i file segue
 
 Lo script genera anche i file S3 segnaposto per il Compose. Con `PRIVATE_STORAGE_DRIVER=local` non servono chiavi S3 reali e i valori segnaposto non vengono usati.
 
-Imposta i segreti montati nei container a permesso `0444`, ma mantieni la password Restic leggibile soltanto da root a `0600`. La directory deve restare root-owned a `0700`:
+Compose legge i file-backed secrets come l'utente host che esegue `docker compose`: il deploy user appartiene quindi al gruppo `docker` e deve poter attraversare la directory dei segreti. La directory è `root:docker` mode `0710`; i segreti montati nei container sono `root:root` mode `0444`. La password Restic resta separata e accessibile soltanto a root (`0600`).
 
 ```bash
+sudo chown root:root /etc/vivarqo/prod/secrets/*
 sudo find /etc/vivarqo/prod/secrets -maxdepth 1 -type f ! -name restic_repository_password -exec chmod 0444 {} +
+sudo chown root:root /etc/vivarqo/prod/secrets/restic_repository_password
 sudo chmod 0600 /etc/vivarqo/prod/secrets/restic_repository_password
-sudo chown root:root /etc/vivarqo/prod/secrets
-sudo chmod 0700 /etc/vivarqo/prod/secrets
+sudo chown root:docker /etc/vivarqo/prod/secrets
+sudo chmod 0710 /etc/vivarqo/prod/secrets
 ```
+
+Il gruppo `docker` equivale sostanzialmente a root: includi soltanto amministratori fidati.
 
 Usa credenziali e risorse **Live** per Stripe solo in produzione. Non mettere mai i valori segreti nel repository, in `.env.production`, nei log o nei comandi salvati nella history della shell. Per staging usa directory, database, dominio, storage e chiavi Stripe Test completamente separati.
 
