@@ -179,9 +179,8 @@ Lo script crea:
 - `postgres_backup_password`
 - `csrf_secret`
 
-Devi inoltre provisionare tramite secret manager o procedura sicura i seguenti file, con i valori reali dei provider:
+Devi inoltre provisionare tramite secret manager o procedura sicura i file seguenti, con i valori reali dei provider. Per l'email crea **soltanto** il file del provider selezionato in `.env.production`: `brevo_api_key` con `EMAIL_PROVIDER=brevo`, oppure `resend_api_key` con `EMAIL_PROVIDER=resend`. Compose espone il file selezionato ai container con un unico mount.
 
-- `resend_api_key`
 - `stripe_secret_key`
 - `stripe_webhook_secret`
 - `vapid_private_key`
