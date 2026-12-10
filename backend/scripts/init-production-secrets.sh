@@ -4,8 +4,13 @@ set -Eeuo pipefail
 secrets_dir="${1:-/etc/vivarqo/secrets}"
 umask 077
 mkdir -p "$secrets_dir"
-chmod 700 "$secrets_dir"
 command -v openssl >/dev/null 2>&1 || { echo "openssl is required" >&2; exit 127; }
+getent group docker >/dev/null 2>&1 || {
+  echo "The docker group must exist before provisioning Compose file-backed secrets." >&2
+  exit 1
+}
+chown root:docker "$secrets_dir"
+chmod 0710 "$secrets_dir"
 
 create_random_secret() {
   local name="$1"
@@ -16,9 +21,10 @@ create_random_secret() {
   else
     echo "Keeping existing $name"
   fi
-  # Standalone Compose mounts host files directly. The directory stays 0700
-  # and root-owned on the host; read permission is needed by postgres/node
-  # users inside only the containers to which the secret is mounted.
+  # Compose resolves file-backed secrets as the invoking host user before
+  # Docker bind-mounts them. The directory grants traversal to the docker
+  # group; group membership is root-equivalent and must remain restricted.
+  chown root:root "$target"
   chmod 0444 "$target"
 }
 
@@ -38,6 +44,7 @@ if [[ ! -e "$restic_password" ]]; then
 else
   echo "Keeping existing restic_repository_password"
 fi
+chown root:root "$restic_password"
 chmod 0600 "$restic_password"
 
 cat <<EOF
@@ -56,7 +63,9 @@ you deliberately switch the deployment to S3.
 
 Docker-mounted app secrets use mode 0444. The Restic repository password is
 mode 0600 and is read only by the root-owned host backup service. Keep the
-secrets directory root-owned mode 0700. Store a secure offline copy of
+secrets directory root:docker mode 0710 so the Docker Compose deploy user can
+resolve file-backed secrets. Membership in the docker group is effectively
+root access; restrict it to trusted administrators. Store a secure offline copy of
 restic_repository_password: without it, encrypted local snapshots cannot be
 restored. Do not commit this directory or put secret values in an environment file.
 Use distinct secret directories for staging and production.
