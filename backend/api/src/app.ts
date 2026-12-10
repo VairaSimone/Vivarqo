@@ -191,7 +191,7 @@ export function createApp(dependencies: AppDependencies = {}): Express {
     }
   });
 
-  // Hidden unless the operator configures a strong bearer token.
+  // Disabled by default; the endpoint also requires a strong bearer token when enabled.
   app.get("/metrics", metricsHandler);
 
   app.use((_req, _res, next) => {
