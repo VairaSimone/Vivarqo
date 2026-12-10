@@ -111,9 +111,12 @@ jobs:
       - name: Syntax-check production backup and restore scripts
         run: |
           bash -n backend/scripts/backup-offsite-restic.sh
+          bash -n backend/scripts/backup-local-restic.sh
           bash -n backend/scripts/restore-postgres-restic.sh
           bash -n backend/scripts/verify-production-backup-mount.sh
+          bash -n backend/scripts/verify-production-backup-dir.sh
           node --check backend/scripts/verify-account-backup.mjs
+          sh -n backend/infra/docker/backup-once.sh
           sh -n backend/infra/docker/backup-loop.sh
       - name: Docker build
         run: docker build -f backend/Dockerfile -t vivarqo-api:ci .
