@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+umask 077
+
+: "${COMPOSE_ENV_FILE:?Set COMPOSE_ENV_FILE}"
+: "${COMPOSE_FILE:?Set COMPOSE_FILE}"
+: "${VIVARQO_BACKUP_DIR:?Set VIVARQO_BACKUP_DIR}"
+: "${RESTIC_REPOSITORY:?Set RESTIC_REPOSITORY to a local repository path}"
+: "${RESTIC_PASSWORD_FILE:?Set RESTIC_PASSWORD_FILE}"
+: "${RESTIC_HOSTNAME:=vivarqo-production}"
+: "${BACKUP_MIN_FREE_KIB:=1048576}"
+
+if (( EUID != 0 )); then
+  echo "This backup job must run as root through systemd." >&2
+  exit 2
+fi
+for command in docker restic sha256sum find df du realpath stat flock install; do
+  command -v "$command" >/dev/null 2>&1 || {
+    echo "Required command not found: $command" >&2
+    exit 127
+  }
+done
+
+[[ "$COMPOSE_ENV_FILE" == /* && -f "$COMPOSE_ENV_FILE" ]] || {
+  echo "COMPOSE_ENV_FILE must be an existing absolute file." >&2
+  exit 2
+}
+[[ "$COMPOSE_FILE" == /* && -f "$COMPOSE_FILE" ]] || {
+  echo "COMPOSE_FILE must be an existing absolute file." >&2
+  exit 2
+}
+[[ "$VIVARQO_BACKUP_DIR" == /* && "$VIVARQO_BACKUP_DIR" != "/" ]] || {
+  echo "VIVARQO_BACKUP_DIR must be an absolute non-root path." >&2
+  exit 2
+}
+[[ "$RESTIC_REPOSITORY" == /* && "$RESTIC_REPOSITORY" != "/" ]] || {
+  echo "RESTIC_REPOSITORY must be an absolute non-root path." >&2
+  exit 2
+}
+[[ -s "$RESTIC_PASSWORD_FILE" ]] || {
+  echo "Restic repository password file is missing or empty." >&2
+  exit 2
+}
+password_mode="$(stat -c '%a' "$RESTIC_PASSWORD_FILE")"
+if (( (8#$password_mode & 077) != 0 )); then
+  echo "Restic password file must not be accessible by group or other users (use mode 0600)." >&2
+  exit 2
+fi
+case "$BACKUP_MIN_FREE_KIB" in
+  ""|*[!0-9]*) echo "BACKUP_MIN_FREE_KIB must be a positive integer." >&2; exit 2 ;;
+esac
+(( BACKUP_MIN_FREE_KIB >= 102400 )) || {
+  echo "BACKUP_MIN_FREE_KIB must be at least 100 MiB." >&2
+  exit 2
+}
+
+install -d -o root -g root -m 0700 "$VIVARQO_BACKUP_DIR" "$RESTIC_REPOSITORY" /var/cache/vivarqo-restic
+chmod 0700 "$VIVARQO_BACKUP_DIR" "$RESTIC_REPOSITORY" /var/cache/vivarqo-restic
+bash "$(dirname "$COMPOSE_FILE")/../../scripts/verify-production-backup-dir.sh" "$VIVARQO_BACKUP_DIR"
+
+backup_real="$(realpath -e "$VIVARQO_BACKUP_DIR")"
+repository_real="$(realpath -e "$RESTIC_REPOSITORY")"
+case "$repository_real/" in
+  "$backup_real/"*)
+    echo "Restic repository must not be inside the temporary backup directory." >&2
+    exit 2
+    ;;
+esac
+case "$backup_real/" in
+  "$repository_real/"*)
+    echo "Temporary backup directory must not be inside the Restic repository." >&2
+    exit 2
+    ;;
+esac
+
+exec 9>/run/lock/vivarqo-local-backup.lock
+if ! flock -n 9; then
+  echo "Another Vivarqo local backup is already running." >&2
+  exit 75
+fi
+
+compose=(docker compose --env-file "$COMPOSE_ENV_FILE" -f "$COMPOSE_FILE")
+"${compose[@]}" config --quiet
+"${compose[@]}" up -d --no-build --no-recreate postgres
+
+database_ready=0
+for attempt in $(seq 1 60); do
+  if "${compose[@]}" exec -T postgres pg_isready >/dev/null 2>&1; then
+    database_ready=1
+    break
+  fi
+  sleep 5
+done
+if [[ "$database_ready" != "1" ]]; then
+  echo "PostgreSQL did not become ready; local backup aborted." >&2
+  "${compose[@]}" logs --tail=100 postgres
+  exit 3
+fi
+
+# Discard only abandoned partial files from an interrupted previous run.
+find "$VIVARQO_BACKUP_DIR" -maxdepth 1 -type f -name 'vivarqo-*.partial' -delete
+"${compose[@]}" run --rm --no-deps backup
+
+mapfile -d '' archives < <(find "$VIVARQO_BACKUP_DIR" -maxdepth 1 -type f -name 'vivarqo-*.dump' -print0)
+(("${#archives[@]}" > 0)) || {
+  echo "No PostgreSQL dump was produced; refusing an empty Restic backup." >&2
+  exit 4
+}
+for archive in "${archives[@]}"; do
+  files_archive="${archive%.dump}.files.tar.gz"
+  [[ -s "$archive" && -s "${archive}.sha256" && -s "$files_archive" && -s "${files_archive}.sha256" ]] || {
+    echo "Incomplete database/private-files backup pair for $archive" >&2
+    exit 4
+  }
+  (
+    cd "$VIVARQO_BACKUP_DIR"
+    sha256sum --check "$(basename "$archive").sha256"
+    sha256sum --check "$(basename "$files_archive").sha256"
+    tar -tzf "$(basename "$files_archive")" >/dev/null
+  )
+done
+
+# Restic stores encrypted, deduplicated snapshots locally. Require free space
+# for a conservative second copy of the staged data plus the configured reserve.
+staged_kib="$(du -sk "$VIVARQO_BACKUP_DIR" | awk '{print $1}')"
+available_kib="$(df -Pk "$RESTIC_REPOSITORY" | awk 'NR == 2 {print $4}')"
+case "$staged_kib:$available_kib" in
+  *[!0-9:]*|:*) echo "Could not determine local backup/repository free space." >&2; exit 5 ;;
+esac
+required_kib=$((staged_kib + BACKUP_MIN_FREE_KIB))
+if (( available_kib < required_kib )); then
+  echo "Insufficient space for encrypted local snapshot: available ${available_kib} KiB; required at least ${required_kib} KiB." >&2
+  exit 5
+fi
+
+export RESTIC_PASSWORD_FILE RESTIC_REPOSITORY
+export RESTIC_CACHE_DIR=/var/cache/vivarqo-restic
+restic snapshots >/dev/null 2>&1 || {
+  echo "Local Restic repository is not initialized or cannot be read. Initialize it deliberately with 'restic init'." >&2
+  exit 6
+}
+
+restic backup "$VIVARQO_BACKUP_DIR" --host "$RESTIC_HOSTNAME" \
+  --tag vivarqo --tag postgres --tag private-files
+restic forget --host "$RESTIC_HOSTNAME" \
+  --keep-daily 7 --keep-weekly 5 --keep-monthly 12 --prune
+restic check
+
+# Remove plaintext staging archives only after the encrypted snapshot and
+# repository check have succeeded. On failure, leave them for a safe retry.
+find "$VIVARQO_BACKUP_DIR" -maxdepth 1 -type f \
+  \( -name 'vivarqo-*.dump' -o -name 'vivarqo-*.dump.sha256' \
+     -o -name 'vivarqo-*.files.tar.gz' -o -name 'vivarqo-*.files.tar.gz.sha256' \) \
+  -delete
+
+echo "Vivarqo PostgreSQL and private-file backup encrypted and verified in $RESTIC_REPOSITORY"
