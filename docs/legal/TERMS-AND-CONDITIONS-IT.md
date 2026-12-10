@@ -32,7 +32,7 @@ L'utente resta responsabile della correttezza dei registri e degli obblighi rela
 
 Il prezzo Premium si rinnova automaticamente alla periodicità scelta fino alla disdetta. La tariffazione è in EUR. Il checkout attualmente esaminato non configura un periodo di prova gratuito.
 
-Il trattamento IVA e fiscale, l'identità del soggetto che emette eventuali documenti fiscali e il totale finale devono corrispondere alla configurazione effettiva dell'account Stripe e alle informazioni mostrate prima della conferma del pagamento. Questa bozza non dichiara che i prezzi siano IVA inclusa o esclusa: il gestore deve verificarlo e renderlo esplicito nel checkout e nei documenti fiscali.
+Il trattamento IVA e fiscale, l'identità del soggetto che emette eventuali documenti fiscali e il totale finale devono corrispondere alla configurazione effettiva dell'account Stripe e alle informazioni mostrate prima della conferma del pagamento. Questa bozza non dichiara che i prezzi siano IVA inclusa o esclusa: il gestore deve verificarlo e renderlo esplicito nel checkout e nei documenti fiscali. Per i contratti con consumatori, il prezzo totale per ciascun periodo di fatturazione deve essere mostrato prima dell'ordine comprensivo delle imposte applicabili. La configurazione Stripe e il checkout effettivamente pubblicato devono essere verificati: il repository, da solo, non consente di stabilire se i prezzi indicati includano IVA, quale aliquota sia applicata o quale soggetto emetta il documento fiscale. Fino a tale verifica questa bozza non può essere considerata informazione precontrattuale completa.
 
 I limiti possono essere modificati per il futuro. Le modifiche materiali saranno comunicate prima di incidere sul piano in corso, nei limiti previsti dalla legge.
 

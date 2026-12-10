@@ -32,7 +32,7 @@ Users remain responsible for the accuracy of their records and for legal duties 
 
 Premium renews automatically at the selected interval until cancelled. Billing is in EUR. The reviewed checkout does not configure a free trial.
 
-VAT and tax treatment, the identity of the party issuing tax documents and the final total must match the actual Stripe account configuration and the information shown before payment confirmation. This draft does not claim that prices include or exclude VAT: the operator must verify this and make it explicit at checkout and in tax documents.
+VAT and tax treatment, the identity of the party issuing tax documents and the final total must match the actual Stripe account configuration and the information shown before payment confirmation. This draft does not claim that prices include or exclude VAT: the operator must verify this and make it explicit at checkout and in tax documents. For consumer contracts, the total price for each billing period must be displayed before the order, inclusive of applicable taxes. The actual Stripe configuration and deployed checkout must be checked: the repository alone does not establish whether the listed prices include VAT, which rate applies or which party issues the tax document. Until that verification is complete, this draft cannot be treated as complete pre-contract information.
 
 Limits may be changed prospectively. Material changes will be communicated before affecting an ongoing plan, subject to applicable law.
 

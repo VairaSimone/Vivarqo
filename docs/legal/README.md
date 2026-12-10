@@ -22,6 +22,12 @@ Le pagine effettivamente mostrate dal frontend sono implementate in `packages/fr
 - `INCIDENT-RESPONSE.md`: procedura proposta per incidenti e data breach.
 - `RELEASE-CHECKLIST.md`: condizioni bloccanti prima della pubblicazione definitiva.
 
+## Blocco specifico per contratti online con consumatori
+
+Il Codice del consumo, come modificato dal D.Lgs. 209/2025, prevede la funzione online di recesso dell'art. 54-bis per i contratti a distanza conclusi mediante interfaccia online; la disposizione è applicabile dal 19 giugno 2026. La funzione deve permettere invio e conferma della dichiarazione e la trasmissione senza indebito ritardo di una ricevuta durevole con testo, data e ora.
+
+Alla revisione del 10 dicembre 2026 il repository non implementa ancora tale funzione né la raccolta separata e documentata della richiesta espressa di avvio del servizio durante il periodo di recesso. Il portale Stripe per la disdetta del rinnovo non sostituisce la funzione di recesso. Questi elementi sono bloccanti per la pubblicazione definitiva dei Termini e per la vendita online ai consumatori; sono elencati nella checklist di rilascio.
+
 ## Regole di compilazione
 
 1. Non inserire mai dati societari, fiscali, indirizzi, PEC, nomi di provider o località inventati.

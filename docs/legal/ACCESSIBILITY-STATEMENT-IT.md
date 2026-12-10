@@ -29,11 +29,13 @@ Prima di una dichiarazione definitiva occorre verificare manualmente:
 
 Le barriere residue devono essere registrate con pagina, criterio, impatto, priorità e piano di correzione. Non devono essere dichiarati risultati non misurati.
 
-## 4. Ambito normativo
+## 4. Ambito normativo e applicabilità
 
-Il D.Lgs. 82/2022 attua la disciplina europea sui requisiti di accessibilità per determinati prodotti e servizi, inclusi alcuni servizi di commercio elettronico. L'applicabilità al gestore di Vivarqo, inclusa l'eventuale esenzione per microimprese che forniscono servizi, deve essere valutata sulla base di forma giuridica, numero di addetti, dati economici e natura dell'offerta. La valutazione non è deducibile dal repository.
+Il D.Lgs. 82/2022 attua in Italia la disciplina europea sui requisiti di accessibilità per determinati prodotti e servizi. Gli obblighi si applicano dal 28 giugno 2025 ai servizi rientranti nel campo di applicazione, inclusi i servizi di commercio elettronico rivolti ai consumatori. L'offerta di un abbonamento e la conclusione del contratto tramite un sito o un'app possono rendere necessaria una valutazione specifica dell'applicabilità a Vivarqo.
 
-Indipendentemente dall'obbligo formale, Vivarqo mantiene l'obiettivo di migliorare l'accessibilità del prodotto.
+Le microimprese che forniscono servizi sono esentate dagli obblighi del decreto. L'esenzione non può essere presunta dal solo fatto che il gestore sia una persona fisica o una nuova attività: occorre verificare la definizione europea di microimpresa, il numero di addetti, i dati economici e la natura del servizio offerto. Le Linee guida AgID sull'accessibilità dei servizi, versione 1.0 del 4 marzo 2026, costituiscono il riferimento operativo nazionale da considerare nella valutazione.
+
+La valutazione di applicabilità per il gestore effettivo di Vivarqo non è deducibile dal repository e resta da completare. Indipendentemente dall'obbligo formale, Vivarqo mantiene l'obiettivo di migliorare l'accessibilità del prodotto.
 
 ## 5. Segnalazioni
 

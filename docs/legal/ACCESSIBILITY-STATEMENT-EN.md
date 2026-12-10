@@ -29,11 +29,13 @@ Before issuing a final statement, the following must be manually reviewed:
 
 Remaining barriers must be recorded with the affected page, criterion, impact, priority and remediation plan. Unmeasured results must not be claimed.
 
-## 4. Legal scope
+## 4. Legal scope and applicability
 
-Italian Legislative Decree 82/2022 implements the European accessibility rules for certain products and services, including some e-commerce services. Its applicability to Vivarqo's operator, including any exemption for micro-enterprises providing services, must be assessed based on legal form, headcount, financial figures and the nature of the offering. This assessment cannot be inferred from the repository.
+Italian Legislative Decree 82/2022 implements the European accessibility requirements for certain products and services. The obligations apply from 28 June 2025 to services within scope, including e-commerce services provided to consumers. Offering a subscription and concluding the contract through a website or application may require a specific assessment of whether Vivarqo falls within scope.
 
-Regardless of formal obligations, Vivarqo maintains accessibility as a product-quality objective.
+Micro-enterprises providing services are exempt from the obligations of the decree. The exemption cannot be assumed merely because the operator is an individual or a new business: the EU definition of a micro-enterprise, headcount, financial figures and the nature of the service must be checked. The AgID Guidelines on service accessibility, version 1.0 dated 4 March 2026, are the relevant national operational guidance to consider.
+
+Applicability for the actual Vivarqo operator cannot be determined from the repository and remains to be assessed. Regardless of any formal exemption, Vivarqo retains accessibility as a product-design objective.
 
 ## 5. Reporting barriers
 

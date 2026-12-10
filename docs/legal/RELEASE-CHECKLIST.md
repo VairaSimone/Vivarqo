@@ -57,6 +57,10 @@
 - [ ] Verificare il checkout reale, dati fiscali, IVA, fatture e soggetto che incassa.
 - [ ] Valutare il D.Lgs. 206/2005, D.Lgs. 173/2021 e disciplina dei contenuti/servizi digitali per il modello B2C/B2B effettivo.
 - [ ] Se si vuole applicare un'eccezione per l'avvio immediato del servizio digitale, introdurre il consenso/dichiarazione separata e specifica richiesta dalla legge e registrarne evidenza.
+- [ ] Implementare la funzione di recesso online ex art. 54-bis Codice del consumo: accessibile e ben visibile per tutto il periodo utile, con conferma di nome, contratto e recapito elettronico, invio e conferma della dichiarazione, ricevuta durevole contenente testo, data e ora.
+- [ ] Verificare che il pulsante di conferma dell'ordine comunichi chiaramente l'obbligo di pagamento e che il consumatore riceva la conferma del contratto e le informazioni precontrattuali su supporto durevole.
+- [ ] Prima di abilitare l'avvio Premium immediato, raccogliere una richiesta espressa separata e versionata di avvio anticipato; conservare data, ora, versione e prova. Non confonderla con una rinuncia generalizzata al recesso.
+- [ ] Pubblicare prezzo totale per periodo di fatturazione comprensivo di imposte, rinnovo, durata, modalità di disdetta, caratteristiche, limiti offline, compatibilità e garanzia legale del servizio digitale.
 - [ ] Definire come comunicare modifiche ai Termini e quando richiedere nuova accettazione agli account esistenti; il codice attuale non lo implementa ancora.
 - [ ] Far approvare Termini, procedura disdetta, recesso, rimborsi e responsabilità.
 
@@ -86,6 +90,7 @@
 - [ ] Impostare PRIVACY_ADMIN_EMAILS soltanto con account staff reali, verificati e autorizzati.
 - [ ] Verificare che il provider email e il sender domain siano reali e funzionanti.
 - [ ] Aggiornare versioni e date dei Termini solo insieme al flusso di nuova accettazione.
+- [ ] Verificare l'adempimento degli obblighi online di recesso dell'art. 54-bis, in vigore dal 19 giugno 2026, prima di concludere contratti a distanza con consumatori.
 - [ ] Pubblicare le pagine come definitive soltanto dopo tutte le voci bloccanti.
 - [ ] Conservare copia versionata dei documenti approvati e le evidenze di accettazione.
 - [ ] Allineare il testo italiano e inglese alla stessa versione effettivamente in vigore.
