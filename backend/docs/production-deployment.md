@@ -65,7 +65,7 @@ docker compose --env-file .env.staging -f backend/infra/docker/compose.productio
 docker compose --env-file .env.staging -f backend/infra/docker/compose.production.yaml ps
 ```
 
-Usare un dominio staging con DNS verso l'host e porte 80/443 raggiungibili. Eseguire su staging i test email, Stripe Test Mode/webhook, Web Push reale, upload/download S3, cancellazione account e backup/restore.
+Usare un dominio staging con DNS verso l'host e porte 80/443 raggiungibili. Eseguire su staging i test email, Stripe Test Mode/webhook, Web Push reale, upload/download di documenti e immagini tramite storage privato locale, cancellazione account e backup/restore.
 
 ## Avvio produzione
 
@@ -85,7 +85,7 @@ Il firewall del provider e dell'host deve consentire pubblicamente solo 80/443 e
 
 Con `PRIVATE_STORAGE_DRIVER=local`, documenti, fotografie degli animali, fotografie delle uova ed export vengono salvati sotto `PRIVATE_STORAGE_PATH=/app/var/private`, che in Compose è il volume persistente `private-data`. API e worker possono scriverci; il container `backup` monta lo stesso volume in sola lettura.
 
-Il job crea due archivi abbinati con lo stesso identificativo temporale: un dump PostgreSQL in formato custom, verificato con `pg_restore --list`, e un archivio `.files.tar` dell'intero volume `private-data`, verificato con `tar -tzf`. Entrambi hanno checksum SHA-256.
+Il job crea due archivi abbinati con lo stesso identificativo temporale: un dump PostgreSQL in formato custom, verificato con `pg_restore --list`, e un archivio `.files.tar` dell'intero volume `private-data`, verificato con `tar -tf`. Entrambi hanno checksum SHA-256.
 
 La pipeline locale si rifiuta di partire se il driver non è `local`: non deve mai dichiarare un backup completo mentre i file sono altrove su S3. Non cancellare o ricreare il volume `private-data` durante un deploy o una manutenzione ordinaria.
 
