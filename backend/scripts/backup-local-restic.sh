@@ -42,8 +42,9 @@ done
   exit 2
 }
 password_mode="$(stat -c '%a' "$RESTIC_PASSWORD_FILE")"
-if (( (8#$password_mode & 077) != 0 )); then
-  echo "Restic password file must not be accessible by group or other users (use mode 0600)." >&2
+password_owner="$(stat -c '%u' "$RESTIC_PASSWORD_FILE")"
+if [[ "$password_owner" != "0" ]] || (( (8#$password_mode & 077) != 0 )); then
+  echo "Restic password file must be root-owned and inaccessible to group/other users (use root:root mode 0600)." >&2
   exit 2
 fi
 case "$BACKUP_MIN_FREE_KIB" in
@@ -56,6 +57,10 @@ esac
 
 install -d -o root -g root -m 0700 "$VIVARQO_BACKUP_DIR" "$RESTIC_REPOSITORY" /var/cache/vivarqo-restic
 chmod 0700 "$VIVARQO_BACKUP_DIR" "$RESTIC_REPOSITORY" /var/cache/vivarqo-restic
+[[ -d "$RESTIC_REPOSITORY" && ! -L "$RESTIC_REPOSITORY" ]] || {
+  echo "Restic repository path must be a real directory, not a symlink." >&2
+  exit 2
+}
 bash "$(dirname "$COMPOSE_FILE")/../../scripts/verify-production-backup-dir.sh" "$VIVARQO_BACKUP_DIR"
 
 backup_real="$(realpath -e "$VIVARQO_BACKUP_DIR")"
@@ -101,6 +106,11 @@ fi
 
 compose=(docker compose --env-file "$COMPOSE_ENV_FILE" -f "$COMPOSE_FILE")
 "${compose[@]}" config --quiet
+compose_backup_dir="$(awk -F= '$1 == "VIVARQO_BACKUP_DIR" { print substr($0, index($0, "=") + 1) }' "$COMPOSE_ENV_FILE" | tail -n 1)"
+[[ -n "$compose_backup_dir" && "$compose_backup_dir" == "$VIVARQO_BACKUP_DIR" ]] || {
+  echo "VIVARQO_BACKUP_DIR in $COMPOSE_ENV_FILE must exactly match /etc/vivarqo/local-backup.env." >&2
+  exit 2
+}
 "${compose[@]}" up -d --no-build --no-recreate postgres
 
 database_ready=0
