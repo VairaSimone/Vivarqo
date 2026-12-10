@@ -178,6 +178,7 @@ Lo script crea:
 - `postgres_app_password`
 - `postgres_backup_password`
 - `csrf_secret`
+- `restic_repository_password` (permesso `0600`, mai `0444`)
 
 Devi inoltre provisionare tramite secret manager o procedura sicura i file seguenti, con i valori reali dei provider. Per l'email crea **soltanto** il file del provider selezionato in `.env.production`: `brevo_api_key` con `EMAIL_PROVIDER=brevo`, oppure `resend_api_key` con `EMAIL_PROVIDER=resend`. Compose espone il file selezionato ai container con un unico mount.
 
@@ -187,10 +188,11 @@ Devi inoltre provisionare tramite secret manager o procedura sicura i file segue
 
 Lo script genera anche i file S3 segnaposto per il Compose. Con `PRIVATE_STORAGE_DRIVER=local` non servono chiavi S3 reali e i valori segnaposto non vengono usati.
 
-Imposta i file dei provider a permesso `0444`, mantenendo la directory root-owned a permesso `0700):
+Imposta i segreti montati nei container a permesso `0444`, ma mantieni la password Restic leggibile soltanto da root a `0600`. La directory deve restare root-owned a `0700`:
 
 ```bash
-sudo chmod 0444 /etc/vivarqo/prod/secrets/*
+sudo find /etc/vivarqo/prod/secrets -maxdepth 1 -type f ! -name restic_repository_password -exec chmod 0444 {} +
+sudo chmod 0600 /etc/vivarqo/prod/secrets/restic_repository_password
 sudo chown root:root /etc/vivarqo/prod/secrets
 sudo chmod 0700 /etc/vivarqo/prod/secrets
 ```
