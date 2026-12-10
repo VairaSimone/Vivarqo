@@ -1,0 +1,80 @@
+# Policy di conservazione e cancellazione — Vivarqo
+
+**Versione:** 0.1-review · **Aggiornamento:** 10 dicembre 2026  
+**Stato:** fatti tecnici distinti da obiettivi proposti. Non considerare implementati i periodi indicati come “proposta”.
+
+## 1. Principi
+
+Conservare ogni categoria di dati soltanto per la finalità che la giustifica, con accessi limitati, scadenze documentate e cancellazione verificabile. Le scadenze tecniche del codice non sostituiscono la definizione dei termini legali applicabili a contabilità, richieste privacy, log di sicurezza e backup.
+
+I periodi seguenti distinguono:
+- **Implementato:** periodo o comportamento riscontrato nel codice.
+- **Da definire:** nessuna retention automatica o durata unica ricavata dal repository.
+- **Proposta:** obiettivo interno suggerito, che richiede approvazione e implementazione prima di essere dichiarato agli utenti.
+
+## 2. Retention verificata nel codice
+
+| Categoria | Comportamento verificato |
+|---|---|
+| Sessioni account | 30 giorni di inattività; rinnovo sotto 7 giorni residui; limite assoluto 90 giorni; worker rimuove sessioni scadute e quelle legate ad account eliminati. |
+| Token verifica email | Scadenza 24 ore; token scaduti o consumati ripuliti dal worker. |
+| Token reset password | Scadenza 60 minuti; token scaduti o consumati ripuliti dal worker. |
+| Cookie CSRF | Durata 24 ore. |
+| Export ZIP | Scadenza 24 ore; worker rimuove oggetto privato e record dopo la scadenza. |
+| Import job | Ogni job ha `expiresAt`; il worker rimuove job scaduti non in elaborazione. Il periodo concreto dipende dalla logica che crea il job. |
+| Tentativi Web Push | Record completati/falliti/non validi conservati per 90 giorni e poi eliminati dal worker. |
+| Rate limit bucket | Record eliminati quando `resetAt` è trascorso. |
+| Backup PostgreSQL locale | Default configurato a 30 giorni; può essere modificato tramite variabile ambiente. |
+| Backup off-site Restic | Se configurato e attivo: 7 snapshot giornalieri, 5 settimanali e 12 mensili, con prune. L'attivazione e il repository remoto non sono ancora dimostrati dal codice. |
+
+## 3. Categorie senza retention completa verificata
+
+| Categoria | Stato attuale / lacuna |
+|---|---|
+| Account eliminati (tombstone) | Il backend sostituisce l'identità con email tecnica `deleted+…@accounts-deleted.invalid` e conserva il record utente. Non è stato trovato un job di eliminazione dei tombstone. |
+| Richieste privacy ed eventi | Persistono nel database; non è stata trovata una policy automatica di cancellazione. Le richieste restano disponibili nel backoffice. |
+| Feedback/assistenza | I messaggi sono inoltrati via email; retention del mailbox provider e cancellazione dai sistemi mail da definire. |
+| Log applicativi / reverse proxy / sistema operativo | Rotazione e retention dipendono dal server e dal provider; non ricavabili dal repository. |
+| Documenti e foto degli account attivi | Conservati finché restano associati ai record. La cancellazione dell'account tenta la rimozione degli oggetti privati prima di cancellare i record principali. |
+| Versioni oggetto S3 e replica | Dipendono dal provider e dalle policy del bucket; non si può dichiarare versioning o replica attivi. |
+| Dati del provider pagamenti | Stripe mantiene i dati propri secondo i contratti e gli obblighi applicabili; l'applicazione non controlla integralmente tali tempi. |
+
+## 4. Obiettivi interni proposti (non ancora implementati)
+
+I seguenti valori sono proposte da sottoporre ad approvazione del titolare e a verifica fiscale/legale. Non descrivono lo stato tecnico corrente e non devono essere presentati come già applicati.
+
+| Categoria | Proposta | Condizione prima dell'uso |
+|---|---|---|
+| Tombstone account cancellati | Riesame dopo 12 mesi; cancellazione o anonimizzazione ulteriore quando non serve più la prova anti-riattivazione/anti-abuso. | Introdurre job, definire il minimo dato necessario e validare obblighi legali e antifrode. |
+| Richieste privacy | Conservazione proposta 36 mesi dalla chiusura, salvo contenzioso o obbligo diverso. | Introdurre retention job e valutare contenuto, audit trail e minimizzazione. |
+| Log di sicurezza applicativi | Conservazione proposta 90 giorni per log operativi, con estensione limitata per incidenti aperti. | Configurare rotazione log, accesso ristretto e cancellazione sul VPS e nei provider. |
+| Log email provider | Conservazione secondo il contratto/provider, con target interno massimo 90 giorni salvo necessità documentata. | Verificare retention nel pannello del provider e log esportati. |
+| Backup PostgreSQL locale | 30 giorni già configurati; verificare effettivo filesystem, cifratura e cleanup. | Confermare mount dedicato e spazio/capacità. |
+| Backup off-site | Snapshot 7 daily / 5 weekly / 12 monthly previsti dallo script. | Attivare Restic, repository esterno, password protetta, accessi e restore drill. |
+| Versioni S3 | Periodo di recuperabilità coerente con i backup DB, obiettivo interno 400 giorni da valutare. | Provider effettivo, versioning, replica, lifecycle e restore coordinato DB/oggetti. |
+
+## 5. Cancellazione account: flusso operativo
+
+1. Richiedere autenticazione recente tramite password corrente e conferma esplicita.
+2. Tentare la cancellazione dell'abbonamento Stripe; se il provider non conferma, interrompere la cancellazione e aprire una richiesta di assistenza.
+3. Identificare tutte le chiavi degli oggetti dell'account: documenti, foto animali/uova, import/export e file temporanei.
+4. Cancellare gli oggetti privati; se una cancellazione fallisce, non eliminare i riferimenti DB e rendere l'operazione ritentabile.
+5. Cancellare i dati gestionali, le sessioni, i token, le notifiche, le subscription push e i riferimenti.
+6. Anonimizzare il record utente come tombstone tecnica.
+7. Applicare la retention alle copie di backup e ai dati mantenuti per legge.
+8. Registrare esito e motivazione in modo minimizzato, senza conservare contenuti non necessari.
+
+## 6. Ripristino e cancellazioni nei backup
+
+Il ripristino di un backup può reintrodurre record che erano stati cancellati dopo la data dello snapshot. Il processo di restore deve quindi:
+- identificare lo snapshot e il punto temporale degli oggetti S3 corrispondenti;
+- ripristinare in ambiente isolato;
+- riapplicare le cancellazioni di account e oggetti registrate successivamente allo snapshot, prima di riaprire l'ambiente;
+- verificare che gli oggetti S3 non vengano resi nuovamente accessibili;
+- documentare gli scostamenti e l'esito.
+
+La cancellazione S3 con versioning può creare un delete marker senza distruggere le versioni precedenti. Il recupero deve mantenere coerenza tra storage e riferimenti PostgreSQL.
+
+## 7. Responsabilità e revisione
+
+Il titolare approva i periodi, assegna il responsabile operativo, verifica il job di cleanup e conserva evidenze di backup/restore. La policy va rivista quando cambiano funzionalità, contratti, fornitori, requisiti fiscali o normativa.

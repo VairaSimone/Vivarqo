@@ -1,5 +1,5 @@
 [Unit]
-Description=Verified Snakebee PostgreSQL backup
+Description=Verified Vivarqo PostgreSQL backup
 Wants=network-online.target
 After=network-online.target
 

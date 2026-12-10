@@ -120,9 +120,11 @@ describe("support and legal publication readiness", () => {
   });
 
   it("keeps legal pages clearly marked as drafts while controller/provider details are incomplete", () => {
-    expect(legal).toContain("Documento in bozza");
-    expect(legal).toContain("Draft document");
-    expect(legal).toContain("[RAGIONE SOCIALE / NOME E COGNOME]");
-    expect(legal).toContain("[TO COMPLETE]");
+    expect(legal).toContain("Bozza completa da revisionare");
+    expect(legal).toContain("Complete draft for review");
+    expect(legal).toContain("nome o ragione sociale");
+    expect(legal).toContain("full name or legal name");
+    expect(legal).toContain("non efficace");
+    expect(legal).toContain("not effective");
   });
 });

@@ -1,38 +1,91 @@
-# Checklist rilascio privacy e conformità — SnakeBee
+# Checklist di pubblicazione legale e privacy — Vivarqo
 
-> Non considerare questa checklist superata perché le pagine sono state implementate: la pubblicazione definitiva richiede evidenze tecniche e approvazione del titolare/professionista.
+**Aggiornamento:** 10 dicembre 2026  
+**Stato:** documentazione riscritta come bozza completa; non equivale ad approvazione o conformità legale.
 
-## Identità e documenti
-- [ ] Inserire ragione sociale/nome, sede, CF/P.IVA, email, PEC e contatto privacy.
-- [ ] Verificare DPO/RPD, età minima, paesi serviti e lingue.
-- [ ] Approvare finalità, basi giuridiche, categorie, destinatari e trasferimenti.
-- [ ] Completare retention per account, log, file, backup, contabilità e notifiche.
-- [ ] Approvare privacy notice, cookie notice, termini, condizioni abbonamento e accessibilità.
+## 1. Identità del titolare — BLOCCANTE
 
-## Frontend e prodotto
-- [x] Collegamenti pubblici a privacy, cookie e termini in registrazione.
-- [x] Accettazione esplicita dei termini in registrazione (non consenso privacy generico).
-- [x] Centro privacy con accesso a export, correzione account e cancellazione account.
-- [ ] Tradurre e revisionare integralmente tutti i documenti per ogni lingua servita.
-- [x] Registrare lato server versione e timestamp di accettazione dei termini in fase di registrazione.
-- [ ] Definire il processo di nuova accettazione quando i termini vengono modificati e conservare le versioni storiche pubblicate.
+- [ ] Inserire nome completo o ragione sociale reale e forma giuridica.
+- [ ] Inserire sede legale/domicilio professionale completo.
+- [ ] Verificare codice fiscale e partita IVA, ove applicabile.
+- [ ] Verificare email privacy, email assistenza, PEC e altri recapiti effettivi.
+- [ ] Valutare se DPO/RPD sia obbligatorio o formalmente nominato.
+- [ ] Confermare mercati, lingue offerte ed eventuali limiti di età.
+- [ ] Non utilizzare identità, indirizzi, numeri fiscali o recapiti inventati.
 
-## Cookie e tracciamento
-- [ ] Audit su dominio/build reali: cookie, storage, richieste, CDN, analytics, error tracking e widget.
-- [ ] Se tracker non essenziali: CMP, blocco preventivo, rifiuto/accettazione equivalenti, granularità e revoca.
-- [ ] Verificare che nessun tracker parta prima del consenso e testare revoca.
+## 2. Documentazione preparata
 
-## Backend e organizzazione
-- [ ] Verificare cancellazione/cascade su DB, object storage, provider, backup e link pubblici.
-- [ ] Implementare/validare flusso richieste GDPR, identity check, SLA e audit log minimizzato.
-- [ ] Verificare DPA art. 28, sub-responsabili, regioni, SCC e misure supplementari.
-- [ ] Approvare retention e job automatici di cancellazione/anonimizzazione.
-- [ ] Registro trattamenti ove dovuto, DPIA se necessaria, incident response e data breach (72h quando dovuto).
-- [ ] Valutare DSA per pagine pubbliche, Consumer Code, servizi digitali, fiscalità e EAA/WCAG.
-- [ ] Pen test, access control, CSRF, backup restore, log minimization e incident tabletop.
+- [x] Pagina Privacy aggiornata sulla base del codice, in italiano e inglese.
+- [x] Pagina Cookie aggiornata su cookie sessione/CSRF, localStorage e service worker.
+- [x] Termini aggiornati con prezzi, limiti, rinnovi, disdetta e recesso, in italiano e inglese.
+- [x] Dichiarazione di accessibilità come bozza, senza claim di conformità, in italiano e inglese.
+- [x] Modello DPA e allegati.
+- [x] Registro sub-responsabili con provider non confermati evidenziati.
+- [x] Registro interno dei trattamenti.
+- [x] Policy di conservazione/cancellazione con distinzione fra codice implementato e proposte.
+- [x] Procedura incident response/data breach.
+- [ ] Revisione legale e privacy professionale, firma e approvazione del titolare.
+- [ ] Inserimento dei dati identificativi reali del titolare.
 
-## Rilascio
-- [ ] Nessun placeholder [..] nei documenti pubblici.
-- [ ] Checkout, prezzi, IVA, rinnovo, recesso e disdetta coerenti con condizioni.
-- [ ] Revisione legale e privacy professionale documentata.
-- [ ] Test E2E accessibilità, lingua, navigazione mobile e flussi diritti.
+## 3. Fornitori e trasferimenti — BLOCCANTE
+
+- [ ] Identificare VPS/hosting e regioni.
+- [ ] Scegliere provider S3, bucket, regione, entità contrattuale e DPA.
+- [ ] Identificare repository Restic off-site e paese.
+- [ ] Confermare provider email effettivo (Brevo o Resend) e contratto.
+- [ ] Verificare entità Stripe, ruolo privacy, DPA/termini e località.
+- [ ] Identificare DNS/registrar, CDN e servizi di supporto.
+- [ ] Verificare eventuale Sentry attivo e relativa configurazione.
+- [ ] Verificare accessi remoti, sub-responsabili e trasferimenti extra SEE.
+- [ ] Completare registro sub-responsabili e allegati al DPA.
+- [ ] Confermare cifratura at-rest, versioning/replica S3 e restore DB+oggetti: non risultano automaticamente attivi dal repository.
+
+## 4. Cookie e tecnologie
+
+- [x] Codice esaminato: registro OPTIONAL_COOKIE_SERVICES vuoto.
+- [x] Cookie sessione e CSRF descritti con nomi e attributi di produzione.
+- [x] localStorage di presa visione e cache service worker documentati.
+- [ ] Audit sulla build e sul dominio reali: cookie, storage, richieste, CDN, script, error monitoring e widget.
+- [ ] Se vengono aggiunti tracker non essenziali, blocco preventivo e consenso granulare ove richiesto.
+- [ ] Rifiuto e accettazione con pari facilità e revoca sempre disponibile, se servizi facoltativi vengono introdotti.
+
+## 5. Contratti e consumer law — BLOCCANTE
+
+- [x] Prezzi e quote confrontati con frontend, env e docs/billing.
+- [x] Termini chiariscono che VAT/fiscalità devono essere verificati e non inventano inclusione/esclusione IVA.
+- [x] Termini non dichiarano rinuncia automatica al recesso.
+- [ ] Verificare il checkout reale, dati fiscali, IVA, fatture e soggetto che incassa.
+- [ ] Valutare il D.Lgs. 206/2005, D.Lgs. 173/2021 e disciplina dei contenuti/servizi digitali per il modello B2C/B2B effettivo.
+- [ ] Se si vuole applicare un'eccezione per l'avvio immediato del servizio digitale, introdurre il consenso/dichiarazione separata e specifica richiesta dalla legge e registrarne evidenza.
+- [ ] Definire come comunicare modifiche ai Termini e quando richiedere nuova accettazione agli account esistenti; il codice attuale non lo implementa ancora.
+- [ ] Far approvare Termini, procedura disdetta, recesso, rimborsi e responsabilità.
+
+## 6. Privacy operations e sicurezza
+
+- [x] Centro privacy e richieste autenticate con storico di stato.
+- [x] Backoffice privacy allowlisted tramite PRIVACY_ADMIN_EMAILS.
+- [x] Cancellazione account che tenta cancellazione Stripe e storage prima dell'anonimizzazione.
+- [ ] Definire identity check e SLA operativo per le richieste degli interessati.
+- [ ] Approvare retention di richieste privacy, tombstone, log e dati fiscali.
+- [ ] Implementare eventuali job di retention mancanti prima di dichiarare i periodi proposti come effettivi.
+- [ ] Approvare DPA, registro trattamenti e procedure per i clienti titolari.
+- [ ] Nominare referenti e canali incident response; verificare il flusso breach con i fornitori.
+- [ ] Verificare cancellazione e restore coordinati DB/object storage/backup.
+
+## 7. Accessibilità
+
+- [x] Target interno WCAG 2.2 AA dichiarato come obiettivo, non certificazione.
+- [ ] Valutare formalmente applicabilità del D.Lgs. 82/2022 e dell'eventuale esenzione microimpresa.
+- [ ] Completare audit manuale tastiera, screen reader, zoom, contrasto e flussi principali.
+- [ ] Registrare barriere, priorità, proprietari e remediation.
+- [ ] Designare un referente e un canale accessibile per segnalazioni.
+
+## 8. Allineamento prodotto e pubblicazione
+
+- [ ] Verificare che il recapito PRIVACY_CONTACT_EMAIL sia presidiato.
+- [ ] Impostare PRIVACY_ADMIN_EMAILS soltanto con account staff reali, verificati e autorizzati.
+- [ ] Verificare che il provider email e il sender domain siano reali e funzionanti.
+- [ ] Aggiornare versioni e date dei Termini solo insieme al flusso di nuova accettazione.
+- [ ] Pubblicare le pagine come definitive soltanto dopo tutte le voci bloccanti.
+- [ ] Conservare copia versionata dei documenti approvati e le evidenze di accettazione.
+- [ ] Allineare il testo italiano e inglese alla stessa versione effettivamente in vigore.

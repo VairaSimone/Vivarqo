@@ -1,43 +1,51 @@
-# Informativa cookie e strumenti analoghi — SnakeBee (bozza operativa)
+# Informativa cookie e tecnologie analoghe — Vivarqo
 
-> **BOZZA — NON PUBBLICARE PRIMA DELL'AUDIT DELLA BUILD E DEL DOMINIO DI PRODUZIONE.** Il repository non prova quali strumenti vengano effettivamente caricati in produzione.
+**Versione:** 1.0-review  
+**Aggiornamento:** 10 dicembre 2026  
+**Stato:** bozza completa per revisione; non efficace fino alla verifica della build e del dominio di produzione.
 
-**Titolare:** [DATI] — **Contatto:** [EMAIL PRIVACY] — **Versione documento:** 0.3 / 14 novembre 2026.
+## 1. Ambito e stato dei servizi facoltativi
 
-## Ambito e rilievi
+Questa informativa riguarda cookie e tecnologie analoghe, compresi localStorage, service worker, identificatori e richieste di rete. Nel registro applicativo `OPTIONAL_COOKIE_SERVICES` non risultano attualmente configurati servizi facoltativi di analytics o marketing. Il banner è informativo e propone la presa visione, non raccoglie un consenso generico per strumenti che non sono presenti.
 
-L'informativa deve coprire cookie, local/session storage, SDK, pixel, tag, identificatori, richieste di rete e strumenti inseriti da CDN, hosting, monitoraggio o terze parti. La classificazione dipende da funzione e finalità effettive, non dal nome o dalla durata.
+La classificazione effettiva deve essere verificata sulla build pubblicata e sull'infrastruttura del dominio. Componenti aggiunti fuori dal repository possono modificare l'inventario.
 
-Nel codice sono presenti funzioni di autenticazione e CSRF che possono usare cookie tecnici. Non è stato individuato un SDK esplicito analytics/advertising nel repository esaminato; ciò non esclude strumenti aggiunti in produzione o dall'infrastruttura. La build e il dominio di produzione devono essere controllati con un browser pulito, inclusi cookie, storage e richieste di rete.
+## 2. Cookie di sessione
 
-## Comportamento attualmente implementato
+In produzione il cookie di sessione si chiama `__Host-vivarqo_session`. È HttpOnly, Secure, SameSite=Lax e limitato al percorso `/`. La sessione scade dopo 30 giorni di inattività, viene rinnovata quando resta meno di una settimana e non può superare 90 giorni dalla creazione. Il cookie è necessario per autenticare l'utente e mantenere la sessione.
 
-La UI mostra un avviso informativo al primo accesso e consente di riaprire le preferenze dal footer o dal pulsante persistente. Poiché il registro dei servizi facoltativi è attualmente vuoto, l'avviso dichiara che non risultano configurati analytics/marketing e propone soltanto la presa visione; non raccoglie un consenso generico e non simula l'esistenza di tracker. La scelta viene memorizzata nel local storage esclusivamente per ricordare la presa visione.
+In sviluppo locale il nome è `vivarqo_session` e gli attributi Secure dipendono dall'ambiente. Il cookie contiene un token casuale opaco, del quale il database conserva soltanto l'hash.
 
-Il registro OPTIONAL_COOKIE_SERVICES in packages/frontend/src/lib/cookieConsent.ts è intenzionalmente vuoto. Non aggiungere servizi senza prima documentare fornitore, finalità, durata, dominio, categoria, base giuridica e trasferimenti. Quando un servizio facoltativo che richiede consenso viene introdotto:
-1. inserirlo nel registro con identificatore stabile, nome, finalità specifica e categoria;
-2. aggiornare questa informativa con fornitore e tecnologie effettive;
-3. incrementare COOKIE_POLICY_VERSION per invalidare le scelte precedenti;
-4. integrare lo script esclusivamente tramite un controllo preventivo di hasOptionalCookieConsent(serviceId), senza precaricare tracker o inviare richieste prima del consenso;
-5. mostrare accettazione, rifiuto e personalizzazione con pari evidenza, mantenere i servizi disattivati per default e consentire revoca/modifica sempre accessibile;
-6. verificare che la revoca impedisca ulteriori caricamenti e, ove tecnicamente possibile, rimuova gli identificatori già impostati.
+## 3. Cookie CSRF
 
-## Strumenti necessari
+In produzione il cookie si chiama `__Host-vivarqo_csrf`. È HttpOnly, Secure, SameSite=Lax, limitato a `/` e ha una durata di 24 ore. Il token corrispondente è restituito dall'endpoint CSRF e deve essere rinviato nell'header `X-CSRF-Token` per le richieste mutative del browser. È uno strumento di sicurezza, non un identificatore pubblicitario.
 
-Inventariare nome, dominio, durata, finalità, parte prima/terza e motivo di necessità per sessione, CSRF, preferenze e service worker/storage. Non classificare automaticamente come tecnico uno strumento solo perché proprietario.
+In sviluppo locale il nome è `vivarqo_csrf`.
 
-## Strumenti non necessari
+## 4. Local storage e service worker
 
-Se analytics, advertising, profilazione o altri strumenti richiedono consenso, bloccarli prima della scelta; fornire rifiuto facile quanto accettazione, scelta granulare ove pertinente e possibilità di modifica/revoca. Non attivare tracker prima del consenso valido. Se sono presenti solo strumenti tecnici, non mostrare pulsanti di consenso privi di oggetto: fornire l'informativa appropriata.
+La chiave localStorage `vivarqo:cookie-preferences` memorizza la versione dell'informativa, la data e la sola presa visione del banner. Non memorizza preferenze di marketing perché non vi sono servizi facoltativi registrati. La cancellazione dei dati del browser rimuove tale memoria e può far ricomparire il banner.
 
-## Inventario da completare
+Il service worker PWA memorizza la shell dell'applicazione e gli asset statici per supportare il caricamento dell'interfaccia. Il codice esclude esplicitamente le richieste `/api/`, `/api` e `/metrics` dalla gestione cache; i dati privati dell'account non vengono memorizzati nella cache del service worker.
 
-| Nome/fornitore | Dominio | Finalità/categoria | Durata | Parte | Base/consenso |
-|---|---|---|---|---|---|
-| Cookie sessione | [..] | Autenticazione | [..] | [..] | Necessità tecnica da verificare |
-| Cookie/token CSRF | [..] | Sicurezza | [..] | [..] | Necessità tecnica da verificare |
-| Analytics/marketing | [solo se presenti] | [..] | [..] | [..] | [consenso/base] |
+## 5. Terze parti, analytics e monitoraggio
 
-Prima del rilascio: browser pulito, prima/dopo login, desktop/mobile, network waterfall, cookie e storage, script CDN/tag manager, error tracking, widget, richieste server-side. Registrare evidenze e data audit. Se cambiano gli strumenti, aggiornare inventario, versione della policy e interfaccia di consenso.
+Nel codice frontend esaminato non risultano Google Analytics, pixel pubblicitari, tag manager o altri servizi facoltativi di marketing. I pagamenti sono gestiti tramite checkout Stripe; le email transazionali sono inviate dal provider configurato; il servizio Web Push usa gli endpoint del browser. Questi flussi sono descritti anche nell'informativa privacy e nel registro dei fornitori.
 
-Riferimenti: art. 122 Codice Privacy, direttiva ePrivacy e Linee guida cookie del Garante 10 giugno 2021.
+Sentry è opzionale per error monitoring lato server. Prometheus e Alertmanager non sono inclusi nel Compose di produzione, e `/metrics` è disabilitato e bloccato da Nginx. Se in futuro vengono aggiunti servizi analytics, advertising o tracciamento non strettamente necessario, questa informativa e il banner dovranno essere aggiornati e gli strumenti bloccati fino al consenso valido, ove richiesto.
+
+## 6. Gestione delle preferenze
+
+Poiché il registro dei servizi facoltativi è vuoto, l'interfaccia mostra il pulsante “Ho capito”. Questa azione registra soltanto la presa visione e non abilita tecnologie facoltative.
+
+Se il registro verrà popolato in futuro, dovranno essere disponibili accettazione, rifiuto e personalizzazione con pari facilità, disattivazione predefinita e revoca sempre accessibile. L'informativa e la versione delle preferenze dovranno essere aggiornate contestualmente.
+
+## 7. Verifiche sulla versione pubblicata
+
+La classificazione descritta deriva dal codice sorgente e deve essere verificata sulla build e sul dominio effettivamente pubblicati: cookie prima e dopo login, local/session storage, richieste di rete, script, CDN, hosting, error monitoring e servizi del browser. Eventuali differenze infrastrutturali prevalgono su questa analisi del repository e richiedono un aggiornamento dell'informativa.
+
+## 8. Contatto
+
+Per domande su cookie e tecnologie analoghe utilizza il recapito privacy pubblicato nell'applicazione o il modulo del Centro Assistenza.
+
+Riferimenti: art. 122 del Codice Privacy, direttiva ePrivacy e Linee guida del Garante per la protezione dei dati personali del 10 giugno 2021.
