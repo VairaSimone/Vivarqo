@@ -1,3 +1,5 @@
+# Reference rules only: production Compose does not run Prometheus or Alertmanager.
+# Do not load these rules until private metric scraping and a verified Alertmanager receiver are configured.
 groups:
   - name: vivarqo-push
     interval: 30s
