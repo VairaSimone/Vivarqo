@@ -6,7 +6,7 @@ Questa guida separa i controlli ripetibili in CI dalle prove che richiedono cred
 
 Per produzione non usare la sola procedura `pnpm db:backup` come backup completo: quel comando salva PostgreSQL, ma non il volume dei documenti e delle fotografie.
 
-La procedura production/staging usa `PRIVATE_STORAGE_DRIVER=local`, il volume persistente Compose `private-data` e il job host `vivarqo-local-backup.service`. Il job crea un dump PostgreSQL e un archivio `.files.tar.gz` del volume privato, verifica entrambi con checksum SHA-256, li salva in un repository Restic locale cifrato e applica retention 7 giornalieri, 5 settimanali e 12 mensili.
+La procedura production/staging usa `PRIVATE_STORAGE_DRIVER=local`, il volume persistente Compose `private-data` e il job host `vivarqo-local-backup.service`. Il job crea un dump PostgreSQL e un archivio `.files.tar` del volume privato, verifica entrambi con checksum SHA-256, li salva in un repository Restic locale cifrato e applica retention 7 giornalieri, 5 settimanali e 12 mensili.
 
 Configurazione, inizializzazione del repository, timer, deploy pre-migrazione e restore sono descritti in [production-deployment.md](production-deployment.md). Il repository è sullo stesso filesystem della VPS: non è off-site e non protegge da perdita fisica della VPS o compromissione root.
 
