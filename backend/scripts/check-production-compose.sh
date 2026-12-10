@@ -24,15 +24,18 @@ create_environment() {
   local domain="$3"
   local node_environment="$4"
   local retention="$5"
+  local email_provider="$6"
   local secrets_dir="$temporary/$environment-secrets"
   local backup_dir="$temporary/$environment-backups"
 
   mkdir -p "$secrets_dir" "$backup_dir"
   chmod 700 "$secrets_dir" "$backup_dir"
-  for secret in postgres_admin_password postgres_app_password postgres_backup_password csrf_secret resend_api_key stripe_secret_key stripe_webhook_secret vapid_private_key s3_access_key_id s3_secret_access_key; do
+  for secret in postgres_admin_password postgres_app_password postgres_backup_password csrf_secret stripe_secret_key stripe_webhook_secret vapid_private_key s3_access_key_id s3_secret_access_key; do
     printf 'ci-only-secret-value-not-for-use\n' > "$secrets_dir/$secret"
     chmod 0444 "$secrets_dir/$secret"
   done
+  printf 'ci-only-email-provider-key\n' > "$secrets_dir/${email_provider}_api_key"
+  chmod 0444 "$secrets_dir/${email_provider}_api_key"
 
   cat > ".env.$environment" <<EOF
 VIVARQO_ENV_FILE=../../../.env.$environment
@@ -50,6 +53,7 @@ DATABASE_ADMIN_USER=vivarqo_${environment}_admin
 DATABASE_USER=vivarqo_${environment}_app
 DATABASE_BACKUP_USER=vivarqo_${environment}_backup
 DATABASE_PORT=5432
+EMAIL_PROVIDER=$email_provider
 EMAIL_FROM=noreply@example.test
 STRIPE_PRICE_ID=price_ci_only
 VAPID_PUBLIC_KEY=ci-only-public-vapid-key
@@ -141,8 +145,29 @@ if (services.postgres.environment?.DATABASE_BACKUP_USER === services.postgres.en
 if (services.worker.healthcheck?.disable !== true || services.migrate.healthcheck?.disable !== true) {
   throw new Error("Worker and one-shot migrations must not inherit the API HTTP healthcheck");
 }
+const emailProvider = services.api.environment?.EMAIL_PROVIDER;
+if (emailProvider !== "brevo" && emailProvider !== "resend") {
+  throw new Error("Production email provider must be explicitly selected as brevo or resend");
+}
+const selectedEmailSecret = config.secrets?.email_provider_api_key?.file;
+if (typeof selectedEmailSecret !== "string" || !selectedEmailSecret.endsWith(`/${emailProvider}_api_key`)) {
+  throw new Error("Compose must map only the selected email provider key to email_provider_api_key");
+}
+for (const serviceName of ["migrate", "api", "worker"]) {
+  const service = services[serviceName];
+  if (service.environment?.EMAIL_PROVIDER_API_KEY_FILE !== "/run/secrets/email_provider_api_key") {
+    throw new Error(`${serviceName} must read the single selected email provider secret`);
+  }
+  if (service.environment?.BREVO_API_KEY_FILE || service.environment?.RESEND_API_KEY_FILE) {
+    throw new Error(`${serviceName} must not receive provider-specific secret file paths`);
+  }
+  const mountedSecrets = (service.secrets ?? []).map((secret) => typeof secret === "string" ? secret : secret.source);
+  if (!mountedSecrets.includes("email_provider_api_key") || mountedSecrets.includes("brevo_api_key") || mountedSecrets.includes("resend_api_key")) {
+    throw new Error(`${serviceName} must mount only the shared selected email provider secret`);
+  }
+}
 for (const name of [
-  "postgres_admin_password", "postgres_app_password", "postgres_backup_password", "csrf_secret", "resend_api_key",
+  "postgres_admin_password", "postgres_app_password", "postgres_backup_password", "csrf_secret", "email_provider_api_key",
   "stripe_secret_key", "stripe_webhook_secret", "vapid_private_key",
   "s3_access_key_id", "s3_secret_access_key",
 ]) {
@@ -152,10 +177,10 @@ console.log("Network, exposed ports, DB roles, healthcheck and secrets validated
 NODE
 }
 
-create_environment production vivarqo-ci vivarqo.example.test production 30
+create_environment production vivarqo-ci vivarqo.example.test production 30 brevo
 validate_environment .env.production "$temporary/production-compose.json"
 
-create_environment staging vivarqo-ci-staging staging.vivarqo.example.test staging 14
+create_environment staging vivarqo-ci-staging staging.vivarqo.example.test staging 14 resend
 validate_environment .env.staging "$temporary/staging-compose.json"
 
 echo "Production and staging Docker Compose configurations are valid."
