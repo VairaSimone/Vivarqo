@@ -10,7 +10,7 @@ Vivarqo è un gestionale mobile-first per piccoli e medi allevatori e custodi di
 
 ## Dev Manager (Windows) e VPS Linux
 
-Per installare e avviare il supervisore, gestire gli avvii successivi, consultare dashboard/log, arrestare il servizio e configurare systemd su una VPS, segui la [guida operativa del Vivarqo Manager](docs/dev-manager.md). Per DNS, TLS, segreti, storage S3 e backup di produzione consulta anche la [guida di deployment production/staging](backend/docs/production-deployment.md).
+Per installare e avviare il supervisore, gestire gli avvii successivi, consultare dashboard/log, arrestare il servizio e configurare systemd su una VPS, segui la [guida operativa del Vivarqo Manager](docs/dev-manager.md). Per DNS, TLS, segreti, storage privato locale e backup cifrati di produzione consulta anche la [guida di deployment production/staging](backend/docs/production-deployment.md).
 
 ## Avvio locale manuale
 Dalla root del repository:
@@ -314,7 +314,7 @@ Le quantità supportano tre decimali. Entrate e uscite sono variazioni positive;
 
 `POST /api/v1/documents` riceve i byte del file nel body e i metadati negli header `X-Document-Name`, `X-Document-Category` e almeno uno tra `X-Animal-Id` e `X-Cycle-Id`. Sono accettati PDF/JPEG/PNG/WebP reali fino a 10 MB; l’API confronta il MIME dichiarato con la firma del contenuto. I documenti si scaricano soltanto tramite `GET /api/v1/documents/:id/download` con autenticazione. Le cancellazioni sono soft-delete nel database e rimozione dell’oggetto privato.
 
-In sviluppo e test i file vengono salvati in `PRIVATE_STORAGE_PATH`. In produzione il backend richiede storage S3 configurato tramite `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` e, se necessario, `S3_ENDPOINT`. Il Compose locale monta un volume persistente privato.
+In sviluppo, test e produzione i file possono essere salvati in `PRIVATE_STORAGE_PATH`. La configurazione production/staging usa `PRIVATE_STORAGE_DRIVER=local`: documenti, fotografie ed export risiedono nel volume Docker persistente `private-data`, incluso nel backup cifrato locale. Il driver S3 resta opzionale e richiede credenziali e una strategia di backup degli oggetti separata.
 
 Per condividere una scheda: `POST /api/v1/animals/:id/public-share`, quindi modificare o revocare con `PATCH /api/v1/public-shares/:id`. La pagina pubblica è `GET /api/v1/public/animals/:slug`. Lo slug è casuale e non prevedibile; la pagina è disattivata di default e restituisce esclusivamente i campi presenti nella allowlist `name`, `species`, `morph`, `sex`, `birthDate`. Note, posizione, peso, alimentazioni, documenti e dati dell’account non sono pubblicati. L’interfaccia permette di selezionare i campi pubblici, attivare o revocare la condivisione, copiare il link e generare localmente un QR SVG scaricabile. Il QR non viene affidato a un servizio esterno.
 
@@ -385,14 +385,14 @@ Le risposte API e le email transazionali supportano italiano e inglese. La lingu
 
 ## Preparazione alla produzione, backup e ripristino
 
-Con NODE_ENV=production o staging l'applicazione rifiuta di avviarsi se mancano origini HTTPS, un CSRF_SECRET casuale, credenziali email, configurazione Stripe, chiavi VAPID o storage S3. Staging richiede Stripe Test Mode; produzione richiede Stripe Live. Le credenziali devono essere fornite tramite secret manager o variabili dell'ambiente e non devono essere inserite nel repository. Verificare /healthz per liveness e /readyz per la connessione PostgreSQL.
+Con NODE_ENV=production o staging l'applicazione rifiuta di avviarsi se mancano origini HTTPS, un CSRF_SECRET casuale, credenziali email, configurazione Stripe o chiavi VAPID. Lo storage predefinito è `PRIVATE_STORAGE_DRIVER=local` e usa il volume persistente `private-data`; solo il driver S3 esplicitamente selezionato richiede le relative credenziali. Staging richiede Stripe Test Mode; produzione richiede Stripe Live. Le credenziali devono essere fornite tramite secret manager o file-backed secrets e non devono essere inserite nel repository. Verificare `/healthz` per liveness e `/readyz` per la connessione PostgreSQL.
 
 - pnpm vapid:generate genera una coppia VAPID per sviluppo/staging. In produzione usare un secret manager e non rigenerare la coppia a ogni deploy.
-- `DATABASE_URL=... pnpm db:backup` crea un dump custom e il checksum SHA-256. Copiare entrambi in storage cifrato separato dal cluster.
+- `DATABASE_URL=... pnpm db:backup` crea un dump PostgreSQL custom e il checksum SHA-256 per operazioni manuali; non include i file privati. Il backup production completo è invece gestito da `vivarqo-local-backup.service` e comprende dump DB + volume `private-data`, cifrati con Restic locale.
 - `CONFIRM_RESTORE=YES DATABASE_URL=... pnpm db:restore ./backups/vivarqo-<timestamp>.dump` richiede un checksum valido e rifiuta qualunque target che contenga già oggetti nello schema `public`; non usa `pg_restore --clean`.
 - `pnpm db:restore:drill` esegue dump e restore in un database temporaneo dello stesso cluster, confronta tabelle, migrazioni e conteggi delle tabelle chiave, quindi elimina il database temporaneo.
 - Il workflow manuale [Staging backup and restore drill](.github/workflows/staging-backup-restore.yml) esegue lo stesso controllo sul cluster staging senza sovrascrivere il DB sorgente. Richiede il secret `STAGING_DATABASE_URL` e un ruolo autorizzato a creare/eliminare il database temporaneo.
-- Il backup va inoltre copiato off-site, cifrato, con retention approvata e prove periodiche di restore: gli script non configurano da soli pianificazione, cifratura o storage esterno. Le API backend e il frontend React/PWA sono presenti in `main`; i requisiti di rilascio e le verifiche operative ancora necessarie sono descritti in questa sezione e in `backend/docs/security-and-compliance-readiness.md`.
+- Il backup production locale usa un repository Restic cifrato sullo stesso disco della VPS, con retention 7 giornalieri, 5 settimanali e 12 mensili. Non è off-site e non protegge dalla perdita della VPS/disco: per un disaster recovery reale servirà una seconda copia indipendente. Eseguire restore drill periodici DB + file. Le API backend e il frontend React/PWA sono presenti in `main`; i requisiti di rilascio e le verifiche operative ancora necessarie sono descritti in questa sezione e in `backend/docs/security-and-compliance-readiness.md`.
 
 
 ## Preferenze e privacy account
@@ -420,4 +420,4 @@ Il manifest e il service worker rendono la shell installabile e conservano nella
 
 La configurazione pubblica è separata dal Compose locale: usare `backend/infra/docker/compose.production.yaml` con `.env.production` oppure `.env.staging`. Caddy è l'unico servizio che pubblica 80/443 e gestisce HTTPS; PostgreSQL, API e web restano su reti private. API e worker usano un ruolo PostgreSQL senza privilegi amministrativi; le migrazioni usano il ruolo admin e il backup un account distinto in sola lettura. I segreti sono file-backed e separati per ambiente.
 
-La guida completa, inclusi provisioning dei segreti, TLS, backup separato e requisiti off-site, è in [`backend/docs/production-deployment.md`](backend/docs/production-deployment.md). Il backup automatico include PostgreSQL e scrive su storage host separato dal volume DB. Non include gli oggetti S3: per i documenti servono versioning/replica cifrata del bucket e un test di restore congiunto DB + file. La replica off-site e il restore su host alternativo devono essere attivati e provati nell'infrastruttura scelta.
+La guida completa, inclusi provisioning dei segreti, TLS, storage locale persistente, backup DB + file cifrato con Restic e restore, è in [`backend/docs/production-deployment.md`](backend/docs/production-deployment.md). Il repository Restic viene conservato sullo stesso filesystem della VPS: protegge da alcuni errori logici, ma non dalla perdita del disco o dell'host. La copia off-site resta una misura futura da attivare se serve disaster recovery.
