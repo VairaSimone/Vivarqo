@@ -27,6 +27,16 @@ create_random_secret postgres_app_password
 create_random_secret postgres_backup_password
 create_random_secret csrf_secret
 
+# Used only by the host-side Restic repository; never mounted into app containers.
+restic_password="$secrets_dir/restic_repository_password"
+if [[ ! -e "$restic_password" ]]; then
+  openssl rand -hex 48 > "$restic_password"
+  echo "Generated restic_repository_password"
+else
+  echo "Keeping existing restic_repository_password"
+fi
+chmod 0600 "$restic_password"
+
 cat <<EOF
 Created/verified database and CSRF secrets in: $secrets_dir
 Provision only the selected email provider secret in this directory via your secret manager:
@@ -36,10 +46,15 @@ Also provision:
   stripe_secret_key
   stripe_webhook_secret
   vapid_private_key
-  s3_access_key_id
-  s3_secret_access_key
 
-Set each file mode to 0444 while keeping this host directory root-owned mode 0700.
-Do not commit this directory or put secret values in an environment file.
+The S3 key files are generated placeholders for the optional S3 driver and are ignored
+when PRIVATE_STORAGE_DRIVER=local. Replace them with real provider keys only if
+you deliberately switch the deployment to S3.
+
+Docker-mounted app secrets use mode 0444. The Restic repository password is
+mode 0600 and is read only by the root-owned host backup service. Keep the
+secrets directory root-owned mode 0700. Store a secure offline copy of
+restic_repository_password: without it, encrypted local snapshots cannot be
+restored. Do not commit this directory or put secret values in an environment file.
 Use distinct secret directories for staging and production.
 EOF
