@@ -95,6 +95,9 @@ if (!parsedEnvironment.success) {
 }
 
 const runtimeEnvironment = parsedEnvironment.data;
+if (runtimeEnvironment.METRICS_ENABLED && !runtimeEnvironment.METRICS_BEARER_TOKEN) {
+  throw new Error("Invalid environment configuration: METRICS_BEARER_TOKEN is required when METRICS_ENABLED=true");
+}
 const deployedEnvironment = runtimeEnvironment.NODE_ENV === "production" || runtimeEnvironment.NODE_ENV === "staging";
 if (deployedEnvironment) {
   const deploymentProblems: string[] = [];
