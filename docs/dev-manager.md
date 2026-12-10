@@ -152,7 +152,7 @@ sudo useradd --system --create-home --gid vivarqo --shell /usr/sbin/nologin viva
 sudo usermod -aG docker vivarqo
 
 sudo install -d -o vivarqo -g vivarqo -m 0750 /opt/vivarqo/app
-sudo install -d -o root -g root -m 0700 /etc/vivarqo/prod/secrets
+sudo install -d -o root -g docker -m 0710 /etc/vivarqo/prod/secrets
 ```
 
 L'accesso al gruppo `docker` equivale, nella pratica, a privilegi root sull'host: concedilo solo all'account di servizio che deve gestire i container. Dopo aver modificato i gruppi, le nuove sessioni devono ricaricare l'appartenenza.
