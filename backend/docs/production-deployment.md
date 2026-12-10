@@ -85,7 +85,7 @@ Il firewall del provider e dell'host deve consentire pubblicamente solo 80/443 e
 
 Con `PRIVATE_STORAGE_DRIVER=local`, documenti, fotografie degli animali, fotografie delle uova ed export vengono salvati sotto `PRIVATE_STORAGE_PATH=/app/var/private`, che in Compose è il volume persistente `private-data`. API e worker possono scriverci; il container `backup` monta lo stesso volume in sola lettura.
 
-Il job crea due archivi abbinati con lo stesso identificativo temporale: un dump PostgreSQL in formato custom, verificato con `pg_restore --list`, e un archivio `.files.tar.gz` dell'intero volume `private-data`, verificato con `tar -tzf`. Entrambi hanno checksum SHA-256.
+Il job crea due archivi abbinati con lo stesso identificativo temporale: un dump PostgreSQL in formato custom, verificato con `pg_restore --list`, e un archivio `.files.tar` dell'intero volume `private-data`, verificato con `tar -tzf`. Entrambi hanno checksum SHA-256.
 
 La pipeline locale si rifiuta di partire se il driver non è `local`: non deve mai dichiarare un backup completo mentre i file sono altrove su S3. Non cancellare o ricreare il volume `private-data` durante un deploy o una manutenzione ordinaria.
 
@@ -197,9 +197,9 @@ Il restore va provato prima in un ambiente isolato. Non ripristinare direttament
     sudo install -d -o root -g root -m 0700 /mnt/vivarqo-restore
     sudo bash -c 'set -a; . /etc/vivarqo/local-backup.env; set +a; export RESTIC_SNAPSHOT="<snapshot-id>" VIVARQO_RESTORE_ROOT=/mnt/vivarqo-restore; exec bash /opt/vivarqo/app/backend/scripts/restore-postgres-restic.sh'
 
-   Lo script rifiuta una directory non vuota, ripristina soltanto la directory di backup selezionata e verifica checksum, leggibilità del dump e integrità dell'archivio `.files.tar.gz`. Non modifica alcun database né volume Docker.
+   Lo script rifiuta una directory non vuota, ripristina soltanto la directory di backup selezionata e verifica checksum, leggibilità del dump e integrità dell'archivio `.files.tar`. Non modifica alcun database né volume Docker.
 
-3. Individua il dump e l'archivio `.files.tar.gz` con lo stesso timestamp. Ripristina il dump in un database nuovo e vuoto usando PostgreSQL 18 e `pg_restore`; estrai l'archivio file in un volume `private-data` nuovo e vuoto. Non mescolare file di snapshot diversi.
+3. Individua il dump e l'archivio `.files.tar` con lo stesso timestamp. Ripristina il dump in un database nuovo e vuoto usando PostgreSQL 18 e `pg_restore`; estrai l'archivio file in un volume `private-data` nuovo e vuoto. Non mescolare file di snapshot diversi.
 
 4. Avvia un ambiente Compose isolato con database e volume ripristinati. Verifica login, record principali, download di documenti, immagini animali/uova ed export. Registra snapshot, durata, risultati e anomalie. Solo dopo un controllo completo pianifica un cutover separato.
 
@@ -207,6 +207,6 @@ Per un restore su un host diverso occorrono anche una copia esterna del reposito
 
 ## File privati: restore locale e modalità S3 opzionale
 
-La modalità predefinita `PRIVATE_STORAGE_DRIVER=local` salva gli oggetti con chiavi casuali sotto `/app/var/private`, sul volume persistente Compose `private-data`. L'archivio `.files.tar.gz` contiene il contenuto di quel volume. Durante un restore usa sempre il file archivio abbinato al dump PostgreSQL dello stesso snapshot: i record DB contengono le chiavi degli oggetti e devono corrispondere ai file recuperati.
+La modalità predefinita `PRIVATE_STORAGE_DRIVER=local` salva gli oggetti con chiavi casuali sotto `/app/var/private`, sul volume persistente Compose `private-data`. L'archivio `.files.tar` contiene il contenuto di quel volume. Durante un restore usa sempre il file archivio abbinato al dump PostgreSQL dello stesso snapshot: i record DB contengono le chiavi degli oggetti e devono corrispondere ai file recuperati.
 
 Il codice conserva anche il driver S3 per eventuali deployment futuri. Se si imposta `PRIVATE_STORAGE_DRIVER=s3`, occorrono `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID` e `S3_SECRET_ACCESS_KEY`; l'endpoint personalizzato deve usare HTTPS. **La pipeline locale descritta in questa guida si rifiuta di eseguire il backup completo in modalità S3**, perché il volume `private-data` non contiene quegli oggetti. Prima di passare a S3 bisogna implementare e verificare una strategia separata di backup/replica degli oggetti e il restore coordinato con PostgreSQL.
