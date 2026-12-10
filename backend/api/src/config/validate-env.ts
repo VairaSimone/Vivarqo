@@ -10,7 +10,7 @@ console.log(JSON.stringify({
     push: Boolean(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY && env.VAPID_SUBJECT),
     objectStorage: Boolean(env.S3_BUCKET && env.S3_ACCESS_KEY_ID && env.S3_SECRET_ACCESS_KEY && env.S3_REGION),
     sentry: Boolean(env.SENTRY_DSN),
-    metricsAuth: Boolean(env.METRICS_BEARER_TOKEN)
+    metricsEnabled: Boolean(env.METRICS_ENABLED && env.METRICS_BEARER_TOKEN)
   }
 }, null, 2));
 console.log("Environment configuration valid.");
