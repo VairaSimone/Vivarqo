@@ -103,6 +103,14 @@ for (const name of ["postgres", "migrate", "api", "web", "worker", "backup"]) {
     throw new Error(name + " must not publish host ports");
   }
 }
+if (services.api.environment?.METRICS_ENABLED !== "false") {
+  throw new Error("Production and staging Compose must keep Prometheus metrics explicitly disabled until monitoring infrastructure is provisioned");
+}
+const nginx = fs.readFileSync("backend/infra/nginx/frontend.conf", "utf8");
+const metricsBlock = nginx.split("location = /metrics {")[1]?.split("}")[0] ?? "";
+if (!metricsBlock.includes("return 404;") || metricsBlock.includes("proxy_pass")) {
+  throw new Error("The public Nginx entry point must return 404 for /metrics without proxying it to the API");
+}
 const healthcheck = JSON.stringify(services.postgres.healthcheck ?? {});
 if (!healthcheck.includes("$POSTGRES_USER") || !healthcheck.includes("$POSTGRES_DB")) {
   throw new Error("PostgreSQL healthcheck must defer variable expansion to the container");
