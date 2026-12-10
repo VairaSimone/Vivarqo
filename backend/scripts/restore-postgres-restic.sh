@@ -56,7 +56,7 @@ mapfile -d '' archives < <(find "$restored_backup_dir" -maxdepth 1 -type f -name
 }
 
 for archive in "${archives[@]}"; do
-  files_archive="${archive%.dump}.files.tar.gz"
+  files_archive="${archive%.dump}.files.tar"
   [[ -s "${archive}.sha256" && -s "$files_archive" && -s "${files_archive}.sha256" ]] || {
     echo "Database dump and private-file archive must both exist with checksum sidecars: $archive" >&2
     exit 3
@@ -65,11 +65,11 @@ for archive in "${archives[@]}"; do
     cd "$(dirname "$archive")"
     sha256sum --check "$(basename "$archive").sha256"
     sha256sum --check "$(basename "$files_archive").sha256"
-    tar -tzf "$(basename "$files_archive")" >/dev/null
+    tar -tf "$(basename "$files_archive")" >/dev/null
   )
   pg_restore --list "$archive" >/dev/null
   echo "Verified PostgreSQL + private-file restore candidate: $archive"
 done
 
 echo "PostgreSQL dump and private-file archive restored and verified. No database or live volume was modified."
-echo "Create a NEW empty PostgreSQL database and a NEW empty private-data volume. Restore the selected dump with pg_restore and extract the matching .files.tar.gz into the private-data volume."
+echo "Create a NEW empty PostgreSQL database and a NEW empty private-data volume. Restore the selected dump with pg_restore and extract the matching .files.tar into the private-data volume."
