@@ -48,8 +48,8 @@ mode="$(stat -c '%a' "$backup_real")"
   echo "Backup directory must be owned by root (uid 0)." >&2
   exit 1
 }
-if (( (8#$mode & 077) != 0 )); then
-  echo "Backup directory permissions are too broad (mode $mode); require 0700." >&2
+if [[ "$mode" != "700" ]]; then
+  echo "Backup directory must have exact mode 0700; current mode is $mode." >&2
   exit 1
 fi
 
