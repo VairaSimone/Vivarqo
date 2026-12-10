@@ -16,6 +16,61 @@ describe("file-backed runtime secrets", () => {
     expect(read).toHaveBeenCalledOnce();
   });
 
+  it("loads only the Brevo key from the shared provider secret mount", () => {
+    const read = vi.fn((path: string) => {
+      expect(path).toBe("/run/secrets/email_provider_api_key");
+      return "brevo-api-key";
+    });
+    const resolved = resolveSecretEnvironment({
+      EMAIL_PROVIDER: "brevo",
+      EMAIL_PROVIDER_API_KEY_FILE: "/run/secrets/email_provider_api_key",
+    }, read);
+
+    expect(resolved.BREVO_API_KEY).toBe("brevo-api-key");
+    expect(resolved.RESEND_API_KEY).toBeUndefined();
+    expect(resolved.EMAIL_PROVIDER_API_KEY_FILE).toBeUndefined();
+    expect(read).toHaveBeenCalledOnce();
+  });
+
+  it("loads only the Resend key from the shared provider secret mount", () => {
+    const read = vi.fn((path: string) => {
+      expect(path).toBe("/run/secrets/email_provider_api_key");
+      return "resend-api-key";
+    });
+    const resolved = resolveSecretEnvironment({
+      EMAIL_PROVIDER: "resend",
+      EMAIL_PROVIDER_API_KEY_FILE: "/run/secrets/email_provider_api_key",
+    }, read);
+
+    expect(resolved.RESEND_API_KEY).toBe("resend-api-key");
+    expect(resolved.BREVO_API_KEY).toBeUndefined();
+    expect(resolved.EMAIL_PROVIDER_API_KEY_FILE).toBeUndefined();
+    expect(read).toHaveBeenCalledOnce();
+  });
+
+  it("rejects a secret for the inactive provider without reading it", () => {
+    const read = vi.fn(() => "must-not-be-read");
+    expect(() => resolveSecretEnvironment({
+      EMAIL_PROVIDER: "brevo",
+      RESEND_API_KEY_FILE: "/run/secrets/resend_api_key",
+    }, read)).toThrow(/EMAIL_PROVIDER=brevo cannot be combined with RESEND_API_KEY/);
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it("rejects mixing the shared provider secret with a provider-specific value", () => {
+    expect(() => resolveSecretEnvironment({
+      EMAIL_PROVIDER: "brevo",
+      BREVO_API_KEY: "direct-api-key",
+      EMAIL_PROVIDER_API_KEY_FILE: "/run/secrets/email_provider_api_key",
+    }, () => "file-api-key")).toThrow(/Configure either EMAIL_PROVIDER_API_KEY_FILE/);
+  });
+
+  it("rejects an unsupported provider when resolving the shared secret", () => {
+    expect(() => resolveSecretEnvironment({
+      EMAIL_PROVIDER: "mailgun",
+      EMAIL_PROVIDER_API_KEY_FILE: "/run/secrets/email_provider_api_key",
+    }, () => "api-key")).toThrow(/EMAIL_PROVIDER must be "brevo" or "resend"/);
+  });
   it("builds a PostgreSQL URL from a separately mounted password file", () => {
     const resolved = resolveSecretEnvironment({
       DATABASE_HOST: "postgres", DATABASE_PORT: "5432",
@@ -45,7 +100,8 @@ describe("file-backed runtime secrets", () => {
 
   it("rejects missing or empty secret files without exposing paths or contents", () => {
     expect(() => resolveSecretEnvironment({
-      BREVO_API_KEY_FILE: "/run/secrets/brevo",
+      EMAIL_PROVIDER: "brevo",
+      EMAIL_PROVIDER_API_KEY_FILE: "/run/secrets/email_provider_api_key",
     }, () => "  \n")).toThrow(/empty/);
     expect(() => resolveSecretEnvironment({
       STRIPE_SECRET_KEY_FILE: "/run/secrets/stripe",
