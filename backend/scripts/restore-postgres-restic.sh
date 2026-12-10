@@ -8,7 +8,7 @@ umask 077
 : "${VIVARQO_BACKUP_DIR:?Set VIVARQO_BACKUP_DIR to the original absolute backup path}"
 : "${VIVARQO_RESTORE_ROOT:?Set VIVARQO_RESTORE_ROOT to a new empty restore directory}"
 
-for command in restic find sha256sum pg_restore; do
+for command in restic find sha256sum pg_restore tar; do
   command -v "$command" >/dev/null 2>&1 || {
     echo "Required command not found: $command" >&2
     exit 127
@@ -37,7 +37,7 @@ if [[ -n "$(find "$VIVARQO_RESTORE_ROOT" -mindepth 1 -maxdepth 1 -print -quit)" 
   exit 2
 fi
 
-export RESTIC_PASSWORD_FILE
+export RESTIC_REPOSITORY RESTIC_PASSWORD_FILE
 restic ls "$RESTIC_SNAPSHOT" "$VIVARQO_BACKUP_DIR" >/dev/null
 
 echo "Restoring snapshot $RESTIC_SNAPSHOT into $VIVARQO_RESTORE_ROOT"
@@ -68,7 +68,7 @@ for archive in "${archives[@]}"; do
     tar -tzf "$(basename "$files_archive")" >/dev/null
   )
   pg_restore --list "$archive" >/dev/null
-  printf 'Verified PostgreSQL + private-file restore candidate: %s\\n' "$archive"
+  echo "Verified PostgreSQL + private-file restore candidate: $archive"
 done
 
 echo "PostgreSQL dump and private-file archive restored and verified. No database or live volume was modified."
