@@ -32,7 +32,7 @@ sudo backend/scripts/init-production-secrets.sh /etc/vivarqo/prod/secrets
 sudo backend/scripts/init-production-secrets.sh /etc/vivarqo/staging/secrets
 ```
 
-Ogni directory deve rimanere root-owned e mode `0700`. I file sono mode `0444` perché i file-backed secrets di Docker Compose montano i file host senza rimappare uid/gid: così li leggono soltanto i container a cui sono esplicitamente montati. La directory host non è attraversabile da utenti non privilegiati. Non mettere questi file in backup non cifrati o nel repository.
+La directory dei segreti applicativi deve essere `root:docker` con mode `0710`: Docker Compose legge i file-backed secrets come l'utente host che esegue il comando, quindi il deploy user nel gruppo `docker` deve poter attraversare la directory. I file applicativi sono `root:root` mode `0444`, necessari perché i bind mount di Compose non rimappano uid/gid e i processi Node/PostgreSQL nei container possano leggerli. La password `restic_repository_password` è esclusa da questa regola e resta `root:root` mode `0600`; solo il servizio systemd root la legge. Gli account nel gruppo `docker` sono di fatto root-equivalent: limitarne rigorosamente l'appartenenza. Non mettere questi file in backup non cifrati o nel repository.
 
 Oltre ai quattro file generati, provisionare tramite secret manager:
 - `brevo_api_key` se `EMAIL_PROVIDER=brevo` (API key Brevo, non la SMTP key)
