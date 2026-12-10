@@ -17,6 +17,12 @@ describe("API infrastructure", () => {
     expect(response.headers["x-request-id"]).toBe(response.body.requestId);
   });
 
+  it("keeps Prometheus metrics hidden while monitoring is disabled", async () => {
+    const response = await request(createApp()).get("/metrics");
+
+    expect(response.status).toBe(404);
+  });
+
   it("does not write successful health probes to normal HTTP logs", async () => {
     const info = vi.spyOn(logger, "info");
     try {
