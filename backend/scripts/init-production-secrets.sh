@@ -26,6 +26,9 @@ create_random_secret postgres_admin_password
 create_random_secret postgres_app_password
 create_random_secret postgres_backup_password
 create_random_secret csrf_secret
+# These random placeholders keep optional S3 Compose secrets present in local-storage mode.
+create_random_secret s3_access_key_id
+create_random_secret s3_secret_access_key
 
 # Used only by the host-side Restic repository; never mounted into app containers.
 restic_password="$secrets_dir/restic_repository_password"
