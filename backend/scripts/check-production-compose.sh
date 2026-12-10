@@ -160,6 +160,9 @@ if (!backupVolumes.some((volume) =>
 if (services.backup.restart !== "no") {
   throw new Error("The backup container must be one-shot; systemd owns its schedule");
 }
+if (!(services.backup.profiles ?? []).includes("manual-backup")) {
+  throw new Error("The one-shot backup service must only start when explicitly invoked by the host backup job");
+}
 if (services.backup.environment?.POSTGRES_USER === services.postgres.environment?.POSTGRES_USER) {
   throw new Error("Backup must not use the PostgreSQL administration role");
 }
