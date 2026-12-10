@@ -14,7 +14,7 @@ if (( EUID != 0 )); then
   echo "This backup job must run as root through systemd." >&2
   exit 2
 fi
-for command in docker restic sha256sum find df du realpath stat flock install; do
+for command in docker restic sha256sum find df du realpath stat flock install awk tail seq sleep; do
   command -v "$command" >/dev/null 2>&1 || {
     echo "Required command not found: $command" >&2
     exit 127
