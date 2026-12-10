@@ -83,8 +83,8 @@ jobs:
           fi
 
           # Build before changing API/web/worker. Run the one-shot migration
-          # without dependencies: PostgreSQL health was checked above, and this
-          # prevents Compose from stopping the live DB when migrate exits.
+          # without dependencies: the local backup service has already started
+          # and verified PostgreSQL, and this prevents Compose from stopping the DB.
           "${compose[@]}" build api web worker migrate
           "${compose[@]}" up --no-deps --no-build --force-recreate --exit-code-from migrate migrate
           "${compose[@]}" up -d --no-build --remove-orphans
