@@ -10,6 +10,49 @@ const FILE_BACKED_VARIABLES = [
   "S3_SECRET_ACCESS_KEY", "SENTRY_DSN", "METRICS_BEARER_TOKEN",
 ] as const;
 
+const EMAIL_PROVIDER_SECRET_VARIABLES = {
+  brevo: { selected: "BREVO_API_KEY", inactive: "RESEND_API_KEY" },
+  resend: { selected: "RESEND_API_KEY", inactive: "BREVO_API_KEY" },
+} as const;
+
+function resolveEmailProviderSecret(
+  source: NodeJS.ProcessEnv,
+  resolved: NodeJS.ProcessEnv,
+  readSecretFile: SecretFileReader,
+): void {
+  // Keep this default aligned with the runtime schema. Production Compose
+  // explicitly defaults to Brevo and passes the same EMAIL_PROVIDER value.
+  const provider = source.EMAIL_PROVIDER?.trim() || "resend";
+  const providerVariables = EMAIL_PROVIDER_SECRET_VARIABLES[
+    provider as keyof typeof EMAIL_PROVIDER_SECRET_VARIABLES
+  ];
+  if (!providerVariables) throw new Error('EMAIL_PROVIDER must be "brevo" or "resend"');
+
+  const inactiveFileVariable = providerVariables.inactive + "_FILE";
+  if (source[providerVariables.inactive]?.trim() || source[inactiveFileVariable]?.trim()) {
+    throw new Error(
+      `EMAIL_PROVIDER=${provider} cannot be combined with ${providerVariables.inactive} or ${inactiveFileVariable}`,
+    );
+  }
+
+  const providerFileVariable = providerVariables.selected + "_FILE";
+  const sharedFilePath = source.EMAIL_PROVIDER_API_KEY_FILE?.trim();
+  if (!sharedFilePath) return;
+
+  if (source[providerVariables.selected]?.trim() || source[providerFileVariable]?.trim()) {
+    throw new Error(
+      `Configure either EMAIL_PROVIDER_API_KEY_FILE or ${providerVariables.selected}/${providerFileVariable}, not both`,
+    );
+  }
+
+  resolved[providerVariables.selected] = readRequiredSecret(
+    sharedFilePath,
+    "EMAIL_PROVIDER_API_KEY_FILE",
+    readSecretFile,
+  );
+  delete resolved.EMAIL_PROVIDER_API_KEY_FILE;
+}
+
 function readRequiredSecret(path: string, variable: string, readSecretFile: SecretFileReader): string {
   let value: string;
   try {
@@ -27,6 +70,8 @@ export function resolveSecretEnvironment(
   readSecretFile: SecretFileReader = (path) => readFileSync(path, "utf8"),
 ): NodeJS.ProcessEnv {
   const resolved: NodeJS.ProcessEnv = { ...source };
+
+  resolveEmailProviderSecret(source, resolved, readSecretFile);
 
   for (const variable of FILE_BACKED_VARIABLES) {
     const fileVariable = variable + "_FILE";
