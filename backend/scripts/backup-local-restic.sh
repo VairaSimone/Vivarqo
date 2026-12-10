@@ -60,6 +60,14 @@ bash "$(dirname "$COMPOSE_FILE")/../../scripts/verify-production-backup-dir.sh" 
 
 backup_real="$(realpath -e "$VIVARQO_BACKUP_DIR")"
 repository_real="$(realpath -e "$RESTIC_REPOSITORY")"
+docker_root="$(docker info --format '{{.DockerRootDir}}')"
+docker_real="$(realpath -e "$docker_root")"
+repository_owner="$(stat -c '%u' "$repository_real")"
+repository_mode="$(stat -c '%a' "$repository_real")"
+[[ "$repository_owner" == "0" && "$repository_mode" == "700" ]] || {
+  echo "Restic repository directory must be root-owned with exact mode 0700." >&2
+  exit 2
+}
 case "$repository_real/" in
   "$backup_real/"*)
     echo "Restic repository must not be inside the temporary backup directory." >&2
@@ -69,6 +77,18 @@ esac
 case "$backup_real/" in
   "$repository_real/"*)
     echo "Temporary backup directory must not be inside the Restic repository." >&2
+    exit 2
+    ;;
+esac
+case "$repository_real/" in
+  "$docker_real/"*)
+    echo "Restic repository must not be inside Docker's data root ($docker_real)." >&2
+    exit 2
+    ;;
+esac
+case "$docker_real/" in
+  "$repository_real/"*)
+    echo "Restic repository must not contain Docker's data root ($docker_real)." >&2
     exit 2
     ;;
 esac
@@ -124,9 +144,10 @@ done
 # for a conservative second copy of the staged data plus the configured reserve.
 staged_kib="$(du -sk "$VIVARQO_BACKUP_DIR" | awk '{print $1}')"
 available_kib="$(df -Pk "$RESTIC_REPOSITORY" | awk 'NR == 2 {print $4}')"
-case "$staged_kib:$available_kib" in
-  *[!0-9:]*|:*) echo "Could not determine local backup/repository free space." >&2; exit 5 ;;
-esac
+[[ "$staged_kib" =~ ^[0-9]+$ && "$available_kib" =~ ^[0-9]+$ ]] || {
+  echo "Could not determine local backup/repository free space." >&2
+  exit 5
+}
 required_kib=$((staged_kib + BACKUP_MIN_FREE_KIB))
 if (( available_kib < required_kib )); then
   echo "Insufficient space for encrypted local snapshot: available ${available_kib} KiB; required at least ${required_kib} KiB." >&2
