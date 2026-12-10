@@ -14,15 +14,12 @@ type PrivateExtension = "pdf" | "jpg" | "png" | "webp" | "zip";
 type S3Config = { endpoint: string | undefined; region: string; bucket: string; accessKeyId: string; secretAccessKey: string };
 
 function s3Config(): S3Config | null {
-  const supplied = [env.S3_ENDPOINT, env.S3_BUCKET, env.S3_ACCESS_KEY_ID, env.S3_SECRET_ACCESS_KEY].filter((value) => Boolean(value));
-  if (supplied.length === 0) {
-    if (env.NODE_ENV === "production") {
-      throw new AppError(503, "PRIVATE_STORAGE_NOT_CONFIGURED", "Private object storage must be configured before storing files in production");
-    }
-    return null;
-  }
+  // The driver is explicit: local production storage must not silently switch
+  // to S3 because stale credentials happen to be present in the environment.
+  if (env.PRIVATE_STORAGE_DRIVER === "local") return null;
+
   if (!env.S3_REGION || !env.S3_BUCKET || !env.S3_ACCESS_KEY_ID || !env.S3_SECRET_ACCESS_KEY) {
-    throw new AppError(503, "PRIVATE_STORAGE_CONFIGURATION_INCOMPLETE", "Private object storage configuration is incomplete");
+    throw new AppError(503, "PRIVATE_STORAGE_CONFIGURATION_INCOMPLETE", "S3 private object storage configuration is incomplete");
   }
   return {
     endpoint: env.S3_ENDPOINT || undefined,

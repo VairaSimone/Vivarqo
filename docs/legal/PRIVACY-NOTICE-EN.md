@@ -22,7 +22,7 @@ Where a customer uses a workspace to record personal data about its staff, clien
 
 - **Account and authentication:** display name, email, language, time zone, password hash, email-verification status, accepted Terms version and timestamp, session tokens stored as hashes and technical session data. Passwords are hashed using Argon2id and are not stored in plaintext.
 - **Workspace data:** animal and other managed-subject profiles, identifiers, species, lineage, care, feeding, weights, sheds, animal-health records, breeding, incubation, inventory, activities, notes, financial entries, documents, photographs, logs and collaborator data.
-- **Documents and media:** PDF, JPEG, PNG and WebP files, metadata, original filename, size, category, notes, expiry dates and storage references. In production, files are addressed through random keys in private S3-compatible object storage; the database stores references and metadata.
+- **Documents and media:** PDF, JPEG, PNG and WebP files, metadata, original filename, size, category, notes, expiry dates and storage references. The default production configuration stores files under random keys in persistent private storage managed by the VPS (Docker volume); the database stores references and metadata. The S3 driver is optional.
 - **Payments and support:** Stripe customer and subscription identifiers, plan, status and billing period; name, email and messages submitted through support forms; privacy requests and their case history. Full card details are collected by the payment provider's checkout and are not intended to be stored in the application database.
 - **Technical data:** user-agent, HMAC hash of the IP address in session records, timestamps, request identifiers, security events, notification attempts and strictly necessary diagnostic data.
 
@@ -49,9 +49,9 @@ Users must upload only data they are authorised to process and must not enter un
 
 ## 6. Recipients and service providers
 
-Data may be processed by authorised personnel and technical providers to the extent necessary. The repository architecture includes a Docker-managed API, worker and PostgreSQL, private S3-compatible storage, transactional email, Stripe payments, Restic backups and browser push services.
+Data may be processed by authorised personnel and technical providers to the extent necessary. The architecture includes a Docker-managed API, worker and PostgreSQL, persistent private files on the VPS, transactional email, Stripe payments, encrypted Restic backups kept on the same VPS and browser push services. The S3 driver is optional and is not active in the default configuration.
 
-The repository does not identify the VPS company, the actual S3 provider, the destination provider for the Restic repository or the DNS operator. Their legal names and countries must be added to the sub-processor register before final publication.
+The repository does not yet identify the VPS/hosting company or the DNS operator. Their legal names and countries must be added to the sub-processor register before final publication. If S3 is enabled in the future, that provider must also be identified.
 
 The email provider is selected through `EMAIL_PROVIDER`: production Compose defaults to Brevo, while the code also supports Resend. The actual provider depends on server configuration. Stripe handles checkout and the subscription portal; its privacy role and applicable contracting entity must be verified in the Stripe account. Sentry is optional and must not be described as active unless `SENTRY_DSN` is configured. Prometheus and Alertmanager are not currently included in production infrastructure.
 
@@ -59,7 +59,7 @@ Browser push services may receive endpoints and encrypted payloads to deliver no
 
 ## 7. Processing locations and international transfers
 
-The actual regions for the database, VPS, storage, email and backups depend on provider contracts and production settings. The template proposes S3 region `eu-west-1`, but the bucket and provider have not yet been identified; a template value alone does not prove where data is stored. We therefore do not claim that all data remains in the European Economic Area.
+The database, private files and backups are stored in the configured VPS infrastructure; its provider, physical region and any support access must be verified against the provider contract and control panel. Email, Stripe, DNS and push services depend on their respective configurations and contracts. We do not claim that all data remains in the European Economic Area without verifying all providers and subprocessors.
 
 Before activation, processing locations, contracting entities, sub-processors and transfers outside the EEA must be verified. Where required, transfers must rely on an adequacy decision or appropriate safeguards, such as standard contractual clauses, together with an assessment of applicable supplementary measures.
 
@@ -71,10 +71,10 @@ Before activation, processing locations, contracting entities, sub-processors an
 - ZIP exports: 24-hour expiry; the worker removes the private object and its record after expiry.
 - Imports and their previews/reports: an expiry is recorded on the job and the worker deletes expired jobs; the specific period is set when the job is created.
 - Completed, failed or obsolete Web Push delivery attempts: 90 days.
-- Local PostgreSQL backups: default retention of 30 days. The off-site Restic script applies, when configured and active, 7 daily, 5 weekly and 12 monthly snapshots.
+- Production backups: encrypted Restic snapshots with retention of 7 daily, 5 weekly and 12 monthly snapshots when the systemd timer is enabled. Each snapshot includes a PostgreSQL dump and private files.
 - Privacy requests, server logs, payment-provider accounting records and the technical tombstone created on account deletion: separate criteria which the controller must approve and configure before claiming complete erasure from all systems.
 
-Backups may contain data already deleted from live systems until those copies expire. S3 versioning/replication must be configured separately and is not established by application code alone.
+The Restic repository is stored on the same VPS filesystem: it is not an off-site copy and does not protect against loss of the disk or host. Backups may contain data already deleted from primary systems until the copies expire. If the S3 driver is enabled, object protection requires a separate backup procedure.
 
 ## 9. Data-subject rights
 

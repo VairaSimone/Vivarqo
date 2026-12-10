@@ -2,31 +2,21 @@
 
 Questa guida separa i controlli ripetibili in CI dalle prove che richiedono credenziali, provider e browser reali. Gli script live sono opt-in e non devono essere eseguiti contro account o dispositivi di produzione.
 
-## 1. Backup PostgreSQL
+## 1. Backup production completo
 
-`pnpm db:backup` crea un dump PostgreSQL custom con `pg_dump`, ne verifica la leggibilità con `pg_restore --list` e scrive un checksum SHA-256. Dump e checksum hanno permessi locali restrittivi.
+Per produzione non usare la sola procedura `pnpm db:backup` come backup completo: quel comando salva PostgreSQL, ma non il volume dei documenti e delle fotografie.
 
-```bash
-DATABASE_URL='postgresql://...' BACKUP_DIR='./backups' pnpm db:backup
-```
+La procedura production/staging usa `PRIVATE_STORAGE_DRIVER=local`, il volume persistente Compose `private-data` e il job host `vivarqo-local-backup.service`. Il job crea un dump PostgreSQL e un archivio `.files.tar` del volume privato, verifica entrambi con checksum SHA-256, li salva in un repository Restic locale cifrato e applica retention 7 giornalieri, 5 settimanali e 12 mensili.
 
-La copia deve essere trasferita in storage cifrato, separato dal cluster, con accessi limitati. Lo script applica una retention locale tramite `BACKUP_RETENTION_DAYS`; retention off-site, immutabilità, cifratura della copia esterna e gestione chiavi restano responsabilità dell'infrastruttura.
+Configurazione, inizializzazione del repository, timer, deploy pre-migrazione e restore sono descritti in [production-deployment.md](production-deployment.md). Il repository è sullo stesso filesystem della VPS: non è off-site e non protegge da perdita fisica della VPS o compromissione root.
 
-### Pianificazione systemd opzionale
+### Dump PostgreSQL manuale
 
-Sono disponibili template per un host Linux dedicato in `backend/systemd/vivarqo-backup.service` e `backend/systemd/vivarqo-backup.timer`. Prima dell'installazione, adattare `/opt/vivarqo/app`, l'utente/gruppo `vivarqo`, il percorso Node.js e `/var/backups/vivarqo`. Creare `/etc/vivarqo/backup.env` con `DATABASE_URL`, permessi `root:vivarqo` e modalità `0640`. Il ruolo DB deve poter leggere tutti i dati necessari al dump.
+`pnpm db:backup` resta disponibile per interventi manuali sul database. Crea un dump PostgreSQL custom, ne verifica la leggibilità con `pg_restore --list` e scrive un checksum SHA-256. Non include file privati e non sostituisce il job production completo.
 
-```bash
-sudo install -m 0644 backend/systemd/vivarqo-backup.service /etc/systemd/system/
-sudo install -m 0644 backend/systemd/vivarqo-backup.timer /etc/systemd/system/
-sudo install -d -o vivarqo -g vivarqo -m 0700 /var/backups/vivarqo
-sudo systemctl daemon-reload
-sudo systemctl enable --now vivarqo-backup.timer
-sudo systemctl start vivarqo-backup.service
-sudo systemctl status vivarqo-backup.service
-```
+Esempio: `DATABASE_URL='postgresql://...' BACKUP_DIR='./backups' pnpm db:backup`.
 
-Il timer crea una copia locale giornaliera; non equivale a un backup off-site e non sostituisce un disaster-recovery drill.
+Non installare i vecchi template `vivarqo-backup.service` e `vivarqo-backup.timer` per il backup production: sono job PostgreSQL-only. Per production usa esclusivamente `vivarqo-local-backup.service` e `vivarqo-local-backup.timer`.
 
 ## 2. Restore manuale protetto
 
@@ -116,7 +106,7 @@ Le soglie incluse sono valori iniziali da tarare sui volumi reali: worker senza 
 
 ## 7. Limiti ed evidenze
 
-- Il backup/restore drill della CI dimostra che gli script possono creare e ripristinare un dump nel PostgreSQL effimero; non verifica cifratura, retention o accessi del backup off-site reale.
+- Il backup/restore drill della CI dimostra che gli script DB possono creare e ripristinare un dump nel PostgreSQL effimero; non verifica l'effettivo repository Restic della VPS, la cifratura dei backup production, la retention systemd o un restore completo DB + volume `private-data`.
 - Il drill staging verifica un restore nello stesso cluster, non un disaster recovery completo verso una regione alternativa o un cluster sostitutivo.
 - Il test Stripe Test Mode e la prova Web Push restano operazioni manuali con account e dispositivi dedicati.
 - Registrare data, ambiente, commit, operatore, esito e anomalie senza conservare segreti o dati personali non necessari.

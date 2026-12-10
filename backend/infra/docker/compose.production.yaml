@@ -13,6 +13,7 @@ x-application-environment: &application-environment
   VAPID_PRIVATE_KEY_FILE: /run/secrets/vapid_private_key
   S3_ACCESS_KEY_ID_FILE: /run/secrets/s3_access_key_id
   S3_SECRET_ACCESS_KEY_FILE: /run/secrets/s3_secret_access_key
+  PRIVATE_STORAGE_DRIVER: ${PRIVATE_STORAGE_DRIVER:-local}
   PRIVATE_STORAGE_PATH: /app/var/private
 
 services:
@@ -192,27 +193,33 @@ services:
     security_opt:
       - no-new-privileges:true
 
-  # Dumps go to a separate host-mounted disk, never to postgres-data.
+  # One-shot backup: PostgreSQL dump plus the complete private-data volume.
+  # Scheduling and local Restic encryption are handled by the host systemd timer.
   backup:
+    profiles: ["manual-backup"]
     image: postgres:18-alpine
-    restart: unless-stopped
+    restart: "no"
     user: "0:0"
-    entrypoint: ["/bin/sh", "/usr/local/bin/backup-loop.sh"]
+    entrypoint: ["/bin/sh", "/usr/local/bin/backup-once.sh"]
     environment:
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
       POSTGRES_DB: ${DATABASE_NAME:?Set DATABASE_NAME}
       POSTGRES_USER: ${DATABASE_BACKUP_USER:?Set DATABASE_BACKUP_USER}
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_backup_password
-      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
-      BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-86400}
+      PRIVATE_STORAGE_DRIVER: ${PRIVATE_STORAGE_DRIVER:-local}
+      BACKUP_MIN_FREE_KIB: ${BACKUP_MIN_FREE_KIB:-1048576}
     secrets:
       - postgres_backup_password
     volumes:
-      - ./backup-loop.sh:/usr/local/bin/backup-loop.sh:ro
+      - ./backup-once.sh:/usr/local/bin/backup-once.sh:ro
       - type: bind
-        source: ${VIVARQO_BACKUP_DIR:?Set VIVARQO_BACKUP_DIR to dedicated backup storage}
+        source: ${VIVARQO_BACKUP_DIR:?Set VIVARQO_BACKUP_DIR}
         target: /backups
+      - type: volume
+        source: private-data
+        target: /private-data
+        read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m
     read_only: true

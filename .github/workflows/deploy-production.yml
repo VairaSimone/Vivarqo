@@ -72,58 +72,19 @@ jobs:
           compose=(docker compose --env-file .env.production -f backend/infra/docker/compose.production.yaml)
           "${compose[@]}" config --quiet
           backup_dir="$(grep '^VIVARQO_BACKUP_DIR=' .env.production | cut -d= -f2-)"
-          mountpoint -q "$backup_dir" || {
-            echo "Configured PostgreSQL backup path is not a mounted filesystem" >&2
-            exit 4
-          }
+          bash backend/scripts/verify-production-backup-dir.sh "$backup_dir"
 
-          # Ensure PostgreSQL is running and healthy before creating the pre-deploy dump.
-          # --no-recreate avoids restarting an already-running production database.
-          "${compose[@]}" up -d --no-build --no-recreate postgres
-          database_ready=0
-          for attempt in $(seq 1 60); do
-            if "${compose[@]}" exec -T postgres pg_isready >/dev/null 2>&1; then
-              database_ready=1
-              break
-            fi
-            sleep 5
-          done
-          if [[ "$database_ready" != "1" ]]; then
-            echo "PostgreSQL did not become ready; deployment stopped before backup or migration." >&2
-            "${compose[@]}" logs --tail=100 postgres
-            exit 5
-          fi
-
-          # Take and verify a fresh PostgreSQL dump before any schema change.
-          "${compose[@]}" run --rm --no-deps --entrypoint /bin/sh backup -ec '
-            umask 077
-            export PGPASSWORD="$(cat "$POSTGRES_PASSWORD_FILE")"
-            stamp="$(date -u +%Y%m%dT%H%M%SZ)-$(cat /proc/sys/kernel/random/uuid)"
-            temporary="/backups/vivarqo-predeploy-$stamp.dump.partial"
-            archive="/backups/vivarqo-predeploy-$stamp.dump"
-            checksum_partial="$archive.sha256.partial"
-            trap '\''rm -f "$temporary" "$checksum_partial" "$archive.sha256"'\'' EXIT
-            pg_dump --host="$POSTGRES_HOST" --port="$POSTGRES_PORT" --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" --format=custom --no-owner --no-acl --file="$temporary"
-            pg_restore --list "$temporary" >/dev/null
-            hash="$(sha256sum "$temporary" | awk '\''{print $1}'\'')"
-            printf "%s  %s\n" "$hash" "$(basename "$archive")" > "$checksum_partial"
-            chmod 600 "$temporary" "$checksum_partial"
-            mv "$checksum_partial" "$archive.sha256"
-            mv "$temporary" "$archive"
-            trap - EXIT
-            echo "Verified pre-deploy database backup: $archive"
-          '
-
-          # Require a successful encrypted off-site copy of the pre-deploy dump.
-          # systemd runs Restic with root-only credentials and verifies the repository.
-          if ! sudo -n /usr/bin/systemctl start vivarqo-offsite-backup.service; then
-            echo "Off-site backup failed; refusing to run database migrations." >&2
+          # Create and validate an encrypted local Restic snapshot containing
+          # both PostgreSQL and the private-data Docker volume before migrations.
+          # The host service is also used by the daily systemd timer.
+          if ! sudo -n /usr/bin/systemctl start vivarqo-local-backup.service; then
+            echo "Encrypted local DB + private-file backup failed; refusing migrations." >&2
             exit 6
           fi
 
           # Build before changing API/web/worker. Run the one-shot migration
-          # without dependencies: PostgreSQL health was checked above, and this
-          # prevents Compose from stopping the live DB when migrate exits.
+          # without dependencies: the local backup service has already started
+          # and verified PostgreSQL, and this prevents Compose from stopping the DB.
           "${compose[@]}" build api web worker migrate
           "${compose[@]}" up --no-deps --no-build --force-recreate --exit-code-from migrate migrate
           "${compose[@]}" up -d --no-build --remove-orphans

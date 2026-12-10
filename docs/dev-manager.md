@@ -1,6 +1,6 @@
-# Snakebee Manager — guida operativa
+# Vivarqo Manager — guida operativa
 
-Questa guida spiega come installare, avviare, usare, aggiornare e arrestare il supervisore Snakebee. Il manager ha due modalità distinte:
+Questa guida spiega come installare, avviare, usare, aggiornare e arrestare il supervisore Vivarqo. Il manager ha due modalità distinte:
 
 - **Development (Windows/Linux):** prepara l'ambiente di sviluppo, installa le dipendenze, avvia PostgreSQL locale e i processi API, worker e frontend.
 - **Production (Linux VPS):** avvia e sorveglia lo stack Docker Compose di produzione. Non installa dipendenze Node del progetto e, quando il manager viene fermato, lascia intenzionalmente attivi i container.
@@ -41,14 +41,14 @@ pnpm --version
 Se non hai ancora il repository:
 
 ```powershell
-git clone https://github.com/VairaSimone/Snakebee.git
-cd Snakebee
+git clone https://github.com/VairaSimone/Vivarqo.git
+cd Vivarqo
 ```
 
 Se il repository è già presente, entra nella sua cartella e aggiorna il branch:
 
 ```powershell
-cd C:\percorso\Snakebee
+cd C:\percorso\Vivarqo
 git switch main
 git pull --ff-only origin main
 ```
@@ -68,7 +68,7 @@ Al primo avvio e agli avvii successivi il manager:
 2. crea `.env` copiando `.env.example` solo se manca, con permessi privati, e genera un CSRF secret casuale per lo sviluppo;
 3. normalizza i placeholder opzionali e valida la configurazione prima di avviare i servizi, senza stampare segreti;
 4. esegue `pnpm install --frozen-lockfile`; gli script di installazione consentiti sono limitati alla allowlist `onlyBuiltDependencies` in `pnpm-workspace.yaml`;
-5. controlla la porta host di PostgreSQL, riutilizza quella del container Snakebee già attivo oppure sceglie una porta libera e sincronizza `VIVARQO_POSTGRES_HOST_PORT` e il `DATABASE_URL` locale;
+5. controlla la porta host di PostgreSQL, riutilizza quella del container Vivarqo già attivo oppure sceglie una porta libera e sincronizza `VIVARQO_POSTGRES_HOST_PORT` e il `DATABASE_URL` locale;
 6. non termina processi PostgreSQL o altri servizi esterni che occupano porte;
 7. avvia PostgreSQL, attende `pg_isready`, genera il client Prisma e verifica/applica lo schema tramite `db:ensure`;
 8. compila una sola volta i Contracts condivisi, poi avvia API, worker e frontend;
@@ -83,7 +83,7 @@ URL predefiniti:
 - Frontend: http://127.0.0.1:5173
 - API health: http://127.0.0.1:3000/healthz
 
-La dashboard del manager è separata dall'interfaccia utente di Snakebee. Se la porta 4179 è già occupata, imposta `VIVARQO_MANAGER_PORT` a una porta libera prima dell'avvio.
+La dashboard del manager è separata dall'interfaccia utente di Vivarqo. Se la porta 4179 è già occupata, imposta `VIVARQO_MANAGER_PORT` a una porta libera prima dell'avvio.
 
 ### Avvii successivi su Windows
 
@@ -115,7 +115,7 @@ docker compose -f backend/infra/docker/compose.yaml start postgres
 
 ## 2. Linux VPS — installazione da zero
 
-La modalità production del manager è supportata su Linux. La VPS deve essere già predisposta con DNS, firewall, Docker, segreti e configurazione production. Il manager non configura da solo account cloud, DNS, certificati, bucket S3 o credenziali provider.
+La modalità production del manager è supportata su Linux. La VPS deve essere già predisposta con DNS, firewall, Docker, segreti e configurazione production. Il manager non configura da solo DNS, certificati, account Stripe/email o credenziali provider.
 
 ### 2.1 Prerequisiti host
 
@@ -127,7 +127,7 @@ Predisponi una VPS Linux supportata dal provider, con:
 - Docker Engine e Docker Compose v2;
 - Git;
 - Node.js 24.11.x;
-- un filesystem/volume dedicato per i backup, distinto dal Docker data root.
+- spazio libero sufficiente per database, file privati e repository Restic locale (la configurazione predefinita usa lo stesso filesystem della VPS, senza richiedere un secondo volume).
 
 Non pubblicare le porte 5432, 3000, 8080 o 4179 sul firewall. Il manager espone la dashboard soltanto su `127.0.0.1`.
 
@@ -144,15 +144,15 @@ Il processo systemd usa l'eseguibile Node indicato in `ExecStart`: verifica il p
 
 ### 2.2 Creare utente e directory
 
-Esempio con utente di servizio `vivarqo` e repository in `/opt/vivarqo`:
+Esempio con utente di servizio `vivarqo` e checkout del repository in `/opt/vivarqo/app`:
 
 ```bash
 sudo groupadd --system vivarqo 2>/dev/null || true
 sudo useradd --system --create-home --gid vivarqo --shell /usr/sbin/nologin vivarqo 2>/dev/null || true
 sudo usermod -aG docker vivarqo
 
-sudo install -d -o vivarqo -g vivarqo -m 0750 /opt/vivarqo
-sudo install -d -o root -g root -m 0700 /etc/vivarqo/prod/secrets
+sudo install -d -o vivarqo -g vivarqo -m 0750 /opt/vivarqo/app
+sudo install -d -o root -g docker -m 0710 /etc/vivarqo/prod/secrets
 ```
 
 L'accesso al gruppo `docker` equivale, nella pratica, a privilegi root sull'host: concedilo solo all'account di servizio che deve gestire i container. Dopo aver modificato i gruppi, le nuove sessioni devono ricaricare l'appartenenza.
@@ -160,8 +160,8 @@ L'accesso al gruppo `docker` equivale, nella pratica, a privilegi root sull'host
 Clona il repository:
 
 ```bash
-sudo -u vivarqo git clone https://github.com/VairaSimone/Snakebee.git /opt/vivarqo
-cd /opt/vivarqo
+sudo -u vivarqo git clone https://github.com/VairaSimone/Vivarqo.git /opt/vivarqo/app
+cd /opt/vivarqo/app
 sudo -u vivarqo git switch main
 ```
 
@@ -170,7 +170,7 @@ sudo -u vivarqo git switch main
 Genera le password DB e il CSRF secret:
 
 ```bash
-sudo /opt/vivarqo/backend/scripts/init-production-secrets.sh /etc/vivarqo/prod/secrets
+sudo /opt/vivarqo/app/backend/scripts/init-production-secrets.sh /etc/vivarqo/prod/secrets
 ```
 
 Lo script crea:
@@ -178,67 +178,75 @@ Lo script crea:
 - `postgres_app_password`
 - `postgres_backup_password`
 - `csrf_secret`
+- `restic_repository_password` (permesso `0600`, mai `0444`)
 
 Devi inoltre provisionare tramite secret manager o procedura sicura i file seguenti, con i valori reali dei provider. Per l'email crea **soltanto** il file del provider selezionato in `.env.production`: `brevo_api_key` con `EMAIL_PROVIDER=brevo`, oppure `resend_api_key` con `EMAIL_PROVIDER=resend`. Compose espone il file selezionato ai container con un unico mount.
 
 - `stripe_secret_key`
 - `stripe_webhook_secret`
 - `vapid_private_key`
-- `s3_access_key_id`
-- `s3_secret_access_key`
 
-Imposta i file dei provider a permesso `0444`, mantenendo la directory root-owned a permesso `0700):
+Lo script genera anche i file S3 segnaposto per il Compose. Con `PRIVATE_STORAGE_DRIVER=local` non servono chiavi S3 reali e i valori segnaposto non vengono usati.
 
-```bash
-sudo chmod 0444 /etc/vivarqo/prod/secrets/*
-sudo chown root:root /etc/vivarqo/prod/secrets
-sudo chmod 0700 /etc/vivarqo/prod/secrets
-```
-
-Usa credenziali e risorse **Live** per Stripe solo in produzione. Non mettere mai i valori segreti nel repository, in `.env.production`, nei log o nei comandi salvati nella history della shell. Per staging usa directory, database, bucket, dominio e chiavi Stripe Test completamente separati.
-
-### 2.4 Preparare il volume backup
-
-Monta un disco/volume persistente dedicato, ad esempio su `/mnt/vivarqo-prod-backups`. Configura il mount in `/etc/fstab` o tramite il sistema del provider, così sarà disponibile anche dopo il reboot.
-
-Crea il mountpoint e verifica che sia realmente montato:
+Compose legge i file-backed secrets come l'utente host che esegue `docker compose`: il deploy user appartiene quindi al gruppo `docker` e deve poter attraversare la directory dei segreti. La directory è `root:docker` mode `0710`; i segreti montati nei container sono `root:root` mode `0444`. La password Restic resta separata e accessibile soltanto a root (`0600`).
 
 ```bash
-sudo mkdir -p /mnt/vivarqo-prod-backups
-sudo /opt/vivarqo/backend/scripts/verify-production-backup-mount.sh /mnt/vivarqo-prod-backups
+sudo chown root:root /etc/vivarqo/prod/secrets/*
+sudo find /etc/vivarqo/prod/secrets -maxdepth 1 -type f ! -name restic_repository_password -exec chmod 0444 {} +
+sudo chown root:root /etc/vivarqo/prod/secrets/restic_repository_password
+sudo chmod 0600 /etc/vivarqo/prod/secrets/restic_repository_password
+sudo chown root:docker /etc/vivarqo/prod/secrets
+sudo chmod 0710 /etc/vivarqo/prod/secrets
 ```
 
-Il controllo rifiuta una directory che non sia un mountpoint o che condivida il filesystem con il Docker data root. Non proseguire se il controllo fallisce. Il backup locale su disco separato non è ancora un backup off-site: configura anche replica cifrata su un secondo account/regione e prove di restore su un host indipendente.
+Il gruppo `docker` equivale sostanzialmente a root: includi soltanto amministratori fidati.
+
+Usa credenziali e risorse **Live** per Stripe solo in produzione. Non mettere mai i valori segreti nel repository, in `.env.production`, nei log o nei comandi salvati nella history della shell. Per staging usa directory, database, dominio, storage e chiavi Stripe Test completamente separati.
+
+### 2.4 Preparare il backup locale cifrato
+
+La VPS IONOS in uso ha un solo disco virtuale. La configurazione prevista usa quindi directory locali root-only: non creare un mountpoint fittizio e non eseguire `parted`, `mkfs` o `mount` sul disco principale.
+
+Dopo il clone del repository, crea le directory:
+
+```bash
+sudo install -d -o root -g root -m 0700 /var/backups/vivarqo
+sudo install -d -o root -g root -m 0700 /var/backups/vivarqo-restic
+sudo install -d -o root -g root -m 0700 /var/cache/vivarqo-restic
+sudo bash /opt/vivarqo/app/backend/scripts/verify-production-backup-dir.sh /var/backups/vivarqo
+```
+
+La verifica deve riportare che backup e Docker data root condividono il filesystem. È atteso su questa VPS, ma significa anche che la copia non sopravvive alla perdita del disco o dell'host. La configurazione Restic, il file password, il timer systemd e il restore drill sono descritti in [Deployment production/staging](../backend/docs/production-deployment.md). Non abilitare i deploy finché il repository Restic e `vivarqo-local-backup.service` non sono configurati e testati.
 
 ### 2.5 Configurare l'ambiente production
 
 Copia il modello non segreto:
 
 ```bash
-sudo install -o vivarqo -g vivarqo -m 0600 /opt/vivarqo/.env.production.example /etc/vivarqo/production.env
-sudoedit /etc/vivarqo/production.env
+sudo install -o vivarqo -g vivarqo -m 0600 /opt/vivarqo/app/.env.production.example /opt/vivarqo/app/.env.production
+sudoedit /opt/vivarqo/app/.env.production
 ```
 
-Nel file `/etc/vivarqo/production.env`, imposta **`VIVARQO_ENV_FILE=/etc/vivarqo/production.env`** (perché il Compose deve caricare lo stesso file anche come environment file dei container) e configura almeno:
+Nel file `/opt/vivarqo/app/.env.production`, mantieni **`VIVARQO_ENV_FILE=../../../.env.production`** (perché è il percorso relativo alla directory del Compose) e configura almeno:
 
 - `COMPOSE_PROJECT_NAME=vivarqo-prod`
 - `VIVARQO_NODE_ENV=production`
 - `VIVARQO_SECRETS_DIR=/etc/vivarqo/prod/secrets`
-- `VIVARQO_BACKUP_DIR=/mnt/vivarqo-prod-backups`
+- `VIVARQO_BACKUP_DIR=/var/backups/vivarqo`
 - `PUBLIC_DOMAIN`, `ACME_EMAIL`, `APP_ORIGIN`, `API_ORIGIN`
 - `TRUST_PROXY_HOPS=2` per la catena Caddy → Nginx → API prevista dal Compose;
 - `DATABASE_NAME`, `DATABASE_ADMIN_USER`, `DATABASE_USER`, `DATABASE_BACKUP_USER`;
 - `EMAIL_FROM`, `STRIPE_PRICE_ID`, `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT`;
-- `S3_REGION`, `S3_BUCKET` e `S3_ENDPOINT` se il provider lo richiede;
-- retention e intervallo backup.
+- `PRIVATE_STORAGE_DRIVER=local` (default), per salvare documenti e immagini nel volume privato persistente;
+- `BACKUP_MIN_FREE_KIB=1048576` come riserva minima di spazio libero.
 
-Sostituisci tutti i valori di esempio: dominio, email, Price ID, chiave VAPID pubblica e bucket devono essere reali. Configura DNS e account S3 prima dell'avvio. Le credenziali private rimangono nei file della directory `VIVARQO_SECRETS_DIR`, non nel file environment.
+Sostituisci tutti i valori di esempio: dominio, email, Price ID e chiave VAPID pubblica devono essere reali. Configura DNS, sender email e Stripe prima dell'avvio. S3 non è necessario con il driver locale. Le credenziali private rimangono nei file della directory `VIVARQO_SECRETS_DIR`, non nel file environment.
 
 Verifica proprietà e permessi:
 
 ```bash
-sudo chown vivarqo:vivarqo /etc/vivarqo/production.env
-sudo chmod 0600 /etc/vivarqo/production.env
+sudo chown vivarqo:vivarqo /opt/vivarqo/app/.env.production
+sudo chmod 0600 /opt/vivarqo/app/.env.production
 ```
 
 ### 2.6 Validare Compose e avviare lo stack la prima volta
@@ -246,18 +254,18 @@ sudo chmod 0600 /etc/vivarqo/production.env
 Esegui i comandi come utente `vivarqo`, dalla root del repository:
 
 ```bash
-cd /opt/vivarqo
-docker compose --env-file /etc/vivarqo/production.env -f backend/infra/docker/compose.production.yaml config --quiet
-docker compose --env-file /etc/vivarqo/production.env -f backend/infra/docker/compose.production.yaml up -d
-docker compose --env-file /etc/vivarqo/production.env -f backend/infra/docker/compose.production.yaml ps
+cd /opt/vivarqo/app
+docker compose --env-file .env.production -f backend/infra/docker/compose.production.yaml config --quiet
+docker compose --env-file .env.production -f backend/infra/docker/compose.production.yaml up -d
+docker compose --env-file .env.production -f backend/infra/docker/compose.production.yaml ps
 ```
 
-Il comando `config --quiet` deve terminare senza errori: se fallisce, non avviare il servizio. `up -d` costruisce le immagini necessarie se non sono ancora disponibili, avvia PostgreSQL, esegue le migrazioni e porta su API, worker, web, Caddy e backup secondo le dipendenze definite nel Compose.
+Il comando `config --quiet` deve terminare senza errori: se fallisce, non avviare il servizio. `up -d` costruisce le immagini necessarie se non sono ancora disponibili, avvia PostgreSQL, esegue le migrazioni e porta su API, worker, web e Caddy. Il servizio one-shot `backup` è escluso dall'avvio ordinario tramite il profilo `manual-backup`; i backup sono eseguiti da `vivarqo-local-backup.service` tramite timer systemd e prima delle migrazioni nel workflow GitHub Actions.
 
 Controlla i log iniziali:
 
 ```bash
-docker compose --env-file /etc/vivarqo/production.env -f backend/infra/docker/compose.production.yaml logs --tail=200 postgres migrate api worker web caddy backup
+docker compose --env-file /opt/vivarqo/app/.env.production -f backend/infra/docker/compose.production.yaml logs --tail=200 postgres migrate api worker web caddy
 ```
 
 Verifica che:
@@ -265,20 +273,20 @@ Verifica che:
 - `migrate` termini con exit code 0;
 - API e web risultino healthy;
 - Caddy abbia ottenuto il certificato HTTPS;
-- il servizio backup sia in esecuzione e scriva sul mount dedicato.
+- il timer `vivarqo-local-backup.timer` sia attivo e l'ultimo `vivarqo-local-backup.service` sia terminato con exit code 0.
 
 ### 2.7 Installare e avviare systemd
 
 Il repository contiene `deploy/systemd/vivarqo-manager.service`. Il file predefinito assume:
-- repository in `/opt/vivarqo`;
+- repository in `/opt/vivarqo/app`;
 - utente/gruppo `vivarqo`;
 - Node in `/usr/bin/node`;
-- environment file in `/etc/vivarqo/production.env`.
+- environment file in `/opt/vivarqo/app/.env.production`.
 
 Se uno di questi percorsi è diverso, modifica il file prima di installarlo. Poi:
 
 ```bash
-sudo install -m 0644 /opt/vivarqo/deploy/systemd/vivarqo-manager.service /etc/systemd/system/vivarqo-manager.service
+sudo install -m 0644 /opt/vivarqo/app/deploy/systemd/vivarqo-manager.service /etc/systemd/system/vivarqo-manager.service
 sudo systemctl daemon-reload
 sudo systemctl enable --now vivarqo-manager
 sudo systemctl status vivarqo-manager
@@ -300,7 +308,7 @@ Lascia il tunnel aperto e visita sul PC:
 
 http://127.0.0.1:4179
 
-Se hai cambiato `VIVARQO_MANAGER_PORT`, usa la stessa porta sia nel tunnel sia nell'URL. Chiudendo il tunnel non arresti il manager o i servizi Snakebee.
+Se hai cambiato `VIVARQO_MANAGER_PORT`, usa la stessa porta sia nel tunnel sia nell'URL. Chiudendo il tunnel non arresti il manager o i servizi Vivarqo.
 
 ## 3. Utilizzo quotidiano sulla VPS
 
@@ -329,14 +337,14 @@ Questo arresta **solo il supervisore e la dashboard**. Non arresta API, worker, 
 Per fermare intenzionalmente lo stack applicativo durante una manutenzione:
 
 ```bash
-cd /opt/vivarqo
-docker compose --env-file /etc/vivarqo/production.env -f backend/infra/docker/compose.production.yaml stop
+cd /opt/vivarqo/app
+docker compose --env-file .env.production -f backend/infra/docker/compose.production.yaml stop
 ```
 
 Per riavviarlo:
 
 ```bash
-docker compose --env-file /etc/vivarqo/production.env -f backend/infra/docker/compose.production.yaml up -d
+docker compose --env-file .env.production -f backend/infra/docker/compose.production.yaml up -d
 sudo systemctl start vivarqo-manager
 ```
 
@@ -350,15 +358,15 @@ Log del manager e systemd:
 sudo journalctl -u vivarqo-manager -f
 sudo journalctl -u vivarqo-manager --since "1 hour ago"
 
-tail -f /opt/vivarqo/.dev-manager/logs/manager.log
+tail -f /opt/vivarqo/app/.dev-manager/logs/manager.log
 ```
 
 Log dei container:
 
 ```bash
-cd /opt/vivarqo
-docker compose --env-file /etc/vivarqo/production.env -f backend/infra/docker/compose.production.yaml ps
-docker compose --env-file /etc/vivarqo/production.env -f backend/infra/docker/compose.production.yaml logs --tail=200 api worker postgres
+cd /opt/vivarqo/app
+docker compose --env-file .env.production -f backend/infra/docker/compose.production.yaml ps
+docker compose --env-file .env.production -f backend/infra/docker/compose.production.yaml logs --tail=200 api worker postgres
 ```
 
 La dashboard mostra:
@@ -380,36 +388,25 @@ I log persistenti del manager si trovano in `.dev-manager/logs/manager.log`; la 
 
 Non sostituisce backup off-site, monitoraggio del provider, alerting esterno, aggiornamento sicuro delle immagini o prove periodiche di disaster recovery.
 
-## 4. Aggiornare Snakebee senza perdere i dati
+## 4. Aggiornare Vivarqo senza perdere i dati
 
-Prima di aggiornare:
-1. verifica che il backup PostgreSQL più recente sia valido;
-2. verifica la replica off-site e che gli oggetti S3 siano protetti;
-3. pianifica una finestra di manutenzione.
+Il manager **non** esegue deploy del nuovo codice. Per questo repository usa il workflow manuale GitHub Actions **Vivarqo production deployment** documentato in [production-deployment.md](../backend/docs/production-deployment.md).
 
-Poi, come utente `vivarqo`:
+Prima del deploy verifica che il timer `vivarqo-local-backup.timer` sia attivo, che l'ultimo `vivarqo-local-backup.service` sia terminato con exit code 0, che il repository Restic sia leggibile e che lo spazio libero sia sufficiente. Verifica inoltre che `PRIVATE_STORAGE_DRIVER=local` sia coerente con i file effettivamente archiviati nel volume `private-data` e che le nuove migrazioni siano state revisionate con la strategia expand/contract.
 
-```bash
-cd /opt/vivarqo
-git fetch origin
-git switch main
-git pull --ff-only origin main
+Il workflow crea uno snapshot cifrato di PostgreSQL e dei file privati prima delle migrazioni e interrompe il deploy se il backup fallisce. Non eseguire `git pull`, `docker compose build` o migrazioni manuali sul server per sostituire quella procedura.
 
-docker compose --env-file /etc/vivarqo/production.env -f backend/infra/docker/compose.production.yaml config --quiet
-docker compose --env-file /etc/vivarqo/production.env -f backend/infra/docker/compose.production.yaml build
-docker compose --env-file /etc/vivarqo/production.env -f backend/infra/docker/compose.production.yaml up -d
-sudo systemctl restart vivarqo-manager
-```
-
-Controlla poi:
+Dopo il deploy controlla:
 
 ```bash
-docker compose --env-file /etc/vivarqo/production.env -f backend/infra/docker/compose.production.yaml ps
-docker compose --env-file /etc/vivarqo/production.env -f backend/infra/docker/compose.production.yaml logs --tail=200 migrate api worker web caddy
-sudo systemctl status vivarqo-manager
+cd /opt/vivarqo/app
+docker compose --env-file .env.production -f backend/infra/docker/compose.production.yaml ps
+docker compose --env-file .env.production -f backend/infra/docker/compose.production.yaml logs --tail=200 migrate api worker web caddy
+sudo systemctl status vivarqo-local-backup.timer
+sudo systemctl status vivarqo-local-backup.service
 ```
 
-Non fare `git pull` o build direttamente su una VPS senza una procedura di rilascio e backup. Per deployment più strutturati, usa una pipeline CI/CD con immagini versionate e rollback. Il manager non effettua deploy del nuovo codice da solo.
+Il backup locale sullo stesso filesystem non protegge dalla perdita della VPS o del disco. Il manager non effettua deploy, backup off-site o restore automatici.
 
 ## 5. Windows — notifiche desktop in background
 
@@ -456,7 +453,7 @@ I test PostgreSQL e production sono distruttivi **solo per le risorse temporanee
 | systemd entra in restart loop | `journalctl -u vivarqo-manager -n 200 --no-pager`; controlla percorso Node, permessi del repository, environment file e accesso al socket Docker. |
 | Production Compose config fallisce | Esegui `docker compose ... config --quiet`; controlla tutte le variabili obbligatorie e l'esistenza dei file secret. |
 | Dashboard VPS non raggiungibile | Verifica `systemctl status vivarqo-manager`, la porta locale e il tunnel SSH. Non aprire 4179 nel firewall. |
-| Backup non parte | Verifica mountpoint, spazio libero, permessi e log del servizio `backup`. La directory backup deve essere un filesystem separato. |
+| Backup non parte | Verifica spazio libero, permessi `0700`, stato di `vivarqo-local-backup.timer` e log con `journalctl -u vivarqo-local-backup.service`. Il repository Restic deve essere inizializzato e la password disponibile. |
 
 ## 8. Sicurezza e limiti operativi
 
@@ -469,4 +466,4 @@ I test PostgreSQL e production sono distruttivi **solo per le risorse temporanee
 - La modalità production è supportata solo su Linux. Non eseguire `VIVARQO_MANAGER_MODE=production` su Windows.
 - Esegui una sola istanza del manager per ogni stack Compose.
 
-Per configurazione completa di staging/production, segreti, rete, S3, TLS e backup: [backend/docs/production-deployment.md](../backend/docs/production-deployment.md).
+Per configurazione completa di staging/production, segreti, rete, storage locale, TLS e backup: [backend/docs/production-deployment.md](../backend/docs/production-deployment.md).

@@ -8,7 +8,7 @@ umask 077
 : "${VIVARQO_BACKUP_DIR:?Set VIVARQO_BACKUP_DIR to the original absolute backup path}"
 : "${VIVARQO_RESTORE_ROOT:?Set VIVARQO_RESTORE_ROOT to a new empty restore directory}"
 
-for command in restic find sha256sum pg_restore; do
+for command in restic find sha256sum pg_restore tar; do
   command -v "$command" >/dev/null 2>&1 || {
     echo "Required command not found: $command" >&2
     exit 127
@@ -37,7 +37,7 @@ if [[ -n "$(find "$VIVARQO_RESTORE_ROOT" -mindepth 1 -maxdepth 1 -print -quit)" 
   exit 2
 fi
 
-export RESTIC_PASSWORD_FILE
+export RESTIC_REPOSITORY RESTIC_PASSWORD_FILE
 restic ls "$RESTIC_SNAPSHOT" "$VIVARQO_BACKUP_DIR" >/dev/null
 
 echo "Restoring snapshot $RESTIC_SNAPSHOT into $VIVARQO_RESTORE_ROOT"
@@ -56,14 +56,20 @@ mapfile -d '' archives < <(find "$restored_backup_dir" -maxdepth 1 -type f -name
 }
 
 for archive in "${archives[@]}"; do
-  [[ -s "${archive}.sha256" ]] || {
-    echo "Missing checksum sidecar: ${archive}.sha256" >&2
+  files_archive="${archive%.dump}.files.tar"
+  [[ -s "${archive}.sha256" && -s "$files_archive" && -s "${files_archive}.sha256" ]] || {
+    echo "Database dump and private-file archive must both exist with checksum sidecars: $archive" >&2
     exit 3
   }
-  (cd "$(dirname "$archive")" && sha256sum --check "$(basename "$archive").sha256")
+  (
+    cd "$(dirname "$archive")"
+    sha256sum --check "$(basename "$archive").sha256"
+    sha256sum --check "$(basename "$files_archive").sha256"
+    tar -tf "$(basename "$files_archive")" >/dev/null
+  )
   pg_restore --list "$archive" >/dev/null
-  printf 'Verified restore candidate: %s\n' "$archive"
+  echo "Verified PostgreSQL + private-file restore candidate: $archive"
 done
 
-echo "Files restored and verified. No database was modified."
-echo "Create a NEW empty PostgreSQL database, then restore the selected dump with pg_restore."
+echo "PostgreSQL dump and private-file archive restored and verified. No database or live volume was modified."
+echo "Create a NEW empty PostgreSQL database and a NEW empty private-data volume. Restore the selected dump with pg_restore and extract the matching .files.tar into the private-data volume."

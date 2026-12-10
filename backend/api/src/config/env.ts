@@ -72,6 +72,7 @@ const environmentSchema = z.object({
   VAPID_PUBLIC_KEY: optionalString,
   VAPID_PRIVATE_KEY: optionalString,
   VAPID_SUBJECT: optionalString,
+  PRIVATE_STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
   S3_ENDPOINT: z.preprocess((value) => typeof value === "string" && !value.trim() ? undefined : value, z.string().url().optional()),
   S3_REGION: optionalString,
   S3_BUCKET: optionalString,
@@ -150,13 +151,15 @@ if (deployedEnvironment) {
   } else if (/replace|example/i.test(runtimeEnvironment.VAPID_PUBLIC_KEY) || runtimeEnvironment.VAPID_SUBJECT.toLowerCase().includes("example.com")) {
     deploymentProblems.push("VAPID_PUBLIC_KEY and VAPID_SUBJECT must contain real environment-specific values");
   }
-  if (!runtimeEnvironment.S3_BUCKET || !runtimeEnvironment.S3_ACCESS_KEY_ID || !runtimeEnvironment.S3_SECRET_ACCESS_KEY || !runtimeEnvironment.S3_REGION) {
-    deploymentProblems.push("S3_REGION, S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY are required in deployed environments");
-  } else if (/replace|example/i.test(runtimeEnvironment.S3_BUCKET)) {
-    deploymentProblems.push("S3_BUCKET must identify a real private bucket");
-  }
-  if (runtimeEnvironment.S3_ENDPOINT && new URL(runtimeEnvironment.S3_ENDPOINT).protocol !== "https:") {
-    deploymentProblems.push("S3_ENDPOINT must use HTTPS in deployed environments");
+  if (runtimeEnvironment.PRIVATE_STORAGE_DRIVER === "s3") {
+    if (!runtimeEnvironment.S3_BUCKET || !runtimeEnvironment.S3_ACCESS_KEY_ID || !runtimeEnvironment.S3_SECRET_ACCESS_KEY || !runtimeEnvironment.S3_REGION) {
+      deploymentProblems.push("S3_REGION, S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY are required when PRIVATE_STORAGE_DRIVER=s3");
+    } else if (/replace|example/i.test(runtimeEnvironment.S3_BUCKET)) {
+      deploymentProblems.push("S3_BUCKET must identify a real private bucket");
+    }
+    if (runtimeEnvironment.S3_ENDPOINT && new URL(runtimeEnvironment.S3_ENDPOINT).protocol !== "https:") {
+      deploymentProblems.push("S3_ENDPOINT must use HTTPS in deployed environments");
+    }
   }
   if (deploymentProblems.length) {
     throw new Error(`Invalid ${runtimeEnvironment.NODE_ENV} environment: ${deploymentProblems.join("; ")}`);

@@ -1,0 +1,25 @@
+[Unit]
+Description=Vivarqo encrypted local PostgreSQL and private-file backup
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+StartLimitIntervalSec=1d
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+WorkingDirectory=/opt/vivarqo/app
+EnvironmentFile=/etc/vivarqo/local-backup.env
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+Environment=RESTIC_CACHE_DIR=/var/cache/vivarqo-restic
+ExecStart=/usr/bin/bash /opt/vivarqo/app/backend/scripts/backup-local-restic.sh
+UMask=0077
+TimeoutStartSec=6h
+Nice=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/backups/vivarqo /var/backups/vivarqo-restic /var/cache/vivarqo-restic /run/lock
