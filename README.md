@@ -41,9 +41,11 @@ Il job `migrate` aspetta PostgreSQL, esegue `prisma migrate deploy` e controlla 
 
 ## Processi API e worker
 
-API HTTP e job in background sono separati. In Compose il servizio `api` gestisce esclusivamente le richieste HTTP; il servizio `worker` esegue promemoria, retention, Web Push e job asincroni di import/export. Entrambi condividono PostgreSQL e lo storage privato; il worker pubblica un heartbeat PostgreSQL a scadenza breve. Le metriche Prometheus sono disponibili su `/metrics` solo quando `METRICS_BEARER_TOKEN` è configurato; inviare `Authorization: Bearer <token>`. L'endpoint non espone metriche se il token manca o non corrisponde.
+API HTTP e job in background sono separati. In Compose il servizio `api` gestisce esclusivamente le richieste HTTP; il servizio `worker` esegue promemoria, retention, Web Push e job asincroni di import/export. Entrambi condividono PostgreSQL e lo storage privato; il worker pubblica un heartbeat PostgreSQL a scadenza breve.
 
-Configurare `SENTRY_DSN` per inviare eventi minimizzati a Sentry e `METRICS_BEARER_TOKEN` con un segreto casuale di almeno 32 caratteri. Gli eventi non includono body, query string, cookie, dati account o risposte grezze dei provider. Le metriche HTTP sono locali al processo API; conteggi delle code e worker attivi sono letti da PostgreSQL e risultano condivisi fra repliche.
+Le metriche Prometheus sono implementate nell'API ma **disattivate per impostazione predefinita**: per esporle servono sia `METRICS_ENABLED=true` sia un `METRICS_BEARER_TOKEN` casuale di almeno 32 caratteri. Il Compose di produzione forza `METRICS_ENABLED=false` e Nginx restituisce 404 su `/metrics`, senza inoltrare la richiesta all'API pubblica. Il file `backend/infra/monitoring/vivarqo-push-alerts.yml` contiene regole di riferimento, non attualmente caricate da Prometheus. Non abilitare le metriche finché non esistono scraping su rete privata e un Alertmanager collegato a un destinatario reale.
+
+Configurare `SENTRY_DSN` solo se si intende usare Sentry: il sender invia eventi minimizzati e non include body, query string, cookie, dati account o risposte grezze dei provider. Sentry è indipendente dal monitoraggio Prometheus e non attiva le regole di alert.
 
 ## Controlli
 ```bash
