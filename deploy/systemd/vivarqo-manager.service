@@ -8,11 +8,11 @@ Type=simple
 User=vivarqo
 Group=vivarqo
 SupplementaryGroups=docker
-WorkingDirectory=/opt/vivarqo
+WorkingDirectory=/opt/vivarqo/app
 Environment=VIVARQO_MANAGER_MODE=production
-Environment=VIVARQO_ENV_FILE=/etc/vivarqo/production.env
+Environment=VIVARQO_ENV_FILE=/opt/vivarqo/app/.env.production
 Environment=VIVARQO_MANAGER_PORT=4179
-ExecStart=/usr/bin/node /opt/vivarqo/scripts/dev-manager.mjs
+ExecStart=/usr/bin/node /opt/vivarqo/app/scripts/dev-manager.mjs
 Restart=always
 RestartSec=5
 KillSignal=SIGTERM
