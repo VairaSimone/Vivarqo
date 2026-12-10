@@ -127,7 +127,7 @@ mapfile -d '' archives < <(find "$VIVARQO_BACKUP_DIR" -maxdepth 1 -type f -name 
   exit 4
 }
 for archive in "${archives[@]}"; do
-  files_archive="${archive%.dump}.files.tar.gz"
+  files_archive="${archive%.dump}.files.tar"
   [[ -s "$archive" && -s "${archive}.sha256" && -s "$files_archive" && -s "${files_archive}.sha256" ]] || {
     echo "Incomplete database/private-files backup pair for $archive" >&2
     exit 4
@@ -136,7 +136,7 @@ for archive in "${archives[@]}"; do
     cd "$VIVARQO_BACKUP_DIR"
     sha256sum --check "$(basename "$archive").sha256"
     sha256sum --check "$(basename "$files_archive").sha256"
-    tar -tzf "$(basename "$files_archive")" >/dev/null
+    tar -tf "$(basename "$files_archive")" >/dev/null
   )
 done
 
@@ -171,7 +171,7 @@ restic check
 # repository check have succeeded. On failure, leave them for a safe retry.
 find "$VIVARQO_BACKUP_DIR" -maxdepth 1 -type f \
   \( -name 'vivarqo-*.dump' -o -name 'vivarqo-*.dump.sha256' \
-     -o -name 'vivarqo-*.files.tar.gz' -o -name 'vivarqo-*.files.tar.gz.sha256' \) \
+     -o -name 'vivarqo-*.files.tar' -o -name 'vivarqo-*.files.tar.sha256' \) \
   -delete
 
 echo "Vivarqo PostgreSQL and private-file backup encrypted and verified in $RESTIC_REPOSITORY"
