@@ -14,7 +14,7 @@ if (( EUID != 0 )); then
   echo "This backup job must run as root through systemd." >&2
   exit 2
 fi
-for command in docker restic sha256sum find df du realpath stat flock install awk tail seq sleep tar; do
+for command in docker restic sha256sum find df du realpath stat flock install awk tail seq sleep tar sed sort pg_restore; do
   command -v "$command" >/dev/null 2>&1 || {
     echo "Required command not found: $command" >&2
     exit 127
@@ -127,23 +127,27 @@ if [[ "$database_ready" != "1" ]]; then
   exit 3
 fi
 
+# Refresh the narrowly scoped grants after Umami has applied its migrations.
+# First-deploy databases may still be empty; the next daily run grants existing tables.
+docker compose --env-file "$COMPOSE_ENV_FILE" -f "$COMPOSE_FILE" \
+  --profile manual-umami-init run --rm --no-deps umami-db-init
+docker compose --env-file "$COMPOSE_ENV_FILE" -f "$COMPOSE_FILE" \
+  --profile manual-umami-retention run --rm --no-deps umami-retention
+
 # Discard only abandoned partial files from an interrupted previous run.
 find "$VIVARQO_BACKUP_DIR" -maxdepth 1 -type f \
   \( -name 'vivarqo-*.partial' -o -name 'umami-*.partial' \) -delete
-"${compose[@]}" run --rm --no-deps backup
+docker compose --env-file "$COMPOSE_ENV_FILE" -f "$COMPOSE_FILE" run --rm --no-deps backup
 
-mapfile -d '' archives < <(find "$VIVARQO_BACKUP_DIR" -maxdepth 1 -type f -name 'vivarqo-*.dump' -print0)
-(("${#archives[@]}" > 0)) || {
-  echo "No PostgreSQL dump was produced; refusing an empty Restic backup." >&2
-  exit 4
-}
 umami_verified=0
-for archive in "${archives[@]}"; do
-  stamp="${archive##*/vivarqo-}"
-  stamp="${stamp%.dump}"
+latest_stamp=""
+latest_umami_archive=""
+while IFS= read -r -d '' archive; do
+  filename="$(basename "$archive")"
+  stamp="$(printf '%s' "$filename" | sed 's/^vivarqo-//; s/\.dump$//')"
   umami_archive="$VIVARQO_BACKUP_DIR/umami-$stamp.dump"
-  files_archive="${archive%.dump}.files.tar"
-  [[ -s "$archive" && -s "${archive}.sha256" && -s "$files_archive" && -s "${files_archive}.sha256" ]] || {
+  files_archive="$VIVARQO_BACKUP_DIR/vivarqo-$stamp.files.tar"
+  [[ -s "$archive" && -s "$archive.sha256" && -s "$files_archive" && -s "$files_archive.sha256" ]] || {
     echo "Incomplete Vivarqo DB or private-files backup set for $archive" >&2
     exit 4
   }
@@ -154,14 +158,18 @@ for archive in "${archives[@]}"; do
     tar -tf "$(basename "$files_archive")" >/dev/null
   )
   pg_restore --list "$archive" >/dev/null
-  if [[ -s "$umami_archive" && -s "${umami_archive}.sha256" ]]; then
+  if [[ -s "$umami_archive" && -s "$umami_archive.sha256" ]]; then
     (cd "$VIVARQO_BACKUP_DIR" && sha256sum --check "$(basename "$umami_archive").sha256")
     pg_restore --list "$umami_archive" >/dev/null
     umami_verified=1
+    if [[ -z "$latest_stamp" || "$stamp" > "$latest_stamp" ]]; then
+      latest_stamp="$stamp"
+      latest_umami_archive="$umami_archive"
+    fi
   else
-    echo "Legacy pre-Umami archive found for $stamp; Umami DB is not present in this backup set."
+    echo "Umami archive missing for $stamp; legacy application archive remains eligible for restore."
   fi
-done
+done < <(find "$VIVARQO_BACKUP_DIR" -maxdepth 1 -type f -name 'vivarqo-*.dump' -print0 | sort -z)
 (( umami_verified == 1 )) || {
   echo "No complete Umami database archive was found; refusing to create a new backup snapshot." >&2
   exit 4
@@ -188,9 +196,16 @@ restic snapshots >/dev/null 2>&1 || {
   exit 6
 }
 
+# The long application recovery history must not contain raw Umami exports.
 restic backup "$VIVARQO_BACKUP_DIR" --host "$RESTIC_HOSTNAME" \
-  --tag vivarqo --tag postgres --tag umami --tag private-files
-restic forget --host "$RESTIC_HOSTNAME" \
+  --tag vivarqo --tag postgres --tag private-files \
+  --exclude 'umami-*.dump' --exclude 'umami-*.dump.sha256' --exclude '*.partial'
+# Keep only the latest successfully uploaded analytics dump. The previous
+# snapshot is pruned only after its replacement was uploaded successfully.
+restic backup "$latest_umami_archive" "$latest_umami_archive.sha256" \
+  --host "$RESTIC_HOSTNAME" --tag umami --tag analytics
+restic forget --host "$RESTIC_HOSTNAME" --tag umami --keep-last 1 --prune
+restic forget --host "$RESTIC_HOSTNAME" --tag vivarqo \
   --keep-daily 7 --keep-weekly 5 --keep-monthly 12 --prune
 restic check
 
@@ -202,4 +217,4 @@ find "$VIVARQO_BACKUP_DIR" -maxdepth 1 -type f \
      -o -name 'vivarqo-*.files.tar' -o -name 'vivarqo-*.files.tar.sha256' \) \
   -delete
 
-echo "Vivarqo PostgreSQL, Umami PostgreSQL and private-file backup encrypted and verified in $RESTIC_REPOSITORY"
+echo "Vivarqo application history and latest-only Umami analytics snapshot encrypted and verified in $RESTIC_REPOSITORY"

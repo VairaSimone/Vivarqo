@@ -52,7 +52,7 @@ Questa sezione descrive i controlli previsti nel software e nella configurazione
 
 ## 6. Conservazione
 
-Usare `DATA-RETENTION-AND-ERASURE.md`. Le sessioni, i token, gli export e la cronologia push hanno scadenze implementate; tombstone, richieste privacy, log server e versioni S3 richiedono decisioni ulteriori.
+Usare `DATA-RETENTION-AND-ERASURE.md`. Nel branch la retention Umami è configurata a 365 giorni, con pulizia quotidiana e snapshot analytics Restic latest-only separato dai backup applicativi; CI, attivazione in produzione e approvazione del titolare restano necessarie. Tombstone, richieste privacy, log server e versioni S3 richiedono decisioni ulteriori.
 
 ## 7. Revisione
 

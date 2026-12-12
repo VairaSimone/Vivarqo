@@ -11,6 +11,7 @@ app_role="vivarqo_backup_drill_app"
 backup_role="vivarqo_backup_drill_reader"
 restore_db="vivarqo_backup_drill_restore"
 umami_role="vivarqo_backup_drill_umami"
+umami_retention_role="vivarqo_backup_drill_umami_retention"
 umami_db="vivarqo_backup_drill_umami_db"
 umami_restore_db="vivarqo_backup_drill_umami_restore"
 probe_table="vivarqo_backup_rls_probe"
@@ -21,6 +22,7 @@ umami_archive="$temporary/umami-backup-role-drill.dump"
 app_password_file="$temporary/app-password"
 backup_password_file="$temporary/backup-password"
 umami_password_file="$temporary/umami-password"
+umami_retention_password_file="$temporary/umami-retention-password"
 admin_password_file="$temporary/admin-password"
 cleanup() {
   psql --no-psqlrc --set=ON_ERROR_STOP=1 --username "$PGUSER" --dbname "$DATABASE_NAME" \
@@ -28,6 +30,8 @@ cleanup() {
   dropdb --if-exists --username "$PGUSER" "$restore_db" >/dev/null 2>&1 || true
   dropdb --if-exists --username "$PGUSER" "$umami_restore_db" >/dev/null 2>&1 || true
   dropdb --if-exists --username "$PGUSER" "$umami_db" >/dev/null 2>&1 || true
+  psql --no-psqlrc --set=ON_ERROR_STOP=1 --username "$PGUSER" --dbname "$DATABASE_NAME" \
+    --command "DROP ROLE IF EXISTS $umami_retention_role" >/dev/null 2>&1 || true
   psql --no-psqlrc --set=ON_ERROR_STOP=1 --username "$PGUSER" --dbname "$DATABASE_NAME" \
     --command "DROP ROLE IF EXISTS $umami_role" >/dev/null 2>&1 || true
   rm -rf "$temporary"
@@ -38,7 +42,8 @@ printf '%s\n' 'ci-only-app-role-password-2026' > "$app_password_file"
 printf '%s\n' 'ci-only-backup-role-password-2026' > "$backup_password_file"
 printf '%s\n' "$PGPASSWORD" > "$admin_password_file"
 printf '%s\n' 'ci-only-umami-role-password-2026' > "$umami_password_file"
-chmod 600 "$app_password_file" "$backup_password_file" "$admin_password_file" "$umami_password_file"
+printf '%s\n' 'ci-only-umami-retention-password-2026' > "$umami_retention_password_file"
+chmod 600 "$app_password_file" "$backup_password_file" "$admin_password_file" "$umami_password_file" "$umami_retention_password_file"
 
 POSTGRES_USER="$PGUSER" \
 POSTGRES_DB="$DATABASE_NAME" \
@@ -55,9 +60,19 @@ POSTGRES_DATABASE="$DATABASE_NAME" \
 DATABASE_BACKUP_USER="$backup_role" \
 UMAMI_DATABASE_NAME="$umami_db" \
 UMAMI_DATABASE_USER="$umami_role" \
+UMAMI_RETENTION_DATABASE_USER="$umami_retention_role" \
 POSTGRES_ADMIN_PASSWORD_FILE="$admin_password_file" \
 UMAMI_DATABASE_PASSWORD_FILE="$umami_password_file" \
+UMAMI_RETENTION_DATABASE_PASSWORD_FILE="$umami_retention_password_file" \
   sh backend/infra/docker/init-umami-db.sh
+
+PGHOST="$PGHOST" PGPORT="$PGPORT" \
+UMAMI_TEST_DATABASE="$umami_db" \
+UMAMI_TEST_OWNER_USER="$umami_role" \
+UMAMI_TEST_OWNER_PASSWORD_FILE="$umami_password_file" \
+UMAMI_TEST_RETENTION_USER="$umami_retention_role" \
+UMAMI_TEST_RETENTION_PASSWORD_FILE="$umami_retention_password_file" \
+  bash backend/scripts/umami-retention-drill.sh
 
 psql --no-psqlrc --set=ON_ERROR_STOP=1 --username "$PGUSER" --dbname "$umami_db" \
   --command "CREATE TABLE public.$umami_probe_table (id integer PRIMARY KEY, payload text NOT NULL); INSERT INTO public.$umami_probe_table VALUES (1, 'umami-backup-probe')"
@@ -137,10 +152,10 @@ restored_rows="$(psql --no-psqlrc --tuples-only --no-align --username "$PGUSER" 
 }
 
 role_flags="$(psql --no-psqlrc --tuples-only --no-align --username "$PGUSER" --dbname "$DATABASE_NAME" \
-  --command "SELECT (SELECT rolsuper::text || ':' || rolbypassrls::text FROM pg_roles WHERE rolname = '$app_role') || '|' || (SELECT rolsuper::text || ':' || rolbypassrls::text FROM pg_roles WHERE rolname = '$backup_role') || '|' || (SELECT rolsuper::text || ':' || rolbypassrls::text FROM pg_roles WHERE rolname = '$umami_role')")"
-[[ "$role_flags" == "false:false|false:true|false:false" ]] || {
-  echo "Unexpected application, backup or Umami role flags: $role_flags" >&2
+  --command "SELECT (SELECT rolsuper::text || ':' || rolbypassrls::text FROM pg_roles WHERE rolname = '$app_role') || '|' || (SELECT rolsuper::text || ':' || rolbypassrls::text FROM pg_roles WHERE rolname = '$backup_role') || '|' || (SELECT rolsuper::text || ':' || rolbypassrls::text FROM pg_roles WHERE rolname = '$umami_role') || '|' || (SELECT rolsuper::text || ':' || rolbypassrls::text FROM pg_roles WHERE rolname = '$umami_retention_role')")"
+[[ "$role_flags" == "false:false|false:true|false:false|false:false" ]] || {
+  echo "Unexpected application, backup, Umami or retention role flags: $role_flags" >&2
   exit 1
 }
 
-echo "Application RLS, read-only backup access, Umami DB provisioning, analytics dump and restore all passed."
+echo "Application RLS, read-only backup access, Umami DB provisioning, analytics dump/restore and 365-day delete-only retention all passed."

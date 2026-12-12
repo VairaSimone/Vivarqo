@@ -75,7 +75,7 @@ Before activation, processing locations, contracting entities, sub-processors an
 - ZIP exports: 24-hour expiry; the worker removes the private object and its record after expiry.
 - Imports and their previews/reports: an expiry is recorded on the job and the worker deletes expired jobs; the specific period is set when the job is created.
 - Completed, failed or obsolete Web Push delivery attempts: 90 days.
-- Umami analytics: the self-hosted installation currently has no automatic retention configured. Events and aggregates remain in the database until manually deleted; a retention period must be defined and implemented before the privacy notice is finalised.
+- Umami analytics: the database is cleaned daily and retains the latest 365 days of events and analytics data. The analytics dump is separate from application backups and is kept in a single Restic snapshot, replaced after the new backup has been verified. If cleanup or backup fails, the last valid snapshot may temporarily contain data older than 365 days. This configuration remains subject to production activation and the controller's approval.
 - Production backups: encrypted Restic snapshots with retention of 7 daily, 5 weekly and 12 monthly snapshots when the systemd timer is enabled. Each snapshot includes Vivarqo and Umami PostgreSQL dumps and private files. Analytics data deleted from the primary database may remain in backups until the relevant snapshot expires.
 - Privacy requests, server logs, payment-provider accounting records and the technical tombstone created on account deletion: separate criteria which the controller must approve and configure before claiming complete erasure from all systems.
 

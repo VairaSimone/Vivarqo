@@ -217,16 +217,19 @@ Il repository locale è cifrato, ma i dati applicativi in esecuzione (volume Pos
 
 Il restore va provato prima in un ambiente isolato. Non ripristinare direttamente sul database o sul volume file attualmente in uso.
 
-1. Elenca gli snapshot disponibili con `sudo bash -c 'set -a; . /etc/vivarqo/local-backup.env; set +a; restic snapshots --tag vivarqo'`.
+1. Elenca separatamente gli snapshot applicativi e quello analytics:
 
-2. Prepara una directory vuota su un filesystem con spazio sufficiente e ripristina uno snapshot esplicito:
+    sudo bash -c 'set -a; . /etc/vivarqo/local-backup.env; set +a; restic snapshots --tag vivarqo'
+    sudo bash -c 'set -a; . /etc/vivarqo/local-backup.env; set +a; restic snapshots --tag umami'
+
+2. Prepara una directory vuota su un filesystem con spazio sufficiente. Scegli uno snapshot applicativo e, per ripristinare anche le statistiche, lo snapshot Umami latest-only più recente:
 
     sudo install -d -o root -g root -m 0700 /mnt/vivarqo-restore
-    sudo bash -c 'set -a; . /etc/vivarqo/local-backup.env; set +a; export RESTIC_SNAPSHOT="<snapshot-id>" VIVARQO_RESTORE_ROOT=/mnt/vivarqo-restore; exec bash /opt/vivarqo/app/backend/scripts/restore-postgres-restic.sh'
+    sudo bash -c 'set -a; . /etc/vivarqo/local-backup.env; set +a; export RESTIC_SNAPSHOT="<application-snapshot-id>" RESTIC_UMAMI_SNAPSHOT="<umami-snapshot-id>" VIVARQO_RESTORE_ROOT=/mnt/vivarqo-restore; exec bash /opt/vivarqo/app/backend/scripts/restore-postgres-restic.sh'
 
-   Lo script rifiuta una directory non vuota, ripristina soltanto la directory di backup selezionata e verifica checksum, leggibilità del dump e integrità dell'archivio `.files.tar`. Non modifica alcun database né volume Docker.
+   RESTIC_UMAMI_SNAPSHOT è opzionale se devi ripristinare soltanto l'applicazione o verificare uno snapshot combinato legacy. I due snapshot sono indipendenti: quello analytics può essere più recente dello snapshot applicativo. Lo script rifiuta una directory non vuota, verifica checksum e archivi e non modifica alcun database né volume Docker.
 
-3. Individua il dump e l'archivio `.files.tar` con lo stesso timestamp. Ripristina il dump in un database nuovo e vuoto usando PostgreSQL 18 e `pg_restore`; estrai l'archivio file in un volume `private-data` nuovo e vuoto. Non mescolare file di snapshot diversi.
+3. Ripristina il dump Vivarqo e il dump Umami in database nuovi e vuoti distinti usando PostgreSQL 18 e `pg_restore`; estrai l'archivio `.files.tar` abbinato al dump Vivarqo in un volume `private-data` nuovo e vuoto. Non ripristinare mai il dump Umami nel database applicativo e non mescolare dump/file di snapshot differenti.
 
 4. Avvia un ambiente Compose isolato con database e volume ripristinati. Verifica login, record principali, download di documenti, immagini animali/uova ed export. Registra snapshot, durata, risultati e anomalie. Solo dopo un controllo completo pianifica un cutover separato.
 

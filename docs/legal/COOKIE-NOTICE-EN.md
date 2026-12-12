@@ -35,7 +35,7 @@ Vivarqo does not use advertising pixels or tools to create advertising profiles 
 
 Statistics cover only public website pages and selected events in the registration journey. We do not send your name, email address, account identifiers, workspace data or animal information. The Umami analytics tracker does not set cookies or store the IP address as an analytics field: it processes the IP address together with the User-Agent to generate a pseudonymous session identifier that rotates daily. It may derive approximate information about your browser, operating system, device and geographic area. The IP address may still be processed in technical and security logs of the service or infrastructure.
 
-Statistics are stored in a separate Umami database on the same VPS infrastructure as Vivarqo. The self-hosted installation has no automatic deletion configured: data remain until manually deleted and may remain in backups until those copies expire. Withdrawing consent stops future collection but does not retroactively delete statistics already collected. We do not share these data with advertising platforms.
+Statistics are stored in a separate Umami database on the same VPS infrastructure as Vivarqo. The database is cleaned daily and retains the latest 365 days of data. The analytics dump is separate from application backups and is kept in a single Restic snapshot, replaced after the next backup is verified. If cleanup or backup fails, the last valid snapshot may temporarily contain data older than 365 days. Withdrawing consent stops future collection but does not retroactively delete data already collected. We do not share these data with advertising platforms.
 
 ## 6. How to manage cookies
 

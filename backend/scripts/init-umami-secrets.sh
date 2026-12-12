@@ -46,4 +46,5 @@ create_secret() {
 }
 create_secret umami_db_password
 create_secret umami_app_secret
+create_secret umami_retention_db_password
 echo "Umami Docker secrets are ready. Existing files and permissions were not changed."

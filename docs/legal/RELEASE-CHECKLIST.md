@@ -48,7 +48,9 @@
 - [x] Umami self-hosted su database separato, senza porte pubbliche, telemetria disattivata e rotazione giornaliera dell'identificativo pseudonimo.
 - [x] Informativa cookie e privacy e registro fornitori aggiornati in italiano e inglese.
 - [ ] Verificare il dominio DNS `stats.vivarqo.it`, TLS, tracker, eventi e revoca sulla build production realmente pubblicata.
-- [ ] Definire e implementare una retention Umami (attualmente non automatica), inclusa la cancellazione coerente delle copie di backup.
+- [x] Definire e implementare nel branch una retention Umami di 365 giorni: job giornaliero a batch e snapshot Restic analytics latest-only separato dai backup applicativi.
+- [ ] Verificare CI, esecuzione quotidiana in produzione, restore e comportamento in caso di fallimento del job.
+- [ ] Approvare il periodo di 365 giorni come titolare e farne verificare proporzionalità e informativa da un professionista privacy.
 - [ ] Completare l'audit sulla build e sul dominio reali: cookie, storage, richieste, CDN, script, error monitoring e widget.
 - [ ] Identificare provider VPS/hosting, regione, entità contrattuale, DPA e accessi amministrativi prima della pubblicazione definitiva.
 

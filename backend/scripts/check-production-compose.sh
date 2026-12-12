@@ -30,7 +30,7 @@ create_environment() {
 
   mkdir -p "$secrets_dir" "$backup_dir"
   chmod 700 "$secrets_dir" "$backup_dir"
-  for secret in postgres_admin_password postgres_app_password postgres_backup_password umami_db_password umami_app_secret csrf_secret stripe_secret_key stripe_webhook_secret vapid_private_key s3_access_key_id s3_secret_access_key; do
+  for secret in postgres_admin_password postgres_app_password postgres_backup_password umami_db_password umami_retention_db_password umami_app_secret csrf_secret stripe_secret_key stripe_webhook_secret vapid_private_key s3_access_key_id s3_secret_access_key; do
     printf 'ci-only-secret-value-not-for-use\n' > "$secrets_dir/$secret"
     chmod 0444 "$secrets_dir/$secret"
   done
@@ -55,6 +55,9 @@ DATABASE_USER=vivarqo_${environment}_app
 DATABASE_BACKUP_USER=vivarqo_${environment}_backup
 UMAMI_DATABASE_NAME=vivarqo_${environment}_umami
 UMAMI_DATABASE_USER=vivarqo_${environment}_umami
+UMAMI_RETENTION_DATABASE_USER=vivarqo_${environment}_umami_retention
+UMAMI_RETENTION_DAYS=365
+UMAMI_RETENTION_BATCH_SIZE=5000
 UMAMI_WEBSITE_ID=
 UMAMI_DOMAIN=stats-${environment}.example.test
 DATABASE_PORT=5432
@@ -77,7 +80,7 @@ EOF
 validate_environment() {
   local environment_file="$1"
   local output_file="$2"
-  docker compose --profile manual-backup --profile manual-umami-init --env-file "$environment_file" -f backend/infra/docker/compose.production.yaml config --format json > "$output_file"
+  docker compose --profile manual-backup --profile manual-umami-init --profile manual-umami-retention --env-file "$environment_file" -f backend/infra/docker/compose.production.yaml config --format json > "$output_file"
   node - "$output_file" <<'NODE'
 const fs = require("node:fs");
 const config = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
@@ -102,7 +105,7 @@ const published = Object.entries(services)
 if (published.length !== 1 || published[0] !== "caddy") {
   throw new Error("Only Caddy may publish host ports; found: " + published.join(", "));
 }
-for (const name of ["postgres", "umami-db-init", "migrate", "api", "web", "umami", "worker", "backup"]) {
+for (const name of ["postgres", "umami-db-init", "umami-retention", "migrate", "api", "web", "umami", "worker", "backup"]) {
   if (!services[name]) throw new Error("Missing production service: " + name);
   if ((services[name].ports ?? []).length > 0) {
     throw new Error(name + " must not publish host ports");
@@ -128,8 +131,28 @@ if (!hasNetwork(services.umami, "frontend") || !hasNetwork(services.umami, "data
   throw new Error("Umami must use only internal frontend/database networks and have no direct egress");
 }
 if (!(services["umami-db-init"].profiles ?? []).includes("manual-umami-init") ||
+    !(services["umami-retention"].profiles ?? []).includes("manual-umami-retention") ||
     !(services.backup.profiles ?? []).includes("manual-backup")) {
-  throw new Error("Umami DB bootstrap and backup must remain explicit one-shot profile services");
+  throw new Error("Umami DB bootstrap, retention and backup must remain explicit one-shot profile services");
+}
+if (services["umami-retention"].environment?.UMAMI_RETENTION_DAYS !== "365" ||
+    services["umami-retention"].environment?.UMAMI_RETENTION_BATCH_SIZE !== "5000" ||
+    services["umami-retention"].environment?.UMAMI_RETENTION_DATABASE_USER !== services["umami-db-init"].environment?.UMAMI_RETENTION_DATABASE_USER ||
+    services["umami-retention"].environment?.UMAMI_DATABASE_NAME !== services.umami.environment?.UMAMI_DATABASE_NAME) {
+  throw new Error("Umami retention must use the dedicated role, isolated database, 365-day window and 5000-row batches");
+}
+if (!hasNetwork(services["umami-retention"], "database") ||
+    hasNetwork(services["umami-retention"], "egress") ||
+    (services["umami-retention"].ports ?? []).length > 0) {
+  throw new Error("Umami retention must be an internal-only one-shot database service");
+}
+const retentionSecrets = (services["umami-retention"].secrets ?? []).map((secret) => typeof secret === "string" ? secret : secret.source);
+const initSecrets = (services["umami-db-init"].secrets ?? []).map((secret) => typeof secret === "string" ? secret : secret.source);
+if (!retentionSecrets.includes("umami_retention_db_password") ||
+    !initSecrets.includes("umami_retention_db_password") ||
+    services["umami-db-init"].environment?.UMAMI_RETENTION_DATABASE_PASSWORD_FILE !== "/run/secrets/umami_retention_db_password" ||
+    services["umami-retention"].environment?.UMAMI_RETENTION_DATABASE_PASSWORD_FILE !== "/run/secrets/umami_retention_db_password") {
+  throw new Error("Umami bootstrap and retention must mount the dedicated retention database secret");
 }
 const umamiSecrets = (services.umami.secrets ?? []).map((secret) => typeof secret === "string" ? secret : secret.source);
 if (!umamiSecrets.includes("umami_db_password") || !umamiSecrets.includes("umami_app_secret")) {
@@ -231,7 +254,7 @@ for (const serviceName of ["migrate", "api", "worker"]) {
   }
 }
 for (const name of [
-  "postgres_admin_password", "postgres_app_password", "postgres_backup_password", "umami_db_password", "umami_app_secret", "csrf_secret", "email_provider_api_key",
+  "postgres_admin_password", "postgres_app_password", "postgres_backup_password", "umami_db_password", "umami_retention_db_password", "umami_app_secret", "csrf_secret", "email_provider_api_key",
   "stripe_secret_key", "stripe_webhook_secret", "vapid_private_key",
   "s3_access_key_id", "s3_secret_access_key",
 ]) {
