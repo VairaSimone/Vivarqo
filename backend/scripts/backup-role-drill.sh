@@ -64,7 +64,7 @@ psql --no-psqlrc --set=ON_ERROR_STOP=1 --username "$PGUSER" --dbname "$umami_db"
 
 umami_size="$(PGPASSWORD="$(cat "$backup_password_file")" psql --no-psqlrc --tuples-only --no-align \
   --username "$backup_role" --dbname "$DATABASE_NAME" \
-  --set=umami_db="$umami_db" --command "SELECT pg_database_size(:'umami_db')")"
+  --command "SELECT pg_database_size('$umami_db')")"
 [[ "$umami_size" =~ ^[0-9]+$ && "$umami_size" -gt 0 ]] || {
   echo "Backup role could not inspect Umami database size: $umami_size" >&2
   exit 1
