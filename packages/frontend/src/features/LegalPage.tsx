@@ -623,10 +623,6 @@ export function LegalPage({ path, locale, navigate }: {
     },
   };
 
-  const draftNotice = it
-    ? "BOZZA COMPLETA PER REVISIONE — I testi sono stati allineati al codice e alla configurazione documentata, ma non sono approvati né pronti per essere considerati definitivi. Restano bloccanti l'identità e la sede del titolare, i recapiti obbligatori, i fornitori e le regioni effettivi, la fiscalità e il prezzo totale comprensivo di imposte, il flusso di richiesta di avvio anticipato del servizio e la funzione online di recesso con conferma e ricevuta richiesta dall'articolo 54-bis del Codice del consumo. Non sono stati inventati dati societari, fiscali, contratti o indirizzi."
-    : "COMPLETE REVIEW DRAFT — The text has been aligned with the code and documented configuration, but it has not been approved and must not be treated as final. Publication blockers remain: the controller's identity and address, mandatory contact details, actual providers and processing regions, tax treatment and total price including taxes, the express request for early service performance, and the online withdrawal function with confirmation and receipt required by Article 54-bis of the Italian Consumer Code. No corporate, tax, contractual or address details have been fabricated.";
-
   return (
     <main className="legal-page">
       <header className="legal-header">
@@ -644,10 +640,7 @@ export function LegalPage({ path, locale, navigate }: {
         </div>
       </header>
 
-      {kind !== "cookies" && kind !== "privacy" && kind !== "terms" && kind !== "accessibility" && <aside className="legal-draft-notice" role="alert">
-        <strong>{it ? "Bozza completa da revisionare" : "Complete draft for review"}</strong>
-        <p>{draftNotice}</p>
-      </aside>}
+
 
       <div className="legal-document-heading">
         <p className="legal-eyebrow">{it ? "VIVARQO · DOCUMENTAZIONE LEGALE" : "VIVARQO · LEGAL DOCUMENTATION"}</p>
@@ -668,7 +661,6 @@ export function LegalPage({ path, locale, navigate }: {
         <div className="legal-document-meta" aria-label={it ? "Versione del documento" : "Document version"}>
           <span><strong>{it ? "Versione" : "Version"}</strong> {version[kind]}</span>
           <span><strong>{it ? "Aggiornamento" : "Updated"}</strong> {kind === "cookies" || kind === "privacy" || kind === "terms" || kind === "accessibility" ? (it ? "12 dicembre 2026" : "12 December 2026") : "10 dicembre 2026"}</span>
-          {kind !== "cookies" && kind !== "privacy" && kind !== "terms" && kind !== "accessibility" && <span><strong>{it ? "Stato" : "Status"}</strong> {it ? "In revisione · non efficace" : "Under review · not effective"}</span>}
         </div>
       </div>
 
