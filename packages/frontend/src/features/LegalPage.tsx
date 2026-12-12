@@ -42,7 +42,7 @@ export function LegalPage({ path, locale, navigate }: {
     privacy: "1.0",
     cookies: "1.1",
     terms: "1.0",
-    accessibility: "0.2-review",
+    accessibility: "1.0",
   };
 
   const sections: Record<DocumentKind, LegalSection[]> = {
@@ -525,48 +525,80 @@ export function LegalPage({ path, locale, navigate }: {
     ],
     accessibility: [
       {
-        id: "stato",
-        title: it ? "Stato della dichiarazione" : "Statement status",
+        id: "ambito",
+        title: it ? "Ambito e impegno" : "Scope and commitment",
         content: <>
           {paragraph(it,
-            "Questa dichiarazione descrive gli obiettivi e lo stato delle verifiche di accessibilità di Vivarqo. Il prodotto adotta come obiettivo progettuale WCAG 2.2 livello AA, ma questa pagina non certifica che tutte le schermate, i contenuti e i flussi rispettino integralmente tale livello, EN 301 549 o l'European Accessibility Act.",
-            "This statement describes Vivarqo's accessibility objectives and current review status. The product uses WCAG 2.2 Level AA as a design target, but this page does not certify that every screen, content item and workflow fully conforms to that level, EN 301 549 or the European Accessibility Act.")}
+            "Questa dichiarazione riguarda il sito pubblico vivarqo.it e il servizio Vivarqo accessibile da browser, compresa l'interfaccia web installabile come PWA. Il servizio è gestito da Simone Vaira, titolare di ditta individuale, partita IVA 13308020018, con sede in Via Varaita 10, 10126 Torino (TO), Italia.",
+            "This statement covers the public vivarqo.it website and the Vivarqo service accessed through a browser, including the web interface that can be installed as a PWA. The service is operated by Simone Vaira, an Italian sole trader registered for VAT under number 13308020018, with registered address at Via Varaita 10, 10126 Turin (TO), Italy.")}
           {paragraph(it,
-            "Il D.Lgs. 82/2022 attua in Italia la disciplina europea sui requisiti di accessibilità per determinati prodotti e servizi. Gli obblighi si applicano dal 28 giugno 2025 ai servizi rientranti nel campo di applicazione, inclusi i servizi di commercio elettronico rivolti ai consumatori. L'offerta di un abbonamento e la conclusione del contratto tramite un sito o un'app possono rendere necessaria una valutazione specifica dell'applicabilità a Vivarqo. Le microimprese che forniscono servizi sono esentate dagli obblighi del decreto. L'esenzione non può essere presunta dal solo fatto che il gestore sia una persona fisica o una nuova attività: occorre verificare la definizione europea di microimpresa, il numero di addetti, i dati economici e la natura del servizio offerto. Le Linee guida AgID sull'accessibilità dei servizi, versione 1.0 del 4 marzo 2026, costituiscono il riferimento operativo nazionale da considerare nella valutazione. La valutazione di applicabilità per il gestore effettivo di Vivarqo non è deducibile dal repository e resta da completare. Indipendentemente dall'obbligo formale, Vivarqo mantiene l'obiettivo di migliorare l'accessibilità del prodotto.",
-            "Italian Legislative Decree 82/2022 implements the European accessibility requirements for certain products and services. The obligations apply from 28 June 2025 to services within scope, including e-commerce services provided to consumers. Offering a subscription and concluding the contract through a website or application may require a specific assessment of whether Vivarqo falls within scope. Micro-enterprises providing services are exempt from the obligations of the decree. The exemption cannot be assumed merely because the operator is an individual or a new business: the EU definition of a micro-enterprise, headcount, financial figures and the nature of the service must be checked. The AgID Guidelines on service accessibility, version 1.0 dated 4 March 2026, are the relevant national operational guidance to consider. Applicability for the actual Vivarqo operator cannot be determined from the repository and remains to be assessed. Regardless of any formal exemption, Vivarqo retains accessibility as a product-design objective.")}
+            "Vivarqo considera l'accessibilità un requisito di progettazione e manutenzione del servizio. Il riferimento tecnico adottato come obiettivo è WCAG 2.2 livello AA; EN 301 549 è un ulteriore riferimento tecnico quando applicabile.",
+            "Vivarqo treats accessibility as a design and maintenance requirement. WCAG 2.2 Level AA is the technical design target; EN 301 549 is an additional technical reference where applicable.")}
+          {paragraph(it,
+            "Questa pagina è la dichiarazione informativa pubblicata dal gestore. Non costituisce una certificazione indipendente né una dichiarazione di conformità integrale. L'eventuale applicabilità degli obblighi del D.Lgs. 82/2022 dipende dalla natura del servizio e dai requisiti soggettivi previsti dalla norma. Il decreto si applica dal 28 giugno 2025 ai servizi rientranti nel suo ambito; le microimprese che forniscono servizi sono escluse. La qualifica di microimpresa deve essere verificata sulla base del numero di addetti e dei parametri economici previsti dalla normativa europea: non è dedotta automaticamente dalla forma individuale dell'attività.",
+            "This page is the operator's published accessibility information statement. It is not an independent certification or a declaration of full conformance. Whether Legislative Decree 82/2022 applies depends on the nature of the service and the criteria set by the law. The decree applies from 28 June 2025 to services within its scope; microenterprises providing services are excluded. Microenterprise status must be assessed against the headcount and financial thresholds set by EU law and is not automatically inferred from the sole-trader legal form.")}
         </>,
       },
       {
-        id: "obiettivi",
-        title: it ? "Misure e obiettivi tecnici" : "Technical measures and objectives",
+        id: "accessibilita",
+        title: it ? "Caratteristiche di accessibilità implementate" : "Implemented accessibility features",
         content: <>
           {paragraph(it,
-            "Gli obiettivi includono navigazione da tastiera, focus visibile, ordine logico, etichette e messaggi accessibili, contrasto adeguato, controlli con target touch, layout responsive, ridimensionamento del testo e supporto alle tecnologie assistive. Il codice include controlli automatici con axe/Playwright e verifiche su temi chiaro e scuro; questi controlli sono una parte del processo e non sostituiscono la valutazione manuale.",
-            "Objectives include keyboard navigation, visible focus, logical order, accessible labels and status messages, adequate contrast, touch targets, responsive layouts, text resizing and assistive-technology support. The code includes automated axe/Playwright checks and light/dark theme checks; these are only part of the process and do not replace manual evaluation.")}
+            "L'interfaccia include un collegamento per saltare direttamente al contenuto principale, indicatori di focus visibili, etichette accessibili per i controlli, messaggi di stato, navigazione da tastiera, gestione del focus in alcuni dialoghi e layout adattivi per schermi di dimensioni differenti.",
+            "The interface includes a skip link to the main content, visible focus indicators, accessible control labels, status messages, keyboard navigation, focus management in certain dialogs and responsive layouts for different screen sizes.")}
+          {paragraph(it,
+            "Il sistema di progettazione definisce dimensioni minime leggibili per il testo operativo e i controlli, target touch di almeno 44 px per i principali controlli, e comportamenti specifici per tabelle e navigazione su dispositivi mobili. Sono disponibili temi chiaro e scuro.",
+            "The design system defines readable minimum sizes for operational text and controls, touch targets of at least 44 px for primary controls, and specific table and navigation behaviours on mobile devices. Light and dark themes are available.")}
         </>,
       },
       {
-        id: "limiti",
-        title: it ? "Verifiche effettuate e limitazioni" : "Checks performed and limitations",
+        id: "verifiche",
+        title: it ? "Verifiche effettuate e stato di conformità" : "Checks performed and conformance status",
         content: <>
           {paragraph(it,
-            "La presenza di test automatici nel repository non equivale a un audit completo. Prima di dichiarare una conformità devono essere verificati manualmente i flussi principali, i moduli, i dialoghi, gli errori, il calendario, le tabelle, la navigazione mobile e le pagine pubbliche, oltre all'uso con screen reader e tastiera. Le barriere residue devono essere registrate con priorità e piano di correzione.",
-            "The presence of automated tests in the repository is not equivalent to a full audit. Before claiming conformance, the main workflows, forms, dialogs, errors, calendar, tables, mobile navigation and public pages must be manually reviewed, including screen-reader and keyboard use. Remaining barriers must be recorded with priorities and a remediation plan.")}
+            "La suite E2E del progetto contiene verifiche automatiche Playwright e axe sulle principali aree autenticate: oggi, animali, alimentazione, attività, calendario, riproduzione, covate, inventario, documenti, finanze, impostazioni, notifiche, abbonamento, importazioni ed esportazioni. Le scansioni utilizzano regole automatiche WCAG 2.0, 2.1 e 2.2 di livello A/AA e vengono eseguite sia con tema chiaro sia con tema scuro.",
+            "The project's E2E suite includes automated Playwright and axe checks on the main authenticated areas: today, animals, feeding, tasks, calendar, reproduction, clutches, inventory, documents, finances, settings, notifications, subscription, imports and exports. The scans use automated WCAG 2.0, 2.1 and 2.2 Level A/AA rules and run in both light and dark themes.")}
           {paragraph(it,
-            "Non viene dichiarato un livello di conformità già raggiunto né una certificazione indipendente. La dichiarazione sarà aggiornata dopo una verifica effettiva del prodotto distribuito e la valutazione degli obblighi applicabili al gestore.",
-            "No achieved conformance level or independent certification is claimed. This statement will be updated after review of the deployed product and assessment of the operator's applicable obligations.")}
+            "Sono inoltre verificati alcuni percorsi da tastiera: accesso allo skip link e al contenuto principale, navigazione tra schede tramite frecce e tasti Home, apertura e chiusura del menu mobile, gestione del focus nei dialoghi e ripristino del focus dopo la chiusura. Sono presenti test dedicati alla leggibilità del testo, alla dimensione dei controlli, ai target touch e al contrasto di alcune azioni nei due temi.",
+            "Some keyboard workflows are also tested: reaching the skip link and main content, moving between tabs with arrow and Home keys, opening and closing the mobile menu, dialog focus management and focus restoration after closing. Dedicated tests cover text readability, control sizing, touch targets and the contrast of selected actions in both themes.")}
+          {paragraph(it,
+            "Queste verifiche automatiche coprono percorsi e componenti selezionati, non tutte le combinazioni di pagina, contenuto, dispositivo e tecnologia assistiva. Alla data di aggiornamento di questa dichiarazione non è documentato un audit manuale completo di tutte le schermate con più screen reader e tecnologie assistive. Per questo motivo il gestore non dichiara la piena conformità di ogni parte del servizio a WCAG 2.2 livello AA o a EN 301 549, né una certificazione indipendente. La valutazione è parziale e il lavoro di miglioramento prosegue.",
+            "These automated checks cover selected workflows and components, not every combination of page, content, device and assistive technology. As of the date of this statement, a complete manual audit of every screen with multiple screen readers and assistive technologies has not been documented. For this reason, the operator does not claim that every part of the service fully conforms to WCAG 2.2 Level AA or EN 301 549, and does not claim independent certification. The assessment is partial and accessibility improvements remain ongoing.")}
+        </>,
+      },
+      {
+        id: "limitazioni",
+        title: it ? "Limitazioni note e miglioramento continuo" : "Known limitations and continuous improvement",
+        content: <>
+          {paragraph(it,
+            "Non è disponibile una mappatura completa e verificata di tutte le barriere residue. I controlli automatici possono non rilevare difficoltà di comprensione, ordine di lettura, uso prolungato, interazioni complesse o compatibilità con specifiche tecnologie assistive. In particolare, la navigazione di flussi estesi, tabelle complesse, calendari, grafici, importazioni e dialoghi richiede anche verifiche manuali.",
+            "A complete, verified inventory of all remaining barriers is not currently available. Automated checks may not detect difficulties involving comprehension, reading order, prolonged use, complex interactions or compatibility with specific assistive technologies. In particular, extended workflows, complex tables, calendars, charts, imports and dialogs also require manual testing.")}
+          {paragraph(it,
+            "Le segnalazioni ricevute vengono utilizzate per individuare e dare priorità alle correzioni. La dichiarazione viene aggiornata quando cambiano in modo significativo il servizio, le verifiche o le caratteristiche di accessibilità.",
+            "Reports received are used to identify and prioritise fixes. This statement is updated when the service, test coverage or accessibility features change materially.")}
         </>,
       },
       {
         id: "segnalazioni",
-        title: it ? "Segnalazioni e richiesta di formato accessibile" : "Reporting barriers and requesting accessible formats",
+        title: it ? "Segnalazioni e assistenza" : "Reporting accessibility barriers and support",
         content: <>
           {paragraph(it,
-            "Per segnalare una barriera o chiedere assistenza nell'accesso a una funzione è possibile utilizzare il modulo pubblico del Centro Assistenza. Indica la pagina interessata, l'operazione che stavi tentando, il dispositivo, il browser e, se possibile, la tecnologia assistiva utilizzata. Non inviare password, token o dati riservati nel modulo.",
-            "To report an accessibility barrier or request help accessing a feature, use the public Help Center form. Include the affected page, the action you were attempting, your device, browser and, where possible, the assistive technology used. Do not submit passwords, tokens or confidential data through the form.")}
+            "Per segnalare una barriera o chiedere assistenza nell'accesso a una funzione, utilizza il modulo pubblico del Centro assistenza oppure invia una comunicazione alla PEC simonevaira@postecertifica.it. Nel messaggio indica la pagina interessata, l'operazione che stavi tentando, il dispositivo, il browser e, se possibile, la tecnologia assistiva utilizzata. Non inviare password, token o altri dati di accesso.",
+            "To report an accessibility barrier or request help using a feature, use the public Help Center form or send a message to the certified email address (PEC) simonevaira@postecertifica.it. Include the affected page, the action you were attempting, your device, browser and, where possible, the assistive technology used. Do not send passwords, tokens or other sign-in credentials.")}
           {paragraph(it,
-            "Il gestore deve designare un referente, definire un canale alternativo accessibile e pubblicare un recapito geografico e digitale verificato prima di approvare questa dichiarazione.",
-            "The operator must appoint a contact person, define an accessible alternative channel and publish verified geographic and digital contact details before approving this statement.")}
+            "Il modulo pubblico non richiede la creazione di un account, ma può non essere temporaneamente disponibile. In alternativa è sempre possibile utilizzare la PEC indicata in questa dichiarazione.",
+            "The public form does not require an account, but it may be temporarily unavailable. The PEC address stated in this declaration is available as an alternative contact channel.")}
+        </>,
+      },
+      {
+        id: "riferimenti",
+        title: it ? "Riferimenti" : "References",
+        content: <>
+          {paragraph(it,
+            "I riferimenti principali utilizzati per la progettazione e la valutazione sono le Web Content Accessibility Guidelines (WCAG) 2.2, livello AA, la norma EN 301 549 quando applicabile, il D.Lgs. 82/2022 e le Linee guida AgID sull'accessibilità dei servizi. Il riferimento normativo non rappresenta, da solo, una dichiarazione di conformità.",
+            "The main references used for design and assessment are the Web Content Accessibility Guidelines (WCAG) 2.2, Level AA, EN 301 549 where applicable, Italian Legislative Decree 82/2022 and the AgID service accessibility guidelines. Referencing a standard does not, by itself, constitute a conformance claim.")}
+          <p><a href="https://www.agid.gov.it/it/ambiti-intervento/accessibilita-usabilita" target="_blank" rel="noreferrer">AgID — Accessibilità e usabilità</a></p>
+          <p><a href="https://www.normattiva.it/eli/id/2022/07/01/22G00089/CONSOLIDATED/20260101" target="_blank" rel="noreferrer">D.Lgs. 82/2022 — Normattiva</a></p>
         </>,
       },
     ],
@@ -612,7 +644,7 @@ export function LegalPage({ path, locale, navigate }: {
         </div>
       </header>
 
-      {kind !== "cookies" && kind !== "privacy" && kind !== "terms" && <aside className="legal-draft-notice" role="alert">
+      {kind !== "cookies" && kind !== "privacy" && kind !== "terms" && kind !== "accessibility" && <aside className="legal-draft-notice" role="alert">
         <strong>{it ? "Bozza completa da revisionare" : "Complete draft for review"}</strong>
         <p>{draftNotice}</p>
       </aside>}
@@ -627,14 +659,16 @@ export function LegalPage({ path, locale, navigate }: {
               ? (it ? "Informazioni sul titolare, sui dati trattati, sulle finalità, sui fornitori e sui diritti delle persone che utilizzano Vivarqo." : "Information about the controller, data processed, purposes, service providers and the rights of people who use Vivarqo.")
               : kind === "terms"
                 ? (it ? "Condizioni di accesso e utilizzo di Vivarqo, piani, pagamenti, rinnovi, diritti degli utenti e responsabilità." : "Terms governing access to and use of Vivarqo, plans, payments, renewals, user rights and responsibilities.")
-                : (it
-                  ? "Versione di lavoro basata sulle funzionalità effettivamente presenti nel repository. La pubblicazione definitiva richiede la conferma dei dati indicati nella nota di revisione."
-                  : "Working version based on features actually present in the repository. Final publication requires confirmation of the items listed in the review notice.")}
+                : kind === "accessibility"
+                  ? (it ? "Dichiarazione del gestore sulle caratteristiche di accessibilità, sulle verifiche automatizzate e sui canali per segnalare eventuali barriere." : "The operator's statement about accessibility features, automated checks and channels for reporting barriers.")
+                  : (it
+                    ? "Versione di lavoro basata sulle funzionalità effettivamente presenti nel repository. La pubblicazione definitiva richiede la conferma dei dati indicati nella nota di revisione."
+                    : "Working version based on features actually present in the repository. Final publication requires confirmation of the items listed in the review notice.")}
         </p>
         <div className="legal-document-meta" aria-label={it ? "Versione del documento" : "Document version"}>
           <span><strong>{it ? "Versione" : "Version"}</strong> {version[kind]}</span>
-          <span><strong>{it ? "Aggiornamento" : "Updated"}</strong> {kind === "cookies" || kind === "privacy" || kind === "terms" ? (it ? "12 dicembre 2026" : "12 December 2026") : "10 dicembre 2026"}</span>
-          {kind !== "cookies" && kind !== "privacy" && kind !== "terms" && <span><strong>{it ? "Stato" : "Status"}</strong> {it ? "In revisione · non efficace" : "Under review · not effective"}</span>}
+          <span><strong>{it ? "Aggiornamento" : "Updated"}</strong> {kind === "cookies" || kind === "privacy" || kind === "terms" || kind === "accessibility" ? (it ? "12 dicembre 2026" : "12 December 2026") : "10 dicembre 2026"}</span>
+          {kind !== "cookies" && kind !== "privacy" && kind !== "terms" && kind !== "accessibility" && <span><strong>{it ? "Stato" : "Status"}</strong> {it ? "In revisione · non efficace" : "Under review · not effective"}</span>}
         </div>
       </div>
 
