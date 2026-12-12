@@ -1,11 +1,13 @@
 export type OptionalCookieCategory = "analytics" | "marketing";
-export type OptionalCookieService = { id: string; name: string; purpose: string; category: OptionalCookieCategory };
+export type OptionalCookieService = { id: string; name: string; purpose: string; category: OptionalCookieCategory; nameEn?: string; purposeEn?: string };
 
 export const OPTIONAL_COOKIE_SERVICES: readonly OptionalCookieService[] = [
   {
     id: "umami-analytics",
     name: "Statistiche aggregate (Umami)",
+    nameEn: "Aggregate analytics (Umami)",
     purpose: "Misurare le visite e le conversioni delle sole pagine pubbliche. Non vengono inviati dati dell'account o del workspace.",
+    purposeEn: "Measure visits and conversions on public pages only. Account and workspace data are never sent.",
     category: "analytics",
   },
 ];
