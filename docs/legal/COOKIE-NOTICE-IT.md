@@ -1,51 +1,51 @@
-# Informativa cookie e tecnologie analoghe — Vivarqo
+# Informativa sui cookie e tecnologie simili
 
-**Versione:** 1.0-review  
-**Aggiornamento:** 10 dicembre 2026  
-**Stato:** bozza completa per revisione; non efficace fino alla verifica della build e del dominio di produzione.
+**Versione:** 1.0  
+**Ultimo aggiornamento:** 12 dicembre 2026
 
-## 1. Ambito e stato dei servizi facoltativi
+## 1. A cosa serve questa informativa
 
-Questa informativa riguarda cookie e tecnologie analoghe, compresi localStorage, service worker, identificatori e richieste di rete. Nel registro applicativo `OPTIONAL_COOKIE_SERVICES` non risultano attualmente configurati servizi facoltativi di analytics o marketing. Il banner è informativo e propone la presa visione, non raccoglie un consenso generico per strumenti che non sono presenti.
+Quando utilizzi Vivarqo, il browser può salvare piccoli file chiamati cookie e altre informazioni sul dispositivo. Questi strumenti permettono di mantenere attivo l'accesso, proteggere le operazioni, ricordare alcune scelte e caricare correttamente l'applicazione. In questa informativa trovi spiegato quali strumenti utilizziamo e come puoi gestirli.
 
-La classificazione effettiva deve essere verificata sulla build pubblicata e sull'infrastruttura del dominio. Componenti aggiunti fuori dal repository possono modificare l'inventario.
+## 2. Cookie necessari
 
-## 2. Cookie di sessione
+Vivarqo utilizza cookie tecnici necessari per fornire le funzioni che richiedi. Un cookie mantiene attivo il tuo accesso all'account, così non devi autenticarti a ogni passaggio. Quando scegli di uscire, il cookie di accesso viene eliminato; in ogni caso, la sessione scade dopo 30 giorni di inattività e non può durare più di 90 giorni dalla sua creazione.
 
-In produzione il cookie di sessione si chiama `__Host-vivarqo_session`. È HttpOnly, Secure, SameSite=Lax e limitato al percorso `/`. La sessione scade dopo 30 giorni di inattività, viene rinnovata quando resta meno di una settimana e non può superare 90 giorni dalla creazione. Il cookie è necessario per autenticare l'utente e mantenere la sessione.
+Un secondo cookie tecnico contribuisce a proteggere le operazioni che inviano o modificano informazioni, riducendo il rischio di richieste non autorizzate. Questo cookie ha una durata massima di 24 ore.
 
-In sviluppo locale il nome è `vivarqo_session` e gli attributi Secure dipendono dall'ambiente. Il cookie contiene un token casuale opaco, del quale il database conserva soltanto l'hash.
+Questi cookie sono sempre attivi perché sono necessari per l'accesso e la sicurezza dell'account. Non vengono utilizzati per mostrarti pubblicità o per seguirti mentre navighi su altri siti.
 
-## 3. Cookie CSRF
+## 3. Informazioni salvate sul dispositivo
 
-In produzione il cookie si chiama `__Host-vivarqo_csrf`. È HttpOnly, Secure, SameSite=Lax, limitato a `/` e ha una durata di 24 ore. Il token corrispondente è restituito dall'endpoint CSRF e deve essere rinviato nell'header `X-CSRF-Token` per le richieste mutative del browser. È uno strumento di sicurezza, non un identificatore pubblicitario.
+Il browser può ricordare alcune preferenze per rendere più semplice l'utilizzo di Vivarqo. Per esempio, può memorizzare la presa visione di questa informativa, il completamento della guida iniziale, la visualizzazione della checklist e il piano scelto durante la registrazione. Queste informazioni servono a ricordare le tue scelte e non vengono utilizzate per creare profili pubblicitari o seguirti su altri siti.
 
-In sviluppo locale il nome è `vivarqo_csrf`.
+Per velocizzare il caricamento, il browser può inoltre conservare alcune parti dell'interfaccia e i file necessari a visualizzarla. Questa memoria non contiene i dati privati del tuo account, le schede degli animali, i registri, i documenti o gli allegati. Per consultare e aggiornare i tuoi dati è necessaria una connessione Internet: Vivarqo non consente di modificare i dati dell'account offline e sincronizzarli in un secondo momento.
 
-## 4. Local storage e service worker
+Le preferenze restano sul dispositivo finché non le modifichi o non cancelli i dati del sito dalle impostazioni del browser. Alcune informazioni temporanee, come il piano scelto durante la registrazione, vengono rimosse quando sono state utilizzate. Cancellare i dati del sito può far ricomparire la guida iniziale o la richiesta di presa visione dell'informativa.
 
-La chiave localStorage `vivarqo:cookie-preferences` memorizza la versione dell'informativa, la data e la sola presa visione del banner. Non memorizza preferenze di marketing perché non vi sono servizi facoltativi registrati. La cancellazione dei dati del browser rimuove tale memoria e può far ricomparire il banner.
+## 4. Notifiche e servizi esterni
 
-Il service worker PWA memorizza la shell dell'applicazione e gli asset statici per supportare il caricamento dell'interfaccia. Il codice esclude esplicitamente le richieste `/api/`, `/api` e `/metrics` dalla gestione cache; i dati privati dell'account non vengono memorizzati nella cache del service worker.
+Le notifiche push sono facoltative e vengono attivate solo se scegli di abilitarle e concedi l'autorizzazione richiesta dal browser. Il browser e il servizio di notifiche del dispositivo gestiscono le informazioni necessarie per consegnare i messaggi. Puoi disattivare le notifiche dalle impostazioni di Vivarqo oppure revocare l'autorizzazione nelle impostazioni del browser o del dispositivo.
 
-## 5. Terze parti, analytics e monitoraggio
+Quando scegli un piano a pagamento o apri la gestione dell'abbonamento, vieni reindirizzato a una pagina gestita da Stripe. Su quella pagina Stripe può utilizzare cookie e strumenti propri, disciplinati dalla sua informativa. Quando ti trovi sul sito di Stripe, consulta le informazioni pubblicate da quel servizio.
 
-Nel codice frontend esaminato non risultano Google Analytics, pixel pubblicitari, tag manager o altri servizi facoltativi di marketing. I pagamenti sono gestiti tramite checkout Stripe; le email transazionali sono inviate dal provider configurato; il servizio Web Push usa gli endpoint del browser. Questi flussi sono descritti anche nell'informativa privacy e nel registro dei fornitori.
+## 5. Analisi e pubblicità
 
-Sentry è opzionale per error monitoring lato server. Prometheus e Alertmanager non sono inclusi nel Compose di produzione, e `/metrics` è disabilitato e bloccato da Nginx. Se in futuro vengono aggiunti servizi analytics, advertising o tracciamento non strettamente necessario, questa informativa e il banner dovranno essere aggiornati e gli strumenti bloccati fino al consenso valido, ove richiesto.
+Attualmente Vivarqo non utilizza cookie o altri strumenti per creare profili pubblicitari, seguire la tua navigazione su altri siti o analizzare il tuo comportamento a fini di marketing. Il messaggio iniziale sui cookie serve soltanto a informarti: il pulsante “Ho capito” registra la presa visione di questa informativa e non attiva strumenti di tracciamento facoltativi.
 
-## 6. Gestione delle preferenze
+## 6. Come puoi gestire i cookie
 
-Poiché il registro dei servizi facoltativi è vuoto, l'interfaccia mostra il pulsante “Ho capito”. Questa azione registra soltanto la presa visione e non abilita tecnologie facoltative.
+Puoi consultare, bloccare o cancellare i cookie e le altre informazioni salvate da Vivarqo attraverso le impostazioni del browser che utilizzi. Le modalità cambiano a seconda del browser; in genere trovi queste opzioni nella sezione dedicata a privacy, sicurezza o dati dei siti. Puoi anche cancellare soltanto i dati relativi a Vivarqo, senza eliminare quelli degli altri siti.
 
-Se il registro verrà popolato in futuro, dovranno essere disponibili accettazione, rifiuto e personalizzazione con pari facilità, disattivazione predefinita e revoca sempre accessibile. L'informativa e la versione delle preferenze dovranno essere aggiornate contestualmente.
+Se cancelli i dati di Vivarqo, potresti dover accedere nuovamente al tuo account e alcune preferenze potrebbero essere ripristinate. Se blocchi i cookie tecnici necessari, l'accesso e alcune funzioni potrebbero non funzionare correttamente.
 
-## 7. Verifiche sulla versione pubblicata
+I cookie strettamente necessari sono utilizzati per fornire il servizio che hai richiesto e, nei casi previsti dalla normativa applicabile, non richiedono un consenso separato. Se in futuro verranno introdotti strumenti facoltativi che richiedono il tuo consenso, saranno disattivati fino a quando non avrai espresso la tua scelta.
 
-La classificazione descritta deriva dal codice sorgente e deve essere verificata sulla build e sul dominio effettivamente pubblicati: cookie prima e dopo login, local/session storage, richieste di rete, script, CDN, hosting, error monitoring e servizi del browser. Eventuali differenze infrastrutturali prevalgono su questa analisi del repository e richiedono un aggiornamento dell'informativa.
+## 7. Aggiornamenti dell'informativa
 
-## 8. Contatto
+Questa informativa può essere aggiornata quando cambiano le funzionalità di Vivarqo o gli strumenti utilizzati. La versione e la data dell'ultimo aggiornamento sono indicate all'inizio della pagina. In caso di modifiche rilevanti, forniremo un avviso adeguato e, quando necessario, ti chiederemo di esprimere una nuova scelta.
 
-Per domande su cookie e tecnologie analoghe utilizza il recapito privacy pubblicato nell'applicazione o il modulo del Centro Assistenza.
+## 8. Domande e contatti
 
-Riferimenti: art. 122 del Codice Privacy, direttiva ePrivacy e Linee guida del Garante per la protezione dei dati personali del 10 giugno 2021.
+Per domande su questa informativa o sui cookie utilizzati da Vivarqo, puoi contattare il servizio privacy all'indirizzo indicato qui sotto.
+
