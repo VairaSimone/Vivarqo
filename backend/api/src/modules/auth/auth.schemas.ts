@@ -12,7 +12,7 @@ export const registerSchema = z.object({
   email: emailSchema,
   password: passwordSchema,
   termsAccepted: z.literal(true),
-  termsVersion: z.literal("2026-11-14"),
+  termsVersion: z.literal("2026-12-12"),
   locale: z.enum(["it", "en"]).optional(),
   // Carries the landing-page choice through email verification; it is an intent, not a payment.
   premiumBillingInterval: z.enum(["monthly", "annual"]).optional(),
