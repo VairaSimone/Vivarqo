@@ -56,8 +56,8 @@ export function LegalPage({ path, locale, navigate }: {
             "The data controller is Simone Vaira, an individual operating under Italian VAT number 13308020018. Registered address: Via Varaita 10, 10126 Turin (TO), Italy. Certified email (PEC): simonevaira@postecertifica.it. The email contact for privacy communications is displayed in the application's Privacy Center.")}
           <p>{it ? "Email per le comunicazioni privacy: " : "Email for privacy communications: "}<PrivacyContact locale={locale} /></p>
           {paragraph(it,
-            "Le richieste relative ai dati personali possono essere inviate alla PEC, al recapito email privacy o tramite il Centro privacy autenticato di Vivarqo. Non è indicato un Responsabile della protezione dei dati (DPO/RPD) per questo trattamento.",
-            "Requests concerning personal data may be sent to the PEC address, the privacy email address or through Vivarqo's authenticated Privacy Center. No Data Protection Officer (DPO) is designated for this processing.")}
+            "Le richieste relative ai dati personali possono essere inviate alla PEC, al recapito email privacy o tramite il Centro privacy autenticato di Vivarqo.",
+            "Requests concerning personal data may be sent to the PEC address, the privacy email address or through Vivarqo's authenticated Privacy Center.")}
         </>,
       },
       {
