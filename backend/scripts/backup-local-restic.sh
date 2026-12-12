@@ -14,7 +14,7 @@ if (( EUID != 0 )); then
   echo "This backup job must run as root through systemd." >&2
   exit 2
 fi
-for command in docker restic sha256sum find df du realpath stat flock install awk tail seq sleep tar sed sort pg_restore; do
+for command in docker restic sha256sum find df du realpath stat flock install awk tail seq sleep tar sed sort; do
   command -v "$command" >/dev/null 2>&1 || {
     echo "Required command not found: $command" >&2
     exit 127
@@ -139,6 +139,9 @@ find "$VIVARQO_BACKUP_DIR" -maxdepth 1 -type f \
   \( -name 'vivarqo-*.partial' -o -name 'umami-*.partial' \) -delete
 docker compose --env-file "$COMPOSE_ENV_FILE" -f "$COMPOSE_FILE" run --rm --no-deps backup
 
+# The postgres:18-alpine backup container validates both custom-format dumps
+# with pg_restore before publishing them. The host rechecks their SHA-256 files
+# and the private-files tar, so it does not need PostgreSQL client binaries.
 umami_verified=0
 latest_stamp=""
 latest_umami_archive=""
@@ -157,10 +160,8 @@ while IFS= read -r -d '' archive; do
     sha256sum --check "$(basename "$files_archive").sha256"
     tar -tf "$(basename "$files_archive")" >/dev/null
   )
-  pg_restore --list "$archive" >/dev/null
   if [[ -s "$umami_archive" && -s "$umami_archive.sha256" ]]; then
     (cd "$VIVARQO_BACKUP_DIR" && sha256sum --check "$(basename "$umami_archive").sha256")
-    pg_restore --list "$umami_archive" >/dev/null
     umami_verified=1
     if [[ -z "$latest_stamp" || "$stamp" > "$latest_stamp" ]]; then
       latest_stamp="$stamp"
