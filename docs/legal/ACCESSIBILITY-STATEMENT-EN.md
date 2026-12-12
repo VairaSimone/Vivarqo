@@ -27,7 +27,7 @@ The interface includes a skip link to the main content, visible focus indicators
 
 The design system defines readable minimum sizes for operational text and controls, touch targets of at least 44 px for primary controls, and specific table and navigation behaviours on mobile devices. Light and dark themes are available.
 
-## 4. Checks performed and conformance status
+## 4. Checks and conformance
 
 The project's E2E suite includes automated Playwright and axe checks on the main authenticated areas:
 
