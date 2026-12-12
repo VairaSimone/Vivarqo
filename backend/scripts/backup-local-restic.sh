@@ -137,17 +137,23 @@ mapfile -d '' archives < <(find "$VIVARQO_BACKUP_DIR" -maxdepth 1 -type f -name 
   exit 4
 }
 for archive in "${archives[@]}"; do
+  stamp="${archive##*/vivarqo-}"
+  stamp="${stamp%.dump}"
+  umami_archive="$VIVARQO_BACKUP_DIR/umami-$stamp.dump"
   files_archive="${archive%.dump}.files.tar"
-  [[ -s "$archive" && -s "${archive}.sha256" && -s "$files_archive" && -s "${files_archive}.sha256" ]] || {
-    echo "Incomplete database/private-files backup pair for $archive" >&2
+  [[ -s "$archive" && -s "${archive}.sha256" && -s "$umami_archive" && -s "${umami_archive}.sha256" && -s "$files_archive" && -s "${files_archive}.sha256" ]] || {
+    echo "Incomplete Vivarqo DB, Umami DB or private-files backup set for $archive" >&2
     exit 4
   }
   (
     cd "$VIVARQO_BACKUP_DIR"
     sha256sum --check "$(basename "$archive").sha256"
+    sha256sum --check "$(basename "$umami_archive").sha256"
     sha256sum --check "$(basename "$files_archive").sha256"
     tar -tf "$(basename "$files_archive")" >/dev/null
   )
+  pg_restore --list "$archive" >/dev/null
+  pg_restore --list "$umami_archive" >/dev/null
 done
 
 # Restic stores encrypted, deduplicated snapshots locally. Require free space
@@ -172,7 +178,7 @@ restic snapshots >/dev/null 2>&1 || {
 }
 
 restic backup "$VIVARQO_BACKUP_DIR" --host "$RESTIC_HOSTNAME" \
-  --tag vivarqo --tag postgres --tag private-files
+  --tag vivarqo --tag postgres --tag umami --tag private-files
 restic forget --host "$RESTIC_HOSTNAME" \
   --keep-daily 7 --keep-weekly 5 --keep-monthly 12 --prune
 restic check
@@ -181,7 +187,8 @@ restic check
 # repository check have succeeded. On failure, leave them for a safe retry.
 find "$VIVARQO_BACKUP_DIR" -maxdepth 1 -type f \
   \( -name 'vivarqo-*.dump' -o -name 'vivarqo-*.dump.sha256' \
+     -o -name 'umami-*.dump' -o -name 'umami-*.dump.sha256' \
      -o -name 'vivarqo-*.files.tar' -o -name 'vivarqo-*.files.tar.sha256' \) \
   -delete
 
-echo "Vivarqo PostgreSQL and private-file backup encrypted and verified in $RESTIC_REPOSITORY"
+echo "Vivarqo PostgreSQL, Umami PostgreSQL and private-file backup encrypted and verified in $RESTIC_REPOSITORY"
