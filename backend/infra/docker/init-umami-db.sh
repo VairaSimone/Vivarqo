@@ -19,8 +19,10 @@ for identifier in "$POSTGRES_DATABASE" "$UMAMI_DATABASE_NAME" "$UMAMI_DATABASE_U
       ;;
   esac
 done
-[ "$UMAMI_DATABASE_NAME" != "$POSTGRES_DATABASE" ] || {
-  echo "Umami must use a database separate from Vivarqo." >&2
+[ "$UMAMI_DATABASE_NAME" != "$POSTGRES_DATABASE" ] &&
+  [ "$UMAMI_DATABASE_USER" != "$POSTGRES_ADMIN_USER" ] &&
+  [ "$UMAMI_DATABASE_USER" != "$DATABASE_BACKUP_USER" ] || {
+  echo "Umami must use a separate database and a dedicated non-admin login role." >&2
   exit 2
 }
 [ -r "$POSTGRES_ADMIN_PASSWORD_FILE" ] && [ -r "$UMAMI_DATABASE_PASSWORD_FILE" ] || {
@@ -63,6 +65,7 @@ WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = :'umami_db')
 
 SELECT format('ALTER DATABASE %I OWNER TO %I', :'umami_db', :'umami_user') \gexec
 SELECT format('GRANT CONNECT ON DATABASE %I TO %I', :'umami_db', :'backup_user') \gexec
+GRANT pg_read_all_stats TO :"backup_user";
 SQL
 
 unset PGPASSWORD UMAMI_DATABASE_PASSWORD
