@@ -37,7 +37,7 @@ La suite E2E del progetto contiene verifiche automatiche Playwright e axe sulle 
 - impostazioni, notifiche e abbonamento;
 - importazioni ed esportazioni.
 
-Le scansioni utilizzano regole automatiche WCAG 2.0, 2.1 e 2.2 di livello A/AA e sono previste sia con tema chiaro sia con tema scuro.
+Le scansioni utilizzano regole automatiche WCAG 2.0 e 2.1 di livello A/AA e WCAG 2.2 di livello AA, sia con tema chiaro sia con tema scuro.
 
 Sono inoltre verificati alcuni percorsi da tastiera: accesso allo skip link e al contenuto principale, navigazione tra schede tramite frecce e tasti Home, apertura e chiusura del menu mobile, gestione del focus nei dialoghi e ripristino del focus dopo la chiusura. Sono presenti test dedicati alla leggibilità del testo, alla dimensione dei controlli, ai target touch e al contrasto di alcune azioni nei due temi.
 
