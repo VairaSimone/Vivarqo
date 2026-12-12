@@ -21,6 +21,7 @@
 | Privacy requests | Utenti e interessati | Tipo richiesta, testo, stato, eventi, assegnatario e risposte | Gestire esercizio dei diritti e dimostrare il processo | Obbligo legale/legittimo interesse, da validare | VPS/DB, personale autorizzato |
 | Sicurezza e rate limiting | Utenti e client | User-agent, HMAC IP, request id, timestamp, eventi | Prevenire abusi, investigare incidenti e proteggere il servizio | Legittimo interesse documentato | Hosting; eventuale Sentry se attivato |
 | Notifiche push | Utenti che le attivano | Endpoint browser, chiavi subscription, preferenze e tentativi di consegna | Consegnare promemoria richiesti | Funzione richiesta; preferenze browser | Browser push services, VPS/DB |
+| Statistiche web opzionali | Visitatori del sito pubblico | URL pubblico con UTM ammessi, titolo, referrer ridotto, user-agent, identificativo pseudonimo di sessione e dati approssimativi di browser/dispositivo/area | Misurare traffico e conversioni del sito; nessuna profilazione pubblicitaria | Consenso facoltativo e revocabile | Umami self-hosted su VPS, database PostgreSQL separato; provider hosting da identificare |
 | Gestione workspace per conto clienti | Collaboratori, clienti, fornitori e altri soggetti inseriti dal cliente | Dati inseriti nei registri, documenti, immagini e note | Fornire le funzionalità richieste dal cliente | Istruzioni del titolare-cliente; art. 28 DPA | VPS, DB, object storage, backup, email/servizi effettivamente incaricati |
 
 Basi giuridiche e ruoli sono preliminari: il titolare deve approvarli per ciascun flusso. Il rapporto relativo ai dati caricati nei workspace richiede un DPA quando Vivarqo opera come responsabile.
@@ -31,7 +32,7 @@ Per i dati personali che il cliente inserisce nei registri e nei documenti, il c
 
 ## 4. Trasferimenti e fornitori
 
-Consultare `SUBPROCESSORS.md`. VPS, provider S3, repository Restic off-site e DNS/registrar non sono identificati nel repository. Il provider email effettivo dipende da `EMAIL_PROVIDER`; produzione Compose predefinisce Brevo, ma il server può essere configurato diversamente. Stripe e i browser push services devono essere analizzati per ruolo e trasferimenti per ciascuna finalità. Non dichiarare localizzazione UE senza evidenza contrattuale e tecnica.
+Consultare `SUBPROCESSORS.md`. Umami è self-hosted sulla stessa infrastruttura e non introduce un provider analytics SaaS separato; il trattamento resta però ospitato dal provider VPS da identificare. VPS, provider S3, repository Restic off-site e DNS/registrar non sono identificati nel repository. Il provider email effettivo dipende da `EMAIL_PROVIDER`; produzione Compose predefinisce Brevo, ma il server può essere configurato diversamente. Stripe e i browser push services devono essere analizzati per ruolo e trasferimenti per ciascuna finalità. Non dichiarare localizzazione UE senza evidenza contrattuale e tecnica.
 
 ## 5. Misure di sicurezza
 
@@ -44,13 +45,14 @@ Consultare `SUBPROCESSORS.md`. VPS, provider S3, repository Restic off-site e DN
 - Docker secrets file-backed e reti Docker isolate.
 - Backup PostgreSQL locale e script Restic off-site; attivazione, cifratura a riposo del filesystem e replica storage da verificare.
 - Service worker non memorizza le API private nella cache.
+- Umami: tracker caricato solo dopo opt-in, route allowlist pubblica, soli eventi funnel ammessi, database dedicato e nessuna porta pubblica; telemetria e update check disattivati.
 - Monitoraggio Prometheus/Alertmanager disattivato; Sentry opzionale.
 
 Questa sezione descrive i controlli previsti nel software e nella configurazione documentata. La verifica del server reale è necessaria prima di presentare tutte le misure come operative.
 
 ## 6. Conservazione
 
-Usare `DATA-RETENTION-AND-ERASURE.md`. Le sessioni, i token, gli export e la cronologia push hanno scadenze implementate; tombstone, richieste privacy, log server e versioni S3 richiedono decisioni ulteriori.
+Usare `DATA-RETENTION-AND-ERASURE.md`. Nel branch la retention Umami è configurata a 365 giorni, con pulizia quotidiana e snapshot analytics Restic latest-only separato dai backup applicativi; CI, attivazione in produzione e approvazione del titolare restano necessarie. Tombstone, richieste privacy, log server e versioni S3 richiedono decisioni ulteriori.
 
 ## 7. Revisione
 

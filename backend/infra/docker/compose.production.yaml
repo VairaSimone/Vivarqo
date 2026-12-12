@@ -45,6 +45,72 @@ services:
       retries: 20
     stop_grace_period: 1m
 
+
+  # One-shot, idempotent provisioning of Umami's isolated PostgreSQL role/database.
+  umami-db-init:
+    image: postgres:18-alpine
+    profiles: ["manual-umami-init"]
+    restart: "no"
+    entrypoint: ["/bin/sh", "/usr/local/bin/init-umami-db.sh"]
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_ADMIN_USER: ${DATABASE_ADMIN_USER:?Set DATABASE_ADMIN_USER}
+      POSTGRES_DATABASE: ${DATABASE_NAME:?Set DATABASE_NAME}
+      DATABASE_BACKUP_USER: ${DATABASE_BACKUP_USER:?Set DATABASE_BACKUP_USER}
+      UMAMI_DATABASE_NAME: ${UMAMI_DATABASE_NAME:-vivarqo_umami}
+      UMAMI_DATABASE_USER: ${UMAMI_DATABASE_USER:-vivarqo_umami}
+      UMAMI_RETENTION_DATABASE_USER: ${UMAMI_RETENTION_DATABASE_USER:-vivarqo_umami_retention}
+      POSTGRES_ADMIN_PASSWORD_FILE: /run/secrets/postgres_admin_password
+      UMAMI_DATABASE_PASSWORD_FILE: /run/secrets/umami_db_password
+      UMAMI_RETENTION_DATABASE_PASSWORD_FILE: /run/secrets/umami_retention_db_password
+    secrets:
+      - postgres_admin_password
+      - umami_db_password
+      - umami_retention_db_password
+    volumes:
+      - ./init-umami-db.sh:/usr/local/bin/init-umami-db.sh:ro
+    networks:
+      - database
+    depends_on:
+      postgres:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    init: true
+
+  # Daily cleanup is a separate one-shot profile. It has no application egress.
+  umami-retention:
+    image: postgres:18-alpine
+    profiles: ["manual-umami-retention"]
+    restart: "no"
+    entrypoint: ["/bin/sh", "/usr/local/bin/umami-retention.sh"]
+    environment:
+      UMAMI_DATABASE_HOST: postgres
+      UMAMI_DATABASE_PORT: "5432"
+      UMAMI_DATABASE_NAME: ${UMAMI_DATABASE_NAME:-vivarqo_umami}
+      UMAMI_RETENTION_DATABASE_USER: ${UMAMI_RETENTION_DATABASE_USER:-vivarqo_umami_retention}
+      UMAMI_RETENTION_DATABASE_PASSWORD_FILE: /run/secrets/umami_retention_db_password
+      UMAMI_RETENTION_DAYS: ${UMAMI_RETENTION_DAYS:-365}
+      UMAMI_RETENTION_BATCH_SIZE: ${UMAMI_RETENTION_BATCH_SIZE:-5000}
+      UMAMI_RETENTION_SQL_FILE: /usr/local/bin/umami-retention.sql
+    secrets:
+      - umami_retention_db_password
+    volumes:
+      - ./umami-retention.sh:/usr/local/bin/umami-retention.sh:ro
+      - ./umami-retention.sql:/usr/local/bin/umami-retention.sql:ro
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+    networks:
+      - database
+    depends_on:
+      postgres:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    init: true
+
   migrate:
     build:
       context: ../../..
@@ -121,6 +187,8 @@ services:
       context: ../../..
       dockerfile: backend/Dockerfile
       target: web-runtime
+      args:
+        VITE_UMAMI_WEBSITE_ID: ${UMAMI_WEBSITE_ID:-}
     restart: unless-stopped
     networks:
       - frontend
@@ -130,6 +198,48 @@ services:
         condition: service_healthy
     security_opt:
       - no-new-privileges:true
+
+
+  # Umami shares the PostgreSQL server but uses its own database and login role.
+  # It is reachable only through Caddy (dashboard) and the internal Nginx proxy (tracker).
+  umami:
+    image: ghcr.io/umami-software/umami:3.5.1
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/usr/local/bin/umami-start-with-secrets.sh"]
+    environment:
+      HOSTNAME: "0.0.0.0"
+      PORT: "3000"
+      UMAMI_DATABASE_HOST: postgres
+      UMAMI_DATABASE_PORT: "5432"
+      UMAMI_DATABASE_NAME: ${UMAMI_DATABASE_NAME:-vivarqo_umami}
+      UMAMI_DATABASE_USER: ${UMAMI_DATABASE_USER:-vivarqo_umami}
+      UMAMI_DATABASE_PASSWORD_FILE: /run/secrets/umami_db_password
+      UMAMI_APP_SECRET_FILE: /run/secrets/umami_app_secret
+      DISABLE_TELEMETRY: "1"
+      DISABLE_UPDATES: "1"
+      SALT_ROTATION: day
+      TRUSTED_PROXIES: private
+    secrets:
+      - umami_db_password
+      - umami_app_secret
+    volumes:
+      - ./umami-start-with-secrets.sh:/usr/local/bin/umami-start-with-secrets.sh:ro
+    networks:
+      - frontend
+      - database
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3000/api/heartbeat >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+    security_opt:
+      - no-new-privileges:true
+    init: true
+    stop_grace_period: 30s
 
   worker:
     build:
@@ -176,6 +286,7 @@ services:
     environment:
       PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:?Set PUBLIC_DOMAIN}
       ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL}
+      UMAMI_DOMAIN: ${UMAMI_DOMAIN:-stats.vivarqo.it}
     ports:
       - "80:80/tcp"
       - "443:443/tcp"
@@ -189,6 +300,8 @@ services:
       - frontend
     depends_on:
       web:
+        condition: service_healthy
+      umami:
         condition: service_healthy
     security_opt:
       - no-new-privileges:true
@@ -207,6 +320,7 @@ services:
       POSTGRES_DB: ${DATABASE_NAME:?Set DATABASE_NAME}
       POSTGRES_USER: ${DATABASE_BACKUP_USER:?Set DATABASE_BACKUP_USER}
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_backup_password
+      UMAMI_DATABASE_NAME: ${UMAMI_DATABASE_NAME:-vivarqo_umami}
       PRIVATE_STORAGE_DRIVER: ${PRIVATE_STORAGE_DRIVER:-local}
       BACKUP_MIN_FREE_KIB: ${BACKUP_MIN_FREE_KIB:-1048576}
     secrets:
@@ -239,6 +353,12 @@ secrets:
     file: ${VIVARQO_SECRETS_DIR:?Set VIVARQO_SECRETS_DIR}/postgres_app_password
   postgres_backup_password:
     file: ${VIVARQO_SECRETS_DIR:?Set VIVARQO_SECRETS_DIR}/postgres_backup_password
+  umami_db_password:
+    file: ${VIVARQO_SECRETS_DIR:?Set VIVARQO_SECRETS_DIR}/umami_db_password
+  umami_retention_db_password:
+    file: ${VIVARQO_SECRETS_DIR:?Set VIVARQO_SECRETS_DIR}/umami_retention_db_password
+  umami_app_secret:
+    file: ${VIVARQO_SECRETS_DIR:?Set VIVARQO_SECRETS_DIR}/umami_app_secret
   csrf_secret:
     file: ${VIVARQO_SECRETS_DIR:?Set VIVARQO_SECRETS_DIR}/csrf_secret
   # Compose resolves only the selected provider key; the container sees one stable secret path.

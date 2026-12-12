@@ -4,6 +4,8 @@ import { invalidateAllResourceCache } from "../lib/resourceCache";
 import { AppShell } from "../layouts/AppShell";
 import { RouteErrorBoundary } from "../components/RouteErrorBoundary";
 import { CookieConsentBanner } from "../components/CookieConsentBanner";
+import { COOKIE_PREFERENCES_CHANGED_EVENT } from "../lib/cookieConsent";
+import { syncUmamiPageview, trackUmamiEvent } from "../lib/analytics";
 import { DialogHost } from "../components/GlobalDialogHost";
 const AccountCategoriesPage = lazy(() => import("../features/AccountCategoriesPage").then((module) => ({ default: module.AccountCategoriesPage })));
 const EcosystemsPage = lazy(() => import("../features/EcosystemsPage").then((module) => ({ default: module.EcosystemsPage })));
@@ -136,6 +138,13 @@ export function App() {
     setApiLocale(locale);
     applyPublicMetadata(locale);
   }, [locale]);
+
+  useEffect(() => {
+    const sync = () => syncUmamiPageview(path);
+    sync();
+    window.addEventListener(COOKIE_PREFERENCES_CHANGED_EVENT, sync);
+    return () => window.removeEventListener(COOKIE_PREFERENCES_CHANGED_EVENT, sync);
+  }, [path]);
 
   useEffect(() => {
     if (!authRoute || !user) return;
@@ -283,7 +292,7 @@ export function App() {
 
   if (isPublic) {
     const route = routeOnly(path);
-    if (route.startsWith("/legal/")) return <Suspense fallback={<div className="app-boot" role="status"><LoadingState /></div>}><LegalPage path={route} locale={locale} navigate={navigate} /></Suspense>;
+    if (route.startsWith("/legal/")) return withCookieBanner(<Suspense fallback={<div className="app-boot" role="status"><LoadingState /></div>}><LegalPage path={route} locale={locale} navigate={navigate} /></Suspense>);
     const slug = route.split("/").filter(Boolean).at(-1) ?? "";
     return withCookieBanner(<Suspense fallback={<div className="app-boot" role="status"><LoadingState /></div>}><PublicAnimalPage slug={slug} locale={locale} /></Suspense>);
   }
@@ -302,7 +311,18 @@ export function App() {
 
   if (!user && routeOnly(path) === "/") {
     return withCookieBanner(<Suspense fallback={<div className="app-boot" role="status"><LoadingState /></div>}>
-      <LandingPage locale={locale} onNavigate={navigate} onLocaleChange={setLocale} />
+      <LandingPage
+        locale={locale}
+        onNavigate={(target) => {
+          if (target.startsWith("/register")) {
+            const requested = new URLSearchParams(target.split("?")[1] ?? "").get("plan");
+            const plan = requested === "monthly" || requested === "annual" ? requested : "free";
+            trackUmamiEvent("signup_cta_clicked", { plan });
+          }
+          navigate(target);
+        }}
+        onLocaleChange={setLocale}
+      />
     </Suspense>);
   }
 

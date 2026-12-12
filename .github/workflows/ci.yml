@@ -88,7 +88,7 @@ jobs:
             END IF;
           END $animal_management$;
           SQL
-      - name: Verify isolated application and read-only backup database roles
+      - name: Verify isolated application, read-only backup and Umami database roles
         env:
           PGHOST: 127.0.0.1
           PGPORT: "5432"
@@ -118,6 +118,11 @@ jobs:
           node --check backend/scripts/verify-account-backup.mjs
           sh -n backend/infra/docker/backup-once.sh
           sh -n backend/infra/docker/backup-loop.sh
+          sh -n backend/infra/docker/init-umami-db.sh
+          sh -n backend/infra/docker/umami-start-with-secrets.sh
+          sh -n backend/infra/docker/umami-retention.sh
+          bash -n backend/scripts/init-umami-secrets.sh
+          bash -n backend/scripts/umami-retention-drill.sh
       - name: Docker build
         run: docker build -f backend/Dockerfile -t vivarqo-api:ci .
       - name: Docker build and validate frontend web target

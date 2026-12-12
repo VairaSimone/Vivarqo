@@ -42,12 +42,17 @@
 
 ## 4. Cookie e tecnologie
 
-- [x] Codice esaminato: registro OPTIONAL_COOKIE_SERVICES vuoto.
-- [x] Cookie sessione e CSRF descritti con nomi e attributi di produzione.
-- [x] localStorage di presa visione e cache service worker documentati.
-- [ ] Audit sulla build e sul dominio reali: cookie, storage, richieste, CDN, script, error monitoring e widget.
-- [ ] Se vengono aggiunti tracker non essenziali, blocco preventivo e consenso granulare ove richiesto.
-- [ ] Rifiuto e accettazione con pari facilità e revoca sempre disponibile, se servizi facoltativi vengono introdotti.
+- [x] Cookie sessione e CSRF descritti con finalità e tempi di scadenza.
+- [x] Tracker Umami caricato solo dopo opt-in; route allowlist e invio manuale senza dati account/workspace.
+- [x] Preferenza statistiche granulare, rifiuto e revoca disponibili; versione cookie aggiornata a 1.1.
+- [x] Umami self-hosted su database separato, senza porte pubbliche, telemetria disattivata e rotazione giornaliera dell'identificativo pseudonimo.
+- [x] Informativa cookie e privacy e registro fornitori aggiornati in italiano e inglese.
+- [ ] Verificare il dominio DNS `stats.vivarqo.it`, TLS, tracker, eventi e revoca sulla build production realmente pubblicata.
+- [x] Definire e implementare nel branch una retention Umami di 365 giorni: job giornaliero a batch e snapshot Restic analytics latest-only separato dai backup applicativi.
+- [ ] Verificare CI, esecuzione quotidiana in produzione, restore e comportamento in caso di fallimento del job.
+- [ ] Approvare il periodo di 365 giorni come titolare e farne verificare proporzionalità e informativa da un professionista privacy.
+- [ ] Completare l'audit sulla build e sul dominio reali: cookie, storage, richieste, CDN, script, error monitoring e widget.
+- [ ] Identificare provider VPS/hosting, regione, entità contrattuale, DPA e accessi amministrativi prima della pubblicazione definitiva.
 
 ## 5. Contratti e consumer law — BLOCCANTE
 

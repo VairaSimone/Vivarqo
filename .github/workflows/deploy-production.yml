@@ -71,6 +71,13 @@ jobs:
 
           compose=(docker compose --env-file .env.production -f backend/infra/docker/compose.production.yaml)
           "${compose[@]}" config --quiet
+
+          # Provision the dedicated Umami database before the pre-deploy backup.
+          # The bootstrap is idempotent and only creates/updates its own role/database.
+          "${compose[@]}" up -d --no-recreate postgres
+          umami_init_compose=("${compose[@]}" --profile manual-umami-init)
+          "${umami_init_compose[@]}" run --rm umami-db-init
+
           backup_dir="$(grep '^VIVARQO_BACKUP_DIR=' .env.production | cut -d= -f2-)"
           bash backend/scripts/verify-production-backup-dir.sh "$backup_dir"
 
@@ -88,6 +95,9 @@ jobs:
           "${compose[@]}" build api web worker migrate
           "${compose[@]}" up --no-deps --no-build --force-recreate --exit-code-from migrate migrate
           "${compose[@]}" up -d --no-build --remove-orphans
+          # Caddy uses a bind-mounted Caddyfile, so recreate it to load the new
+          # stats subdomain route after Umami is healthy.
+          "${compose[@]}" up -d --no-build --force-recreate caddy
 
           for attempt in $(seq 1 30); do
             if curl --fail --silent --show-error --resolve "$public_domain:443:127.0.0.1" \

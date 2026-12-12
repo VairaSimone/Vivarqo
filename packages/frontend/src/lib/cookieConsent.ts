@@ -1,11 +1,20 @@
 export type OptionalCookieCategory = "analytics" | "marketing";
-export type OptionalCookieService = { id: string; name: string; purpose: string; category: OptionalCookieCategory };
+export type OptionalCookieService = { id: string; name: string; purpose: string; category: OptionalCookieCategory; nameEn?: string; purposeEn?: string };
 
-/** Keep empty until optional technologies are audited and documented. */
-export const OPTIONAL_COOKIE_SERVICES: readonly OptionalCookieService[] = [];
-export const COOKIE_POLICY_VERSION = "1.0";
+export const OPTIONAL_COOKIE_SERVICES: readonly OptionalCookieService[] = [
+  {
+    id: "umami-analytics",
+    name: "Statistiche aggregate (Umami)",
+    nameEn: "Aggregate analytics (Umami)",
+    purpose: "Misurare le visite e le conversioni delle sole pagine pubbliche. Non vengono inviati dati dell'account o del workspace.",
+    purposeEn: "Measure visits and conversions on public pages only. Account and workspace data are never sent.",
+    category: "analytics",
+  },
+];
+export const COOKIE_POLICY_VERSION = "1.1";
 const STORAGE_KEY = "vivarqo:cookie-preferences";
 export const OPEN_COOKIE_PREFERENCES_EVENT = "vivarqo:open-cookie-preferences";
+export const COOKIE_PREFERENCES_CHANGED_EVENT = "vivarqo:cookie-preferences-changed";
 export type CookiePreferenceRecord = { version: string; updatedAt: string; noticeAcknowledged: boolean; services: Record<string, boolean> };
 
 export function readCookiePreferences(): CookiePreferenceRecord | null {
@@ -29,6 +38,7 @@ export function saveCookiePreferences(services: Record<string, boolean>, noticeA
   };
   try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(record)); }
   catch { /* Storage can be unavailable; current page state still applies for this visit. */ }
+  window.dispatchEvent(new Event(COOKIE_PREFERENCES_CHANGED_EVENT));
   return record;
 }
 

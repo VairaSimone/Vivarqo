@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, ApiError } from "../lib/api";
 import type { Locale } from "../lib/domain";
 import { translate } from "../lib/i18n";
+import { trackUmamiEvent } from "../lib/analytics";
 import { Alert, Button, Field, Input, Icon } from "../components/ui";
 
 type AuthMode = "login" | "register" | "forgot" | "reset" | "verify" | "resend";
@@ -82,6 +83,8 @@ export function AuthPage({ mode, locale, onSuccess, navigate, onLocaleChange }: 
           displayName, email, password, locale, termsAccepted: true, termsVersion: "2026-11-14",
           ...(requestedPlan ? { premiumBillingInterval: requestedPlan } : {})
         });
+        // Only the selected plan is sent to analytics; account and form data stay local to Vivarqo. 
+        trackUmamiEvent("registration_submitted", { plan: requestedPlan ?? "free" });
         if (requestedPlan) {
           try {
             window.localStorage.setItem("vivarqo:pending-billing-plan", requestedPlan);

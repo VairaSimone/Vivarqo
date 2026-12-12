@@ -37,8 +37,12 @@ export async function dismissFirstVisitOverlays(page) {
     name: /^(Informativa sui cookie|Cookie notice)$/,
   });
   if (await cookieNotice.isVisible()) {
+    // Keep browser tests privacy-safe: reject optional analytics/marketing
+    // cookies instead of granting consent as a side effect of signing in.
+    // Older configurations with no optional services expose only an
+    // acknowledgement button, which remains a valid fallback.
     await cookieNotice.getByRole("button", {
-      name: /^(Ho capito|Got it)$/,
+      name: /^(Rifiuta facoltativi|Reject optional|Ho capito|Got it)$/,
     }).click();
     await cookieNotice.waitFor({
       state: "hidden",

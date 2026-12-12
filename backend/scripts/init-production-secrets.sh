@@ -17,20 +17,22 @@ create_random_secret() {
   local target="$secrets_dir/$name"
   if [[ ! -e "$target" ]]; then
     openssl rand -hex 48 > "$target"
+    # New Docker-mounted application secrets must be readable by the service uid.
+    chown root:root "$target"
+    chmod 0444 "$target"
     echo "Generated $name"
   else
-    echo "Keeping existing $name"
+    [[ -s "$target" ]] || { echo "Existing secret is empty: $target" >&2; exit 1; }
+    # Never rewrite permissions or ACLs of existing production secrets.
+    echo "Keeping existing $name (permissions unchanged)"
   fi
-  # Compose resolves file-backed secrets as the invoking host user before
-  # Docker bind-mounts them. The directory grants traversal to the docker
-  # group; group membership is root-equivalent and must remain restricted.
-  chown root:root "$target"
-  chmod 0444 "$target"
 }
 
 create_random_secret postgres_admin_password
 create_random_secret postgres_app_password
 create_random_secret postgres_backup_password
+create_random_secret umami_db_password
+create_random_secret umami_app_secret
 create_random_secret csrf_secret
 # These random placeholders keep optional S3 Compose secrets present in local-storage mode.
 create_random_secret s3_access_key_id
@@ -48,7 +50,7 @@ chown root:root "$restic_password"
 chmod 0600 "$restic_password"
 
 cat <<EOF
-Created/verified database and CSRF secrets in: $secrets_dir
+Created/verified application, Umami and CSRF secrets in: $secrets_dir
 Provision only the selected email provider secret in this directory via your secret manager:
   brevo_api_key (when EMAIL_PROVIDER=brevo)
   resend_api_key (when EMAIL_PROVIDER=resend)

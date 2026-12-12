@@ -7,11 +7,12 @@ Questa configurazione separa sviluppo locale, staging e produzione. È una confi
 Usare `backend/infra/docker/compose.production.yaml` sia per staging sia per produzione, con file environment, progetto Docker, database, segreti e backup distinti. Per impostazione predefinita eseguire staging e produzione su host distinti: entrambe le istanze pubblicano 80/443 tramite Caddy. Per co-localizzarle serve un unico ingress/proxy edge condiviso e una configurazione Caddy centralizzata, non due stack che tentano di occupare le stesse porte.
 
 - Solo Caddy pubblica le porte TCP 80/443 (UDP 443 è opzionale per HTTP/3). Caddy gestisce TLS/ACME e inoltra a Nginx.
-- Nginx serve la PWA e inoltra `/api` al backend sulla rete interna `backend`. Solo API e worker sono collegati anche alla rete `egress` per contattare email, Stripe e S3; Nginx, PostgreSQL e il servizio backup non hanno accesso diretto alla rete esterna. L'header `X-Forwarded-Proto` originale viene conservato fino a Express.
-- PostgreSQL è solo sulla rete Docker `database`, dichiarata `internal`; non ha porte pubblicate.
+- Nginx serve la PWA, inoltra `/api` al backend sulla rete interna `backend` e inoltra il prefisso same-origin `/umami/` al servizio Umami sulla rete `frontend`. Solo API e worker sono collegati anche alla rete `egress` per contattare email, Stripe e S3; Nginx, PostgreSQL, Umami e il servizio backup non hanno accesso diretto alla rete esterna. L'header `X-Forwarded-Proto` originale viene conservato fino ai servizi dietro proxy.
+- PostgreSQL è solo sulla rete Docker `database`, dichiarata `internal`; non ha porte pubblicate. Umami usa un database e un ruolo separati (`vivarqo_umami`) sullo stesso server PostgreSQL: non condivide lo schema applicativo Vivarqo.
+- Caddy pubblica anche il sottodominio analytics `stats.vivarqo.it` con TLS e reverse proxy verso Umami. Il tracker del sito usa invece il percorso same-origin `https://vivarqo.it/umami/`, senza connessioni browser a domini terzi.
 - API e worker non pubblicano porte host. Nginx, API e worker comunicano su reti Docker private; API e worker hanno connettività in uscita per email, Stripe e S3.
 - Le API e i worker usano il ruolo PostgreSQL applicativo (`vivarqo_app` o l'equivalente staging), senza privilegi amministrativi. Le migrazioni usano il ruolo admin. Il backup usa un terzo account dedicato, membro soltanto del ruolo predefinito `pg_read_all_data` e con attributo `BYPASSRLS`: resta non-superuser e senza privilegi di scrittura, ma può leggere tutte le righe anche quando saranno introdotte policy Row-Level Security. Il ruolo applicativo rimane `NOBYPASSRLS`.
-- Documenti, fotografie, allegati ed export sono salvati per impostazione predefinita nel volume Docker privato `private-data`, tramite `PRIVATE_STORAGE_DRIVER=local`. Il backup locale cifrato include sia PostgreSQL sia questo volume; S3 è una modalità opzionale e non viene usata dalla configurazione predefinita.
+- Documenti, fotografie, allegati ed export sono salvati per impostazione predefinita nel volume Docker privato `private-data`, tramite `PRIVATE_STORAGE_DRIVER=local`. Il backup locale cifrato include i database PostgreSQL di Vivarqo e Umami e questo volume; S3 è una modalità opzionale e non viene usata dalla configurazione predefinita.
 
 Con Caddy → Nginx → Express impostare `TRUST_PROXY_HOPS=2`. Se cambia la catena proxy, ricalcolare il numero; non usare `true` o fiducia indiscriminata negli header forwarded.
 
@@ -28,13 +29,15 @@ Il recapito pubblico per richieste relative ai dati personali è `PRIVACY_CONTAC
 Generare i segreti iniziali:
 
 ```bash
-sudo backend/scripts/init-production-secrets.sh /etc/vivarqo/prod/secrets
-sudo backend/scripts/init-production-secrets.sh /etc/vivarqo/staging/secrets
+sudo bash backend/scripts/init-production-secrets.sh /etc/vivarqo/prod/secrets
+sudo bash backend/scripts/init-production-secrets.sh /etc/vivarqo/staging/secrets
 ```
 
 La directory dei segreti applicativi deve essere `root:docker` con mode `0710`: Docker Compose legge i file-backed secrets come l'utente host che esegue il comando, quindi il deploy user nel gruppo `docker` deve poter attraversare la directory. I file applicativi sono `root:root` mode `0444`, necessari perché i bind mount di Compose non rimappano uid/gid e i processi Node/PostgreSQL nei container possano leggerli. La password `restic_repository_password` è esclusa da questa regola e resta `root:root` mode `0600`; solo il servizio systemd root la legge. Gli account nel gruppo `docker` sono di fatto root-equivalent: limitarne rigorosamente l'appartenenza. Non mettere questi file in backup non cifrati o nel repository.
 
-Oltre ai quattro file generati, provisionare tramite secret manager:
+Lo script genera anche `umami_db_password` e `umami_app_secret` se non esistono. Questi segreti sono dedicati a Umami; non riutilizzare le password del database applicativo né chiavi di sessione Vivarqo. Il bootstrap crea in modo idempotente il ruolo e il database Umami prima del primo backup/deploy.
+
+Oltre ai file generati, provisionare tramite secret manager:
 - `brevo_api_key` se `EMAIL_PROVIDER=brevo` (API key Brevo, non la SMTP key)
 - `resend_api_key` se `EMAIL_PROVIDER=resend`
 - `stripe_secret_key` (`sk_live_...` in produzione, `sk_test_...` in staging)
@@ -42,9 +45,33 @@ Oltre ai quattro file generati, provisionare tramite secret manager:
 - `vapid_private_key`
 - `s3_access_key_id` e `s3_secret_access_key` vengono creati come valori casuali segnaposto per mantenere compatibile il Compose; con `PRIVATE_STORAGE_DRIVER=local` non vengono usati. Non sono credenziali S3 valide.
 
+Per Umami configurare in `.env.production`:
+- `UMAMI_DOMAIN=stats.vivarqo.it`: sottodominio del pannello di amministrazione, con record DNS A (e AAAA solo se IPv6 è configurato correttamente) verso lo stesso VPS.
+- `UMAMI_DATABASE_NAME=vivarqo_umami` e `UMAMI_DATABASE_USER=vivarqo_umami`: database e ruolo isolati sul PostgreSQL esistente.
+- `UMAMI_WEBSITE_ID=`: lasciarlo vuoto al primo deploy; verrà valorizzato dopo la creazione del sito nella dashboard Umami. Il valore viene passato come build argument Vite e richiede un nuovo build/deploy frontend.
+
 La chiave VAPID pubblica, i Price ID Stripe mensile e annuale (`STRIPE_PRICE_MONTHLY_ID` e `STRIPE_PRICE_ANNUAL_ID`), `EMAIL_PROVIDER` (esattamente `brevo` oppure `resend`) e le configurazioni dei provider non segrete restano nei rispettivi file environment. Le chiavi, i bucket, gli account Stripe e le directory secret di staging e produzione devono essere distinti.
 
 Il loader applicativo supporta `VARIABLE_FILE`; legge i file a runtime e non inserisce i percorsi *_FILE o i valori dei segreti nell'ambiente del processo. Staging e produzione richiedono HTTPS, email, Stripe e VAPID reali. Lo storage predefinito è `PRIVATE_STORAGE_DRIVER=local` e non richiede un account S3; se si imposta esplicitamente `PRIVATE_STORAGE_DRIVER=s3`, diventano obbligatorie le credenziali S3 complete. Staging rifiuta chiavi Stripe Live e richiede Test Mode, mentre produzione richiede Live Mode. Il container Caddy riceve soltanto dominio pubblico ed email ACME, non l'intera configurazione applicativa. La password DB viene usata per costruire la URL PostgreSQL in memoria. Le chiavi Stripe Test Mode sono rifiutate quando `VIVARQO_NODE_ENV=production`.
+
+
+
+## Umami Analytics self-hosted
+
+Umami è fissato a `ghcr.io/umami-software/umami:3.5.1`; il progetto non usa il tag mobile `latest`. Il container non pubblica porte host e non ha accesso egress. Il dashboard è disponibile su `https://stats.vivarqo.it`; il tracker del sito è servito first-party da `/umami/script.js` e invia gli eventi a `/umami/api/send`.
+
+Prima del primo deploy:
+1. Verificare che il record DNS `stats.vivarqo.it` punti all'IPv4 del VPS (e all'IPv6 soltanto se il VPS è raggiungibile anche via IPv6).
+2. Eseguire una volta sul VPS `sudo bash backend/scripts/init-umami-secrets.sh /etc/vivarqo/prod/secrets`. Lo script crea soltanto `umami_db_password` e `umami_app_secret` se mancanti e non modifica permessi o ACL dei segreti esistenti.
+3. Verificare in `.env.production` `UMAMI_DOMAIN`, `UMAMI_DATABASE_NAME`, `UMAMI_DATABASE_USER` e lasciare inizialmente vuoto `UMAMI_WEBSITE_ID`.
+4. Dopo il merge della modifica su `main`, lanciare il workflow manuale di production. Il deploy avvia PostgreSQL, esegue il profilo `manual-umami-init` (creazione isolata DB/ruolo), include il nuovo database nel backup Restic, quindi avvia Umami e Caddy.
+5. Accedere a `https://stats.vivarqo.it`. Per l'installazione iniziale Umami usa l'account `admin` con password temporanea `umami`: cambiarla immediatamente con una password robusta e conservarla in un password manager.
+6. In Umami creare il website per `vivarqo.it` e copiare il relativo Website ID. Inserire `UMAMI_WEBSITE_ID=<id>` in `.env.production` sul VPS e lanciare un secondo deploy per ricostruire il frontend. Finché l'ID resta vuoto, Vivarqo non carica lo script tracker.
+7. Accettare le statistiche nel banner/preferenze cookie per verificare l'invio; poi revocare la scelta e verificare dal Network del browser che non partano più richieste `/umami/`.
+
+Il deploy non modifica i record DNS e non può generare il Website ID al posto dell'operatore: questi due passaggi richiedono accesso rispettivamente al provider DNS e alla dashboard Umami. Non aprire porte 3000/5432 sul firewall. Non modificare la password di Umami cambiando `APP_SECRET`: quest'ultimo è un segreto applicativo stabile e la sua rotazione invalida le sessioni.
+
+Il tracker è opt-in e limitato alle pagine pubbliche autorizzate nel frontend. Non invia email, nome, ID account, record workspace o dati animali. La telemetria di Umami e il controllo aggiornamenti sono disattivati; l'identificativo pseudonimo ruota giornalmente. L'installazione self-hosted non applica una retention automatica ai dati analytics: occorre approvare un periodo e implementare una cancellazione pianificata prima di dichiarare la retention definita. Il backup Restic locale include anche il DB Umami, quindi gli eventi cancellati dal database primario possono rimanere nei backup fino alla rispettiva scadenza.
 
 ## Verifica della directory di backup locale
 
@@ -190,16 +217,19 @@ Il repository locale è cifrato, ma i dati applicativi in esecuzione (volume Pos
 
 Il restore va provato prima in un ambiente isolato. Non ripristinare direttamente sul database o sul volume file attualmente in uso.
 
-1. Elenca gli snapshot disponibili con `sudo bash -c 'set -a; . /etc/vivarqo/local-backup.env; set +a; restic snapshots --tag vivarqo'`.
+1. Elenca separatamente gli snapshot applicativi e quello analytics:
 
-2. Prepara una directory vuota su un filesystem con spazio sufficiente e ripristina uno snapshot esplicito:
+    sudo bash -c 'set -a; . /etc/vivarqo/local-backup.env; set +a; restic snapshots --tag vivarqo'
+    sudo bash -c 'set -a; . /etc/vivarqo/local-backup.env; set +a; restic snapshots --tag umami'
+
+2. Prepara una directory vuota su un filesystem con spazio sufficiente. Scegli uno snapshot applicativo e, per ripristinare anche le statistiche, lo snapshot Umami latest-only più recente:
 
     sudo install -d -o root -g root -m 0700 /mnt/vivarqo-restore
-    sudo bash -c 'set -a; . /etc/vivarqo/local-backup.env; set +a; export RESTIC_SNAPSHOT="<snapshot-id>" VIVARQO_RESTORE_ROOT=/mnt/vivarqo-restore; exec bash /opt/vivarqo/app/backend/scripts/restore-postgres-restic.sh'
+    sudo bash -c 'set -a; . /etc/vivarqo/local-backup.env; set +a; export RESTIC_SNAPSHOT="<application-snapshot-id>" RESTIC_UMAMI_SNAPSHOT="<umami-snapshot-id>" VIVARQO_RESTORE_ROOT=/mnt/vivarqo-restore; exec bash /opt/vivarqo/app/backend/scripts/restore-postgres-restic.sh'
 
-   Lo script rifiuta una directory non vuota, ripristina soltanto la directory di backup selezionata e verifica checksum, leggibilità del dump e integrità dell'archivio `.files.tar`. Non modifica alcun database né volume Docker.
+   RESTIC_UMAMI_SNAPSHOT è opzionale se devi ripristinare soltanto l'applicazione o verificare uno snapshot combinato legacy. I due snapshot sono indipendenti: quello analytics può essere più recente dello snapshot applicativo. Lo script rifiuta una directory non vuota, verifica checksum e archivi e non modifica alcun database né volume Docker.
 
-3. Individua il dump e l'archivio `.files.tar` con lo stesso timestamp. Ripristina il dump in un database nuovo e vuoto usando PostgreSQL 18 e `pg_restore`; estrai l'archivio file in un volume `private-data` nuovo e vuoto. Non mescolare file di snapshot diversi.
+3. Ripristina il dump Vivarqo e il dump Umami in database nuovi e vuoti distinti usando PostgreSQL 18 e `pg_restore`; estrai l'archivio `.files.tar` abbinato al dump Vivarqo in un volume `private-data` nuovo e vuoto. Non ripristinare mai il dump Umami nel database applicativo e non mescolare dump/file di snapshot differenti.
 
 4. Avvia un ambiente Compose isolato con database e volume ripristinati. Verifica login, record principali, download di documenti, immagini animali/uova ed export. Registra snapshot, durata, risultati e anomalie. Solo dopo un controllo completo pianifica un cutover separato.
 
