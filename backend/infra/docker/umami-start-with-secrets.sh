@@ -37,4 +37,4 @@ export DATABASE_URL="postgresql://$UMAMI_DATABASE_USER:$umami_database_password@
 export APP_SECRET="$umami_app_secret"
 unset umami_database_password umami_app_secret
 
-exec pnpm run start-docker
+exec sh /app/scripts/start-docker.sh
