@@ -144,7 +144,6 @@ describe("support and legal publication readiness", () => {
     const authPage = read("src/features/AuthPage.tsx");
     const authSchema = read("../../backend/api/src/modules/auth/auth.schemas.ts");
     const termsSection = legal.split("    terms: [")[1]?.split("    accessibility: [")[0] ?? "";
-    const accessibilitySection = legal.split("    accessibility: [")[1]?.split("  };")[0] ?? "";
 
     expect(legal).toContain('terms: "1.0"');
     expect(legal).not.toContain("legal-draft-notice");
@@ -171,12 +170,13 @@ describe("support and legal publication readiness", () => {
 
     const accessibilityIt = read("../../docs/legal/ACCESSIBILITY-STATEMENT-IT.md");
     const accessibilityEn = read("../../docs/legal/ACCESSIBILITY-STATEMENT-EN.md");
+    const accessibilitySection = legal.split("    accessibility: [")[1]?.split("  };")[0] ?? "";
 
     expect(legal).not.toContain("legal-draft-notice");
     expect(legal).not.toContain("const draftNotice");
     expect(legal).not.toContain("In revisione · non efficace");
     expect(legal).not.toContain("Under review · not effective");
-    expect(accessibilitySection).not.toMatch(/bozza|\\bdraft\\b|\\breview\\b|in revisione|non efficace|under review/i);
+    expect(accessibilitySection).not.toMatch(/bozza|draft|review|in revisione|non efficace|under review/i);
     expect(legal).toContain('privacy: "1.0"');
     expect(legal).toContain('terms: "1.0"');
     expect(legal).toContain('accessibility: "1.0"');
