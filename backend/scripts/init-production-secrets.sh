@@ -31,6 +31,8 @@ create_random_secret() {
 create_random_secret postgres_admin_password
 create_random_secret postgres_app_password
 create_random_secret postgres_backup_password
+create_random_secret umami_db_password
+create_random_secret umami_app_secret
 create_random_secret csrf_secret
 # These random placeholders keep optional S3 Compose secrets present in local-storage mode.
 create_random_secret s3_access_key_id
@@ -48,7 +50,7 @@ chown root:root "$restic_password"
 chmod 0600 "$restic_password"
 
 cat <<EOF
-Created/verified database and CSRF secrets in: $secrets_dir
+Created/verified application, Umami and CSRF secrets in: $secrets_dir
 Provision only the selected email provider secret in this directory via your secret manager:
   brevo_api_key (when EMAIL_PROVIDER=brevo)
   resend_api_key (when EMAIL_PROVIDER=resend)
