@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-secrets_dir="\${1:-/etc/vivarqo/prod/secrets}"
+secrets_dir="${1:-/etc/vivarqo/prod/secrets}"
 if (( EUID != 0 )); then
   echo "Run this script with sudo/root so secret ownership and permissions can be set." >&2
   exit 2
@@ -31,12 +31,16 @@ create_secret() {
   fi
 
   local temporary
-  temporary="$(mktemp "$secrets_dir/.\${name}.XXXXXX")"
-  trap 'rm -f -- "$temporary"' RETURN
-  openssl rand -hex 48 > "$temporary"
+  temporary="$(mktemp "$secrets_dir/.${name}.XXXXXX")"
+  if ! openssl rand -hex 48 > "$temporary"; then
+    rm -f -- "$temporary"
+    echo "Could not generate $name" >&2
+    exit 1
+  fi
   chown root:root "$temporary"
   chmod 0444 "$temporary"
   mv -n -- "$temporary" "$target"
+  rm -f -- "$temporary"
   [[ -s "$target" ]] || { echo "Could not safely create $target" >&2; exit 1; }
   echo "Generated $name"
 }
