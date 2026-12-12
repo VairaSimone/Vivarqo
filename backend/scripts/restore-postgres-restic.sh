@@ -56,20 +56,25 @@ mapfile -d '' archives < <(find "$restored_backup_dir" -maxdepth 1 -type f -name
 }
 
 for archive in "${archives[@]}"; do
+  stamp="${archive##*/vivarqo-}"
+  stamp="${stamp%.dump}"
+  umami_archive="$(dirname "$archive")/umami-$stamp.dump"
   files_archive="${archive%.dump}.files.tar"
-  [[ -s "${archive}.sha256" && -s "$files_archive" && -s "${files_archive}.sha256" ]] || {
-    echo "Database dump and private-file archive must both exist with checksum sidecars: $archive" >&2
+  [[ -s "${archive}.sha256" && -s "$umami_archive" && -s "${umami_archive}.sha256" && -s "$files_archive" && -s "${files_archive}.sha256" ]] || {
+    echo "Vivarqo DB, Umami DB and private-file archives with checksum sidecars must all exist: $archive" >&2
     exit 3
   }
   (
     cd "$(dirname "$archive")"
     sha256sum --check "$(basename "$archive").sha256"
+    sha256sum --check "$(basename "$umami_archive").sha256"
     sha256sum --check "$(basename "$files_archive").sha256"
     tar -tf "$(basename "$files_archive")" >/dev/null
   )
   pg_restore --list "$archive" >/dev/null
-  echo "Verified PostgreSQL + private-file restore candidate: $archive"
+  pg_restore --list "$umami_archive" >/dev/null
+  echo "Verified Vivarqo + Umami PostgreSQL and private-file restore candidate: $archive"
 done
 
-echo "PostgreSQL dump and private-file archive restored and verified. No database or live volume was modified."
-echo "Create a NEW empty PostgreSQL database and a NEW empty private-data volume. Restore the selected dump with pg_restore and extract the matching .files.tar into the private-data volume."
+echo "Vivarqo PostgreSQL, Umami PostgreSQL and private-file archives restored and verified. No live database or volume was modified."
+echo "Create NEW empty PostgreSQL databases for Vivarqo and Umami and a NEW empty private-data volume. Restore the corresponding dumps with pg_restore into their respective databases, then extract the matching .files.tar into the private-data volume."
