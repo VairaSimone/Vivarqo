@@ -1,5 +1,5 @@
-#!/usr/bin/env bash
-set -Eeuo pipefail
+#!/bin/sh
+set -eu
 
 : "${POSTGRES_HOST:?POSTGRES_HOST is required}"
 : "${POSTGRES_PORT:?POSTGRES_PORT is required}"
@@ -12,12 +12,14 @@ set -Eeuo pipefail
 : "${UMAMI_DATABASE_PASSWORD_FILE:?UMAMI_DATABASE_PASSWORD_FILE is required}"
 
 for identifier in "$POSTGRES_DATABASE" "$UMAMI_DATABASE_NAME" "$UMAMI_DATABASE_USER" "$POSTGRES_ADMIN_USER" "$DATABASE_BACKUP_USER"; do
-  [[ "$identifier" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || {
-    echo "Database names and roles must be simple PostgreSQL identifiers." >&2
-    exit 2
-  }
+  case "$identifier" in
+    ""|[!A-Za-z_]*|*[!A-Za-z0-9_]*)
+      echo "Database names and roles must be simple PostgreSQL identifiers." >&2
+      exit 2
+      ;;
+  esac
 done
-[[ "$UMAMI_DATABASE_NAME" != "$POSTGRES_DATABASE" ]] || {
+[ "$UMAMI_DATABASE_NAME" != "$POSTGRES_DATABASE" ] || {
   echo "Umami must use a database separate from Vivarqo." >&2
   exit 2
 }
