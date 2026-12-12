@@ -292,7 +292,7 @@ export function App() {
 
   if (isPublic) {
     const route = routeOnly(path);
-    if (route.startsWith("/legal/")) return <Suspense fallback={<div className="app-boot" role="status"><LoadingState /></div>}><LegalPage path={route} locale={locale} navigate={navigate} /></Suspense>;
+    if (route.startsWith("/legal/")) return withCookieBanner(<Suspense fallback={<div className="app-boot" role="status"><LoadingState /></div>}><LegalPage path={route} locale={locale} navigate={navigate} /></Suspense>);
     const slug = route.split("/").filter(Boolean).at(-1) ?? "";
     return withCookieBanner(<Suspense fallback={<div className="app-boot" role="status"><LoadingState /></div>}><PublicAnimalPage slug={slug} locale={locale} /></Suspense>);
   }
