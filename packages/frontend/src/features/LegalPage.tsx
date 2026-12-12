@@ -654,9 +654,7 @@ export function LegalPage({ path, locale, navigate }: {
                 ? (it ? "Condizioni di accesso e utilizzo di Vivarqo, piani, pagamenti, rinnovi, diritti degli utenti e responsabilità." : "Terms governing access to and use of Vivarqo, plans, payments, renewals, user rights and responsibilities.")
                 : kind === "accessibility"
                   ? (it ? "Dichiarazione del gestore sulle caratteristiche di accessibilità, sulle verifiche automatizzate e sui canali per segnalare eventuali barriere." : "The operator's statement about accessibility features, automated checks and channels for reporting barriers.")
-                  : (it
-                    ? "Versione di lavoro basata sulle funzionalità effettivamente presenti nel repository. La pubblicazione definitiva richiede la conferma dei dati indicati nella nota di revisione."
-                    : "Working version based on features actually present in the repository. Final publication requires confirmation of the items listed in the review notice.")}
+                  : ""}
         </p>
         <div className="legal-document-meta" aria-label={it ? "Versione del documento" : "Document version"}>
           <span><strong>{it ? "Versione" : "Version"}</strong> {version[kind]}</span>
