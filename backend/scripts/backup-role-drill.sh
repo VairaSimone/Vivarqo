@@ -98,18 +98,6 @@ CREATE POLICY vivarqo_backup_probe_app_policy ON public.$probe_table
   FOR SELECT TO $app_role USING (id = 1);
 SQL
 
-psql --no-psqlrc --set=ON_ERROR_STOP=1 --username "$PGUSER" --dbname "$DATABASE_NAME" <<SQL
-DROP TABLE IF EXISTS public.$probe_table;
-CREATE TABLE public.$probe_table (
-  id integer PRIMARY KEY,
-  payload text NOT NULL
-);
-INSERT INTO public.$probe_table (id, payload) VALUES (1, 'visible-to-app'), (2, 'backup-only');
-ALTER TABLE public.$probe_table ENABLE ROW LEVEL SECURITY;
-CREATE POLICY vivarqo_backup_probe_app_policy ON public.$probe_table
-  FOR SELECT TO $app_role USING (id = 1);
-SQL
-
 app_rows="$(PGPASSWORD="$(cat "$app_password_file")" psql --no-psqlrc --tuples-only --no-align \
   --username "$app_role" --dbname "$DATABASE_NAME" \
   --command "SELECT count(*) FROM public.$probe_table")"
