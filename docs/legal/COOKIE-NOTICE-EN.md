@@ -1,6 +1,6 @@
 # Cookies and similar technologies notice
 
-**Version:** 1.0  
+**Version:** 1.1  
 **Last updated:** 12 December 2026
 
 ## 1. About this notice
@@ -31,7 +31,11 @@ When you choose a paid plan or open subscription management, you are redirected 
 
 ## 5. Analytics and advertising
 
-Vivarqo currently does not use cookies or other tools to create advertising profiles, follow your browsing on other websites or analyse your behaviour for marketing purposes. The initial cookie message is provided for information only: the “Got it” button records that you have read this notice and does not enable optional tracking tools.
+Vivarqo does not use advertising pixels or tools to create advertising profiles or follow you across other websites. Optional website statistics are handled by Umami, self-hosted on the infrastructure that hosts Vivarqo. The tracker loads only after you enable and save the “Aggregate analytics (Umami)” preference; until then it sends no events. You can withdraw your choice at any time from the cookie preferences panel.
+
+Statistics cover only public website pages and selected events in the registration journey. We do not send your name, email address, account identifiers, workspace data or animal information. Umami does not use cookies or store the IP address as an analytics field: it processes the IP address together with the User-Agent to generate an anonymous session identifier that rotates daily. It may derive approximate information about your browser, operating system, device and geographic area. The IP address may still be processed in technical and security logs of the service or infrastructure.
+
+Statistics are stored in a separate Umami database on the same VPS infrastructure as Vivarqo. The self-hosted installation has no automatic deletion configured: data remain until manually deleted and may remain in backups until those copies expire. Withdrawing consent stops future collection but does not retroactively delete statistics already collected. We do not share these data with advertising platforms.
 
 ## 6. How to manage cookies
 
@@ -39,7 +43,7 @@ You can review, block or delete cookies and other information stored by Vivarqo 
 
 If you clear Vivarqo's data, you may need to sign in again and some preferences may be reset. If you block essential technical cookies, sign-in and some features may not work correctly.
 
-Strictly necessary cookies are used to provide the service you have requested and, where permitted by applicable law, do not require separate consent. If optional tools that require your consent are introduced in future, they will remain disabled until you make your choice.
+Strictly necessary cookies are used to provide the service you have requested and, where permitted by applicable law, do not require separate consent. Umami analytics are optional: you can enable, reject or withdraw them in the preferences panel. Your choice is stored on your device. Withdrawal prevents future tracker requests but does not automatically delete data already collected. You can reopen the panel using the “Manage cookie preferences” button in this notice.
 
 ## 7. Updates to this notice
 
