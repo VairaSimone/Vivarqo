@@ -102,6 +102,7 @@ dump_hash="$(sha256sum "$dump_tmp" | awk '{print $1}')"
 umami_dump_hash="$(sha256sum "$umami_dump_tmp" | awk '{print $1}')"
 files_hash="$(sha256sum "$files_tmp" | awk '{print $1}')"
 printf '%s  %s\n' "$dump_hash" "$(basename "$dump")" > "$dump_sum_tmp"
+printf '%s  %s\n' "$umami_dump_hash" "$(basename "$umami_dump")" > "$umami_dump_sum_tmp"
 printf '%s  %s\n' "$files_hash" "$(basename "$files")" > "$files_sum_tmp"
 chmod 600 "$dump_tmp" "$umami_dump_tmp" "$files_tmp" "$dump_sum_tmp" "$umami_dump_sum_tmp" "$files_sum_tmp"
 
