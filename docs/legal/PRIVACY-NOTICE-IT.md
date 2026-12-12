@@ -25,6 +25,7 @@ Quando un cliente utilizza il proprio workspace per registrare dati personali di
 - **Documenti e media:** PDF, JPEG, PNG e WebP, metadati, nome originale, dimensione, categoria, note, scadenze e riferimenti di archiviazione. La configurazione production predefinita salva i file con chiavi casuali in uno storage privato persistente gestito dal VPS (volume Docker); il database conserva i riferimenti e i metadati. Il driver S3 è opzionale.
 - **Pagamenti e assistenza:** identificativi cliente e abbonamento Stripe, piano, stato e periodo di fatturazione; nome, email e messaggi inviati attraverso i moduli di assistenza; richieste privacy e relativo storico di gestione. I dati completi della carta sono raccolti dal checkout del provider di pagamento e non sono previsti nel database applicativo.
 - **Dati tecnici:** user-agent, hash HMAC dell'indirizzo IP nelle sessioni, timestamp, identificativi di richiesta, eventi di sicurezza, tentativi di notifica e dati diagnostici strettamente necessari.
+- **Statistiche facoltative del sito:** se acconsenti, Umami riceve le visite alle sole pagine pubbliche, il titolo della pagina, il referrer limitato all'origine (e al percorso per link interni), i parametri UTM ammessi e gli eventi selezionati del percorso di registrazione con il solo piano scelto. Per generare un identificativo di sessione anonimo che ruota giornalmente, Umami elabora l'indirizzo IP insieme allo user-agent; l'IP non è memorizzato come campo della statistica. Possono essere ricavati dati approssimativi su browser, sistema operativo, dispositivo e area geografica. Non vengono inviati nome, email, ID account, dati del workspace o informazioni sugli animali.
 
 I dati relativi alla salute degli animali non sono, di per sé, dati sanitari di una persona. Gli utenti non devono inserire dati sanitari umani, categorie particolari o dati di terzi non necessari nei campi liberi.
 
@@ -37,9 +38,10 @@ I dati relativi alla salute degli animali non sono, di per sé, dati sanitari di
 | Obblighi amministrativi, fiscali e contabili | Obbligo legale |
 | Sicurezza, prevenzione abusi, rate limiting, gestione incidenti e continuità | Legittimo interesse documentato e bilanciato |
 | Notifiche push richieste dall'utente | Funzione richiesta dall'utente e preferenze espresse nel browser/app |
+| Statistiche facoltative delle pagine pubbliche tramite Umami | Consenso facoltativo e revocabile, previa scelta positiva nel pannello cookie |
 | Assistenza e gestione delle richieste privacy | Contratto, obbligo legale o legittimo interesse documentato, secondo il caso |
 
-Non è configurato un sistema di newsletter, advertising o profilazione commerciale. Non viene utilizzato un consenso privacy generico per trattamenti necessari all'erogazione del servizio. Le basi giuridiche devono essere confermate dal titolare per ogni flusso.
+Non è configurato un sistema di newsletter, advertising o profilazione commerciale. Le statistiche Umami non sono usate per pubblicità o profilazione commerciale e restano disattivate fino al consenso facoltativo. La scelta può essere revocata in qualsiasi momento; la revoca interrompe la raccolta successiva ma non elimina i dati già raccolti. Non viene utilizzato un consenso privacy generico per trattamenti necessari all'erogazione del servizio. Le basi giuridiche devono essere confermate dal titolare per ogni flusso.
 
 ## 5. Conferimento dei dati
 
@@ -49,13 +51,15 @@ L'utente deve caricare soltanto dati che è autorizzato a trattare e non deve in
 
 ## 6. Destinatari e fornitori
 
-I dati possono essere trattati da personale autorizzato e da fornitori tecnici nei limiti necessari. L'architettura prevede API, worker e PostgreSQL gestiti in container Docker, file privati persistenti sul VPS, invio email transazionale, Stripe per i pagamenti, backup Restic cifrati conservati sullo stesso VPS e servizi browser push. Il driver S3 è opzionale e non è attivo nella configurazione predefinita.
+I dati possono essere trattati da personale autorizzato e da fornitori tecnici nei limiti necessari. L'architettura prevede API, worker e PostgreSQL gestiti in container Docker, file privati persistenti sul VPS, invio email transazionale, Stripe per i pagamenti, backup Restic cifrati conservati sullo stesso VPS e servizi browser push. Le statistiche facoltative sono gestite da Umami self-hosted, che utilizza un database PostgreSQL separato sullo stesso VPS e non introduce un ulteriore fornitore SaaS di analytics. Il driver S3 è opzionale e non è attivo nella configurazione predefinita.
 
 Il repository non identifica ancora la società che fornisce il VPS/hosting né il gestore DNS. Queste entità e i relativi paesi devono essere inseriti nel registro dei sub-responsabili prima della pubblicazione definitiva. Se in futuro viene attivato S3, anche quel provider dovrà essere identificato.
 
 Il provider email è selezionato tramite `EMAIL_PROVIDER`: il Compose di produzione usa Brevo come valore predefinito, mentre il codice supporta anche Resend. Il provider realmente attivo dipende dalla configurazione del server. Stripe gestisce checkout e portale abbonamenti; il suo ruolo privacy e l'entità contrattuale applicabile devono essere verificati nell'account Stripe. Sentry è opzionale e non va indicato come attivo se `SENTRY_DSN` non è configurato. Prometheus e Alertmanager non sono attualmente inclusi nell'infrastruttura di produzione.
 
 I servizi push dei browser possono ricevere endpoint e payload cifrati per consegnare le notifiche; il destinatario effettivo varia in base al browser e al dispositivo. Il payload applicativo evita nomi degli animali, titoli personalizzati e dettagli sanitari.
+
+Umami è raggiungibile dall'applicazione tramite un percorso same-origin e dal pannello di amministrazione tramite un sottodominio dedicato. Il tracker viene caricato soltanto dopo consenso e raccoglie soltanto pagine pubbliche e gli eventi descritti nella sezione 3. L'indirizzo IP è elaborato per calcolare l'identificativo pseudonimo di sessione; può inoltre comparire nei log tecnici dell'infrastruttura. La società che fornisce il VPS/hosting e la regione fisica restano da identificare e verificare: l'assenza di un fornitore analytics esterno non significa che l'hosting sia privo di responsabilità o di trattamento dati.
 
 ## 7. Luogo del trattamento e trasferimenti
 
@@ -71,7 +75,8 @@ Prima dell'attivazione devono essere verificate località, entità contrattuali,
 - Esportazioni ZIP: scadenza di 24 ore; il worker rimuove l'oggetto privato e il relativo record dopo la scadenza.
 - Importazioni e relative anteprime/report: la data di scadenza è registrata nel job e il worker elimina i job scaduti; il periodo specifico è impostato alla creazione del job.
 - Tentativi di consegna Web Push completati, falliti o non più validi: 90 giorni.
-- Backup production: snapshot Restic cifrati con retention di 7 giornalieri, 5 settimanali e 12 mensili, quando il timer systemd è attivo. Ogni snapshot include un dump PostgreSQL e i file privati.
+- Statistiche Umami: l'installazione self-hosted non ha attualmente una retention automatica configurata. Gli eventi e gli aggregati restano nel database fino a cancellazione manuale; la durata va definita e implementata prima di una pubblicazione definitiva dell'informativa.
+- Backup production: snapshot Restic cifrati con retention di 7 giornalieri, 5 settimanali e 12 mensili, quando il timer systemd è attivo. Ogni snapshot include i dump PostgreSQL di Vivarqo e Umami e i file privati. I dati analitici cancellati dal database primario possono restare nelle copie di backup fino alla scadenza dello snapshot.
 - Richieste privacy, log del server, record contabili del provider di pagamento e tombstone tecnico creato alla cancellazione dell'account: criteri distinti che il titolare deve approvare e configurare prima di dichiarare la cancellazione completa da tutti i sistemi.
 
 Il repository Restic è conservato sullo stesso filesystem della VPS: non è una copia off-site e non protegge dalla perdita del disco o dell'host. I backup possono contenere dati già cancellati dai sistemi primari fino alla scadenza delle copie. Se viene attivato il driver S3, la protezione degli oggetti richiede una procedura separata.
