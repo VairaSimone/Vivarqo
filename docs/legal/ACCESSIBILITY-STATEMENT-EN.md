@@ -1,48 +1,71 @@
-# Accessibility statement — Vivarqo
+# Accessibility Statement — Vivarqo
 
-**Version:** 0.2-review  
-**Updated:** 10 December 2026  
-**Status:** draft for review; this is not a certification or conformance claim.
+**Version:** 1.0  
+**Last updated:** 12 December 2026
 
-## 1. Commitment and target
+## 1. Scope and commitment
 
-Vivarqo aims to be usable by people with different accessibility needs. The internal design target is WCAG 2.2 Level AA, with attention to keyboard access, focus, contrast, labels, status messages, touch targets, text resizing, responsive layouts and assistive technologies.
+This statement covers the public **vivarqo.it** website and the Vivarqo service accessed through a browser, including the web interface that can be installed as a Progressive Web App (PWA).
 
-This target does not mean that every page and workflow is already conformant. No independent certification or blanket claim of WCAG 2.2 AA, EN 301 549 or European Accessibility Act conformance is made.
+The service is operated by **Simone Vaira**, an Italian sole trader registered for VAT under number **13308020018**, with registered address at **Via Varaita 10, 10126 Turin (TO), Italy**.
 
-## 2. Features and checks present in the repository
+Vivarqo treats accessibility as a design and maintenance requirement. **WCAG 2.2 Level AA** is the technical design target; **EN 301 549** is an additional technical reference where applicable.
 
-The frontend includes automated Playwright and axe checks, contrast checks in light and dark themes, keyboard checks and responsive verification. It also includes control labels, status messages, mobile layouts and focus management for certain dialogs.
+This page is the operator's published accessibility information statement. It is not an independent certification or a declaration of full conformance.
 
-Automated tests are one part of the process and do not replace a full manual assessment with screen readers, keyboard and assistive technologies.
+## 2. Legal scope
 
-## 3. Limitations and checks to complete
+Italian Legislative Decree 82/2022 implements the European accessibility requirements for certain products and services. The decree applies from 28 June 2025 to services within its scope, including, subject to the conditions set by the law, e-commerce services provided to consumers.
 
-Before issuing a final statement, the following must be manually reviewed:
-- registration, login, password reset and session management;
-- dashboard, calendar, tables, filters and pagination;
-- complex forms, dialogs, errors and loading states;
-- document and photo uploads;
-- settings, subscriptions, imports/exports and privacy requests;
-- mobile navigation and public pages;
-- keyboard-only use, screen readers, magnification, zoom and contrast.
+Micro-enterprises providing services are excluded from the obligations of the decree. Microenterprise status must be assessed against the headcount and financial thresholds set by EU law and is not automatically inferred from the sole-trader legal form. This statement does not assert that the operator either qualifies or does not qualify for that exemption.
 
-Remaining barriers must be recorded with the affected page, criterion, impact, priority and remediation plan. Unmeasured results must not be claimed.
+The information published here describes Vivarqo's accessibility features and checks. It does not replace any formal obligations or statements that may apply to the operator and the service under the relevant law.
 
-## 4. Legal scope and applicability
+## 3. Implemented accessibility features
 
-Italian Legislative Decree 82/2022 implements the European accessibility requirements for certain products and services. The obligations apply from 28 June 2025 to services within scope, including e-commerce services provided to consumers. Offering a subscription and concluding the contract through a website or application may require a specific assessment of whether Vivarqo falls within scope.
+The interface includes a skip link to the main content, visible focus indicators, accessible control labels, status messages, keyboard navigation, focus management in certain dialogs and responsive layouts for different screen sizes.
 
-Micro-enterprises providing services are exempt from the obligations of the decree. The exemption cannot be assumed merely because the operator is an individual or a new business: the EU definition of a micro-enterprise, headcount, financial figures and the nature of the service must be checked. The AgID Guidelines on service accessibility, version 1.0 dated 4 March 2026, are the relevant national operational guidance to consider.
+The design system defines readable minimum sizes for operational text and controls, touch targets of at least 44 px for primary controls, and specific table and navigation behaviours on mobile devices. Light and dark themes are available.
 
-Applicability for the actual Vivarqo operator cannot be determined from the repository and remains to be assessed. Regardless of any formal exemption, Vivarqo retains accessibility as a product-design objective.
+## 4. Checks performed and conformance status
 
-## 5. Reporting barriers
+The project's E2E suite includes automated Playwright and axe checks on the main authenticated areas:
 
-To report a barrier or request help accessing a feature, use the public Help Center form. Include the affected page, the action you were attempting, your device, browser and, where possible, the assistive technology used. Do not submit passwords, tokens or confidential data through the form.
+- today, animals and feeding;
+- tasks, calendar, reproduction and clutches;
+- inventory, documents and finances;
+- settings, notifications and subscription;
+- imports and exports.
 
-Before approval, the operator must appoint a contact person, define an accessible alternative channel and publish verified contact details.
+The scans use automated WCAG 2.0, 2.1 and 2.2 Level A/AA rules and are configured to run in both light and dark themes.
 
-## 6. Review
+Some keyboard workflows are also tested: reaching the skip link and main content, moving between tabs with arrow and Home keys, opening and closing the mobile menu, dialog focus management and focus restoration after closing. Dedicated tests cover text readability, control sizing, touch targets and the contrast of selected actions in both themes.
 
-This statement must be updated after a review of the deployed product, material interface changes and assessment of the operator's applicable obligations.
+These automated checks cover selected workflows and components, not every combination of page, content, device and assistive technology. As of the date of this statement, a complete manual audit of every screen with multiple screen readers and assistive technologies has not been documented. For this reason, the operator does not claim that every part of the service fully conforms to WCAG 2.2 Level AA or EN 301 549, and does not claim independent certification. The assessment is partial and accessibility improvements remain ongoing.
+
+## 5. Known limitations and continuous improvement
+
+A complete, verified inventory of all remaining barriers is not currently available. Automated checks may not detect difficulties involving comprehension, reading order, prolonged use, complex interactions or compatibility with specific assistive technologies.
+
+In particular, extended workflows, complex tables, calendars, charts, imports and dialogs also require manual testing. Reports received are used to identify and prioritise fixes.
+
+This statement is updated when the service, test coverage or accessibility features change materially.
+
+## 6. Reporting accessibility barriers and support
+
+To report an accessibility barrier or request help using a feature, use the public [Help Center](/help) form or send a message to the certified email address (PEC) **simonevaira@postecertifica.it**.
+
+Include the affected page, the action you were attempting, your device, browser and, where possible, the assistive technology used. Do not send passwords, tokens or other sign-in credentials.
+
+The public form does not require an account, but it may be temporarily unavailable. The PEC address stated in this declaration is available as an alternative contact channel.
+
+## 7. References
+
+The main references used for design and assessment are:
+
+- [Web Content Accessibility Guidelines (WCAG) 2.2](https://www.w3.org/TR/WCAG22/), Level AA;
+- EN 301 549, where applicable;
+- Italian Legislative Decree 82/2022;
+- AgID service accessibility guidelines.
+
+Referencing a standard or law does not, by itself, constitute a conformance claim.
