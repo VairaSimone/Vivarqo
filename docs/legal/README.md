@@ -2,7 +2,7 @@
 
 **Revisione:** 10 dicembre 2026.
 
-Questa cartella raccoglie le bozze destinate alla pubblicazione e i documenti interni di governance privacy. I testi sono stati allineati al codice e alla configurazione documentata, ma restano in revisione: non costituiscono parere legale, certificazione o attestazione di conformità.
+Questa cartella raccoglie le informative pubbliche e i documenti interni di governance privacy. La Cookie Notice italiana e inglese è stata riscritta come informativa destinata agli utenti (versione 1.0); l'informativa privacy, i Termini e la dichiarazione di accessibilità restano documenti in revisione. I testi non costituiscono parere legale, certificazione o attestazione generale di conformità.
 
 ## Pagine pubbliche
 
