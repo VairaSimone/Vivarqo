@@ -8,9 +8,15 @@ set -eu
 : "${UMAMI_DATABASE_PASSWORD_FILE:?UMAMI_DATABASE_PASSWORD_FILE is required}"
 : "${UMAMI_APP_SECRET_FILE:?UMAMI_APP_SECRET_FILE is required}"
 
-case "$UMAMI_DATABASE_NAME:$UMAMI_DATABASE_USER" in
-  *[!A-Za-z0-9_:]*)
-    echo "Umami database name and role must contain only letters, digits or underscores." >&2
+case "$UMAMI_DATABASE_NAME" in
+  ""|*[!A-Za-z0-9_]*)
+    echo "Umami database name must contain only letters, digits or underscores." >&2
+    exit 2
+    ;;
+esac
+case "$UMAMI_DATABASE_USER" in
+  ""|*[!A-Za-z0-9_]*)
+    echo "Umami database role must contain only letters, digits or underscores." >&2
     exit 2
     ;;
 esac
