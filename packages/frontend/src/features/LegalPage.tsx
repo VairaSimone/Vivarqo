@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Locale } from "../lib/domain";
 import { PrivacyContact } from "../components/PrivacyContact";
+import { openCookiePreferences } from "../lib/cookieConsent";
 
 type DocumentKind = "privacy" | "cookies" | "terms" | "accessibility";
 type LegalSection = { id: string; title: string; content: ReactNode };
@@ -39,7 +40,7 @@ export function LegalPage({ path, locale, navigate }: {
 
   const version: Record<DocumentKind, string> = {
     privacy: "1.0-review",
-    cookies: "1.0",
+    cookies: "1.1",
     terms: "1.0-review",
     accessibility: "0.2-review",
   };
@@ -276,8 +277,8 @@ export function LegalPage({ path, locale, navigate }: {
         title: it ? "Analisi e pubblicità" : "Analytics and advertising",
         content: <>
           {paragraph(it,
-            "Attualmente Vivarqo non utilizza cookie o altri strumenti per creare profili pubblicitari, seguire la tua navigazione su altri siti o analizzare il tuo comportamento a fini di marketing. Il messaggio iniziale sui cookie serve soltanto a informarti: il pulsante “Ho capito” registra la presa visione di questa informativa e non attiva strumenti di tracciamento facoltativi.",
-            "Vivarqo currently does not use cookies or other tools to create advertising profiles, follow your browsing on other websites or analyse your behaviour for marketing purposes. The initial cookie message is provided for information only: the “Got it” button records that you have read this notice and does not enable optional tracking tools.")}
+            "Vivarqo non utilizza pixel pubblicitari né strumenti per creare profili pubblicitari o seguirti su altri siti. Le statistiche opzionali sono gestite da Umami, installato sull'infrastruttura che ospita Vivarqo. Il tracker viene caricato soltanto dopo che hai attivato e salvato la preferenza “Statistiche aggregate (Umami)”; fino ad allora non invia eventi. Puoi revocare la scelta in qualsiasi momento dal pannello delle preferenze cookie. Le statistiche riguardano soltanto le pagine pubbliche del sito e alcuni eventi del percorso di registrazione. Non vengono inviati nome, email, identificativi dell'account, dati del workspace o informazioni sugli animali. Umami non usa cookie né archivia l'indirizzo IP come campo delle statistiche: lo elabora insieme allo user-agent per generare un identificativo di sessione anonimo con rotazione giornaliera. Può ricavare informazioni approssimative su browser, sistema operativo, dispositivo e area geografica. L'indirizzo IP può comunque essere trattato nei log tecnici e di sicurezza del servizio o dell'infrastruttura. Le statistiche sono conservate nel database Umami separato sulla stessa infrastruttura VPS di Vivarqo; nell'installazione self-hosted non è impostata una cancellazione automatica e i dati restano fino alla loro eliminazione manuale. La revoca interrompe la raccolta successiva e non cancella retroattivamente le statistiche già raccolte. Non condividiamo questi dati con piattaforme pubblicitarie.",
+            "Vivarqo does not use advertising pixels or tools to create advertising profiles or follow you across other websites. Optional website statistics are handled by Umami, self-hosted on the infrastructure that hosts Vivarqo. The tracker loads only after you enable and save the “Aggregate analytics (Umami)” preference; until then it sends no events. You can withdraw your choice at any time from the cookie preferences panel. Statistics cover only public website pages and selected events in the registration journey. We do not send your name, email address, account identifiers, workspace data or animal information. Umami does not use cookies or store the IP address as an analytics field: it processes the IP address together with the User-Agent to generate an anonymous session identifier that rotates daily. It may derive approximate information about browser, operating system, device and geographic area. The IP address may still be processed in technical and security logs of the service or infrastructure. Statistics are stored in a separate Umami database on the same VPS infrastructure as Vivarqo; the self-hosted installation has no automatic deletion configured, so data remain until manually deleted. Withdrawing consent stops future collection and does not retroactively delete statistics already collected. We do not share these data with advertising platforms.")}
         </>,
       },
       {
@@ -291,8 +292,11 @@ export function LegalPage({ path, locale, navigate }: {
             "Se cancelli i dati di Vivarqo, potresti dover accedere nuovamente al tuo account e alcune preferenze potrebbero essere ripristinate. Se blocchi i cookie tecnici necessari, l'accesso e alcune funzioni potrebbero non funzionare correttamente.",
             "If you clear Vivarqo's data, you may need to sign in again and some preferences may be reset. If you block essential technical cookies, sign-in and some features may not work correctly.")}
           {paragraph(it,
-            "I cookie strettamente necessari sono utilizzati per fornire il servizio che hai richiesto e, nei casi previsti dalla normativa applicabile, non richiedono un consenso separato. Se in futuro verranno introdotti strumenti facoltativi che richiedono il tuo consenso, saranno disattivati fino a quando non avrai espresso la tua scelta.",
-            "Strictly necessary cookies are used to provide the service you have requested and, where permitted by applicable law, do not require separate consent. If optional tools that require your consent are introduced in future, they will remain disabled until you make your choice.")}
+            "I cookie strettamente necessari sono utilizzati per fornire il servizio che hai richiesto e, nei casi previsti dalla normativa applicabile, non richiedono un consenso separato. Le statistiche Umami sono facoltative: puoi attivarle, rifiutarle o revocarle nel pannello preferenze. La scelta viene memorizzata sul dispositivo. La revoca impedisce nuovi invii dal tracker ma non cancella automaticamente i dati già raccolti.",
+            "Strictly necessary cookies are used to provide the service you have requested and, where permitted by applicable law, do not require separate consent. Umami analytics are optional: you can enable, reject or withdraw them in the preferences panel. Your choice is stored on your device. Withdrawal prevents future tracker requests but does not automatically delete data already collected.")}
+          <button type="button" className="btn btn-secondary" onClick={openCookiePreferences}>
+            {it ? "Gestisci preferenze cookie" : "Manage cookie preferences"}
+          </button>
         </>,
       },
       {
