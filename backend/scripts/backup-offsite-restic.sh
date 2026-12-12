@@ -87,11 +87,11 @@ restic_host="$(printenv RESTIC_HOSTNAME || true)"
 restic backup "$VIVARQO_BACKUP_DIR" --host "$restic_host" \
   --tag vivarqo --tag postgres --tag private-files \
   --exclude 'umami-*.dump' --exclude 'umami-*.dump.sha256' --exclude '*.partial'
-# Analytics has a separate latest-only restore point. Never prune the previous
-# valid snapshot until the replacement has been uploaded successfully.
+# Analytics has a separate latest-only restore point. Prune only its dedicated
+# analytics tag; legacy combined snapshots remain governed by application retention.
 restic backup "$latest_umami_archive" "$latest_umami_archive.sha256" \
   --host "$restic_host" --tag umami --tag analytics
-restic forget --host "$restic_host" --tag umami --keep-last 1 --prune
+restic forget --host "$restic_host" --tag analytics --keep-last 1 --prune
 restic forget --host "$restic_host" --tag vivarqo \
   --keep-daily 7 --keep-weekly 5 --keep-monthly 12 --prune
 restic check

@@ -200,11 +200,12 @@ restic snapshots >/dev/null 2>&1 || {
 restic backup "$VIVARQO_BACKUP_DIR" --host "$RESTIC_HOSTNAME" \
   --tag vivarqo --tag postgres --tag private-files \
   --exclude 'umami-*.dump' --exclude 'umami-*.dump.sha256' --exclude '*.partial'
-# Keep only the latest successfully uploaded analytics dump. The previous
-# snapshot is pruned only after its replacement was uploaded successfully.
+# Keep only the latest successfully uploaded analytics dump. Prune the dedicated
+# analytics tag only: legacy combined snapshots also carry vivarqo and must retain
+# their application recovery points under the normal application policy.
 restic backup "$latest_umami_archive" "$latest_umami_archive.sha256" \
   --host "$RESTIC_HOSTNAME" --tag umami --tag analytics
-restic forget --host "$RESTIC_HOSTNAME" --tag umami --keep-last 1 --prune
+restic forget --host "$RESTIC_HOSTNAME" --tag analytics --keep-last 1 --prune
 restic forget --host "$RESTIC_HOSTNAME" --tag vivarqo \
   --keep-daily 7 --keep-weekly 5 --keep-monthly 12 --prune
 restic check
