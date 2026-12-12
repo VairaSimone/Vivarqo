@@ -1,101 +1,101 @@
-# Terms and conditions — Vivarqo
+# Terms and Conditions — Vivarqo
 
-**Version:** 1.0-review  
-**Updated:** 10 December 2026  
-**Status:** complete review draft; not effective until the operator's identity, tax treatment and commercial terms are confirmed.
-
-> **Details to complete:** operator's identity and legal form, geographic address, tax/VAT number, contact details, tax-document issuer, VAT treatment, withdrawal procedure and process for communicating changes. No corporate, tax or address details have been fabricated.
+**Version:** 1.0  
+**Last updated:** 12 December 2026
 
 ## 1. Operator and service
 
-Operator: the person or entity operating Vivarqo, to be identified by legal or full name, legal form, registered office or professional address, tax code, VAT number where applicable and contact details before final publication.
+Vivarqo is operated by **Simone Vaira**, an Italian sole trader registered for VAT under number **13308020018**, with registered address at **Via Varaita 10, 10126 Turin (TO), Italy**.
 
-Vivarqo is an online management application for animal profiles, care records, feeding, weights, sheds, activities, breeding, inventory, documents, financial records, notifications, collaborators, imports, exports and voluntary sharing.
+**Certified email (PEC):** simonevaira@postecertifica.it.  
+**Contact email:** the email address published in the Help Center and the application.
+
+Vivarqo is an online digital service for managing animal and other managed-subject profiles, care records, feeding, weights, sheds, activities, breeding, incubation, inventory, documents, financial records, notifications, collaborators, imports, exports and voluntary sharing.
 
 Vivarqo is an organisational and record-keeping tool. It does not provide veterinary diagnoses, prescriptions or advice, official pedigree certifications, legal or tax advice, and does not replace statutory duties concerning registration, identification, possession, welfare or traceability.
 
 ## 2. Accounts and permitted use
 
-To create an account, users provide a display name, email and password, accept the Terms and verify the email address. Users must keep credentials confidential, protect devices, keep details current and report unauthorised access.
+To create an account, users provide a display name, email address and password, accept these Terms and verify their email address. Registration does not initiate a payment: any Premium purchase requires a separate confirmation in Stripe Checkout.
 
-Users must not use the service unlawfully, infringe third-party rights, attempt unauthorised access, interfere with security or availability, upload malware or upload content for which they lack the required rights or permissions.
+Users must keep credentials confidential, protect their devices, keep account details current and report unauthorised access. Users must not use the service unlawfully, infringe third-party rights, attempt unauthorised access, interfere with security or availability, upload malware or upload content for which they lack the required rights or permissions.
 
-Users remain responsible for the accuracy of their records and for legal duties concerning animals and their activities.
+Users remain responsible for record accuracy, permissions relating to uploaded data and content, and compliance with legal duties concerning animals and their activities. The service is not specifically designed for children; anyone who lacks the required legal capacity may use it only with the assistance or authorisation of a legal representative where required.
 
 ## 3. Plans, prices and limits
 
 | Plan | Price | Default limits |
 |---|---:|---|
-| Free | €0 | 15 animals, 30 active documents, 512 MiB combined private storage |
-| Premium monthly | €4.99/month | No numerical animal or document limit; 2 GiB storage; up to 2 additional collaborators |
+| Free | €0 | Up to 15 animals, 30 active documents and 512 MiB of combined private storage |
+| Premium monthly | €4.99/month | No numerical animal or document limit; 2 GiB of private storage; up to 2 additional active collaborators |
 | Premium annual | €49.99/year | Same Premium quotas as the monthly plan |
 
-Premium renews automatically at the selected interval until cancelled. Billing is in EUR. The reviewed checkout does not configure a free trial.
+Prices are expressed in euros. Stripe Checkout displays the plan, billing interval and total amount payable before the user confirms the purchase. No separate activation fee applies. Discounts or promotions apply only when expressly shown in the order summary.
 
-VAT and tax treatment, the identity of the party issuing tax documents and the final total must match the actual Stripe account configuration and the information shown before payment confirmation. This draft does not claim that prices include or exclude VAT: the operator must verify this and make it explicit at checkout and in tax documents. For consumer contracts, the total price for each billing period must be displayed before the order, inclusive of applicable taxes. The actual Stripe configuration and deployed checkout must be checked: the repository alone does not establish whether the listed prices include VAT, which rate applies or which party issues the tax document. Until that verification is complete, this draft cannot be treated as complete pre-contract information.
-
-Limits may be changed prospectively. Material changes will be communicated before affecting an ongoing plan, subject to applicable law.
+The checkout currently used does not provide a free trial. Plan limits may be updated prospectively; changes do not apply retroactively to periods already paid and are communicated through appropriate means in accordance with applicable law.
 
 ## 4. Payments, renewals and cancellation
 
-Payments are made through Stripe Checkout. Payment methods and card details are handled by Stripe, not the application database. The Stripe portal allows customers to manage payment methods and request cancellation.
+Payments are handled through **Stripe Checkout**. Full card details and payment instruments are collected and processed by Stripe under its own terms; they are not stored in Vivarqo's application database.
 
-When Stripe confirms cancellation at period end, the plan remains active until the paid-through date and then returns to Free. For overdue payments, the backend applies a default 7-day grace period; after that period, Premium entitlements may end according to the status synchronised with Stripe.
+Premium subscriptions renew automatically at the selected interval until cancelled. Users can manage their payment method and request cancellation through the Stripe billing portal, accessible from the application's Subscription area.
 
-The reviewed checkout does not configure a separate activation fee. Any discounts, promotions or price changes must be clearly displayed before purchase.
+When Stripe confirms cancellation at the end of the billing period, the plan remains active until the paid-through date and then returns to Free. For failed payments, the system applies a default 7-day grace period; after it expires, Premium features may be suspended or removed according to the subscription status reported by Stripe.
 
-## 5. Consumer withdrawal, refunds and conformity
+Cancellation prevents subsequent renewals according to the effective date confirmed by the portal; it is not automatically equivalent to exercising the statutory withdrawal right, terminating for lack of conformity or requesting a refund. Account deletion attempts to cancel the subscription before erasing data.
 
-Where the user acts as a consumer and the contract is concluded at a distance, statutory withdrawal rights apply, generally exercisable within 14 days after contract conclusion, subject to legal exceptions. Requests must be sent to the operator contact published in the final version, identifying the account, date and contract concerned.
+## 5. Withdrawal, refunds and conformity
 
-The current code records acceptance of the Terms but does not collect a separate, specific request for immediate digital-service supply together with acknowledgement of loss of the withdrawal right. These Terms therefore do not state that consumers waive withdrawal merely by registering or starting to use the service. Any exception for immediate performance may be relied upon only where all legal requirements are met and the separate declaration required by law has been collected.
+Where the user acts as a consumer and the Premium contract is concluded at a distance, the withdrawal rights under the Italian Consumer Code apply. The ordinary period is 14 days from contract conclusion, except where the law provides a different or more favourable period.
 
-Subscription cancellation prevents renewal but is not automatically a refund request or withdrawal from the contract. Refunds, price reductions, termination and other remedies for lack of conformity of digital services remain available where provided by law. No clause limits mandatory consumer rights.
+Withdrawal may be communicated without giving a reason through an explicit and unequivocal statement sent to **simonevaira@postecertifica.it** or to the email address shown in the contact details. The statutory model withdrawal form may be used, but it is not the only valid method.
+
+Starting performance during the withdrawal period is subject to the statutory conditions. Where required, the consumer must expressly request that performance begin before the period expires. If the consumer subsequently withdraws, a proportionate amount for the service already supplied may be due only in the cases and under the conditions established by law. Registration, access to the service or payment alone does not automatically waive the right of withdrawal.
+
+Consumers retain the statutory conformity guarantees applicable to digital services and, where the legal conditions are met, the remedies provided by law, including bringing the service into conformity, a price reduction and termination. Nothing in these Terms limits mandatory consumer rights or excludes liability that cannot legally be excluded.
 
 ## 6. Content, ownership and sharing
 
-Users retain rights in uploaded data, documents and images. They grant the operator a limited, non-exclusive and non-transferable licence to store, process, technically reproduce and make those materials available only as necessary to provide requested features, perform backups and ensure security and support. The licence ends when content is deleted, subject to backup copies and legally required retention.
+Users retain rights in uploaded data, documents and images. They grant the operator a limited, non-exclusive and non-transferable licence to store, process, technically reproduce and make those materials available only as necessary to provide requested features, perform backups and ensure security and support. The licence ends when content is deleted, subject to backups and legally required retention.
 
-Workspace documents and data are private by default. Public profiles are enabled voluntarily and show only fields selected by the user; links may be copied and redistributed by third parties. Revoking a link prevents further access through Vivarqo but cannot remove copies or screenshots already obtained by others.
+Workspace documents and data are private by default. Public profiles are enabled voluntarily and show only fields selected by the user. Anyone with the link can view the shared information; the link may be copied or forwarded. Revocation prevents further access through Vivarqo but cannot remove copies or screenshots already obtained by third parties.
 
-Users represent that they are entitled to upload and share the content and remain responsible for permissions.
+Users represent that they are entitled to upload and share the content and remain responsible for permissions, record accuracy and duties relating to animals and their activities.
 
 ## 7. Availability, support and export
 
-The service is provided online and may be subject to scheduled or urgent maintenance, updates, security suspensions and interruptions caused by connectivity, providers or events beyond the operator's control. No SLA, uptime percentage or recovery time is promised unless expressly agreed. Mandatory statutory guarantees remain unaffected.
+Vivarqo is a web application accessed through a browser and may be installed as a PWA where the browser and device support that feature. An Internet connection is required to authenticate, view and record data. The service does not allow private data to be edited offline and synchronised later.
 
-Users may export data through features available in the application. Generated ZIP archives are temporary and, under the current code, expire after 24 hours. Before deleting an account, users should generate and download any export they wish to retain.
+The service may be subject to scheduled or urgent maintenance, updates, security-related suspensions and interruptions caused by connectivity, providers or events beyond the operator's control. No SLA, uptime percentage or recovery time is guaranteed unless expressly agreed. Mandatory statutory guarantees remain unaffected.
+
+Users may export data through the features available in the application. Generated ZIP archives are temporary and expire after 24 hours; after expiry, the private file and related record are removed. Before deleting an account, users should generate and download any export they wish to retain.
+
+Support is available through the public Help Center form and, for signed-in users, the in-app support channel.
 
 ## 8. Suspension, termination and deletion
 
-The operator may restrict or suspend access where necessary for security, abuse, breach of the Terms or legal obligation, using proportionate measures and communicating reasons where permitted.
+The operator may restrict or suspend access where necessary to protect security, prevent abuse, address a breach of these Terms or comply with a legal obligation. Measures are proportionate to the circumstances and reasons are communicated to the user where permitted and where doing so does not compromise security or investigations.
 
-Users may stop using the service and request account deletion through settings. Account deletion also attempts to cancel the Stripe subscription before erasing data. Workspace data and files are removed from primary systems only if the flow completes successfully; backups and legally required retention follow their respective periods.
+Users may stop using the service and request account deletion through settings. The deletion procedure first attempts to cancel the Stripe subscription and does not treat deletion as complete if that operation fails. When the flow completes successfully, workspace data and files are removed from primary systems; backups and legally required retention follow their respective periods.
 
-Account deletion does not automatically cancel payment obligations already accrued or erase documents the operator must retain by law.
+Account deletion does not automatically cancel payment obligations already accrued or erase documents the operator must retain by law. Any amounts already due remain subject to applicable law and to the withdrawal, refund and conformity rights available to the user.
 
-## 9. Liability and user duties
+## 9. Liability and user obligations
 
-Users are responsible for the lawfulness of uploaded data and content, sharing permissions, credential security and compliance with rules applicable to their activities. They must verify entered information and must not use Vivarqo as the sole source for veterinary, legal or tax decisions.
+Users are responsible for the lawfulness of uploaded data and content, sharing permissions, credential security and compliance with rules applicable to their activities. They must verify entered information and maintain independent copies of data they consider essential.
 
-The operator's liability remains governed by applicable law. No provision excludes liability that cannot legally be excluded or limits mandatory remedies available to consumers.
+Vivarqo is a management tool and does not replace the professional judgement of veterinarians, legal or tax advisers, or users' statutory duties. The operator is liable to the extent required by law; no provision excludes non-excludable liability or limits remedies available to consumers.
 
 ## 10. Changes to the Terms
 
-The version and date of the Terms appear in the heading. The backend records the version and date accepted at registration. The current code does not yet automatically require all existing accounts to re-accept when the version changes. Before material changes take effect, the operator must implement notice and, where required, renewed acceptance.
-
-This version is therefore a draft and does not replace the version previously accepted by users.
+The version and date of the Terms appear in the heading. The system records the version and date accepted during registration. The operator may update the Terms when the service or applicable law changes; material changes are communicated through appropriate means and, where required by law or by the nature of the change, take effect only after the user's renewed acceptance. Changes do not apply retroactively to subscription periods already paid, except as permitted by law.
 
 ## 11. Governing law and disputes
 
-For a service directed to the Italian market, the preliminary assumption is that Italian law applies, without prejudice to mandatory consumer rights and overriding rules of the consumer's habitual-residence country.
+These contractual relationships are governed by Italian law, without prejudice to mandatory consumer rights and the overriding rules of the consumer's habitual-residence country.
 
-Jurisdiction and operator details must be checked against the actual legal form and markets served. No exclusive forum is imposed where it would override mandatory protections.
+For consumers, jurisdiction is determined by the applicable law; no clause imposes an exclusive forum in derogation of mandatory protections.
 
-## 12. Contact
+## 12. Contractual contact details
 
-For support, use the public Help Center form. For personal-data requests, use the privacy contact published in the application. The operator's complete identifying details and any other required contact details must be inserted before final publication.
-
-## 13. Legal references to verify
-
-Regulation (EU) 2016/679; Italian Consumer Code, including the version in force when the offer is made; digital-content and digital-services rules; tax law and other rules applicable to the actual relationship. Final review must take account of the operator's legal form and actual markets served.
+For contractual communications, subscription requests, exercise of rights and complaints, users may contact the operator at **simonevaira@postecertifica.it** or through the email address published in the Help Center and the application. For technical support and reports, use the Help Center form.
