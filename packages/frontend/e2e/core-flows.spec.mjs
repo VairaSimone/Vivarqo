@@ -363,6 +363,7 @@ test("real API authentication, CSRF, animal persistence, account isolation and r
   expect(await page.evaluate(() => Notification.permission)).toBe(permissionBeforePushSetup);
 
   await page.goto("/today");
+  await expect(page.getByRole("heading", { name: "Oggi", exact: true })).toBeVisible();
   // Keep the authenticated SPA mounted: reloading offline intentionally loses
   // the uncached private session and redirects to sign-in. This assertion is
   // specifically about reacting to the browser's offline event.
