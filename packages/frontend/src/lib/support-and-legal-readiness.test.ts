@@ -119,6 +119,24 @@ describe("support and legal publication readiness", () => {
     expect(landing).not.toContain("dog- and cat-specific clinical and reproductive records are not included");
   });
 
+
+  it("publishes the privacy notice as a final document with controller identity and IONOS hosting", () => {
+    const privacyNotice = read("../../docs/legal/PRIVACY-NOTICE-IT.md");
+    expect(legal).toContain('privacy: "1.0"');
+    expect(legal).toContain("Simone Vaira");
+    expect(legal).toContain("13308020018");
+    expect(legal).toContain("simonevaira@postecertifica.it");
+    expect(legal).toContain("IONOS SE");
+    expect(legal).toContain('kind !== "cookies" && kind !== "privacy" && <aside className="legal-draft-notice"');
+    expect(legal).toContain('kind !== "cookies" && kind !== "privacy" && <span><strong>{it ? "Stato" : "Status"}');
+    expect(privacyNotice).toContain("**Versione:** 1.0");
+    expect(privacyNotice).not.toContain("bozza");
+    expect(privacyNotice).toContain("IONOS SE");
+    expect(privacyNotice).toContain("Stripe Checkout");
+    expect(privacyNotice).toContain("Brevo");
+    expect(privacyNotice).toContain("365 giorni");
+  });
+
   it("publishes the cookie notice as a reader-facing document while keeping other legal drafts marked for review", () => {
     const cookieNoticeIt = read("../../docs/legal/COOKIE-NOTICE-IT.md");
     const cookieNoticeEn = read("../../docs/legal/COOKIE-NOTICE-EN.md");
