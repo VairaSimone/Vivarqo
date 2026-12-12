@@ -119,12 +119,35 @@ describe("support and legal publication readiness", () => {
     expect(landing).not.toContain("dog- and cat-specific clinical and reproductive records are not included");
   });
 
-  it("keeps legal pages clearly marked as drafts while controller/provider details are incomplete", () => {
+  it("publishes the cookie notice as a reader-facing document while keeping other legal drafts marked for review", () => {
+    const cookieNoticeIt = read("../../docs/legal/COOKIE-NOTICE-IT.md");
+    const cookieNoticeEn = read("../../docs/legal/COOKIE-NOTICE-EN.md");
+    const consent = read("src/lib/cookieConsent.ts");
+
+    expect(legal).toContain('kind !== "cookies" && <aside className="legal-draft-notice"');
+    expect(legal).toContain('cookies: "1.0"');
+    expect(legal).toContain("Informazioni salvate sul dispositivo");
     expect(legal).toContain("Bozza completa da revisionare");
     expect(legal).toContain("Complete draft for review");
     expect(legal).toContain("nome o ragione sociale");
     expect(legal).toContain("full name or legal name");
     expect(legal).toContain("non efficace");
     expect(legal).toContain("not effective");
+
+    expect(cookieNoticeIt).toContain("# Informativa sui cookie e tecnologie simili");
+    expect(cookieNoticeIt).toContain("**Versione:** 1.0");
+    expect(cookieNoticeIt).toContain("Ho capito");
+    expect(cookieNoticeIt).not.toContain("OPTIONAL_COOKIE_SERVICES");
+    expect(cookieNoticeIt).not.toContain("__Host-vivarqo_session");
+    expect(cookieNoticeIt).not.toContain("X-CSRF-Token");
+    expect(cookieNoticeIt).not.toContain("repository");
+    expect(cookieNoticeIt).not.toContain("service worker");
+
+    expect(cookieNoticeEn).toContain("# Cookies and similar technologies notice");
+    expect(cookieNoticeEn).toContain("**Version:** 1.0");
+    expect(cookieNoticeEn).not.toContain("OPTIONAL_COOKIE_SERVICES");
+    expect(cookieNoticeEn).not.toContain("__Host-vivarqo_session");
+    expect(cookieNoticeEn).not.toContain("X-CSRF-Token");
+    expect(consent).toContain('COOKIE_POLICY_VERSION = "1.0"');
   });
 });
