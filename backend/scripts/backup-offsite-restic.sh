@@ -37,11 +37,24 @@ mapfile -d '' archives < <(find "$VIVARQO_BACKUP_DIR" -maxdepth 1 -type f -name 
   exit 3
 }
 for archive in "${archives[@]}"; do
-  [[ -s "${archive}.sha256" ]] || {
-    echo "Missing checksum sidecar for $archive" >&2
+  stamp="${archive##*/vivarqo-}"
+  stamp="${stamp%.dump}"
+  umami_archive="$VIVARQO_BACKUP_DIR/umami-$stamp.dump"
+  files_archive="${archive%.dump}.files.tar"
+  [[ -s "${archive}.sha256" && -s "$files_archive" && -s "${files_archive}.sha256" ]] || {
+    echo "Missing Vivarqo dump or private-files archive/checksum for $archive" >&2
     exit 3
   }
-  (cd "$(dirname "$archive")" && sha256sum --check "$(basename "$archive").sha256")
+  (
+    cd "$VIVARQO_BACKUP_DIR"
+    sha256sum --check "$(basename "$archive").sha256"
+    sha256sum --check "$(basename "$files_archive").sha256"
+  )
+  if [[ -s "$umami_archive" && -s "${umami_archive}.sha256" ]]; then
+    (cd "$VIVARQO_BACKUP_DIR" && sha256sum --check "$(basename "$umami_archive").sha256")
+  else
+    echo "No Umami archive for $stamp; treating this as a legacy pre-Umami backup."
+  fi
 done
 
 export RESTIC_PASSWORD_FILE
@@ -52,7 +65,7 @@ restic snapshots >/dev/null 2>&1 || {
 
 # Include dumps and SHA-256 sidecars; never include .env files or Docker secrets.
 restic backup "$VIVARQO_BACKUP_DIR" --host "${RESTIC_HOSTNAME:-vivarqo-production}" \
-  --tag vivarqo --tag postgres --exclude '*.partial'
+  --tag vivarqo --tag postgres --tag umami --tag private-files --exclude '*.partial'
 
 # Keep a practical low-cost history. Pruning happens only after a successful
 # upload; restic repository encryption is always client-side.
