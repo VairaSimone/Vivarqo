@@ -37,10 +37,10 @@ function safePageUrl(path: string): string | null {
   const safe = new URLSearchParams();
   for (const key of UTM_PARAMETERS) {
     const value = incoming.get(key);
-    if (!value) continue;
-    // Keep campaign labels compact and free of control characters. Never forward arbitrary query parameters.
-    // UTM labels are identifiers, not free text. Strip characters commonly used in emails or URLs.
-    const normalized = value.replace(/[^A-Za-z0-9._~-]/g, "").slice(0, 100);
+    if (!value || value.length > 80 || /[@/:?#\\\\]/.test(value)) continue;
+    // UTM labels are campaign identifiers, not free text. Reject email/URL-shaped values
+    // and keep only compact labels; never forward arbitrary query parameters.
+    const normalized = value.replace(/[^A-Za-z0-9._~-]/g, "").slice(0, 60);
     if (normalized) safe.set(key, normalized);
   }
   const suffix = safe.toString();
@@ -51,7 +51,7 @@ function safeReferrer(): string {
   if (!document.referrer) return "";
   try {
     const referrer = new URL(document.referrer);
-    return referrer.origin === window.location.origin
+    return referrer.origin === window.location.origin && SAFE_PUBLIC_ROUTES.has(referrer.pathname)
       ? referrer.origin + referrer.pathname
       : referrer.origin;
   } catch {
