@@ -1,6 +1,6 @@
 # Informativa sui cookie e tecnologie simili
 
-**Versione:** 1.0  
+**Versione:** 1.1  
 **Ultimo aggiornamento:** 12 dicembre 2026
 
 ## 1. A cosa serve questa informativa
@@ -31,7 +31,11 @@ Quando scegli un piano a pagamento o apri la gestione dell'abbonamento, vieni re
 
 ## 5. Analisi e pubblicità
 
-Attualmente Vivarqo non utilizza cookie o altri strumenti per creare profili pubblicitari, seguire la tua navigazione su altri siti o analizzare il tuo comportamento a fini di marketing. Il messaggio iniziale sui cookie serve soltanto a informarti: il pulsante “Ho capito” registra la presa visione di questa informativa e non attiva strumenti di tracciamento facoltativi.
+Vivarqo non utilizza pixel pubblicitari né strumenti per creare profili pubblicitari o seguirti su altri siti. Le statistiche opzionali sono gestite da Umami, installato sull'infrastruttura che ospita Vivarqo. Il tracker viene caricato soltanto dopo che hai attivato e salvato la preferenza “Statistiche aggregate (Umami)”; fino ad allora non invia eventi. Puoi revocare la scelta in qualsiasi momento dal pannello delle preferenze cookie.
+
+Le statistiche riguardano soltanto le pagine pubbliche del sito e alcuni eventi del percorso di registrazione. Non vengono inviati nome, email, identificativi dell'account, dati del workspace o informazioni sugli animali. Umami non usa cookie né archivia l'indirizzo IP come campo delle statistiche: lo elabora insieme allo user-agent per generare un identificativo di sessione anonimo con rotazione giornaliera. Può ricavare informazioni approssimative su browser, sistema operativo, dispositivo e area geografica. L'indirizzo IP può comunque essere trattato nei log tecnici e di sicurezza del servizio o dell'infrastruttura.
+
+Le statistiche sono conservate in un database Umami separato sulla stessa infrastruttura VPS di Vivarqo. Nell'installazione self-hosted non è impostata una cancellazione automatica: i dati restano fino alla loro eliminazione manuale e possono rimanere nelle copie di backup fino alla relativa scadenza. La revoca interrompe la raccolta successiva, ma non cancella retroattivamente le statistiche già raccolte. Non condividiamo questi dati con piattaforme pubblicitarie.
 
 ## 6. Come puoi gestire i cookie
 
@@ -39,7 +43,7 @@ Puoi consultare, bloccare o cancellare i cookie e le altre informazioni salvate 
 
 Se cancelli i dati di Vivarqo, potresti dover accedere nuovamente al tuo account e alcune preferenze potrebbero essere ripristinate. Se blocchi i cookie tecnici necessari, l'accesso e alcune funzioni potrebbero non funzionare correttamente.
 
-I cookie strettamente necessari sono utilizzati per fornire il servizio che hai richiesto e, nei casi previsti dalla normativa applicabile, non richiedono un consenso separato. Se in futuro verranno introdotti strumenti facoltativi che richiedono il tuo consenso, saranno disattivati fino a quando non avrai espresso la tua scelta.
+I cookie strettamente necessari sono utilizzati per fornire il servizio che hai richiesto e, nei casi previsti dalla normativa applicabile, non richiedono un consenso separato. Le statistiche Umami sono facoltative: puoi attivarle, rifiutarle o revocarle nel pannello preferenze. La scelta viene memorizzata sul dispositivo. La revoca impedisce nuovi invii dal tracker ma non cancella automaticamente i dati già raccolti. Puoi riaprire il pannello attraverso il pulsante “Gestisci preferenze cookie” presente in questa informativa.
 
 ## 7. Aggiornamenti dell'informativa
 
