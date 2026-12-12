@@ -25,6 +25,7 @@ Where a customer uses a workspace to record personal data about its staff, clien
 - **Documents and media:** PDF, JPEG, PNG and WebP files, metadata, original filename, size, category, notes, expiry dates and storage references. The default production configuration stores files under random keys in persistent private storage managed by the VPS (Docker volume); the database stores references and metadata. The S3 driver is optional.
 - **Payments and support:** Stripe customer and subscription identifiers, plan, status and billing period; name, email and messages submitted through support forms; privacy requests and their case history. Full card details are collected by the payment provider's checkout and are not intended to be stored in the application database.
 - **Technical data:** user-agent, HMAC hash of the IP address in session records, timestamps, request identifiers, security events, notification attempts and strictly necessary diagnostic data.
+- **Optional website analytics:** if you consent, Umami receives visits to public pages only, page titles, referrers limited to the origin (and path for internal links), approved UTM parameters and selected registration-funnel events containing only the selected plan. To generate an anonymous session identifier that rotates daily, Umami processes the IP address together with the User-Agent; the IP is not stored as an analytics field. Approximate browser, operating system, device and geographic-area information may be derived. Name, email, account ID, workspace data and animal information are not sent.
 
 Animal-health records are not, by themselves, human health data. Users must not enter human health data, special-category data or unnecessary third-party data in free-text fields.
 
@@ -37,9 +38,10 @@ Animal-health records are not, by themselves, human health data. Users must not 
 | Administrative, tax and accounting obligations | Legal obligation |
 | Security, abuse prevention, rate limiting, incident management and continuity | Documented and balanced legitimate interests |
 | Push notifications requested by a user | User-requested feature and browser/application preferences |
+| Optional public-page analytics through Umami | Optional, withdrawable consent, following an affirmative choice in the cookie preferences panel |
 | Support and data-subject requests | Contract, legal obligation or documented legitimate interests, as applicable |
 
-The repository does not configure newsletters, advertising or commercial profiling. Generic privacy consent is not used as the legal basis for processing necessary to provide the service. The controller must validate the legal basis for each processing activity.
+The repository does not configure newsletters, advertising or commercial profiling. Umami analytics are not used for advertising or commercial profiling and remain disabled until optional consent is given. The choice can be withdrawn at any time; withdrawal stops future collection but does not erase data already collected. Generic privacy consent is not used as the legal basis for processing necessary to provide the service. The controller must validate the legal basis for each processing activity.
 
 ## 5. Required and optional data
 
@@ -49,13 +51,15 @@ Users must upload only data they are authorised to process and must not enter un
 
 ## 6. Recipients and service providers
 
-Data may be processed by authorised personnel and technical providers to the extent necessary. The architecture includes a Docker-managed API, worker and PostgreSQL, persistent private files on the VPS, transactional email, Stripe payments, encrypted Restic backups kept on the same VPS and browser push services. The S3 driver is optional and is not active in the default configuration.
+Data may be processed by authorised personnel and technical providers to the extent necessary. The architecture includes a Docker-managed API, worker and PostgreSQL, persistent private files on the VPS, transactional email, Stripe payments, encrypted Restic backups kept on the same VPS and browser push services. Optional website analytics are handled by Umami self-hosted on the same VPS, using a separate PostgreSQL database; this does not add a third-party analytics SaaS provider. The S3 driver is optional and is not active in the default configuration.
 
 The repository does not yet identify the VPS/hosting company or the DNS operator. Their legal names and countries must be added to the sub-processor register before final publication. If S3 is enabled in the future, that provider must also be identified.
 
 The email provider is selected through `EMAIL_PROVIDER`: production Compose defaults to Brevo, while the code also supports Resend. The actual provider depends on server configuration. Stripe handles checkout and the subscription portal; its privacy role and applicable contracting entity must be verified in the Stripe account. Sentry is optional and must not be described as active unless `SENTRY_DSN` is configured. Prometheus and Alertmanager are not currently included in production infrastructure.
 
 Browser push services may receive endpoints and encrypted payloads to deliver notifications; the actual recipient depends on the browser and device. Application payloads omit animal names, custom titles and health details.
+
+Umami is reached by the application through a same-origin path and by administrators through a dedicated subdomain. Its tracker loads only after consent and collects only public pages and the events described in section 3. The IP address is processed to calculate the pseudonymous session identifier and may also appear in technical infrastructure logs. The VPS/hosting company and physical region have not yet been identified and must be verified: the absence of an external analytics provider does not mean that hosting involves no data processing or responsibility.
 
 ## 7. Processing locations and international transfers
 
@@ -71,7 +75,8 @@ Before activation, processing locations, contracting entities, sub-processors an
 - ZIP exports: 24-hour expiry; the worker removes the private object and its record after expiry.
 - Imports and their previews/reports: an expiry is recorded on the job and the worker deletes expired jobs; the specific period is set when the job is created.
 - Completed, failed or obsolete Web Push delivery attempts: 90 days.
-- Production backups: encrypted Restic snapshots with retention of 7 daily, 5 weekly and 12 monthly snapshots when the systemd timer is enabled. Each snapshot includes a PostgreSQL dump and private files.
+- Umami analytics: the self-hosted installation currently has no automatic retention configured. Events and aggregates remain in the database until manually deleted; a retention period must be defined and implemented before the privacy notice is finalised.
+- Production backups: encrypted Restic snapshots with retention of 7 daily, 5 weekly and 12 monthly snapshots when the systemd timer is enabled. Each snapshot includes Vivarqo and Umami PostgreSQL dumps and private files. Analytics data deleted from the primary database may remain in backups until the relevant snapshot expires.
 - Privacy requests, server logs, payment-provider accounting records and the technical tombstone created on account deletion: separate criteria which the controller must approve and configure before claiming complete erasure from all systems.
 
 The Restic repository is stored on the same VPS filesystem: it is not an off-site copy and does not protect against loss of the disk or host. Backups may contain data already deleted from primary systems until the copies expire. If the S3 driver is enabled, object protection requires a separate backup procedure.
