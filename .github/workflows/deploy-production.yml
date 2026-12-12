@@ -102,8 +102,7 @@ jobs:
           # stats subdomain route after Umami is healthy.
           "${compose[@]}" up -d --no-build --force-recreate caddy
 
-          umami_domain="${UMAMI_DOMAIN:-stats.vivarqo.it}"
-          umami_domain="$(grep '^UMAMI_DOMAIN=' .env.production | cut -d= -f2- | tail -n 1)"
+          umami_domain="$(sed -n 's/^UMAMI_DOMAIN=//p' .env.production | tail -n 1)"
           umami_domain="${umami_domain:-stats.vivarqo.it}"
 
           for attempt in $(seq 1 30); do
