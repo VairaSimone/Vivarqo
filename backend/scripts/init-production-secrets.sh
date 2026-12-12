@@ -17,15 +17,15 @@ create_random_secret() {
   local target="$secrets_dir/$name"
   if [[ ! -e "$target" ]]; then
     openssl rand -hex 48 > "$target"
+    # New Docker-mounted application secrets must be readable by the service uid.
+    chown root:root "$target"
+    chmod 0444 "$target"
     echo "Generated $name"
   else
-    echo "Keeping existing $name"
+    [[ -s "$target" ]] || { echo "Existing secret is empty: $target" >&2; exit 1; }
+    # Never rewrite permissions or ACLs of existing production secrets.
+    echo "Keeping existing $name (permissions unchanged)"
   fi
-  # Compose resolves file-backed secrets as the invoking host user before
-  # Docker bind-mounts them. The directory grants traversal to the docker
-  # group; group membership is root-equivalent and must remain restricted.
-  chown root:root "$target"
-  chmod 0444 "$target"
 }
 
 create_random_secret postgres_admin_password
