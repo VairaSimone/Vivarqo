@@ -553,7 +553,7 @@ export function LegalPage({ path, locale, navigate }: {
       },
       {
         id: "verifiche",
-        title: it ? "Verifiche effettuate e stato di conformità" : "Checks performed and conformance status",
+        title: it ? "Verifiche e conformità" : "Checks and conformance",
         content: <>
           {paragraph(it,
             "La suite E2E del progetto contiene verifiche automatiche Playwright e axe sulle principali aree autenticate: oggi, animali, alimentazione, attività, calendario, riproduzione, covate, inventario, documenti, finanze, impostazioni, notifiche, abbonamento, importazioni ed esportazioni. Le scansioni utilizzano regole automatiche WCAG 2.0, 2.1 e 2.2 di livello A/AA e vengono eseguite sia con tema chiaro sia con tema scuro.",
