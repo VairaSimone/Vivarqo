@@ -23,7 +23,7 @@ done
   echo "Umami must use a database separate from Vivarqo." >&2
   exit 2
 }
-[[ -r "$POSTGRES_ADMIN_PASSWORD_FILE" && -r "$UMAMI_DATABASE_PASSWORD_FILE" ]] || {
+[ -r "$POSTGRES_ADMIN_PASSWORD_FILE" ] && [ -r "$UMAMI_DATABASE_PASSWORD_FILE" ] || {
   echo "A PostgreSQL provisioning secret is unreadable." >&2
   exit 2
 }
@@ -31,7 +31,7 @@ done
 export PGPASSWORD UMAMI_DATABASE_PASSWORD
 PGPASSWORD="$(cat "$POSTGRES_ADMIN_PASSWORD_FILE")"
 UMAMI_DATABASE_PASSWORD="$(cat "$UMAMI_DATABASE_PASSWORD_FILE")"
-[[ -n "$PGPASSWORD" && -n "$UMAMI_DATABASE_PASSWORD" ]] || {
+[ -n "$PGPASSWORD" ] && [ -n "$UMAMI_DATABASE_PASSWORD" ] || {
   echo "A PostgreSQL provisioning secret is empty." >&2
   exit 2
 }
