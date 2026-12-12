@@ -30,7 +30,7 @@ create_environment() {
 
   mkdir -p "$secrets_dir" "$backup_dir"
   chmod 700 "$secrets_dir" "$backup_dir"
-  for secret in postgres_admin_password postgres_app_password postgres_backup_password csrf_secret stripe_secret_key stripe_webhook_secret vapid_private_key s3_access_key_id s3_secret_access_key; do
+  for secret in postgres_admin_password postgres_app_password postgres_backup_password umami_db_password umami_app_secret csrf_secret stripe_secret_key stripe_webhook_secret vapid_private_key s3_access_key_id s3_secret_access_key; do
     printf 'ci-only-secret-value-not-for-use\n' > "$secrets_dir/$secret"
     chmod 0444 "$secrets_dir/$secret"
   done
@@ -53,6 +53,10 @@ DATABASE_NAME=vivarqo_$environment
 DATABASE_ADMIN_USER=vivarqo_${environment}_admin
 DATABASE_USER=vivarqo_${environment}_app
 DATABASE_BACKUP_USER=vivarqo_${environment}_backup
+UMAMI_DATABASE_NAME=vivarqo_${environment}_umami
+UMAMI_DATABASE_USER=vivarqo_${environment}_umami
+UMAMI_WEBSITE_ID=
+UMAMI_DOMAIN=stats-${environment}.example.test
 DATABASE_PORT=5432
 EMAIL_PROVIDER=$email_provider
 EMAIL_FROM=noreply@example.test
@@ -73,7 +77,7 @@ EOF
 validate_environment() {
   local environment_file="$1"
   local output_file="$2"
-  docker compose --profile manual-backup --env-file "$environment_file" -f backend/infra/docker/compose.production.yaml config --format json > "$output_file"
+  docker compose --profile manual-backup --profile manual-umami-init --env-file "$environment_file" -f backend/infra/docker/compose.production.yaml config --format json > "$output_file"
   node - "$output_file" <<'NODE'
 const fs = require("node:fs");
 const config = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
@@ -97,11 +101,39 @@ const published = Object.entries(services)
 if (published.length !== 1 || published[0] !== "caddy") {
   throw new Error("Only Caddy may publish host ports; found: " + published.join(", "));
 }
-for (const name of ["postgres", "migrate", "api", "web", "worker", "backup"]) {
+for (const name of ["postgres", "umami-db-init", "migrate", "api", "web", "umami", "worker", "backup"]) {
   if (!services[name]) throw new Error("Missing production service: " + name);
   if ((services[name].ports ?? []).length > 0) {
     throw new Error(name + " must not publish host ports");
   }
+}
+if (services.umami.image !== "ghcr.io/umami-software/umami:3.5.1") {
+  throw new Error("Umami image must be pinned to the reviewed stable release 3.5.1");
+}
+if (services.umami.environment?.DISABLE_TELEMETRY !== "1" ||
+    services.umami.environment?.DISABLE_UPDATES !== "1" ||
+    services.umami.environment?.SALT_ROTATION !== "day" ||
+    services.umami.environment?.TRUSTED_PROXIES !== "private") {
+  throw new Error("Umami privacy and proxy settings are not configured as expected");
+}
+if (services.umami.environment?.UMAMI_DATABASE_NAME !== services.backup.environment?.UMAMI_DATABASE_NAME ||
+    services.umami.environment?.UMAMI_DATABASE_USER !== services.umami.environment?.UMAMI_DATABASE_USER) {
+  throw new Error("Umami runtime and backup must point to the same isolated database");
+}
+if (!hasNetwork(services.umami, "frontend") || !hasNetwork(services.umami, "database") ||
+    hasNetwork(services.umami, "egress") || hasNetwork(services["umami-db-init"], "egress")) {
+  throw new Error("Umami must use only internal frontend/database networks and have no direct egress");
+}
+if (!(services["umami-db-init"].profiles ?? []).includes("manual-umami-init") ||
+    !(services.backup.profiles ?? []).includes("manual-backup")) {
+  throw new Error("Umami DB bootstrap and backup must remain explicit one-shot profile services");
+}
+const umamiSecrets = (services.umami.secrets ?? []).map((secret) => typeof secret === "string" ? secret : secret.source);
+if (!umamiSecrets.includes("umami_db_password") || !umamiSecrets.includes("umami_app_secret")) {
+  throw new Error("Umami must read its database password and APP_SECRET from Docker secrets");
+}
+if (services.backup.environment?.UMAMI_DATABASE_NAME !== services.umami.environment?.UMAMI_DATABASE_NAME) {
+  throw new Error("Backup must include the same Umami database used by the runtime");
 }
 if (services.api.environment?.METRICS_ENABLED !== "false") {
   throw new Error("Production and staging Compose must keep Prometheus metrics explicitly disabled until monitoring infrastructure is provisioned");
@@ -126,7 +158,7 @@ const hasNetwork = (service, network) => Object.prototype.hasOwnProperty.call(se
 if (!hasNetwork(services.api, "egress") || !hasNetwork(services.worker, "egress")) {
   throw new Error("Only API and worker need the outbound provider egress network");
 }
-if (hasNetwork(services.web, "egress") || hasNetwork(services.postgres, "egress") || hasNetwork(services.backup, "egress")) {
+if (hasNetwork(services.web, "egress") || hasNetwork(services.postgres, "egress") || hasNetwork(services.backup, "egress") || hasNetwork(services.umami, "egress") || hasNetwork(services["umami-db-init"], "egress")) {
   throw new Error("Web, PostgreSQL and backup must not have direct outbound network access");
 }
 if (services.api.environment?.DATABASE_USER === services.migrate.environment?.DATABASE_USER) {
@@ -197,7 +229,7 @@ for (const serviceName of ["migrate", "api", "worker"]) {
   }
 }
 for (const name of [
-  "postgres_admin_password", "postgres_app_password", "postgres_backup_password", "csrf_secret", "email_provider_api_key",
+  "postgres_admin_password", "postgres_app_password", "postgres_backup_password", "umami_db_password", "umami_app_secret", "csrf_secret", "email_provider_api_key",
   "stripe_secret_key", "stripe_webhook_secret", "vapid_private_key",
   "s3_access_key_id", "s3_secret_access_key",
 ]) {
