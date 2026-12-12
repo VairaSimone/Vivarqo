@@ -15,7 +15,7 @@
 1. Before deployment, create DNS record `stats.vivarqo.it` pointing to the production VPS. Configure AAAA only if IPv6 routing and firewall access are actually working.
 2. On the VPS, in `/opt/vivarqo/app`, run:
    ```bash
-   sudo bash backend/scripts/init-production-secrets.sh /etc/vivarqo/prod/secrets
+   sudo bash backend/scripts/init-umami-secrets.sh /etc/vivarqo/prod/secrets
    ```
    Existing secrets are retained. The script creates only missing `umami_db_password` and `umami_app_secret` files.
 3. In `.env.production`, set:
