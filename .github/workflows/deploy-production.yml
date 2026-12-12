@@ -76,7 +76,10 @@ jobs:
           # The bootstrap is idempotent and only creates/updates its own role/database.
           "${compose[@]}" up -d --no-recreate postgres
           umami_init_compose=("${compose[@]}" --profile manual-umami-init)
-          "${umami_init_compose[@]}" run --rm umami-db-init
+          # This script is streamed to Bash over SSH stdin. Compose's default
+          # interactive mode would consume the remaining script from that same
+          # stdin, causing a false-successful partial deployment.
+          "${umami_init_compose[@]}" run --rm --interactive=false umami-db-init
 
           backup_dir="$(grep '^VIVARQO_BACKUP_DIR=' .env.production | cut -d= -f2-)"
           bash backend/scripts/verify-production-backup-dir.sh "$backup_dir"
@@ -99,18 +102,24 @@ jobs:
           # stats subdomain route after Umami is healthy.
           "${compose[@]}" up -d --no-build --force-recreate caddy
 
+          umami_domain="${UMAMI_DOMAIN:-stats.vivarqo.it}"
+          umami_domain="$(grep '^UMAMI_DOMAIN=' .env.production | cut -d= -f2- | tail -n 1)"
+          umami_domain="${umami_domain:-stats.vivarqo.it}"
+
           for attempt in $(seq 1 30); do
             if curl --fail --silent --show-error --resolve "$public_domain:443:127.0.0.1" \
-              "https://$public_domain/readyz" >/dev/null; then
-              echo "Production readiness check passed for $deploy_sha"
+              "https://$public_domain/readyz" >/dev/null &&
+              curl --fail --silent --show-error --resolve "$umami_domain:443:127.0.0.1" \
+              "https://$umami_domain/api/heartbeat" >/dev/null; then
+              echo "Production and Umami readiness checks passed for $deploy_sha"
               exit 0
             fi
             sleep 10
           done
 
-          echo "Production did not become ready. Do not roll back the database automatically." >&2
+          echo "Production or Umami did not become ready. Do not roll back the database automatically." >&2
           "${compose[@]}" ps
-          "${compose[@]}" logs --tail=150 api web migrate
+          "${compose[@]}" logs --tail=150 api web migrate umami caddy
           exit 1
           REMOTE
 
