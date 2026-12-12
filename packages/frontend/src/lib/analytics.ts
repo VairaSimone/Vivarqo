@@ -39,7 +39,8 @@ function safePageUrl(path: string): string | null {
     const value = incoming.get(key);
     if (!value) continue;
     // Keep campaign labels compact and free of control characters. Never forward arbitrary query parameters.
-    const normalized = value.replace(/[\u0000-\u001f\u007f]/g, "").slice(0, 100);
+    // UTM labels are identifiers, not free text. Strip characters commonly used in emails or URLs.
+    const normalized = value.replace(/[^A-Za-z0-9._~-]/g, "").slice(0, 100);
     if (normalized) safe.set(key, normalized);
   }
   const suffix = safe.toString();
@@ -108,9 +109,11 @@ function loadTracker(path: string): void {
   script.dataset.autoTrack = "false";
   script.dataset.domains = window.location.hostname;
   script.addEventListener("load", () => {
-    // The tracker can finish loading after the visitor has revoked consent or navigated away.
-    if (hasOptionalCookieConsent(UMAMI_SERVICE_ID)) {
-      trackCurrentPageview(window.location.pathname + window.location.search);
+    // The tracker can finish loading after consent was revoked or the visitor navigated
+    // to a route outside the public allowlist. Fail closed in both cases.
+    const currentPath = window.location.pathname + window.location.search;
+    if (hasOptionalCookieConsent(UMAMI_SERVICE_ID) && safePageUrl(currentPath)) {
+      trackCurrentPageview(currentPath);
     } else {
       removeTracker();
     }
@@ -140,14 +143,20 @@ export function trackUmamiEvent(name: string, data: Record<string, string | numb
   const url = safePageUrl(window.location.pathname + window.location.search);
   if (!url) return;
 
+  // Allow only the two reviewed funnel events and the coarse plan label. This
+  // prevents a future call site from accidentally sending arbitrary form/user data.
+  if (name !== "signup_cta_clicked" && name !== "registration_submitted") return;
+  const plan = data.plan;
+  const safeData = plan === "free" || plan === "monthly" || plan === "annual" ? { plan } : {};
+
   const title = document.title.slice(0, 200);
   window.umami.track((properties) => ({
     ...properties,
     url,
     title,
     referrer: safeReferrer(),
-    name: name.slice(0, 80),
-    data,
+    name,
+    data: safeData,
   }));
 }
 
