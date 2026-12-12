@@ -138,7 +138,7 @@ describe("support and legal publication readiness", () => {
     expect(cookieNoticeIt).toContain("**Versione:** 1.1");
     expect(cookieNoticeIt).toContain("Umami");
     expect(cookieNoticeIt).toContain("revocare");
-    expect(cookieNoticeIt).toContain("non vengono inviati nome, email");
+    expect(cookieNoticeIt).toContain("Non vengono inviati nome, email");
     expect(cookieNoticeIt).not.toContain("OPTIONAL_COOKIE_SERVICES");
     expect(cookieNoticeIt).not.toContain("__Host-vivarqo_session");
     expect(cookieNoticeIt).not.toContain("X-CSRF-Token");
@@ -148,7 +148,7 @@ describe("support and legal publication readiness", () => {
     expect(cookieNoticeEn).toContain("# Cookies and similar technologies notice");
     expect(cookieNoticeEn).toContain("**Version:** 1.1");
     expect(cookieNoticeEn).toContain("Umami");
-    expect(cookieNoticeEn).toContain("withdrawal");
+    expect(cookieNoticeEn).toContain("does not automatically delete data already collected");
     expect(cookieNoticeEn).not.toContain("OPTIONAL_COOKIE_SERVICES");
     expect(cookieNoticeEn).not.toContain("__Host-vivarqo_session");
     expect(cookieNoticeEn).not.toContain("X-CSRF-Token");
