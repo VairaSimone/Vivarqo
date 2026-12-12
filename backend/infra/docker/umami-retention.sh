@@ -55,13 +55,19 @@ WITH required(table_name) AS (
     'session_data', 'revenue', 'session_replay', 'session_replay_saved',
     'heatmap_event', 'error_event', 'error_issue', 'error_rate_limit'
   ])
+), schema_state AS (
+  SELECT
+    count(*) FILTER (WHERE to_regclass('public.' || table_name) IS NOT NULL) AS required_count,
+    (SELECT count(*) FROM pg_catalog.pg_tables
+      WHERE schemaname = 'public' AND tablename <> '_prisma_migrations') AS public_table_count
+  FROM required
 )
 SELECT CASE
-  WHEN count(*) FILTER (WHERE to_regclass('public.' || table_name) IS NOT NULL) = 0 THEN 'empty'
-  WHEN count(*) FILTER (WHERE to_regclass('public.' || table_name) IS NOT NULL) = 12 THEN 'ready'
+  WHEN required_count = 0 AND public_table_count = 0 THEN 'empty'
+  WHEN required_count = 12 THEN 'ready'
   ELSE 'partial'
 END
-FROM required;
+FROM schema_state;
 SQL
 )"
 case "$schema_state" in

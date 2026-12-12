@@ -17,6 +17,39 @@ entrypoint="$root/infra/docker/umami-retention.sh"
   exit 2
 }
 
+# A truly empty database is a safe no-op before Umami's first migration.
+UMAMI_DATABASE_HOST="$PGHOST" \
+UMAMI_DATABASE_PORT="$PGPORT" \
+UMAMI_DATABASE_NAME="$UMAMI_TEST_DATABASE" \
+UMAMI_RETENTION_DATABASE_USER="$UMAMI_TEST_RETENTION_USER" \
+UMAMI_RETENTION_DATABASE_PASSWORD_FILE="$UMAMI_TEST_RETENTION_PASSWORD_FILE" \
+UMAMI_RETENTION_DAYS=365 \
+UMAMI_RETENTION_BATCH_SIZE=2 \
+UMAMI_RETENTION_SQL_FILE="$sql_file" \
+  sh "$entrypoint"
+
+# A partially migrated Umami schema must fail closed instead of being treated as empty.
+PGPASSWORD="$(cat "$UMAMI_TEST_OWNER_PASSWORD_FILE")" psql --no-psqlrc --set=ON_ERROR_STOP=1 \
+  --host="$PGHOST" --port="$PGPORT" --username="$UMAMI_TEST_OWNER_USER" \
+  --dbname="$UMAMI_TEST_DATABASE" \
+  --command="CREATE TABLE public.retention_partial_probe (id integer PRIMARY KEY)"
+if UMAMI_DATABASE_HOST="$PGHOST" \
+  UMAMI_DATABASE_PORT="$PGPORT" \
+  UMAMI_DATABASE_NAME="$UMAMI_TEST_DATABASE" \
+  UMAMI_RETENTION_DATABASE_USER="$UMAMI_TEST_RETENTION_USER" \
+  UMAMI_RETENTION_DATABASE_PASSWORD_FILE="$UMAMI_TEST_RETENTION_PASSWORD_FILE" \
+  UMAMI_RETENTION_DAYS=365 \
+  UMAMI_RETENTION_BATCH_SIZE=2 \
+  UMAMI_RETENTION_SQL_FILE="$sql_file" \
+  sh "$entrypoint" >/dev/null 2>&1; then
+  echo "Partial Umami schema was incorrectly accepted by the retention job." >&2
+  exit 1
+fi
+PGPASSWORD="$(cat "$UMAMI_TEST_OWNER_PASSWORD_FILE")" psql --no-psqlrc --set=ON_ERROR_STOP=1 \
+  --host="$PGHOST" --port="$PGPORT" --username="$UMAMI_TEST_OWNER_USER" \
+  --dbname="$UMAMI_TEST_DATABASE" \
+  --command="DROP TABLE public.retention_partial_probe"
+
 PGPASSWORD="$(cat "$UMAMI_TEST_OWNER_PASSWORD_FILE")" psql --no-psqlrc --set=ON_ERROR_STOP=1 \
   --host="$PGHOST" --port="$PGPORT" --username="$UMAMI_TEST_OWNER_USER" \
   --dbname="$UMAMI_TEST_DATABASE" <<'SQL'
