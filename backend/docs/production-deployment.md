@@ -29,7 +29,7 @@ Il recapito pubblico per richieste relative ai dati personali è `PRIVACY_CONTAC
 Generare i segreti iniziali:
 
 ```bash
-sudo backend/scripts/init-production-secrets.sh /etc/vivarqo/prod/secrets
+sudo bash backend/scripts/init-umami-secrets.sh /etc/vivarqo/prod/secrets
 sudo backend/scripts/init-production-secrets.sh /etc/vivarqo/staging/secrets
 ```
 
