@@ -60,21 +60,28 @@ for archive in "${archives[@]}"; do
   stamp="${stamp%.dump}"
   umami_archive="$(dirname "$archive")/umami-$stamp.dump"
   files_archive="${archive%.dump}.files.tar"
-  [[ -s "${archive}.sha256" && -s "$umami_archive" && -s "${umami_archive}.sha256" && -s "$files_archive" && -s "${files_archive}.sha256" ]] || {
-    echo "Vivarqo DB, Umami DB and private-file archives with checksum sidecars must all exist: $archive" >&2
+  [[ -s "${archive}.sha256" && -s "$files_archive" && -s "${files_archive}.sha256" ]] || {
+    echo "Vivarqo DB and private-file archives with checksum sidecars must exist: $archive" >&2
     exit 3
   }
   (
     cd "$(dirname "$archive")"
     sha256sum --check "$(basename "$archive").sha256"
-    sha256sum --check "$(basename "$umami_archive").sha256"
     sha256sum --check "$(basename "$files_archive").sha256"
     tar -tf "$(basename "$files_archive")" >/dev/null
   )
   pg_restore --list "$archive" >/dev/null
-  pg_restore --list "$umami_archive" >/dev/null
-  echo "Verified Vivarqo + Umami PostgreSQL and private-file restore candidate: $archive"
+  if [[ -s "$umami_archive" && -s "${umami_archive}.sha256" ]]; then
+    (
+      cd "$(dirname "$archive")"
+      sha256sum --check "$(basename "$umami_archive").sha256"
+    )
+    pg_restore --list "$umami_archive" >/dev/null
+    echo "Verified Vivarqo + Umami PostgreSQL and private-file restore candidate: $archive"
+  else
+    echo "Verified legacy Vivarqo-only PostgreSQL and private-file restore candidate (snapshot predates Umami): $archive"
+  fi
 done
 
-echo "Vivarqo PostgreSQL, Umami PostgreSQL and private-file archives restored and verified. No live database or volume was modified."
-echo "Create NEW empty PostgreSQL databases for Vivarqo and Umami and a NEW empty private-data volume. Restore the corresponding dumps with pg_restore into their respective databases, then extract the matching .files.tar into the private-data volume."
+echo "All available PostgreSQL and private-file archives were restored and verified. No live database or volume was modified."
+echo "Create NEW empty PostgreSQL databases for Vivarqo and, when an Umami dump is present, Umami; also create a NEW empty private-data volume. Restore each dump into its respective database, then extract the matching .files.tar into the private-data volume."
