@@ -25,6 +25,12 @@ esac
   echo "PostgreSQL backup password secret is unreadable" >&2
   exit 2
 }
+case "$UMAMI_DATABASE_NAME" in
+  ""|[!A-Za-z_]*|*[!A-Za-z0-9_]*)
+    echo "Umami database name must be a simple PostgreSQL identifier." >&2
+    exit 2
+    ;;
+esac
 [ "$UMAMI_DATABASE_NAME" != "$POSTGRES_DB" ] || {
   echo "Umami backup database must be separate from the Vivarqo database." >&2
   exit 2
@@ -46,7 +52,7 @@ export PGPASSWORD
 
 # Reserve space for the staged pair and at least 1 GiB (configurable) of headroom.
 database_bytes="$(psql --host="$POSTGRES_HOST" --port="$POSTGRES_PORT" --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" --no-psqlrc --tuples-only --no-align --command='SELECT pg_database_size(current_database())')"
-umami_database_bytes="$(psql --host="$POSTGRES_HOST" --port="$POSTGRES_PORT" --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" --no-psqlrc --tuples-only --no-align --set=umami_db="$UMAMI_DATABASE_NAME" --command="SELECT pg_database_size(:'umami_db')")"
+umami_database_bytes="$(psql --host="$POSTGRES_HOST" --port="$POSTGRES_PORT" --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" --no-psqlrc --tuples-only --no-align --command="SELECT pg_database_size('$UMAMI_DATABASE_NAME')")"
 case "$database_bytes:$umami_database_bytes" in *[!0-9:]*|:*|*:) echo "Could not determine PostgreSQL database sizes" >&2; exit 3 ;; esac
 database_kib=$(( (database_bytes + 1023) / 1024 ))
 umami_database_kib=$(( (umami_database_bytes + 1023) / 1024 ))
