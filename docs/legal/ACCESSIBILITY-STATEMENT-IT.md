@@ -1,48 +1,71 @@
 # Dichiarazione di accessibilità — Vivarqo
 
-**Versione:** 0.2-review  
-**Aggiornamento:** 10 dicembre 2026  
-**Stato:** bozza per revisione; non costituisce certificazione o dichiarazione di conformità.
+**Versione:** 1.0  
+**Ultimo aggiornamento:** 12 dicembre 2026
 
-## 1. Impegno e obiettivo
+## 1. Ambito e impegno
 
-Vivarqo mira a essere utilizzabile da persone con esigenze di accessibilità diverse. L'obiettivo interno di progettazione è WCAG 2.2 livello AA, con attenzione a tastiera, focus, contrasto, etichette, messaggi di stato, target touch, ridimensionamento del testo, layout responsive e compatibilità con tecnologie assistive.
+Questa dichiarazione riguarda il sito pubblico **vivarqo.it** e il servizio Vivarqo accessibile da browser, compresa l'interfaccia web installabile come Progressive Web App (PWA).
 
-Questo obiettivo non significa che tutte le pagine e tutti i flussi siano già conformi. Non viene dichiarata una certificazione indipendente, una conformità complessiva a WCAG 2.2 AA o la conformità automatica a EN 301 549/EAA.
+Il servizio è gestito da **Simone Vaira**, titolare di ditta individuale, partita IVA **13308020018**, con sede in **Via Varaita 10, 10126 Torino (TO), Italia**.
 
-## 2. Funzionalità e verifiche presenti nel repository
+Vivarqo considera l'accessibilità un requisito di progettazione e manutenzione del servizio. Il riferimento tecnico adottato come obiettivo è **WCAG 2.2 livello AA**; la norma **EN 301 549** è un ulteriore riferimento tecnico quando applicabile.
 
-Il frontend include controlli automatici Playwright e axe, controlli di contrasto in temi chiaro e scuro, controlli di tastiera e verifiche responsive. Sono presenti inoltre etichette per i controlli, messaggi di stato, supporto ai layout mobile e gestione del focus per alcuni dialoghi.
+Questa pagina è la dichiarazione informativa pubblicata dal gestore. Non costituisce una certificazione indipendente né una dichiarazione di conformità integrale.
 
-I test automatici sono una parte del processo e non sostituiscono una valutazione manuale completa con screen reader, tastiera e tecnologie assistive.
+## 2. Ambito normativo
 
-## 3. Limitazioni e verifiche da completare
+Il D.Lgs. 82/2022 attua in Italia la disciplina europea sui requisiti di accessibilità per determinati prodotti e servizi. Il decreto si applica dal 28 giugno 2025 ai servizi rientranti nel suo ambito, tra cui, alle condizioni previste dalla norma, i servizi di commercio elettronico rivolti ai consumatori.
 
-Prima di una dichiarazione definitiva occorre verificare manualmente:
-- registrazione, login, reset password e gestione sessioni;
-- dashboard, calendario, tabelle, filtri e paginazione;
-- moduli complessi, dialoghi, errori e stati di caricamento;
-- upload di documenti e fotografie;
-- impostazioni, abbonamenti, import/export e richieste privacy;
-- navigazione mobile e pagine pubbliche;
-- uso con tastiera, screen reader, ingrandimento, zoom e contrasto.
+Le microimprese che forniscono servizi sono escluse dagli obblighi del decreto. La qualifica di microimpresa deve essere verificata sulla base del numero di addetti e dei parametri economici previsti dalla normativa europea: non è dedotta automaticamente dalla forma individuale dell'attività. Questa dichiarazione non afferma che il gestore rientri o non rientri nell'esenzione.
 
-Le barriere residue devono essere registrate con pagina, criterio, impatto, priorità e piano di correzione. Non devono essere dichiarati risultati non misurati.
+Le informazioni qui pubblicate descrivono le caratteristiche accessibili e le verifiche di Vivarqo. Non sostituiscono gli adempimenti o le dichiarazioni formali eventualmente richiesti dalla normativa applicabile al soggetto e al servizio.
 
-## 4. Ambito normativo e applicabilità
+## 3. Caratteristiche di accessibilità implementate
 
-Il D.Lgs. 82/2022 attua in Italia la disciplina europea sui requisiti di accessibilità per determinati prodotti e servizi. Gli obblighi si applicano dal 28 giugno 2025 ai servizi rientranti nel campo di applicazione, inclusi i servizi di commercio elettronico rivolti ai consumatori. L'offerta di un abbonamento e la conclusione del contratto tramite un sito o un'app possono rendere necessaria una valutazione specifica dell'applicabilità a Vivarqo.
+L'interfaccia include un collegamento per saltare direttamente al contenuto principale, indicatori di focus visibili, etichette accessibili per i controlli, messaggi di stato, navigazione da tastiera, gestione del focus in alcuni dialoghi e layout adattivi per schermi di dimensioni differenti.
 
-Le microimprese che forniscono servizi sono esentate dagli obblighi del decreto. L'esenzione non può essere presunta dal solo fatto che il gestore sia una persona fisica o una nuova attività: occorre verificare la definizione europea di microimpresa, il numero di addetti, i dati economici e la natura del servizio offerto. Le Linee guida AgID sull'accessibilità dei servizi, versione 1.0 del 4 marzo 2026, costituiscono il riferimento operativo nazionale da considerare nella valutazione.
+Il sistema di progettazione definisce dimensioni minime leggibili per il testo operativo e i controlli, target touch di almeno 44 px per i principali controlli e comportamenti specifici per tabelle e navigazione su dispositivi mobili. Sono disponibili temi chiaro e scuro.
 
-La valutazione di applicabilità per il gestore effettivo di Vivarqo non è deducibile dal repository e resta da completare. Indipendentemente dall'obbligo formale, Vivarqo mantiene l'obiettivo di migliorare l'accessibilità del prodotto.
+## 4. Verifiche effettuate e stato di conformità
 
-## 5. Segnalazioni
+La suite E2E del progetto contiene verifiche automatiche Playwright e axe sulle principali aree autenticate:
 
-Per segnalare una barriera o chiedere assistenza nell'accesso a una funzione è possibile utilizzare il modulo pubblico del Centro Assistenza. Indica la pagina interessata, l'operazione che stavi tentando, il dispositivo, il browser e, se possibile, la tecnologia assistiva utilizzata. Non inviare password, token o dati riservati nel modulo.
+- oggi, animali e alimentazione;
+- attività, calendario, riproduzione e covate;
+- inventario, documenti e finanze;
+- impostazioni, notifiche e abbonamento;
+- importazioni ed esportazioni.
 
-Prima dell'approvazione definitiva il gestore deve designare un referente, definire un canale alternativo accessibile e pubblicare recapiti verificati.
+Le scansioni utilizzano regole automatiche WCAG 2.0, 2.1 e 2.2 di livello A/AA e sono previste sia con tema chiaro sia con tema scuro.
 
-## 6. Revisione
+Sono inoltre verificati alcuni percorsi da tastiera: accesso allo skip link e al contenuto principale, navigazione tra schede tramite frecce e tasti Home, apertura e chiusura del menu mobile, gestione del focus nei dialoghi e ripristino del focus dopo la chiusura. Sono presenti test dedicati alla leggibilità del testo, alla dimensione dei controlli, ai target touch e al contrasto di alcune azioni nei due temi.
 
-La dichiarazione deve essere aggiornata dopo una verifica effettiva del prodotto distribuito, dopo modifiche significative all'interfaccia e dopo la valutazione degli obblighi applicabili al gestore.
+Queste verifiche automatiche coprono percorsi e componenti selezionati, non tutte le combinazioni di pagina, contenuto, dispositivo e tecnologia assistiva. Alla data di aggiornamento di questa dichiarazione non è documentato un audit manuale completo di tutte le schermate con più screen reader e tecnologie assistive. Per questo motivo il gestore non dichiara la piena conformità di ogni parte del servizio a WCAG 2.2 livello AA o a EN 301 549, né una certificazione indipendente. La valutazione è parziale e il lavoro di miglioramento prosegue.
+
+## 5. Limitazioni note e miglioramento continuo
+
+Non è disponibile una mappatura completa e verificata di tutte le barriere residue. I controlli automatici possono non rilevare difficoltà di comprensione, ordine di lettura, uso prolungato, interazioni complesse o compatibilità con specifiche tecnologie assistive.
+
+In particolare, la navigazione di flussi estesi, tabelle complesse, calendari, grafici, importazioni e dialoghi richiede anche verifiche manuali. Le segnalazioni ricevute vengono utilizzate per individuare e dare priorità alle correzioni.
+
+La dichiarazione viene aggiornata quando cambiano in modo significativo il servizio, le verifiche o le caratteristiche di accessibilità.
+
+## 6. Segnalazioni e assistenza
+
+Per segnalare una barriera o chiedere assistenza nell'accesso a una funzione, utilizza il modulo pubblico del [Centro assistenza](/help) oppure invia una comunicazione alla PEC **simonevaira@postecertifica.it**.
+
+Nel messaggio indica la pagina interessata, l'operazione che stavi tentando, il dispositivo, il browser e, se possibile, la tecnologia assistiva utilizzata. Non inviare password, token o altri dati di accesso.
+
+Il modulo pubblico non richiede la creazione di un account, ma può non essere temporaneamente disponibile. In alternativa è possibile utilizzare la PEC indicata in questa dichiarazione.
+
+## 7. Riferimenti
+
+I riferimenti principali utilizzati per la progettazione e la valutazione sono:
+
+- [Web Content Accessibility Guidelines (WCAG) 2.2](https://www.w3.org/TR/WCAG22/), livello AA;
+- norma EN 301 549, quando applicabile;
+- D.Lgs. 82/2022;
+- Linee guida AgID sull'accessibilità dei servizi.
+
+Il riferimento a uno standard o a una norma non rappresenta, da solo, una dichiarazione di conformità.
