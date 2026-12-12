@@ -3,7 +3,7 @@ export type OptionalCookieService = { id: string; name: string; purpose: string;
 
 /** Keep empty until optional technologies are audited and documented. */
 export const OPTIONAL_COOKIE_SERVICES: readonly OptionalCookieService[] = [];
-export const COOKIE_POLICY_VERSION = "2026-12-12.1";
+export const COOKIE_POLICY_VERSION = "1.0";
 const STORAGE_KEY = "vivarqo:cookie-preferences";
 export const OPEN_COOKIE_PREFERENCES_EVENT = "vivarqo:open-cookie-preferences";
 export type CookiePreferenceRecord = { version: string; updatedAt: string; noticeAcknowledged: boolean; services: Record<string, boolean> };
