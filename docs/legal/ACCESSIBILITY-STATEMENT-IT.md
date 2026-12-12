@@ -27,7 +27,7 @@ L'interfaccia include un collegamento per saltare direttamente al contenuto prin
 
 Il sistema di progettazione definisce dimensioni minime leggibili per il testo operativo e i controlli, target touch di almeno 44 px per i principali controlli e comportamenti specifici per tabelle e navigazione su dispositivi mobili. Sono disponibili temi chiaro e scuro.
 
-## 4. Verifiche effettuate e stato di conformità
+## 4. Verifiche e conformità
 
 La suite E2E del progetto contiene verifiche automatiche Playwright e axe sulle principali aree autenticate:
 
