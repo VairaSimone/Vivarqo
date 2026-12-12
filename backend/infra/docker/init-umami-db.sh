@@ -63,8 +63,10 @@ SELECT format('CREATE DATABASE %I OWNER %I', :'umami_db', :'umami_user')
 WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = :'umami_db')
 \gexec
 
-SELECT format('ALTER DATABASE %I OWNER TO %I', :'umami_db', :'umami_user') \gexec
-SELECT format('GRANT CONNECT ON DATABASE %I TO %I', :'umami_db', :'backup_user') \gexec
+SELECT format('ALTER DATABASE %I OWNER TO %I', :'umami_db', :'umami_user');
+\gexec
+SELECT format('GRANT CONNECT ON DATABASE %I TO %I', :'umami_db', :'backup_user');
+\gexec
 GRANT pg_read_all_stats TO :"backup_user";
 SQL
 
