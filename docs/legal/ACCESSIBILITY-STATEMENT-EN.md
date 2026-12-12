@@ -37,7 +37,7 @@ The project's E2E suite includes automated Playwright and axe checks on the main
 - settings, notifications and subscription;
 - imports and exports.
 
-The scans use automated WCAG 2.0, 2.1 and 2.2 Level A/AA rules and are configured to run in both light and dark themes.
+The scans use automated WCAG 2.0 and 2.1 Level A/AA rules and WCAG 2.2 Level AA rules, and are configured to run in both light and dark themes.
 
 Some keyboard workflows are also tested: reaching the skip link and main content, moving between tabs with arrow and Home keys, opening and closing the mobile menu, dialog focus management and focus restoration after closing. Dedicated tests cover text readability, control sizing, touch targets and the contrast of selected actions in both themes.
 
