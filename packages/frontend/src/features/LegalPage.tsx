@@ -41,7 +41,7 @@ export function LegalPage({ path, locale, navigate }: {
   const version: Record<DocumentKind, string> = {
     privacy: "1.0",
     cookies: "1.1",
-    terms: "1.0-review",
+    terms: "1.0",
     accessibility: "0.2-review",
   };
 
@@ -363,10 +363,14 @@ export function LegalPage({ path, locale, navigate }: {
         title: it ? "Gestore e servizio" : "Operator and service",
         content: <>
           {paragraph(it,
-            "Gestore: il soggetto che opera Vivarqo, la cui identità giuridica, sede geografica, codice fiscale/partita IVA e recapiti devono essere inseriti prima della pubblicazione definitiva. Vivarqo è un software gestionale online per organizzare schede animali, registri di cura, alimentazioni, pesi, mute, attività, riproduzione, inventario, documenti, dati economici, notifiche, collaboratori, importazioni, esportazioni e condivisioni volontarie.",
-            "Operator: the person or entity operating Vivarqo. Its legal identity, geographic address, tax/VAT number and contact details must be inserted before final publication. Vivarqo is an online management application for animal profiles, care logs, feeding, weights, sheds, activities, breeding, inventory, documents, financial records, notifications, collaborators, imports, exports and voluntary sharing.")}
+            "Il servizio Vivarqo è gestito da Simone Vaira, titolare di ditta individuale, partita IVA 13308020018, con sede in Via Varaita 10, 10126 Torino (TO), Italia. PEC: simonevaira@postecertifica.it. Il recapito email per le comunicazioni è indicato nel Centro assistenza e nella sezione contatti dell'applicazione.",
+            "Vivarqo is operated by Simone Vaira, a sole trader registered for Italian VAT under number 13308020018, with registered address at Via Varaita 10, 10126 Turin (TO), Italy. Certified email (PEC): simonevaira@postecertifica.it. The email contact for communications is shown in the Help Center and the application's contact section.")}
+          <p>{it ? "Email di contatto: " : "Contact email: "}<PrivacyContact locale={locale} /></p>
           {paragraph(it,
-            "Vivarqo è uno strumento organizzativo e di archiviazione. Non fornisce diagnosi, prescrizioni o consulenza veterinaria, certificazioni genealogiche ufficiali, consulenza legale o fiscale, né sostituisce obblighi di registrazione, identificazione, detenzione, benessere o tracciabilità previsti dalla legge.",
+            "Vivarqo è un servizio digitale online per organizzare schede di animali e altri soggetti gestiti, registri di cura, alimentazioni, pesi, mute, attività, riproduzione, incubazione, inventario, documenti, dati economici, notifiche, collaboratori, importazioni, esportazioni e condivisioni volontarie.",
+            "Vivarqo is an online digital service for managing animal and other managed-subject profiles, care records, feeding, weights, sheds, activities, breeding, incubation, inventory, documents, financial records, notifications, collaborators, imports, exports and voluntary sharing.")}
+          {paragraph(it,
+            "Vivarqo è uno strumento organizzativo e di archiviazione. Non fornisce diagnosi, prescrizioni o consulenza veterinaria, certificazioni genealogiche ufficiali, consulenza legale o fiscale, né sostituisce gli obblighi di registrazione, identificazione, detenzione, benessere o tracciabilità previsti dalla legge.",
             "Vivarqo is an organisational and record-keeping tool. It does not provide veterinary diagnoses, prescriptions or advice, official pedigree certifications, legal or tax advice, and does not replace statutory duties concerning registration, identification, possession, welfare or traceability.")}
         </>,
       },
@@ -375,11 +379,14 @@ export function LegalPage({ path, locale, navigate }: {
         title: it ? "Account e uso consentito" : "Accounts and permitted use",
         content: <>
           {paragraph(it,
-            "Per creare un account occorre fornire nome visualizzato, email e password, confermare i Termini e verificare l'indirizzo email. L'utente deve mantenere riservate le credenziali, proteggere i dispositivi, aggiornare i dati e segnalare accessi non autorizzati. Le sessioni possono essere revocate e sono soggette a scadenza.",
-            "To create an account, users provide a display name, email and password, accept the Terms and verify the email address. Users must keep credentials confidential, protect devices, keep details current and report unauthorised access. Sessions can be revoked and are subject to expiry.")}
+            "Per creare un account occorre indicare nome visualizzato, indirizzo email e password, accettare i presenti Termini e verificare l'indirizzo email. La registrazione non avvia un pagamento: l'eventuale acquisto Premium richiede una successiva conferma nel checkout Stripe. L'utente deve mantenere riservate le credenziali, proteggere i dispositivi, aggiornare i dati e segnalare accessi non autorizzati.",
+            "To create an account, users provide a display name, email address and password, accept these Terms and verify their email address. Registration does not initiate a payment: any Premium purchase requires a separate confirmation in Stripe Checkout. Users must keep credentials confidential, protect their devices, keep account details current and report unauthorised access.")}
           {paragraph(it,
-            "È vietato usare il servizio per attività illecite, violare diritti di terzi, tentare accessi non autorizzati, interferire con sicurezza o disponibilità, caricare malware o contenuti di cui non si dispone dei diritti o delle autorizzazioni necessarie.",
+            "È vietato utilizzare il servizio per attività illecite, violare diritti di terzi, tentare accessi non autorizzati, interferire con sicurezza o disponibilità, caricare malware o contenuti di cui non si dispone dei diritti o delle autorizzazioni necessarie.",
             "Users must not use the service unlawfully, infringe third-party rights, attempt unauthorised access, interfere with security or availability, upload malware or upload content for which they lack the required rights or permissions.")}
+          {paragraph(it,
+            "L'utente resta responsabile della correttezza dei registri, delle autorizzazioni sui dati e sui contenuti caricati e del rispetto degli obblighi normativi relativi agli animali e alla propria attività. Il servizio non è progettato specificamente per i minori; chi non dispone della capacità necessaria può utilizzarlo soltanto con l'assistenza o l'autorizzazione del rappresentante legale, quando richiesta.",
+            "Users remain responsible for record accuracy, permissions relating to uploaded data and content, and compliance with legal duties concerning animals and their activities. The service is not specifically designed for children; anyone who lacks the required legal capacity may use it only with the assistance or authorisation of a legal representative where required.")}
         </>,
       },
       {
@@ -387,14 +394,17 @@ export function LegalPage({ path, locale, navigate }: {
         title: it ? "Piani, prezzi e limiti" : "Plans, prices and limits",
         content: <>
           {paragraph(it,
-            "Il piano Free costa 0 euro e, secondo la configurazione predefinita del prodotto, consente fino a 15 animali, 30 documenti attivi e 512 MiB di spazio privato complessivo. Il piano Premium elimina i limiti numerici su animali e documenti, ma mantiene un limite predefinito di 2 GiB di storage privato e consente fino a 2 collaboratori aggiuntivi attivi.",
-            "The Free plan costs €0 and, under the product's default configuration, includes up to 15 animals, 30 active documents and 512 MiB of combined private storage. Premium removes animal-count and document-count limits but has a default 2 GiB private-storage allowance and up to 2 additional active collaborators.")}
+            "Il piano Free ha un prezzo pari a 0 €. La configurazione predefinita comprende fino a 15 animali, 30 documenti attivi e 512 MiB di spazio privato complessivo.",
+            "The Free plan costs €0. Its default configuration includes up to 15 animals, 30 active documents and 512 MiB of combined private storage.")}
           {paragraph(it,
-            "Il prezzo Premium mensile mostrato nell'applicazione è 4,99 euro, con rinnovo mensile. Il prezzo Premium annuale è 49,99 euro, con rinnovo annuale. La tariffazione è in EUR. Non è previsto un periodo di prova gratuito nel flusso di checkout esaminato. I limiti possono essere modificati per il futuro; le modifiche materiali saranno comunicate prima di incidere sul piano in corso, nei limiti previsti dalla legge.",
-            "The monthly Premium price displayed in the application is €4.99, recurring monthly. The annual Premium price is €49.99, recurring yearly. Billing is in EUR. The reviewed checkout flow does not configure a free trial. Limits may be changed prospectively; material changes will be communicated before affecting an ongoing plan, subject to applicable law.")}
+            "Il piano Premium è disponibile a 4,99 € per mese oppure 49,99 € per anno. Entrambe le opzioni rimuovono i limiti numerici su animali e documenti e prevedono, nella configurazione standard, 2 GiB di spazio privato e fino a 2 collaboratori aggiuntivi attivi. La periodicità di fatturazione scelta determina il rinnovo dell'abbonamento.",
+            "Premium is available for €4.99 per month or €49.99 per year. Both options remove numerical limits on animals and documents and include, under the standard configuration, 2 GiB of private storage and up to 2 additional active collaborators. The selected billing interval determines the subscription renewal period.")}
           {paragraph(it,
-            "Il trattamento IVA e fiscale, l'identità del soggetto che emette eventuali documenti fiscali e il totale finale devono corrispondere alla configurazione effettiva dell'account Stripe e alle informazioni mostrate prima della conferma del pagamento. Non viene dichiarato in questa bozza che i prezzi siano IVA inclusa o esclusa: il gestore deve verificarlo e renderlo esplicito nel checkout e nei documenti fiscali. Per i contratti con consumatori, il prezzo totale per ciascun periodo di fatturazione deve essere mostrato prima dell'ordine comprensivo delle imposte applicabili. La configurazione Stripe e il checkout effettivamente pubblicato devono essere verificati: il repository, da solo, non consente di stabilire se i prezzi indicati includano IVA, quale aliquota sia applicata o quale soggetto emetta il documento fiscale. Fino a tale verifica questa bozza non può essere considerata informazione precontrattuale completa.",
-            "VAT and tax treatment, the identity of the party issuing any tax documents and the final total must match the actual Stripe account configuration and the information shown before payment confirmation. This draft does not claim that prices include or exclude VAT: the operator must verify this and make it explicit at checkout and in tax documents. For consumer contracts, the total price for each billing period must be displayed before the order, inclusive of applicable taxes. The actual Stripe configuration and deployed checkout must be checked: the repository alone does not establish whether the listed prices include VAT, which rate applies or which party issues the tax document. Until that verification is complete, this draft cannot be treated as complete pre-contract information.")}
+            "I prezzi sono espressi in euro. Il riepilogo del checkout Stripe indica il piano, il periodo di fatturazione e l'importo complessivo da pagare prima che l'utente confermi l'acquisto. Non sono previsti costi di attivazione separati. Eventuali sconti o promozioni sono applicati soltanto quando risultano espressamente indicati nel riepilogo dell'ordine.",
+            "Prices are shown in euros. Stripe Checkout displays the plan, billing interval and total amount payable before the user confirms the purchase. No separate activation fee applies. Discounts or promotions apply only when expressly shown in the order summary.")}
+          {paragraph(it,
+            "Il checkout attualmente utilizzato non prevede un periodo di prova gratuito. I limiti dei piani possono essere aggiornati per il futuro; le modifiche non incidono retroattivamente sui periodi già pagati e sono comunicate con modalità adeguate, nel rispetto della normativa applicabile.",
+            "The checkout currently used does not provide a free trial. Plan limits may be updated prospectively; changes do not apply retroactively to periods already paid and are communicated through appropriate means in accordance with applicable law.")}
         </>,
       },
       {
@@ -402,14 +412,17 @@ export function LegalPage({ path, locale, navigate }: {
         title: it ? "Pagamenti, rinnovi e disdetta" : "Payments, renewals and cancellation",
         content: <>
           {paragraph(it,
-            "Il pagamento avviene tramite Stripe Checkout. Il metodo di pagamento e i dettagli della carta sono gestiti dal provider, non dal database applicativo. L'abbonamento Premium si rinnova automaticamente alla periodicità scelta fino alla disdetta. Il portale Stripe consente di gestire il metodo di pagamento e di richiedere la cancellazione.",
-            "Payments are made through Stripe Checkout. Payment methods and card details are handled by the provider, not the application database. Premium renews automatically at the selected interval until cancelled. The Stripe portal allows customers to manage payment methods and request cancellation.")}
+            "I pagamenti sono gestiti tramite Stripe Checkout. I dati completi della carta e gli strumenti di pagamento sono raccolti e trattati da Stripe secondo le proprie condizioni; non sono memorizzati nel database applicativo di Vivarqo.",
+            "Payments are handled through Stripe Checkout. Full card details and payment instruments are collected and processed by Stripe under its own terms; they are not stored in Vivarqo's application database.")}
           {paragraph(it,
-            "Quando Stripe conferma una cancellazione a fine periodo, il piano resta attivo fino alla data già pagata e poi torna Free. In caso di pagamento scaduto, il backend applica una finestra di tolleranza predefinita di 7 giorni; terminata la finestra, le autorizzazioni Premium possono cessare secondo lo stato sincronizzato con Stripe. La cancellazione dell'account tenta di annullare anche l'abbonamento Stripe prima di eliminare i dati.",
-            "When Stripe confirms cancellation at period end, the plan remains active until the paid-through date and then returns to Free. For overdue payments, the backend applies a default 7-day grace period; after that period, Premium entitlements may end according to the status synchronised with Stripe. Account deletion also attempts to cancel the Stripe subscription before erasing data.")}
+            "Gli abbonamenti Premium si rinnovano automaticamente alla periodicità selezionata fino alla disdetta. L'utente può gestire il metodo di pagamento e richiedere la cancellazione tramite il portale di fatturazione Stripe, raggiungibile dall'area Abbonamento dell'applicazione.",
+            "Premium subscriptions renew automatically at the selected interval until cancelled. Users can manage their payment method and request cancellation through the Stripe billing portal, accessible from the application's Subscription area.")}
           {paragraph(it,
-            "Non sono previsti costi di attivazione separati nel checkout attualmente esaminato. Eventuali sconti, promozioni o modifiche di prezzo devono essere mostrati in modo chiaro prima dell'acquisto e registrati nella configurazione commerciale.",
-            "The reviewed checkout does not configure a separate activation fee. Any discounts, promotions or price changes must be clearly displayed before purchase and recorded in the commercial configuration.")}
+            "Quando Stripe conferma la cancellazione con effetto a fine periodo, il piano resta attivo fino alla data già pagata e successivamente torna al piano Free. Per i pagamenti non riusciti il sistema applica una finestra di tolleranza predefinita di 7 giorni; allo scadere, le funzionalità Premium possono essere sospese o rimosse in base allo stato dell'abbonamento comunicato da Stripe.",
+            "When Stripe confirms cancellation at the end of the billing period, the plan remains active until the paid-through date and then returns to Free. For failed payments, the system applies a default 7-day grace period; after it expires, Premium features may be suspended or removed according to the subscription status reported by Stripe.")}
+          {paragraph(it,
+            "La disdetta impedisce i rinnovi successivi secondo la data di efficacia confermata dal portale; non equivale automaticamente all'esercizio del diritto di recesso, alla risoluzione per difetto di conformità o a una richiesta di rimborso. La cancellazione dell'account tenta di annullare l'abbonamento prima di eliminare i dati.",
+            "Cancellation prevents subsequent renewals according to the effective date confirmed by the portal; it is not automatically equivalent to exercising the statutory withdrawal right, terminating for lack of conformity or requesting a refund. Account deletion attempts to cancel the subscription before erasing data.")}
         </>,
       },
       {
@@ -417,14 +430,14 @@ export function LegalPage({ path, locale, navigate }: {
         title: it ? "Diritto di recesso, rimborsi e conformità" : "Withdrawal, refunds and conformity",
         content: <>
           {paragraph(it,
-            "Se l'utente agisce come consumatore e il contratto Premium è concluso a distanza, dispone in via generale di 14 giorni dalla conclusione del contratto per esercitare il recesso, senza dover indicare una motivazione, salvo le eccezioni previste dalla legge. Restano applicabili eventuali termini più favorevoli o diversi imposti dalla normativa vigente. Il modulo tipo di recesso previsto dal Codice del consumo può essere utilizzato, ma non è l'unico mezzo per esprimere in modo inequivocabile la volontà di recedere.",
-            "Where the user acts as a consumer and the Premium contract is concluded at a distance, the consumer generally has 14 days from contract conclusion to withdraw without giving a reason, subject to statutory exceptions. Any more favourable or different mandatory rights under applicable law remain unaffected. The model withdrawal form under the Italian Consumer Code may be used, but it is not the only way to make an unequivocal withdrawal declaration.")}
+            "Quando l'utente agisce come consumatore e il contratto Premium è concluso a distanza, si applica il diritto di recesso previsto dal Codice del consumo. Il termine ordinario è di 14 giorni dalla conclusione del contratto, salvi i casi in cui la legge preveda un termine diverso o più favorevole. Il recesso può essere comunicato senza indicare una motivazione mediante una dichiarazione esplicita e inequivocabile inviata alla PEC simonevaira@postecertifica.it o al recapito email indicato nei contatti. È possibile utilizzare il modulo tipo di recesso previsto dalla normativa, senza che ciò costituisca l'unico mezzo valido.",
+            "Where the user acts as a consumer and the Premium contract is concluded at a distance, the withdrawal rights under the Italian Consumer Code apply. The ordinary period is 14 days from contract conclusion, except where the law provides a different or more favourable period. Withdrawal may be communicated without giving a reason through an explicit and unequivocal statement sent to simonevaira@postecertifica.it or to the email address shown in the contact details. The statutory model withdrawal form may be used, but it is not the only valid method.")}
           {paragraph(it,
-            "L'avvio del servizio durante il periodo di recesso deve essere trattato separatamente dall'accettazione dei Termini. Quando la legge lo richiede, il consumatore deve formulare una richiesta espressa di iniziare la prestazione prima della scadenza del periodo di recesso. Se poi recede, può essere tenuto a corrispondere l'importo proporzionale alla parte di servizio già fornita, nei casi e alle condizioni previsti dalla legge. L'avvio del servizio o il pagamento, da soli, non comportano la perdita automatica del diritto di recesso. Per i servizi, la perdita del diritto dopo la completa esecuzione richiede i presupposti specifici dell'articolo 59; per il contenuto digitale non fornito su supporto materiale si applicano i distinti presupposti previsti dalla stessa disposizione.",
-            "Starting the service during the withdrawal period must be handled separately from accepting the Terms. Where required by law, the consumer must expressly request performance to begin before the withdrawal period expires. If the consumer then withdraws, they may have to pay a proportionate amount for the service already supplied, in the cases and under the conditions provided by law. Starting the service or making payment does not, by itself, automatically remove the right to withdraw. For service contracts, loss of the right after full performance requires the specific conditions in Article 59; digital content supplied on a non-tangible medium is subject to the separate conditions in that provision.")}
+            "L'avvio della prestazione durante il periodo di recesso è soggetto alle condizioni previste dalla legge. Quando richiesto, il consumatore deve formulare una richiesta espressa di iniziare la prestazione prima della scadenza del termine. Se esercita successivamente il recesso, può essere dovuto un importo proporzionale alla parte di servizio già fornita, esclusivamente nei casi e alle condizioni stabiliti dalla normativa. La sola registrazione, l'accesso al servizio o il pagamento non comportano una rinuncia automatica al diritto di recesso.",
+            "Starting performance during the withdrawal period is subject to the statutory conditions. Where required, the consumer must expressly request that performance begin before the period expires. If the consumer subsequently withdraws, a proportionate amount for the service already supplied may be due only in the cases and under the conditions established by law. Registration, access to the service or payment alone does not automatically waive the right of withdrawal.")}
           {paragraph(it,
-            "Il checkout attualmente esaminato non registra ancora una richiesta separata di avvio anticipato né la relativa evidenza. Fino all'implementazione e alla verifica del flusso, Vivarqo non presume una rinuncia al recesso e non fonda un addebito proporzionale su un consenso che non è stato raccolto. La disdetta dell'abbonamento Premium tramite il portale Stripe impedisce il rinnovo secondo le opzioni effettivamente offerte dal portale; la cancellazione a fine periodo mantiene l'accesso fino alla data già pagata. La disdetta non equivale automaticamente a recesso, risoluzione o richiesta di rimborso. Il servizio digitale è soggetto alla garanzia legale di conformità prevista dal Codice del consumo. Restano disponibili, ricorrendone i presupposti, i rimedi di ripristino della conformità, riduzione del prezzo e risoluzione del contratto, oltre agli altri diritti inderogabili del consumatore. Nessuna clausola limita tali tutele.",
-            "The checkout currently reviewed does not yet record a separate request for immediate performance or the related evidence. Until that flow is implemented and verified, Vivarqo does not assume a waiver of withdrawal and does not base a proportional charge on consent that has not been collected. Cancelling Premium through the Stripe portal prevents renewal according to the options actually offered by the portal; cancellation at the end of the billing period preserves access until the paid-through date. Cancellation is not automatically equivalent to withdrawal, termination or a refund request. The digital service is subject to the statutory conformity guarantee under the Italian Consumer Code. Where the legal conditions are met, consumers retain remedies including bringing the service into conformity, a price reduction or termination, together with all other mandatory rights. No clause limits those protections.")}
+            "Il consumatore conserva le garanzie legali di conformità applicabili ai servizi digitali e, quando ne ricorrono i presupposti, i rimedi previsti dalla legge, inclusi il ripristino della conformità, la riduzione del prezzo e la risoluzione del contratto. Nessuna disposizione dei presenti Termini limita diritti inderogabili del consumatore o esclude responsabilità che non possono essere escluse per legge.",
+            "Consumers retain the statutory conformity guarantees applicable to digital services and, where the legal conditions are met, the remedies provided by law, including bringing the service into conformity, a price reduction and termination. Nothing in these Terms limits mandatory consumer rights or excludes liability that cannot legally be excluded.")}
         </>,
       },
       {
@@ -432,14 +445,14 @@ export function LegalPage({ path, locale, navigate }: {
         title: it ? "Contenuti, proprietà e condivisioni" : "Content, ownership and sharing",
         content: <>
           {paragraph(it,
-            "L'utente mantiene i diritti sui dati, documenti e immagini caricati. Concede al gestore una licenza limitata, non esclusiva e non trasferibile a conservare, elaborare, riprodurre tecnicamente e rendere disponibili tali contenuti nella sola misura necessaria a erogare le funzioni richieste, eseguire backup e garantire sicurezza e assistenza. La licenza termina quando i contenuti vengono cancellati, salvo copie di backup o conservazioni imposte dalla legge.",
-            "Users retain rights in uploaded data, documents and images. They grant the operator a limited, non-exclusive and non-transferable licence to store, process, technically reproduce and make those materials available only as necessary to provide requested features, perform backups and ensure security and support. The licence ends when content is deleted, subject to backup copies and legally required retention.")}
+            "L'utente mantiene i diritti sui dati, documenti e immagini caricati. Concede al gestore una licenza limitata, non esclusiva e non trasferibile a conservare, elaborare, riprodurre tecnicamente e rendere disponibili tali contenuti nella sola misura necessaria a erogare le funzioni richieste, eseguire backup e garantire sicurezza e assistenza. La licenza termina quando i contenuti vengono cancellati, fatti salvi i backup e gli obblighi di conservazione previsti dalla legge.",
+            "Users retain rights in uploaded data, documents and images. They grant the operator a limited, non-exclusive and non-transferable licence to store, process, technically reproduce and make those materials available only as necessary to provide requested features, perform backups and ensure security and support. The licence ends when content is deleted, subject to backups and legally required retention.")}
           {paragraph(it,
-            "Documenti e dati del workspace restano privati per impostazione predefinita. Le schede pubbliche sono attivate volontariamente e mostrano soltanto i campi selezionati dall'utente; i link possono essere copiati e diffusi da terzi. Revocare il link impedisce ulteriori accessi tramite Vivarqo, ma non elimina copie o screenshot già ottenuti da altri.",
-            "Workspace documents and data are private by default. Public profiles are enabled voluntarily and show only fields selected by the user; links may be copied and redistributed by third parties. Revoking a link prevents further access through Vivarqo but cannot remove copies or screenshots already obtained by others.")}
+            "I documenti e i dati del workspace restano privati per impostazione predefinita. Le schede pubbliche sono attivate volontariamente e mostrano soltanto i campi selezionati dall'utente. Chiunque possieda il collegamento può consultare le informazioni condivise; il link può essere copiato o inoltrato. La revoca impedisce ulteriori accessi tramite Vivarqo, ma non elimina copie o screenshot già ottenuti da terzi.",
+            "Workspace documents and data are private by default. Public profiles are enabled voluntarily and show only fields selected by the user. Anyone with the link can view the shared information; the link may be copied or forwarded. Revocation prevents further access through Vivarqo but cannot remove copies or screenshots already obtained by third parties.")}
           {paragraph(it,
             "L'utente dichiara di avere il diritto di caricare e condividere i contenuti e si assume la responsabilità delle autorizzazioni, dell'esattezza dei registri e degli obblighi relativi agli animali e alla propria attività.",
-            "Users represent that they are entitled to upload and share the content and remain responsible for permissions, accuracy of records and duties relating to animals and their activities.")}
+            "Users represent that they are entitled to upload and share the content and remain responsible for permissions, record accuracy and duties relating to animals and their activities.")}
         </>,
       },
       {
@@ -447,11 +460,17 @@ export function LegalPage({ path, locale, navigate }: {
         title: it ? "Disponibilità, assistenza ed esportazione" : "Availability, support and export",
         content: <>
           {paragraph(it,
-            "Il servizio è una web application accessibile tramite browser e può essere installato come PWA quando il browser e il dispositivo supportano tale funzione. Per autenticazione, consultazione e registrazione dei dati è necessaria una connessione Internet. Il service worker conserva nella cache la shell e alcuni asset statici: non è prevista la modifica offline dei dati privati né una sincronizzazione differita delle operazioni. In assenza di connessione alcune funzioni non sono disponibili. Non viene garantita la compatibilità con ogni browser, sistema operativo o dispositivo; requisiti minimi e versioni supportate devono essere pubblicati dopo una verifica sulla build distribuita. Il servizio può essere soggetto a manutenzioni programmate o urgenti, aggiornamenti, sospensioni di sicurezza e interruzioni dovute a connettività, provider o cause fuori dal controllo del gestore. Non è promesso uno SLA, un uptime percentuale o un tempo di ripristino non espressamente concordato. Restano ferme le garanzie inderogabili previste dalla legge, inclusi gli obblighi di conformità e aggiornamento dei servizi digitali applicabili al caso concreto.",
-            "The service is a web application accessed through a browser and may be installed as a PWA where the browser and device support that feature. An Internet connection is required to authenticate, view and record data. The service worker caches the application shell and certain static assets; private data cannot be edited offline and operations are not queued for later synchronisation. Some features are unavailable without a connection. Compatibility with every browser, operating system or device is not guaranteed; minimum requirements and supported versions must be published after testing the deployed build. The service may be subject to scheduled or urgent maintenance, updates, security suspensions and interruptions caused by connectivity, providers or events beyond the operator's control. No SLA, uptime percentage or recovery time is promised unless expressly agreed. Mandatory statutory guarantees remain unaffected, including the conformity and update obligations applicable to digital services in the circumstances concerned.")}
+            "Vivarqo è una web application accessibile tramite browser e può essere installata come applicazione PWA quando browser e dispositivo supportano tale funzione. Per autenticazione, consultazione e registrazione dei dati è necessaria una connessione Internet. Il servizio non consente di modificare i dati privati offline e sincronizzarli successivamente.",
+            "Vivarqo is a web application accessed through a browser and may be installed as a PWA where the browser and device support that feature. An Internet connection is required to authenticate, view and record data. The service does not allow private data to be edited offline and synchronised later.")}
           {paragraph(it,
-            "L'utente può esportare i dati tramite le funzioni disponibili nell'applicazione. Gli archivi ZIP generati sono temporanei e, in base al codice attuale, hanno una scadenza di 24 ore. Prima della cancellazione dell'account l'utente dovrebbe generare e scaricare l'esportazione che desidera conservare.",
-            "Users may export data through the features available in the application. Generated ZIP archives are temporary and, under the current code, expire after 24 hours. Before deleting an account, users should generate and download any export they wish to retain.")}
+            "Il servizio può essere soggetto a manutenzioni programmate o urgenti, aggiornamenti, sospensioni necessarie per ragioni di sicurezza e interruzioni dovute a connettività, fornitori o cause fuori dal controllo del gestore. Non è previsto uno SLA, una percentuale di disponibilità o un tempo di ripristino garantito, salvo diverso accordo espresso. Restano ferme le garanzie inderogabili previste dalla legge.",
+            "The service may be subject to scheduled or urgent maintenance, updates, security-related suspensions and interruptions caused by connectivity, providers or events beyond the operator's control. No SLA, uptime percentage or recovery time is guaranteed unless expressly agreed. Mandatory statutory guarantees remain unaffected.")}
+          {paragraph(it,
+            "L'utente può esportare i dati tramite le funzioni disponibili nell'applicazione. Gli archivi ZIP generati sono temporanei e scadono dopo 24 ore; alla scadenza il file privato e il relativo record vengono rimossi. Prima di cancellare l'account, l'utente è invitato a generare e scaricare l'esportazione che desidera conservare.",
+            "Users may export data through the features available in the application. Generated ZIP archives are temporary and expire after 24 hours; after expiry, the private file and related record are removed. Before deleting an account, users should generate and download any export they wish to retain.")}
+          {paragraph(it,
+            "Per assistenza è disponibile il modulo pubblico del Centro assistenza e, per gli utenti autenticati, il canale di supporto interno all'applicazione.",
+            "Support is available through the public Help Center form and, for signed-in users, the in-app support channel.")}
         </>,
       },
       {
@@ -459,11 +478,26 @@ export function LegalPage({ path, locale, navigate }: {
         title: it ? "Sospensione, cessazione e cancellazione" : "Suspension, termination and deletion",
         content: <>
           {paragraph(it,
-            "Il gestore può limitare o sospendere l'accesso quando necessario per sicurezza, abuso, violazione dei Termini o obbligo di legge, adottando misure proporzionate e comunicando le ragioni quando consentito. L'utente può cessare l'uso del servizio e richiedere la cancellazione dell'account dalle impostazioni. La cancellazione elimina i dati gestionali e i file dai sistemi primari quando il flusso termina correttamente; backup e conservazioni legali seguono i rispettivi tempi.",
-            "The operator may restrict or suspend access where necessary for security, abuse, breach of the Terms or legal obligation, using proportionate measures and communicating reasons where permitted. Users may stop using the service and request account deletion through settings. Successful deletion removes workspace data and files from primary systems; backups and legally required retention follow their respective periods.")}
+            "Il gestore può limitare o sospendere l'accesso quando necessario per proteggere la sicurezza, prevenire abusi, gestire una violazione dei presenti Termini o adempiere un obbligo di legge. Le misure sono proporzionate alla situazione e le ragioni vengono comunicate all'utente quando ciò è consentito e non compromette la sicurezza o gli accertamenti.",
+            "The operator may restrict or suspend access where necessary to protect security, prevent abuse, address a breach of these Terms or comply with a legal obligation. Measures are proportionate to the circumstances and reasons are communicated to the user where permitted and where doing so does not compromise security or investigations.")}
           {paragraph(it,
-            "La cancellazione dell'account non annulla automaticamente eventuali obblighi di pagamento già maturati né elimina documenti che il gestore debba conservare per obbligo legale. In caso di problemi con la cancellazione o con il rimborso, l'utente può contattare il servizio di assistenza.",
-            "Account deletion does not automatically cancel payment obligations already accrued or erase documents the operator must retain by law. If deletion or refund issues arise, users may contact support.")}
+            "L'utente può cessare l'utilizzo del servizio e richiedere la cancellazione dell'account dalle impostazioni. La procedura di cancellazione tenta prima di annullare l'abbonamento Stripe e, se l'operazione non riesce, non considera completata la cancellazione. Quando il flusso termina correttamente, i dati gestionali e i file vengono rimossi dai sistemi principali; backup e conservazioni imposte dalla legge seguono i rispettivi tempi.",
+            "Users may stop using the service and request account deletion through settings. The deletion procedure first attempts to cancel the Stripe subscription and does not treat deletion as complete if that operation fails. When the flow completes successfully, workspace data and files are removed from primary systems; backups and legally required retention follow their respective periods.")}
+          {paragraph(it,
+            "La cancellazione dell'account non annulla automaticamente obblighi di pagamento già maturati né elimina documenti che il gestore debba conservare per obbligo legale. Gli eventuali importi già dovuti restano soggetti alla normativa applicabile e ai diritti di recesso, rimborso e conformità riconosciuti all'utente.",
+            "Account deletion does not automatically cancel payment obligations already accrued or erase documents the operator must retain by law. Any amounts already due remain subject to applicable law and to the withdrawal, refund and conformity rights available to the user.")}
+        </>,
+      },
+      {
+        id: "responsabilita",
+        title: it ? "Responsabilità e obblighi dell'utente" : "Liability and user obligations",
+        content: <>
+          {paragraph(it,
+            "L'utente è responsabile della liceità dei dati e dei contenuti caricati, delle autorizzazioni alla condivisione, della sicurezza delle credenziali e del rispetto delle norme applicabili alle proprie attività. Deve verificare le informazioni registrate e mantenere copie autonome dei dati che ritiene essenziali.",
+            "Users are responsible for the lawfulness of uploaded data and content, sharing permissions, credential security and compliance with rules applicable to their activities. They must verify entered information and maintain independent copies of data they consider essential.")}
+          {paragraph(it,
+            "Vivarqo è uno strumento gestionale e non sostituisce il giudizio professionale di veterinari, consulenti legali o fiscali, né gli obblighi normativi dell'utente. Il gestore risponde nei limiti previsti dalla legge; nessuna disposizione esclude responsabilità inderogabili o limita i rimedi spettanti ai consumatori.",
+            "Vivarqo is a management tool and does not replace the professional judgement of veterinarians, legal or tax advisers, or users' statutory duties. The operator is liable to the extent required by law; no provision excludes non-excludable liability or limits remedies available to consumers.")}
         </>,
       },
       {
@@ -471,11 +505,21 @@ export function LegalPage({ path, locale, navigate }: {
         title: it ? "Modifiche ai Termini e legge applicabile" : "Changes to the Terms and governing law",
         content: <>
           {paragraph(it,
-            "La versione e la data dei Termini sono indicate nell'intestazione. Il backend registra la versione e la data accettate al momento della registrazione. Il codice attuale non impone ancora in automatico una nuova accettazione a tutti gli account esistenti quando la versione cambia: prima di rendere efficaci modifiche sostanziali il gestore deve attivare un flusso di comunicazione e, quando necessario, di nuova accettazione. Questa pagina resta quindi una bozza fino a tale decisione.",
-            "The version and date of the Terms appear in the heading. The backend records the version and date accepted at registration. The current code does not yet automatically require all existing accounts to re-accept when the version changes: before material changes take effect, the operator must implement notice and, where required, renewed acceptance. This page therefore remains a draft pending that decision.")}
+            "La versione e la data dei Termini sono indicate nell'intestazione. Il sistema registra la versione e la data accettate durante la registrazione. Il gestore può aggiornare i Termini quando cambiano il servizio o le norme applicabili; le modifiche sostanziali vengono comunicate con modalità adeguate e, quando richiesto dalla legge o dalla natura della modifica, diventano efficaci solo dopo una nuova accettazione dell'utente. Le modifiche non incidono retroattivamente sui periodi di abbonamento già pagati, salvo quanto consentito dalla legge.",
+            "The version and date of the Terms appear in the heading. The system records the version and date accepted during registration. The operator may update the Terms when the service or applicable law changes; material changes are communicated through appropriate means and, where required by law or by the nature of the change, take effect only after the user's renewed acceptance. Changes do not apply retroactively to subscription periods already paid, except as permitted by law.")}
           {paragraph(it,
-            "Per il servizio rivolto al mercato italiano si assume, come impostazione preliminare, l'applicazione della legge italiana, fatti salvi i diritti inderogabili dei consumatori e le norme imperative del paese di residenza abituale del consumatore. Foro competente e dati del gestore devono essere verificati in base alla forma giuridica e ai mercati effettivamente serviti; non viene introdotto un foro esclusivo che possa derogare alle tutele inderogabili.",
-            "For a service directed to the Italian market, the preliminary assumption is that Italian law applies, without prejudice to mandatory consumer rights and overriding rules of the consumer's habitual-residence country. Jurisdiction and operator details must be checked against the actual legal form and markets served; no exclusive forum is imposed where it would override mandatory protections.")}
+            "Ai rapporti contrattuali si applica la legge italiana, fatti salvi i diritti inderogabili riconosciuti ai consumatori e l'applicazione delle norme imperative del Paese di residenza abituale del consumatore. Per i consumatori resta competente il giudice individuato dalla normativa applicabile; nessuna clausola introduce un foro esclusivo in deroga alle tutele inderogabili.",
+            "These contractual relationships are governed by Italian law, without prejudice to mandatory consumer rights and the overriding rules of the consumer's habitual-residence country. For consumers, jurisdiction is determined by the applicable law; no clause imposes an exclusive forum in derogation of mandatory protections.")}
+        </>,
+      },
+      {
+        id: "contatti-contratto",
+        title: it ? "Contatti contrattuali" : "Contractual contact details",
+        content: <>
+          {paragraph(it,
+            "Per comunicazioni contrattuali, richieste relative agli abbonamenti, esercizio dei diritti e reclami puoi utilizzare la PEC simonevaira@postecertifica.it oppure il recapito email indicato nella sezione contatti. Per assistenza tecnica e segnalazioni è disponibile il modulo del Centro assistenza.",
+            "For contractual communications, subscription requests, exercise of rights and complaints, you may use the certified email address simonevaira@postecertifica.it or the email contact shown in the contact section. For technical support and reports, use the Help Center form.")}
+          <p>{it ? "Email: " : "Email: "}<PrivacyContact locale={locale} /></p>
         </>,
       },
     ],
@@ -539,7 +583,7 @@ export function LegalPage({ path, locale, navigate }: {
     },
     terms: {
       title: it ? "Assistenza e comunicazioni" : "Support and notices",
-      text: it ? "Per assistenza utilizza il modulo pubblico del Centro Assistenza. Per richieste privacy:" : "For support, use the public Help Center form. For privacy requests:",
+      text: it ? "Per assistenza utilizza il modulo pubblico del Centro Assistenza. Per comunicazioni contrattuali e richieste relative ai dati personali:" : "For support, use the public Help Center form. For contractual communications and personal-data requests:",
     },
     accessibility: {
       title: it ? "Segnalazioni di accessibilità" : "Accessibility contact",
@@ -568,7 +612,7 @@ export function LegalPage({ path, locale, navigate }: {
         </div>
       </header>
 
-      {kind !== "cookies" && kind !== "privacy" && <aside className="legal-draft-notice" role="alert">
+      {kind !== "cookies" && kind !== "privacy" && kind !== "terms" && <aside className="legal-draft-notice" role="alert">
         <strong>{it ? "Bozza completa da revisionare" : "Complete draft for review"}</strong>
         <p>{draftNotice}</p>
       </aside>}
@@ -581,14 +625,16 @@ export function LegalPage({ path, locale, navigate }: {
             ? (it ? "Questa informativa descrive i cookie e gli strumenti simili utilizzati da Vivarqo, le loro finalità e le modalità per gestirli." : "This notice describes the cookies and similar tools used by Vivarqo, why they are used and how to manage them.")
             : kind === "privacy"
               ? (it ? "Informazioni sul titolare, sui dati trattati, sulle finalità, sui fornitori e sui diritti delle persone che utilizzano Vivarqo." : "Information about the controller, data processed, purposes, service providers and the rights of people who use Vivarqo.")
-              : (it
-                ? "Versione di lavoro basata sulle funzionalità effettivamente presenti nel repository. La pubblicazione definitiva richiede la conferma dei dati indicati nella nota di revisione."
-                : "Working version based on features actually present in the repository. Final publication requires confirmation of the items listed in the review notice.")}
+              : kind === "terms"
+                ? (it ? "Condizioni di accesso e utilizzo di Vivarqo, piani, pagamenti, rinnovi, diritti degli utenti e responsabilità." : "Terms governing access to and use of Vivarqo, plans, payments, renewals, user rights and responsibilities.")
+                : (it
+                  ? "Versione di lavoro basata sulle funzionalità effettivamente presenti nel repository. La pubblicazione definitiva richiede la conferma dei dati indicati nella nota di revisione."
+                  : "Working version based on features actually present in the repository. Final publication requires confirmation of the items listed in the review notice.")}
         </p>
         <div className="legal-document-meta" aria-label={it ? "Versione del documento" : "Document version"}>
           <span><strong>{it ? "Versione" : "Version"}</strong> {version[kind]}</span>
-          <span><strong>{it ? "Aggiornamento" : "Updated"}</strong> {kind === "cookies" || kind === "privacy" ? (it ? "12 dicembre 2026" : "12 December 2026") : "10 dicembre 2026"}</span>
-          {kind !== "cookies" && kind !== "privacy" && <span><strong>{it ? "Stato" : "Status"}</strong> {it ? "In revisione · non efficace" : "Under review · not effective"}</span>}
+          <span><strong>{it ? "Aggiornamento" : "Updated"}</strong> {kind === "cookies" || kind === "privacy" || kind === "terms" ? (it ? "12 dicembre 2026" : "12 December 2026") : "10 dicembre 2026"}</span>
+          {kind !== "cookies" && kind !== "privacy" && kind !== "terms" && <span><strong>{it ? "Stato" : "Status"}</strong> {it ? "In revisione · non efficace" : "Under review · not effective"}</span>}
         </div>
       </div>
 
