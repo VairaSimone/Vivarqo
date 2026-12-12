@@ -32,14 +32,14 @@ export function LegalPage({ path, locale, navigate }: {
 
   const title: Record<DocumentKind, string> = {
     privacy: it ? "Informativa sul trattamento dei dati personali" : "Privacy notice",
-    cookies: it ? "Informativa cookie e tecnologie analoghe" : "Cookies and similar technologies notice",
+    cookies: it ? "Informativa sui cookie" : "Cookie notice",
     terms: it ? "Termini e condizioni di utilizzo" : "Terms and conditions",
     accessibility: it ? "Dichiarazione di accessibilità" : "Accessibility statement",
   };
 
   const version: Record<DocumentKind, string> = {
     privacy: "1.0-review",
-    cookies: "1.0-review",
+    cookies: "1.0",
     terms: "1.0-review",
     accessibility: "0.2-review",
   };
@@ -222,74 +222,86 @@ export function LegalPage({ path, locale, navigate }: {
     cookies: [
       {
         id: "ambito",
-        title: it ? "Ambito e stato dei servizi facoltativi" : "Scope and optional-service status",
+        title: it ? "A cosa serve questa informativa" : "About this notice",
         content: <>
           {paragraph(it,
-            "Questa informativa riguarda cookie e tecnologie analoghe, compresi localStorage, service worker, identificatori e richieste di rete. Nel registro applicativo OPTIONAL_COOKIE_SERVICES non risultano attualmente configurati servizi facoltativi di analytics o marketing. Il banner è informativo e propone la presa visione, non raccoglie un consenso generico per strumenti che non sono presenti.",
-            "This notice covers cookies and similar technologies, including localStorage, service workers, identifiers and network requests. The application registry OPTIONAL_COOKIE_SERVICES currently contains no optional analytics or marketing services. The banner is informational and records acknowledgment; it does not collect generic consent for tools that are not present.")}
+            "Quando utilizzi Vivarqo, il browser può salvare piccoli file chiamati cookie e altre informazioni sul dispositivo. Questi strumenti permettono di mantenere attivo l'accesso, proteggere le operazioni, ricordare alcune scelte e caricare correttamente l'applicazione. In questa informativa trovi spiegato quali strumenti utilizziamo e come puoi gestirli.",
+            "When you use Vivarqo, your browser may store small files called cookies and other information on your device. These tools help keep you signed in, protect your actions, remember some choices and load the application correctly. This notice explains which tools we use and how you can manage them.")}
         </>,
       },
       {
-        id: "cookie-sessione",
-        title: it ? "Cookie di sessione" : "Session cookies",
+        id: "cookie-necessari",
+        title: it ? "Cookie necessari" : "Essential cookies",
         content: <>
           {paragraph(it,
-            "In produzione il cookie di sessione si chiama __Host-vivarqo_session. È HttpOnly, Secure, SameSite=Lax e limitato al percorso /. La sessione scade dopo 30 giorni di inattività, viene rinnovata quando resta meno di una settimana e non può superare 90 giorni dalla creazione. Il cookie è necessario per autenticare l'utente e mantenere la sessione.",
-            "In production, the session cookie is named __Host-vivarqo_session. It is HttpOnly, Secure, SameSite=Lax and restricted to the / path. The session expires after 30 days of inactivity, is renewed when less than one week remains and cannot exceed 90 days from creation. It is necessary to authenticate the user and maintain the session.")}
+            "Vivarqo utilizza cookie tecnici necessari per fornire le funzioni che richiedi. Un cookie mantiene attivo il tuo accesso all'account, così non devi autenticarti a ogni passaggio. Quando scegli di uscire, il cookie di accesso viene eliminato; in ogni caso, la sessione scade dopo 30 giorni di inattività e non può durare più di 90 giorni dalla sua creazione.",
+            "Vivarqo uses essential technical cookies to provide the features you request. One cookie keeps you signed in to your account, so you do not have to authenticate again at every step. When you choose to sign out, the sign-in cookie is deleted. In any case, the session expires after 30 days of inactivity and cannot last longer than 90 days from its creation.")}
           {paragraph(it,
-            "In sviluppo locale il nome è vivarqo_session e gli attributi Secure dipendono dall'ambiente. Il cookie non contiene dati di profilo leggibili: contiene un token casuale opaco, del quale il database conserva soltanto l'hash.",
-            "In local development the name is vivarqo_session and the Secure attribute depends on the environment. The cookie contains no readable profile data: it contains an opaque random token, of which the database stores only a hash.")}
+            "Un secondo cookie tecnico contribuisce a proteggere le operazioni che inviano o modificano informazioni, riducendo il rischio di richieste non autorizzate. Questo cookie ha una durata massima di 24 ore.",
+            "A second technical cookie helps protect actions that send or change information, reducing the risk of unauthorised requests. This cookie lasts for up to 24 hours.")}
+          {paragraph(it,
+            "Questi cookie sono sempre attivi perché sono necessari per l'accesso e la sicurezza dell'account. Non vengono utilizzati per mostrarti pubblicità o per seguirti mentre navighi su altri siti.",
+            "These cookies are always active because they are needed for account access and security. They are not used to show you advertising or track you while you browse other websites.")}
         </>,
       },
       {
-        id: "csrf",
-        title: it ? "Cookie di sicurezza CSRF" : "CSRF security cookies",
+        id: "memoria-dispositivo",
+        title: it ? "Informazioni salvate sul dispositivo" : "Information stored on your device",
         content: <>
           {paragraph(it,
-            "In produzione il cookie si chiama __Host-vivarqo_csrf. È HttpOnly, Secure, SameSite=Lax, limitato a / e ha una durata di 24 ore. Il token corrispondente è restituito dall'endpoint CSRF e deve essere rinviato nell'header X-CSRF-Token per le richieste mutative del browser. È uno strumento di sicurezza, non un identificatore pubblicitario.",
-            "In production the cookie is named __Host-vivarqo_csrf. It is HttpOnly, Secure, SameSite=Lax, restricted to / and lasts 24 hours. The corresponding token is returned by the CSRF endpoint and must be sent back in the X-CSRF-Token header for browser state-changing requests. It is a security control, not an advertising identifier.")}
+            "Il browser può ricordare alcune preferenze per rendere più semplice l'utilizzo di Vivarqo. Per esempio, può memorizzare la presa visione di questa informativa, il completamento della guida iniziale, la visualizzazione della checklist e il piano scelto durante la registrazione. Queste informazioni servono a ricordare le tue scelte e non vengono utilizzate per creare profili pubblicitari o seguirti su altri siti.",
+            "Your browser may remember some preferences to make Vivarqo easier to use. For example, it may store that you have read this notice, whether you have completed the introductory guide, how you display the checklist and the plan selected during registration. This information is used to remember your choices and is not used to create advertising profiles or track you on other websites.")}
+          {paragraph(it,
+            "Per velocizzare il caricamento, il browser può inoltre conservare alcune parti dell'interfaccia e i file necessari a visualizzarla. Questa memoria non contiene i dati privati del tuo account, le schede degli animali, i registri, i documenti o gli allegati. Per consultare e aggiornare i tuoi dati è necessaria una connessione Internet: Vivarqo non consente di modificare i dati dell'account offline e sincronizzarli in un secondo momento.",
+            "To make loading faster, your browser may also keep some parts of the interface and the files needed to display it. This stored information does not contain your private account data, animal profiles, records, documents or attachments. An Internet connection is required to view and update your data: Vivarqo does not let you edit account data offline and synchronise those changes later.")}
+          {paragraph(it,
+            "Le preferenze restano sul dispositivo finché non le modifichi o non cancelli i dati del sito dalle impostazioni del browser. Alcune informazioni temporanee, come il piano scelto durante la registrazione, vengono rimosse quando sono state utilizzate. Cancellare i dati del sito può far ricomparire la guida iniziale o la richiesta di presa visione dell'informativa.",
+            "Preferences remain on your device until you change them or clear the site's data in your browser settings. Some temporary information, such as the plan selected during registration, is removed once it has been used. Clearing the site's data may show the introductory guide or this notice acknowledgement again.")}
         </>,
       },
       {
-        id: "storage-pwa",
-        title: it ? "Local storage e service worker" : "Local storage and service worker",
+        id: "notifiche-servizi-esterni",
+        title: it ? "Notifiche e servizi esterni" : "Notifications and external services",
         content: <>
           {paragraph(it,
-            "La chiave localStorage vivarqo:cookie-preferences memorizza la versione dell'informativa, la data e la sola presa visione del banner. Non memorizza preferenze di marketing perché non vi sono servizi facoltativi registrati. La cancellazione dei dati del browser rimuove tale memoria e può far ricomparire il banner.",
-            "The localStorage key vivarqo:cookie-preferences stores the notice version, timestamp and banner acknowledgment only. It does not store marketing preferences because no optional services are registered. Clearing browser data removes this entry and may cause the banner to appear again.")}
+            "Le notifiche push sono facoltative e vengono attivate solo se scegli di abilitarle e concedi l'autorizzazione richiesta dal browser. Il browser e il servizio di notifiche del dispositivo gestiscono le informazioni necessarie per consegnare i messaggi. Puoi disattivare le notifiche dalle impostazioni di Vivarqo oppure revocare l'autorizzazione nelle impostazioni del browser o del dispositivo.",
+            "Push notifications are optional and are enabled only when you choose to turn them on and grant the permission requested by your browser. Your browser and your device's notification service handle the information needed to deliver messages. You can turn notifications off in Vivarqo settings or revoke permission in your browser or device settings.")}
           {paragraph(it,
-            "Il service worker PWA memorizza la shell dell'applicazione e gli asset statici per supportare il caricamento dell'interfaccia. Il codice esclude esplicitamente le richieste /api/, /api e /metrics dalla gestione cache; i dati privati dell'account non vengono memorizzati nella cache del service worker.",
-            "The PWA service worker caches the application shell and static assets to support interface loading. The code explicitly excludes /api/, /api and /metrics requests from cache handling; private account data are not stored in the service-worker cache.")}
+            "Quando scegli un piano a pagamento o apri la gestione dell'abbonamento, vieni reindirizzato a una pagina gestita da Stripe. Su quella pagina Stripe può utilizzare cookie e strumenti propri, disciplinati dalla sua informativa. Quando ti trovi sul sito di Stripe, consulta le informazioni pubblicate da quel servizio.",
+            "When you choose a paid plan or open subscription management, you are redirected to a page operated by Stripe. Stripe may use its own cookies and tools on that page, as explained in its privacy and cookie information. When you are on Stripe's website, refer to the information published by that service.")}
         </>,
       },
       {
-        id: "terze-parti",
-        title: it ? "Terze parti, analytics e monitoraggio" : "Third parties, analytics and monitoring",
+        id: "analisi-pubblicita",
+        title: it ? "Analisi e pubblicità" : "Analytics and advertising",
         content: <>
           {paragraph(it,
-            "Nel codice frontend esaminato non risultano Google Analytics, pixel pubblicitari, tag manager o altri servizi facoltativi di marketing. I pagamenti sono gestiti tramite checkout Stripe; le email transazionali sono inviate dal provider configurato; il servizio Web Push usa gli endpoint del browser. Questi flussi devono essere riportati anche nell'informativa privacy e nel registro dei fornitori.",
-            "The reviewed frontend code does not configure Google Analytics, advertising pixels, tag managers or other optional marketing services. Payments use Stripe Checkout; transactional email uses the configured provider; Web Push uses browser endpoints. These flows are also described in the privacy notice and provider register.")}
-          {paragraph(it,
-            "Sentry è opzionale per error monitoring lato server. Prometheus e Alertmanager non sono inclusi nel Compose di produzione e /metrics è disabilitato e bloccato da Nginx. Se in futuro vengono aggiunti servizi analytics, advertising o tracciamento non strettamente necessario, questa informativa e il banner dovranno essere aggiornati e gli strumenti bloccati fino al consenso valido, ove richiesto.",
-            "Sentry is optional for server-side error monitoring. Prometheus and Alertmanager are not included in production Compose, and /metrics is disabled and blocked by Nginx. If analytics, advertising or non-essential tracking services are added in future, this notice and banner must be updated and those tools blocked until valid consent is obtained where required.")}
+            "Attualmente Vivarqo non utilizza cookie o altri strumenti per creare profili pubblicitari, seguire la tua navigazione su altri siti o analizzare il tuo comportamento a fini di marketing. Il messaggio iniziale sui cookie serve soltanto a informarti: il pulsante “Ho capito” registra la presa visione di questa informativa e non attiva strumenti di tracciamento facoltativi.",
+            "Vivarqo currently does not use cookies or other tools to create advertising profiles, follow your browsing on other websites or analyse your behaviour for marketing purposes. The initial cookie message is provided for information only: the “Got it” button records that you have read this notice and does not enable optional tracking tools.")}
         </>,
       },
       {
-        id: "gestione",
-        title: it ? "Gestione delle preferenze" : "Managing preferences",
+        id: "gestione-cookie",
+        title: it ? "Come puoi gestire i cookie" : "How to manage cookies",
         content: <>
           {paragraph(it,
-            "Poiché il registro dei servizi facoltativi è vuoto, l'interfaccia mostra il pulsante Ho capito. Questa azione registra soltanto la presa visione e non abilita tecnologie facoltative. Se il registro verrà popolato in futuro, dovranno essere disponibili accettazione, rifiuto e personalizzazione con pari facilità, disattivazione predefinita e revoca sempre accessibile.",
-            "Because the optional-service registry is empty, the interface shows a Got it button. This action records acknowledgment only and does not enable optional technologies. If the registry is populated in future, accept, reject and customise controls must be equally easy to use, optional tools must remain off by default and withdrawal must remain accessible.")}
+            "Puoi consultare, bloccare o cancellare i cookie e le altre informazioni salvate da Vivarqo attraverso le impostazioni del browser che utilizzi. Le modalità cambiano a seconda del browser; in genere trovi queste opzioni nella sezione dedicata a privacy, sicurezza o dati dei siti. Puoi anche cancellare soltanto i dati relativi a Vivarqo, senza eliminare quelli degli altri siti.",
+            "You can review, block or delete cookies and other information stored by Vivarqo through your browser settings. The steps vary by browser; these options are usually available in the privacy, security or site-data section. You can also clear only the data associated with Vivarqo without deleting information from other websites.")}
+          {paragraph(it,
+            "Se cancelli i dati di Vivarqo, potresti dover accedere nuovamente al tuo account e alcune preferenze potrebbero essere ripristinate. Se blocchi i cookie tecnici necessari, l'accesso e alcune funzioni potrebbero non funzionare correttamente.",
+            "If you clear Vivarqo's data, you may need to sign in again and some preferences may be reset. If you block essential technical cookies, sign-in and some features may not work correctly.")}
+          {paragraph(it,
+            "I cookie strettamente necessari sono utilizzati per fornire il servizio che hai richiesto e, nei casi previsti dalla normativa applicabile, non richiedono un consenso separato. Se in futuro verranno introdotti strumenti facoltativi che richiedono il tuo consenso, saranno disattivati fino a quando non avrai espresso la tua scelta.",
+            "Strictly necessary cookies are used to provide the service you have requested and, where permitted by applicable law, do not require separate consent. If optional tools that require your consent are introduced in future, they will remain disabled until you make your choice.")}
         </>,
       },
       {
-        id: "controlli",
-        title: it ? "Verifiche sulla versione pubblicata" : "Checks on the deployed version",
+        id: "aggiornamenti",
+        title: it ? "Aggiornamenti dell'informativa" : "Updates to this notice",
         content: <>
           {paragraph(it,
-            "La classificazione descritta deriva dal codice sorgente e deve essere verificata sulla build e sul dominio effettivamente pubblicati: cookie prima e dopo login, local/session storage, richieste di rete, script, CDN, hosting, error monitoring e servizi del browser. Eventuali differenze infrastrutturali prevalgono su questa analisi del repository e richiedono un aggiornamento dell'informativa.",
-            "The classification above is based on source code and must be checked against the actual deployed build and domain: cookies before and after login, local/session storage, network requests, scripts, CDN, hosting, error monitoring and browser services. Any infrastructure differences override this repository review and require an updated notice.")}
+            "Questa informativa può essere aggiornata quando cambiano le funzionalità di Vivarqo o gli strumenti utilizzati. La versione e la data dell'ultimo aggiornamento sono indicate all'inizio della pagina. In caso di modifiche rilevanti, forniremo un avviso adeguato e, quando necessario, ti chiederemo di esprimere una nuova scelta.",
+            "This notice may be updated when Vivarqo's features or the tools it uses change. The version and latest update date are shown at the top of the page. If there are significant changes, we will provide an appropriate notice and, where required, ask you to make a new choice.")}
         </>,
       },
     ],
@@ -470,8 +482,8 @@ export function LegalPage({ path, locale, navigate }: {
       text: it ? "Per esercitare i diritti o inviare richieste relative ai dati personali:" : "To exercise your rights or submit a personal-data request:",
     },
     cookies: {
-      title: it ? "Contatto" : "Contact",
-      text: it ? "Per domande su cookie e tecnologie analoghe, utilizza il contatto privacy:" : "For questions about cookies and similar technologies, use the privacy contact:",
+      title: it ? "Domande e contatti" : "Questions and contact",
+      text: it ? "Per domande su questa informativa o sui cookie utilizzati da Vivarqo, puoi contattare il servizio privacy:" : "For questions about this notice or the cookies used by Vivarqo, you can contact the privacy team:",
     },
     terms: {
       title: it ? "Assistenza e comunicazioni" : "Support and notices",
@@ -504,23 +516,25 @@ export function LegalPage({ path, locale, navigate }: {
         </div>
       </header>
 
-      <aside className="legal-draft-notice" role="alert">
+      {kind !== "cookies" && <aside className="legal-draft-notice" role="alert">
         <strong>{it ? "Bozza completa da revisionare" : "Complete draft for review"}</strong>
         <p>{draftNotice}</p>
-      </aside>
+      </aside>}
 
       <div className="legal-document-heading">
         <p className="legal-eyebrow">{it ? "VIVARQO · DOCUMENTAZIONE LEGALE" : "VIVARQO · LEGAL DOCUMENTATION"}</p>
         <h1>{title[kind]}</h1>
         <p className="legal-document-description">
-          {it
-            ? "Versione di lavoro basata sulle funzionalità effettivamente presenti nel repository. La pubblicazione definitiva richiede la conferma dei dati indicati nella nota di revisione."
-            : "Working version based on features actually present in the repository. Final publication requires confirmation of the items listed in the review notice."}
+          {kind === "cookies"
+            ? (it ? "Questa informativa descrive i cookie e gli strumenti simili utilizzati da Vivarqo, le loro finalità e le modalità per gestirli." : "This notice describes the cookies and similar tools used by Vivarqo, why they are used and how to manage them.")
+            : (it
+              ? "Versione di lavoro basata sulle funzionalità effettivamente presenti nel repository. La pubblicazione definitiva richiede la conferma dei dati indicati nella nota di revisione."
+              : "Working version based on features actually present in the repository. Final publication requires confirmation of the items listed in the review notice.")}
         </p>
         <div className="legal-document-meta" aria-label={it ? "Versione del documento" : "Document version"}>
           <span><strong>{it ? "Versione" : "Version"}</strong> {version[kind]}</span>
-          <span><strong>{it ? "Aggiornamento" : "Updated"}</strong> 10 dicembre 2026</span>
-          <span><strong>{it ? "Stato" : "Status"}</strong> {it ? "In revisione · non efficace" : "Under review · not effective"}</span>
+          <span><strong>{it ? "Aggiornamento" : "Updated"}</strong> {kind === "cookies" ? (it ? "12 dicembre 2026" : "12 December 2026") : "10 dicembre 2026"}</span>
+          {kind !== "cookies" && <span><strong>{it ? "Stato" : "Status"}</strong> {it ? "In revisione · non efficace" : "Under review · not effective"}</span>}
         </div>
       </div>
 
