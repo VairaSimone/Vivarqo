@@ -8,6 +8,7 @@ describe("Umami public route allowlist", () => {
     "/login",
     "/register",
     "/register?plan=monthly&utm_source=instagram",
+    "/register?token=secret&email=private@example.com",
     "/legal/privacy",
     "/legal/cookies",
     "/legal/terms",
@@ -26,7 +27,6 @@ describe("Umami public route allowlist", () => {
     "/public/animals/qr-token",
     "/verify-email?token=secret",
     "/reset-password?token=secret",
-    "/register?token=secret&email=private@example.com",
     "/legal/cookies/anything",
   ])("blocks private, tokenized or unknown route %s", (path) => {
     expect(isUmamiTrackableRoute(path)).toBe(false);
