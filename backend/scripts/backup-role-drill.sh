@@ -137,10 +137,10 @@ restored_rows="$(psql --no-psqlrc --tuples-only --no-align --username "$PGUSER" 
 }
 
 role_flags="$(psql --no-psqlrc --tuples-only --no-align --username "$PGUSER" --dbname "$DATABASE_NAME" \
-  --command "SELECT (SELECT rolsuper::text || ':' || rolbypassrls::text FROM pg_roles WHERE rolname = '$app_role') || '|' || (SELECT rolsuper::text || ':' || rolbypassrls::text FROM pg_roles WHERE rolname = '$backup_role')")"
-[[ "$role_flags" == "false:false|false:true" ]] || {
-  echo "Unexpected database role flags: $role_flags" >&2
+  --command "SELECT (SELECT rolsuper::text || ':' || rolbypassrls::text FROM pg_roles WHERE rolname = '$app_role') || '|' || (SELECT rolsuper::text || ':' || rolbypassrls::text FROM pg_roles WHERE rolname = '$backup_role') || '|' || (SELECT rolsuper::text || ':' || rolbypassrls::text FROM pg_roles WHERE rolname = '$umami_role')")"
+[[ "$role_flags" == "false:false|false:true|false:false" ]] || {
+  echo "Unexpected application, backup or Umami role flags: $role_flags" >&2
   exit 1
 }
 
-echo "Application RLS, backup BYPASSRLS read-only access, pg_dump and full restore all passed."
+echo "Application RLS, read-only backup access, Umami DB provisioning, analytics dump and restore all passed."
