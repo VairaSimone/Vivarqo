@@ -125,7 +125,7 @@ describe("support and legal publication readiness", () => {
     const consent = read("src/lib/cookieConsent.ts");
 
     expect(legal).toContain('kind !== "cookies" && <aside className="legal-draft-notice"');
-    expect(legal).toContain('cookies: "1.0"');
+    expect(legal).toContain('cookies: "1.1"');
     expect(legal).toContain("Informazioni salvate sul dispositivo");
     expect(legal).toContain("Bozza completa da revisionare");
     expect(legal).toContain("Complete draft for review");
@@ -135,8 +135,10 @@ describe("support and legal publication readiness", () => {
     expect(legal).toContain("not effective");
 
     expect(cookieNoticeIt).toContain("# Informativa sui cookie e tecnologie simili");
-    expect(cookieNoticeIt).toContain("**Versione:** 1.0");
-    expect(cookieNoticeIt).toContain("Ho capito");
+    expect(cookieNoticeIt).toContain("**Versione:** 1.1");
+    expect(cookieNoticeIt).toContain("Umami");
+    expect(cookieNoticeIt).toContain("revocare");
+    expect(cookieNoticeIt).toContain("non vengono inviati nome, email");
     expect(cookieNoticeIt).not.toContain("OPTIONAL_COOKIE_SERVICES");
     expect(cookieNoticeIt).not.toContain("__Host-vivarqo_session");
     expect(cookieNoticeIt).not.toContain("X-CSRF-Token");
@@ -144,10 +146,14 @@ describe("support and legal publication readiness", () => {
     expect(cookieNoticeIt).not.toContain("service worker");
 
     expect(cookieNoticeEn).toContain("# Cookies and similar technologies notice");
-    expect(cookieNoticeEn).toContain("**Version:** 1.0");
+    expect(cookieNoticeEn).toContain("**Version:** 1.1");
+    expect(cookieNoticeEn).toContain("Umami");
+    expect(cookieNoticeEn).toContain("withdrawal");
     expect(cookieNoticeEn).not.toContain("OPTIONAL_COOKIE_SERVICES");
     expect(cookieNoticeEn).not.toContain("__Host-vivarqo_session");
     expect(cookieNoticeEn).not.toContain("X-CSRF-Token");
-    expect(consent).toContain('COOKIE_POLICY_VERSION = "1.0"');
+    expect(consent).toContain('COOKIE_POLICY_VERSION = "1.1"');
+    expect(consent).toContain('id: "umami-analytics"');
+    expect(consent).toContain("COOKIE_PREFERENCES_CHANGED_EVENT");
   });
 });
