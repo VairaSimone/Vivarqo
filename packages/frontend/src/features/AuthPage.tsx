@@ -80,7 +80,7 @@ export function AuthPage({ mode, locale, onSuccess, navigate, onLocaleChange }: 
             : "You must accept the Terms to create an account.");
         }
         await api.post("/auth/register", {
-          displayName, email, password, locale, termsAccepted: true, termsVersion: "2026-11-14",
+          displayName, email, password, locale, termsAccepted: true, termsVersion: "2026-12-12",
           ...(requestedPlan ? { premiumBillingInterval: requestedPlan } : {})
         });
         // Only the selected plan is sent to analytics; account and form data stay local to Vivarqo. 

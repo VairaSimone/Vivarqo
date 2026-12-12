@@ -39,109 +39,139 @@ export function LegalPage({ path, locale, navigate }: {
   };
 
   const version: Record<DocumentKind, string> = {
-    privacy: "1.0-review",
+    privacy: "1.0",
     cookies: "1.1",
-    terms: "1.0-review",
-    accessibility: "0.2-review",
+    terms: "1.0",
+    accessibility: "1.0",
   };
 
   const sections: Record<DocumentKind, LegalSection[]> = {
     privacy: [
       {
         id: "titolare",
-        title: it ? "Titolare del trattamento e contatti" : "Controller and contact details",
+        title: it ? "Titolare del trattamento e contatti" : "Data controller and contact details",
         content: <>
           {paragraph(it,
-            "Titolare del trattamento: il soggetto giuridico o la persona fisica che gestisce Vivarqo. Prima della pubblicazione definitiva devono essere inseriti e verificati nome o ragione sociale, forma giuridica, indirizzo geografico completo, codice fiscale e, ove applicabile, partita IVA. Questi dati non sono ricavabili dal codice del software e non vengono inventati in questa bozza.",
-            "Controller: the legal entity or natural person operating Vivarqo. Before final publication, the operator must insert and verify the full name or legal name, legal form, complete geographic address, tax code and, where applicable, VAT number. These facts cannot be established from the software repository and are not fabricated in this draft.")}
-          <p>{it ? "Contatto per privacy e diritti degli interessati: " : "Privacy and data-subject-rights contact: "}<PrivacyContact locale={locale} /></p>
+            "Il titolare del trattamento è Simone Vaira, persona fisica che esercita l’attività con partita IVA 13308020018. Sede legale: Via Varaita 10, 10126 Torino (TO), Italia. PEC: simonevaira@postecertifica.it. Il recapito email per le comunicazioni privacy è pubblicato nel Centro privacy dell’applicazione.",
+            "The data controller is Simone Vaira, an individual operating under Italian VAT number 13308020018. Registered address: Via Varaita 10, 10126 Turin (TO), Italy. Certified email (PEC): simonevaira@postecertifica.it. The email contact for privacy communications is displayed in the application's Privacy Center.")}
+          <p>{it ? "Email per le comunicazioni privacy: " : "Email for privacy communications: "}<PrivacyContact locale={locale} /></p>
           {paragraph(it,
-            "Per l'assistenza generale è disponibile il modulo pubblico del Centro Assistenza. Il recapito privacy non sostituisce i dati identificativi e geografici del titolare, che devono essere completati prima dell'entrata in vigore dell'informativa. L'eventuale DPO/RPD sarà indicato soltanto se formalmente nominato o richiesto dalla legge.",
-            "General support is available through the public Help Center form. The privacy mailbox does not replace the controller's legal identity and geographic contact details, which must be completed before this notice takes effect. A DPO will be identified only if formally appointed or legally required.")}
+            "Le richieste relative ai dati personali possono essere inviate alla PEC, al recapito email privacy o tramite il Centro privacy autenticato di Vivarqo.",
+            "Requests concerning personal data may be sent to the PEC address, the privacy email address or through Vivarqo's authenticated Privacy Center.")}
         </>,
       },
       {
         id: "ruoli",
-        title: it ? "Ruoli privacy: titolare e responsabile" : "Privacy roles: controller and processor",
+        title: it ? "Ruoli privacy" : "Privacy roles",
         content: <>
           {paragraph(it,
-            "Vivarqo tratta i dati del proprio account, della sicurezza, dell'assistenza e della fatturazione come titolare, determinando finalità e mezzi di questi trattamenti. Quando un cliente utilizza il workspace per registrare dati personali di propri collaboratori, clienti, fornitori o altri interessati, il cliente determina le finalità e Vivarqo tratta tali dati per fornire il servizio, secondo le istruzioni documentate e un accordo sul trattamento dei dati (DPA).",
-            "Vivarqo acts as controller for account, security, support and billing data for which it determines purposes and means. Where a customer uses a workspace to store personal data about its staff, clients, suppliers or other individuals, that customer determines the purposes and Vivarqo processes those data to provide the service, under documented instructions and a data processing agreement (DPA).")}
+            "Simone Vaira opera come titolare autonomo per i dati relativi alla registrazione e gestione degli account Vivarqo, all’autenticazione, alla sicurezza della piattaforma, all’assistenza, alla gestione del servizio e ai rapporti contrattuali e di fatturazione.",
+            "Simone Vaira acts as an independent controller for data relating to Vivarqo account registration and management, authentication, platform security, support, service operation and contractual and billing relationships.")}
           {paragraph(it,
-            "La qualificazione concreta dipende dal trattamento e non soltanto dal tipo di account. Il cliente deve verificare di avere una base giuridica e un'informativa adeguate verso le persone i cui dati inserisce. Il DPA e l'elenco dei sub-responsabili sono documenti separati e devono essere accettati quando Vivarqo opera come responsabile.",
-            "The actual role depends on each processing activity, not merely on the type of account. Customers must ensure they have an appropriate legal basis and privacy notice for the individuals whose data they enter. The DPA and sub-processor register are separate documents and must be agreed where Vivarqo acts as processor.")}
+            "Quando un cliente utilizza il proprio workspace per registrare informazioni personali riferite a collaboratori, clienti, fornitori o altri interessati, il cliente determina le finalità e i mezzi di tale trattamento e agisce, di regola, come titolare. Vivarqo tratta tali dati per conto del cliente e secondo le sue istruzioni, nei limiti necessari a fornire il servizio. In questi casi i ruoli e gli obblighi sono disciplinati anche dall’accordo sul trattamento dei dati (DPA) applicabile.",
+            "When a customer uses a workspace to record personal information about collaborators, customers, suppliers or other individuals, the customer generally determines the purposes and means of that processing and acts as controller. Vivarqo processes those data on the customer's behalf and in accordance with the customer's instructions, to the extent necessary to provide the service. In those cases, the respective roles and obligations are also governed by the applicable Data Processing Agreement (DPA).")}
+          {paragraph(it,
+            "Il cliente deve disporre di una base giuridica valida, fornire agli interessati le informazioni richieste e inserire soltanto dati che è autorizzato a trattare. La qualificazione dei ruoli dipende dal trattamento concreto e non soltanto dal tipo di account.",
+            "The customer must have a valid legal basis, provide individuals with the required information and enter only data it is authorised to process. The allocation of roles depends on the actual processing activity and not merely on the type of account.")}
         </>,
       },
       {
         id: "categorie",
-        title: it ? "Categorie di dati trattati" : "Categories of personal data",
+        title: it ? "Categorie di dati personali trattati" : "Categories of personal data processed",
         content: <>
           {paragraph(it,
-            "Account e autenticazione: nome visualizzato, indirizzo email, lingua, fuso orario, hash della password, stato di verifica email, versione e data di accettazione dei Termini, token di sessione memorizzati come hash e dati tecnici di sessione. Il backend usa password hash Argon2id e token opachi; non conserva la password in chiaro.",
-            "Account and authentication: display name, email address, language, time zone, password hash, email-verification status, accepted Terms version and timestamp, session tokens stored as hashes, and technical session data. The backend uses Argon2id password hashing and opaque tokens; it does not store plaintext passwords.")}
+            "Account e autenticazione: nome visualizzato, indirizzo email, lingua, fuso orario, hash della password, stato di verifica email, versione e data di accettazione dei Termini, token di sessione memorizzati come hash e informazioni tecniche relative alle sessioni. Le password non sono conservate in chiaro: il backend utilizza hashing Argon2id.",
+            "Account and authentication: display name, email address, language, time zone, password hash, email-verification status, accepted Terms version and timestamp, session tokens stored as hashes and technical session information. Passwords are not stored in plaintext: the backend uses Argon2id password hashing.")}
           {paragraph(it,
-            "Dati inseriti nel workspace: schede di animali e altri soggetti gestiti, identificativi, specie, genealogia, cure, alimentazioni, pesi, mute, salute animale, riproduzione, incubazione, inventario, attività, note, dati economici, documenti, fotografie, registri e dati relativi ai collaboratori. I dati sugli animali non sono, di per sé, dati sanitari di una persona; eventuali dati personali di terzi inseriti nei campi liberi restano comunque dati personali.",
-            "Workspace data: animal and other managed-subject profiles, identifiers, species, lineage, care, feeding, weights, sheds, animal-health records, breeding, incubation, inventory, activities, notes, financial entries, documents, photographs, logs and collaborator data. Animal-health records are not, by themselves, human health data; personal data about third parties entered in free-text fields remain personal data.")}
+            "Dati del workspace: schede di animali e altri soggetti gestiti, identificativi, specie, morfologia, genealogia, sesso, date, cure, alimentazioni, pesi, mute, informazioni sulla salute degli animali, riproduzione, incubazione, acquari, voliere, inventario, attività, promemoria, note, dati economici e informazioni sui collaboratori. Le informazioni sulla salute degli animali non costituiscono, di per sé, dati relativi alla salute di una persona.",
+            "Workspace data: animal and managed-subject profiles, identifiers, species, morphology, lineage, sex, dates, care, feeding, weights, sheds, animal-health information, breeding, incubation, aquariums, aviaries, inventory, activities, reminders, notes, financial entries and collaborator information. Animal-health information is not, in itself, human health data.")}
           {paragraph(it,
-            "Documenti e media: file PDF, immagini JPEG, PNG e WebP, metadati, nome originale del file, dimensione, categoria, note, scadenze e riferimenti di archiviazione. La configurazione production predefinita salva i file con chiavi casuali in uno storage privato persistente gestito dal VPS (volume Docker); il database conserva i riferimenti e i metadati, non il contenuto binario del file. Il driver S3 è opzionale.",
-            "Documents and media: PDF files, JPEG, PNG and WebP images, metadata, original filename, size, category, notes, expiry dates and storage references. The default production configuration stores files under random keys in persistent private storage managed by the VPS (Docker volume); the database stores references and metadata, not the file bytes. The S3 driver is optional.")}
+            "Documenti e media: file PDF e immagini JPEG, PNG e WebP, fotografie, nome originale, dimensione, categoria, note, scadenze e metadati di archiviazione. I file privati sono conservati nello spazio di archiviazione associato al server IONOS; il database contiene i relativi riferimenti e metadati.",
+            "Documents and media: PDF files and JPEG, PNG and WebP images, photographs, original filenames, file sizes, categories, notes, expiry dates and storage metadata. Private files are stored in the storage space associated with the IONOS server; the database contains the related references and metadata.")}
           {paragraph(it,
-            "Pagamenti e assistenza: identificativi cliente e abbonamento Stripe, piano, stato e periodo di fatturazione; nome, email e messaggio inviati attraverso i moduli di assistenza; richieste privacy e relativo storico di gestione. I dati completi della carta sono raccolti dal checkout del provider di pagamento e non sono previsti nel database applicativo.",
-            "Payments and support: Stripe customer and subscription identifiers, plan, status and billing period; name, email and message submitted through support forms; privacy requests and their case history. Full card details are collected by the payment provider's checkout and are not intended to be stored in the application database.")}
+            "Condivisioni pubbliche: quando l’utente attiva un collegamento pubblico a una scheda animale, il sistema può rendere visibili, secondo i campi selezionati dall’utente, nome, specie, morfologia, sesso, data di nascita, fotografia e descrizione. La pagina è accessibile a chiunque disponga del collegamento e la condivisione può essere revocata dall’utente.",
+            "Public sharing: when a user enables a public link to an animal profile, the system may display, according to the fields selected by the user, the animal's name, species, morph, sex, date of birth, photograph and description. The page is accessible to anyone who has the link, and the user can revoke the share.")}
           {paragraph(it,
-            "Dati tecnici: user-agent, hash HMAC dell'indirizzo IP nelle sessioni, timestamp, identificativi di richiesta, eventi di sicurezza, tentativi di notifica e dati diagnostici strettamente necessari. Non chiediamo agli utenti di inserire dati personali di categorie particolari o dati sanitari di persone; i campi liberi non devono essere usati per questo scopo.",
-            "Technical data: user-agent, HMAC hash of the IP address in session records, timestamps, request identifiers, security events, notification attempts and strictly necessary diagnostic data. Users are not asked to provide special-category personal data or human health data; free-text fields must not be used for that purpose.")}
+            "Pagamenti e assistenza: identificativi cliente e abbonamento Stripe, piano, stato e periodo di fatturazione; nome, email, categoria e contenuto dei messaggi inviati attraverso i moduli di assistenza; richieste privacy, stato della pratica e cronologia delle comunicazioni. I dati completi della carta sono gestiti dal checkout del fornitore di pagamento e non sono previsti nel database applicativo.",
+            "Payments and support: Stripe customer and subscription identifiers, plan, status and billing period; name, email address, category and contents of messages submitted through support forms; privacy requests, case status and communication history. Full card details are handled by the payment provider's checkout and are not intended to be stored in the application database.")}
+          {paragraph(it,
+            "Notifiche e dati tecnici: endpoint delle notifiche push, chiavi tecniche necessarie alla consegna cifrata, preferenze, categorie e tentativi di consegna; user-agent, informazioni sul browser e dispositivo, timestamp, identificativi di richiesta, eventi di sicurezza e dati diagnostici. Gli indirizzi IP possono essere trattati nei log tecnici dell’infrastruttura; nelle sessioni applicative il valore utilizzato è sottoposto a HMAC.",
+            "Notifications and technical data: push-notification endpoints, technical keys required for encrypted delivery, preferences, categories and delivery attempts; User-Agent, browser and device information, timestamps, request identifiers, security events and diagnostic data. IP addresses may be processed in infrastructure logs; in application session records, the value used is HMAC-hashed.")}
+          {paragraph(it,
+            "Statistiche facoltative: se l’utente presta il consenso, Umami riceve dati relativi alle sole pagine pubbliche autorizzate, titolo della pagina, referrer limitato all’origine (e al percorso per collegamenti interni), parametri UTM ammessi ed eventi selezionati del percorso di registrazione con il solo piano scelto. L’indirizzo IP e lo User-Agent sono elaborati per generare un identificativo pseudonimo con rotazione giornaliera. Non vengono inviati nome, email, identificativo account, dati del workspace o informazioni sugli animali.",
+            "Optional analytics: if the user gives consent, Umami receives information about approved public pages only, page title, referrer limited to the origin (and path for internal links), approved UTM parameters and selected registration events containing only the selected plan. The IP address and User-Agent are processed to generate a pseudonymous identifier that rotates daily. Name, email, account identifier, workspace data and animal information are not sent.")}
         </>,
       },
       {
         id: "finalita-basi",
-        title: it ? "Finalità e basi giuridiche" : "Purposes and legal bases",
+        title: it ? "Finalità del trattamento e basi giuridiche" : "Purposes and legal bases",
         content: <>
           {paragraph(it,
-            "Erogazione del servizio e gestione dell'account: registrazione, verifica email, autenticazione, sessioni, workspace, collaboratori, importazioni, esportazioni, documenti, fotografie, promemoria e preferenze. Base giuridica: esecuzione del contratto o misure precontrattuali richieste dall'interessato.",
-            "Service delivery and account management: registration, email verification, authentication, sessions, workspaces, collaborators, imports, exports, documents, photos, reminders and preferences. Legal basis: performance of the contract or pre-contractual steps requested by the individual.")}
+            "Erogazione del servizio e gestione dell’account: registrazione, verifica dell’indirizzo email, autenticazione, sessioni, workspace, gestione dei collaboratori, importazioni, esportazioni, documenti, fotografie, promemoria e preferenze. Base giuridica: esecuzione del contratto o misure precontrattuali richieste dall’interessato, ai sensi dell’art. 6, par. 1, lett. b), GDPR.",
+            "Service delivery and account management: registration, email verification, authentication, sessions, workspaces, collaborator management, imports, exports, documents, photographs, reminders and preferences. Legal basis: performance of a contract or steps taken at the individual's request prior to entering into a contract, under Article 6(1)(b) GDPR.")}
           {paragraph(it,
-            "Pagamenti e abbonamenti: creazione del checkout, aggiornamento dello stato dell'abbonamento, gestione dei pagamenti non riusciti e cancellazione. Base giuridica: esecuzione del contratto e, per gli obblighi amministrativi e fiscali applicabili, adempimento di obblighi di legge.",
-            "Payments and subscriptions: checkout creation, subscription-status updates, failed-payment handling and cancellation. Legal basis: performance of the contract and, for applicable administrative and tax duties, compliance with legal obligations.")}
+            "Pagamenti, abbonamenti e adempimenti amministrativi, fiscali e contabili: gestione del piano, rinnovi, pagamenti, fatturazione e documentazione obbligatoria. Basi giuridiche: esecuzione del contratto e adempimento di obblighi di legge, ai sensi dell’art. 6, par. 1, lett. b) e c), GDPR.",
+            "Payments, subscriptions and administrative, tax and accounting obligations: management of plans, renewals, payments, billing and mandatory records. Legal bases: performance of a contract and compliance with legal obligations, under Article 6(1)(b) and (c) GDPR.")}
           {paragraph(it,
-            "Sicurezza, prevenzione degli abusi, rate limiting, gestione degli incidenti e continuità del servizio. Base giuridica: legittimo interesse del gestore, da documentare e bilanciare rispetto ai diritti degli interessati; i dati tecnici sono minimizzati e i valori IP usati per le sessioni sono sottoposti a HMAC.",
-            "Security, abuse prevention, rate limiting, incident management and service continuity. Legal basis: the operator's legitimate interests, which must be documented and balanced against individuals' rights; technical data are minimised and IP values used for sessions are HMAC-hashed.")}
+            "Sicurezza, prevenzione degli abusi, protezione degli account, rate limiting, gestione degli incidenti e continuità del servizio. Base giuridica: legittimo interesse del titolare a proteggere la piattaforma, gli utenti e i propri sistemi, ai sensi dell’art. 6, par. 1, lett. f), GDPR, nel rispetto del bilanciamento con i diritti e le libertà degli interessati.",
+            "Security, abuse prevention, account protection, rate limiting, incident management and service continuity. Legal basis: the controller's legitimate interest in protecting the platform, users and its systems, under Article 6(1)(f) GDPR, subject to balancing against the rights and freedoms of individuals.")}
           {paragraph(it,
-            "Notifiche push: invio dei promemoria richiesti dall'utente, secondo le preferenze, le categorie abilitate e gli orari di silenzio scelti. La registrazione della subscription Web Push e l'autorizzazione del browser sono richieste dall'utente; la funzione può essere disattivata nelle impostazioni e nel browser.",
-            "Push notifications: delivery of reminders requested by the user, according to selected preferences, enabled categories and quiet hours. Web Push subscription registration and browser permission are user-initiated; the feature can be disabled in application settings and in the browser.")}
+            "Assistenza e gestione delle richieste privacy: ricezione, classificazione, risposta e tracciamento delle richieste, nonché gestione delle comunicazioni con gli utenti. La base giuridica è, secondo il caso, l’esecuzione del contratto, l’adempimento di obblighi di legge o il legittimo interesse a gestire e documentare le richieste.",
+            "Support and privacy requests: receipt, classification, response and tracking of requests, and management of communications with users. Depending on the case, the legal basis is contract performance, compliance with legal obligations or the legitimate interest in handling and documenting requests.")}
           {paragraph(it,
-            "Assistenza e gestione delle richieste privacy: rispondere ai messaggi, gestire le richieste di accesso, rettifica, cancellazione e altri diritti e conservare le evidenze necessarie. Base giuridica: esecuzione del contratto, obbligo legale o legittimo interesse alla gestione documentata delle richieste, secondo il caso.",
-            "Support and privacy requests: answer messages, handle access, rectification, erasure and other rights requests, and retain necessary evidence. Legal basis: contract performance, legal obligation or legitimate interest in documented case management, as applicable.")}
+            "Notifiche push: invio dei promemoria richiesti dall’utente, secondo le preferenze, le categorie abilitate e gli orari di silenzio impostati. La funzione è attivata dall’utente e richiede anche il consenso tecnico del browser o del dispositivo alla ricezione delle notifiche.",
+            "Push notifications: delivery of reminders requested by the user, according to selected preferences, enabled categories and quiet hours. The feature is enabled by the user and also requires the browser or device's technical permission to receive notifications.")}
           {paragraph(it,
-            "Nel codice esaminato non è configurato un sistema di newsletter, advertising o profilazione commerciale. Non viene usato un consenso privacy generico per trattamenti necessari all'erogazione del servizio.",
-            "The reviewed code does not configure newsletters, advertising or commercial profiling. Generic privacy consent is not used as the legal basis for processing necessary to provide the service.")}
+            "Statistiche aggregate delle pagine pubbliche tramite Umami: misurazione delle visite e degli eventi selezionati del percorso di registrazione. Base giuridica: consenso facoltativo e revocabile, ai sensi dell’art. 6, par. 1, lett. a), GDPR. Il tracker non viene caricato prima della scelta positiva dell’utente.",
+            "Aggregate analytics on public pages through Umami: measurement of visits and selected registration-funnel events. Legal basis: optional and withdrawable consent under Article 6(1)(a) GDPR. The tracker is not loaded before the user makes an affirmative choice.")}
+          {paragraph(it,
+            "Non sono configurati newsletter, pubblicità comportamentale o profilazione commerciale. Vivarqo non adotta decisioni basate esclusivamente su trattamenti automatizzati che producano effetti giuridici o incidano analogamente in modo significativo sugli utenti.",
+            "Newsletters, behavioural advertising and commercial profiling are not configured. Vivarqo does not make decisions based solely on automated processing that produce legal effects or similarly significantly affect users.")}
         </>,
       },
       {
-        id: "dati-obbligatori",
-        title: it ? "Conferimento dei dati e conseguenze" : "Required data and consequences",
+        id: "conferimento",
+        title: it ? "Conferimento dei dati" : "Provision of personal data",
         content: <>
           {paragraph(it,
-            "Email, credenziali e dati indispensabili all'account sono necessari per registrazione, verifica e accesso. I dati necessari a una funzione sono richiesti quando l'utente decide di utilizzarla. Il mancato conferimento dei dati indispensabili impedisce di fornire la funzione o concludere il contratto; i campi non obbligatori possono essere lasciati vuoti.",
-            "Email, credentials and account-essential data are required for registration, verification and access. Data needed for a feature are requested when the user chooses to use it. Without essential data, the relevant feature or contract cannot be provided; optional fields may be left blank.")}
+            "I dati identificativi e di contatto necessari alla registrazione e all’accesso sono indispensabili per creare e utilizzare un account. I dati richiesti per una singola funzione sono necessari per erogare quella funzione. Il mancato conferimento dei dati obbligatori può impedire la registrazione, l’esecuzione del contratto o l’utilizzo della funzione richiesta; i campi facoltativi possono essere lasciati vuoti.",
+            "Identity and contact data required for registration and access are necessary to create and use an account. Data requested for a specific feature are necessary to provide that feature. Failure to provide mandatory data may prevent registration, performance of the contract or use of the requested feature; optional fields may be left blank.")}
           {paragraph(it,
-            "L'utente deve caricare soltanto dati che è autorizzato a trattare e non deve inserire dati di terzi non necessari, dati particolari o informazioni riservate in campi pubblici o note non destinate a tale scopo.",
-            "Users must upload only data they are authorised to process and must not enter unnecessary third-party data, special-category data or confidential information in public fields or notes not intended for that purpose.")}
+            "L’utente deve inserire soltanto dati che è autorizzato a trattare e deve evitare di inserire nei campi liberi dati sanitari riferiti a persone, categorie particolari di dati o informazioni di terzi non necessarie.",
+            "Users must enter only data they are authorised to process and should avoid entering human health data, special categories of personal data or unnecessary third-party information in free-text fields.")}
+        </>,
+      },
+      {
+        id: "condivisione",
+        title: it ? "Condivisione pubblica delle schede" : "Public sharing of profiles",
+        content: <>
+          {paragraph(it,
+            "La funzione di condivisione consente all’utente di generare un collegamento pubblico a una scheda animale e di scegliere quali campi mostrare. Chiunque possieda il collegamento può consultare i dati selezionati senza autenticarsi. Le pagine condivise sono contrassegnate per non essere indicizzate dai motori di ricerca, ma tale impostazione non garantisce riservatezza né impedisce a chi riceve il collegamento di copiarlo o inoltrarlo.",
+            "The sharing feature allows users to create a public link to an animal profile and choose which fields to display. Anyone with the link can view the selected data without signing in. Shared pages are marked not to be indexed by search engines, but this setting does not guarantee confidentiality or prevent recipients from copying or forwarding the link.")}
+          {paragraph(it,
+            "L’utente che attiva la condivisione è responsabile della scelta dei dati pubblicati e deve verificare di avere titolo e base giuridica per renderli accessibili. Può disattivare il collegamento dalle funzioni di gestione delle condivisioni.",
+            "The user who enables sharing is responsible for selecting the published data and must ensure that they are entitled and have a legal basis to make those data accessible. The link can be disabled through the sharing-management features.")}
         </>,
       },
       {
         id: "destinatari",
-        title: it ? "Destinatari e fornitori" : "Recipients and service providers",
+        title: it ? "Destinatari e fornitori di servizi" : "Recipients and service providers",
         content: <>
           {paragraph(it,
-            "I dati possono essere trattati da personale autorizzato e da fornitori tecnici nei limiti necessari. Lo stack prevede API, worker e PostgreSQL gestiti in container Docker, file privati persistenti sul VPS, invio email transazionale, Stripe per i pagamenti, backup Restic cifrati conservati sullo stesso VPS e un servizio browser push. Il driver S3 è opzionale e non è attivo nella configurazione predefinita. Il fornitore VPS/hosting e il gestore DNS devono essere identificati nel registro dei sub-responsabili prima della pubblicazione definitiva.",
-            "Data may be processed by authorised personnel and technical providers to the extent necessary. The architecture includes a Docker-managed API, worker and PostgreSQL, persistent private files on the VPS, transactional email, Stripe payments, encrypted Restic backups kept on the same VPS and browser push services. The S3 driver is optional and is not active in the default configuration. The VPS/hosting provider and DNS operator must be identified in the sub-processor register before final publication.")}
+            "Il fornitore dell’infrastruttura VPS e dell’hosting applicativo è IONOS SE. Sull’infrastruttura IONOS sono ospitati i container applicativi, il database PostgreSQL, i file privati, il servizio Umami e i backup Restic configurati. La località fisica del server dipende dal datacenter associato al servizio IONOS acquistato dal titolare.",
+            "The VPS infrastructure and application hosting provider is IONOS SE. Application containers, the PostgreSQL database, private files, the Umami service and configured Restic backups are hosted on IONOS infrastructure. The physical server location depends on the data centre associated with the IONOS service purchased by the controller.")}
           {paragraph(it,
-            "Il provider email è selezionato tramite EMAIL_PROVIDER: il Compose di produzione usa Brevo come valore predefinito, mentre il codice supporta anche Resend. Il provider realmente attivo dipende dalla configurazione del server. Stripe gestisce il checkout e il portale abbonamenti; il suo ruolo privacy e l'entità contrattuale applicabile devono essere verificati nell'account Stripe. Sentry è opzionale e non va indicato come attivo se SENTRY_DSN non è configurato. Prometheus e Alertmanager non sono attualmente inclusi nell'infrastruttura di produzione.",
-            "The email provider is selected through EMAIL_PROVIDER: production Compose defaults to Brevo, while the code also supports Resend. The actual provider depends on the server configuration. Stripe handles checkout and the subscription portal; its privacy role and applicable contracting entity must be verified in the Stripe account. Sentry is optional and must not be described as active unless SENTRY_DSN is configured. Prometheus and Alertmanager are not currently included in the production infrastructure.")}
+            "Per i pagamenti e gli abbonamenti Vivarqo utilizza Stripe Checkout e il portale di gestione degli abbonamenti. I dati inseriti nella procedura ospitata da Stripe sono trattati secondo le informative e le condizioni di quel servizio. Il ruolo privacy di Stripe può variare in base alla specifica operazione e alle finalità perseguite.",
+            "For payments and subscriptions, Vivarqo uses Stripe Checkout and the subscription-management portal. Data entered into the Stripe-hosted flow are processed under that service's notices and terms. Stripe's privacy role may vary according to the specific operation and purposes involved.")}
           {paragraph(it,
-            "Per i pagamenti, il checkout è ospitato da Stripe. I servizi push dei browser possono ricevere endpoint e payload cifrati per consegnare le notifiche; il destinatario effettivo varia in base al browser e al dispositivo. Il payload applicativo evita nomi degli animali, titoli personalizzati e dettagli sanitari.",
-            "For payments, checkout is hosted by Stripe. Browser push services may receive endpoints and encrypted payloads to deliver notifications; the actual recipient depends on the browser and device. Application payloads omit animal names, custom titles and health details.")}
+            "Le email transazionali (ad esempio verifica dell’indirizzo email, recupero dell’accesso e comunicazioni di servizio) sono inviate tramite il provider configurato per l’infrastruttura Vivarqo: Brevo nella configurazione predefinita del deployment; il software supporta anche Resend se selezionato. Il provider riceve i dati necessari all’invio, quali indirizzo email, mittente, oggetto e contenuto del messaggio.",
+            "Transactional emails (such as email verification, account recovery and service communications) are sent through the provider configured for Vivarqo: Brevo in the deployment's default configuration; the software also supports Resend if selected. The provider receives the data needed to send the message, such as email address, sender, subject and message content.")}
+          {paragraph(it,
+            "Le notifiche push sono recapitate attraverso i servizi push associati al browser e al sistema operativo scelti dall’utente. Tali servizi possono ricevere l’endpoint del dispositivo e il payload cifrato necessario alla consegna. I messaggi push generati dall’applicazione non includono nomi degli animali, titoli personalizzati o dettagli sanitari.",
+            "Push notifications are delivered through the push services associated with the browser and operating system selected by the user. Those services may receive the device endpoint and encrypted payload required for delivery. Application-generated push messages do not include animal names, custom titles or health details.")}
+          {paragraph(it,
+            "Le statistiche Umami sono ospitate autonomamente sull’infrastruttura IONOS e utilizzano un database PostgreSQL separato: non è previsto un fornitore esterno di analytics SaaS. L’accesso ai dati è limitato alle persone autorizzate e ai fornitori che ne abbiano necessità per l’erogazione dei servizi.",
+            "Umami analytics are self-hosted on IONOS infrastructure and use a separate PostgreSQL database; no external analytics SaaS provider is configured. Access to data is limited to authorised personnel and providers that need it to deliver the services.")}
         </>,
       },
       {
@@ -149,11 +179,11 @@ export function LegalPage({ path, locale, navigate }: {
         title: it ? "Luogo del trattamento e trasferimenti internazionali" : "Processing locations and international transfers",
         content: <>
           {paragraph(it,
-            "La regione effettiva del database, dei file privati e dei backup coincide con quella dell'infrastruttura VPS configurata; il fornitore, la regione fisica e gli eventuali accessi di supporto devono essere verificati nel contratto e nel pannello del provider. Email, Stripe, DNS e servizi push seguono le rispettive configurazioni e contratti. Non viene dichiarato che tutti i dati restino nello Spazio economico europeo senza una verifica dei fornitori e dei relativi sub-responsabili.",
-            "The database, private files and backups are stored in the configured VPS infrastructure; its provider, physical region and any support access must be verified against the provider contract and control panel. Email, Stripe, DNS and push services depend on their respective configurations and contracts. We do not claim that all data remains in the European Economic Area without verifying all providers and subprocessors.")}
+            "I dati applicativi, i database, i file privati e i backup sono conservati sull’infrastruttura IONOS nella località associata al server selezionato dal titolare nel proprio account IONOS. La località fisica e l’eventuale accesso tecnico da altre sedi dipendono dal prodotto, dal datacenter e dalle condizioni contrattuali effettivamente attivati.",
+            "Application data, databases, private files and backups are stored on IONOS infrastructure in the location associated with the server selected by the controller in its IONOS account. The physical location and any technical access from other locations depend on the product, data centre and contractual terms actually enabled.")}
           {paragraph(it,
-            "Prima dell'attivazione devono essere verificate le località, le entità contrattuali, i sub-responsabili e gli eventuali trasferimenti fuori SEE. Quando necessario, i trasferimenti devono basarsi su una decisione di adeguatezza o su garanzie appropriate, come le clausole contrattuali tipo, con valutazione delle misure supplementari applicabili.",
-            "Before activation, processing locations, contracting entities, sub-processors and transfers outside the EEA must be verified. Where required, transfers must rely on an adequacy decision or appropriate safeguards, such as standard contractual clauses, together with an assessment of applicable supplementary measures.")}
+            "Stripe, il provider email eventualmente configurato e i servizi push del browser trattano i dati secondo le rispettive condizioni, informative e localizzazioni. In relazione a tali servizi possono verificarsi trattamenti o trasferimenti al di fuori dello Spazio economico europeo. Quando richiesto dal GDPR, tali trasferimenti sono effettuati sulla base di una decisione di adeguatezza oppure di garanzie appropriate, incluse le clausole contrattuali tipo e le eventuali misure supplementari applicabili.",
+            "Stripe, the configured email provider and browser push services process data under their respective terms, privacy notices and locations. Processing or transfers outside the European Economic Area may occur in connection with those services. Where required by the GDPR, such transfers are based on an adequacy decision or appropriate safeguards, including standard contractual clauses and any applicable supplementary measures.")}
         </>,
       },
       {
@@ -161,62 +191,80 @@ export function LegalPage({ path, locale, navigate }: {
         title: it ? "Tempi di conservazione" : "Retention periods",
         content: <>
           {paragraph(it,
-            "Le sessioni applicative scadono dopo 30 giorni di inattività e hanno un limite assoluto di 90 giorni; i token di verifica email scadono dopo 24 ore e quelli di reset password dopo 60 minuti. I token scaduti o consumati e le sessioni scadute sono rimossi dal worker di retention. I cookie CSRF scadono dopo 24 ore.",
-            "Application sessions expire after 30 days of inactivity and have an absolute 90-day limit; email-verification tokens expire after 24 hours and password-reset tokens after 60 minutes. Expired or consumed tokens and expired sessions are removed by the retention worker. CSRF cookies expire after 24 hours.")}
+            "I dati del workspace, i documenti e le fotografie sono conservati per la durata dell’account e secondo le operazioni richieste dall’utente, fatti salvi gli obblighi di legge e i dati necessari alla tutela dei diritti.",
+            "Workspace data, documents and photographs are retained for the duration of the account and according to the operations requested by the user, subject to legal obligations and data needed to protect rights.")}
           {paragraph(it,
-            "Le esportazioni ZIP sono create con una scadenza di 24 ore; il worker rimuove l'oggetto privato e il relativo record dopo la scadenza. Le importazioni e le relative anteprime/report hanno una data di scadenza registrata nel job e vengono eliminate dal worker quando scadono; il periodo specifico è determinato dalla creazione del job e va mantenuto coerente con la funzione utilizzata.",
-            "ZIP exports are created with a 24-hour expiry; the worker removes the private object and its record after expiry. Imports and their previews/reports have an expiry recorded on the job and are deleted by the worker when expired; the specific period is set when the job is created and must remain consistent with the relevant feature.")}
+            "Le sessioni applicative scadono dopo 30 giorni di inattività e hanno un limite assoluto di 90 giorni. I token di verifica email scadono dopo 24 ore; i token di reset password dopo 60 minuti. I cookie CSRF hanno durata di 24 ore. I token scaduti o consumati e le sessioni scadute sono rimossi dal worker di manutenzione.",
+            "Application sessions expire after 30 days of inactivity and have an absolute limit of 90 days. Email-verification tokens expire after 24 hours; password-reset tokens expire after 60 minutes. CSRF cookies last 24 hours. Expired or consumed tokens and expired sessions are removed by the maintenance worker.")}
           {paragraph(it,
-            "La cronologia dei tentativi di consegna Web Push completati, falliti o non più validi viene mantenuta per 90 giorni e poi eliminata dal worker. Le richieste privacy, i log del server, i record contabili del provider di pagamento e il tombstone tecnico creato alla cancellazione dell'account seguono criteri distinti: il relativo piano di retention deve essere approvato e configurato prima di dichiarare una cancellazione completa da tutti i sistemi.",
-            "Completed, failed or obsolete Web Push delivery attempts are retained for 90 days and then removed by the worker. Privacy requests, server logs, payment-provider accounting records and the technical tombstone created on account deletion follow separate criteria: their retention schedule must be approved and configured before claiming complete erasure from all systems.")}
+            "Le esportazioni ZIP sono disponibili per 24 ore; alla scadenza il worker rimuove il file privato e il relativo record. Le importazioni e le relative anteprime/report sono eliminati dopo la scadenza registrata nel job; il periodo dipende dal tipo di importazione e dalla funzione utilizzata.",
+            "ZIP exports are available for 24 hours; after expiry, the worker removes the private file and its record. Imports and their previews/reports are deleted after the expiry recorded on the job; the period depends on the type of import and feature used.")}
           {paragraph(it,
-            "Il backup production è configurato per creare snapshot Restic cifrati con retention di 7 giornalieri, 5 settimanali e 12 mensili, quando il timer systemd è attivo. Gli snapshot includono un dump PostgreSQL e i file privati. Il repository è conservato sullo stesso filesystem della VPS: non è una copia off-site e non protegge dalla perdita del disco o dell'host. I backup possono contenere dati già cancellati dai sistemi primari fino alla scadenza delle copie. Se viene attivato il driver S3, la protezione degli oggetti richiede una procedura separata.",
-            "Production backups are configured to create encrypted Restic snapshots with retention of 7 daily, 5 weekly and 12 monthly snapshots when the systemd timer is enabled. Snapshots include a PostgreSQL dump and private files. The repository is stored on the same VPS filesystem: it is not off-site and does not protect against loss of the disk or host. Backups may contain data already deleted from primary systems until the copies expire. If the S3 driver is enabled, object protection requires a separate backup procedure.")}
+            "I tentativi di consegna delle notifiche push completati, falliti o non più validi sono conservati per 90 giorni e poi eliminati automaticamente. Le iscrizioni push restano associate all’account finché l’utente non le disattiva, rimuove il dispositivo o l’endpoint risulta non valido.",
+            "Completed, failed or obsolete push-delivery attempts are retained for 90 days and then automatically deleted. Push subscriptions remain linked to the account until the user disables them, removes the device or the endpoint becomes invalid.")}
+          {paragraph(it,
+            "Le statistiche Umami sono soggette a una procedura di pulizia programmata con periodo configurato di 365 giorni. Il relativo dump è conservato in uno snapshot Restic analytics separato, mantenendo l’ultimo snapshot verificato; in caso di errore della pulizia o della creazione del nuovo backup, l’ultimo snapshot valido può contenere temporaneamente dati più vecchi.",
+            "Umami analytics are subject to a scheduled cleanup procedure configured for a 365-day retention period. The related dump is stored in a separate Restic analytics snapshot, retaining the latest verified snapshot; if cleanup or creation of a new backup fails, the last valid snapshot may temporarily contain older data.")}
+          {paragraph(it,
+            "I backup applicativi Restic sono configurati con una retention di 7 snapshot giornalieri, 5 settimanali e 12 mensili. Sono cifrati e conservati sullo stesso server IONOS, nello stesso filesystem della VPS: non costituiscono una copia off-site. I dati cancellati dai sistemi principali possono rimanere nelle copie di backup fino alla scadenza o sostituzione degli snapshot.",
+            "Application Restic backups are configured with retention of 7 daily, 5 weekly and 12 monthly snapshots. They are encrypted and stored on the same IONOS server and VPS filesystem; they are not an off-site copy. Data deleted from primary systems may remain in backup copies until the snapshots expire or are replaced.")}
+          {paragraph(it,
+            "Le richieste privacy e la relativa cronologia sono conservate per il tempo necessario alla loro gestione, alla dimostrazione delle attività svolte e alla tutela dei diritti del titolare e degli interessati. I log tecnici e di sicurezza sono conservati secondo le esigenze di sicurezza, diagnosi e continuità del servizio e le impostazioni di rotazione dell’infrastruttura. I dati contabili e fiscali sono conservati per i periodi previsti dalla normativa applicabile.",
+            "Privacy requests and their history are retained for as long as necessary to handle them, demonstrate the actions taken and protect the rights of the controller and individuals. Technical and security logs are retained according to security, diagnostic and service-continuity needs and the infrastructure's log-rotation settings. Accounting and tax data are retained for the periods required by applicable law.")}
         </>,
       },
       {
         id: "diritti",
-        title: it ? "Diritti degli interessati" : "Data subject rights",
+        title: it ? "Diritti degli interessati" : "Data-subject rights",
         content: <>
           {paragraph(it,
-            "Nei limiti previsti dal GDPR puoi chiedere accesso, rettifica, cancellazione, limitazione, portabilità e opposizione; puoi inoltre revocare un consenso quando il trattamento si basa sul consenso, senza pregiudicare la liceità del trattamento precedente. Puoi presentare un reclamo al Garante per la protezione dei dati personali o all'autorità di controllo competente.",
-            "Subject to the GDPR, you may request access, rectification, erasure, restriction, portability and objection; you may also withdraw consent where processing is based on consent, without affecting the lawfulness of prior processing. You may lodge a complaint with the Italian Data Protection Authority or the competent supervisory authority.")}
+            "Nei limiti e alle condizioni previste dal GDPR, l’interessato può chiedere accesso ai dati personali, rettifica, cancellazione, limitazione del trattamento e portabilità, e può opporsi ai trattamenti basati sul legittimo interesse. Quando il trattamento si basa sul consenso, l’interessato può revocarlo in qualsiasi momento, senza pregiudicare la liceità del trattamento effettuato prima della revoca.",
+            "Subject to the conditions and limits set out in the GDPR, individuals may request access to their personal data, rectification, erasure, restriction of processing and data portability, and may object to processing based on legitimate interests. Where processing is based on consent, individuals may withdraw it at any time without affecting the lawfulness of processing before withdrawal.")}
           {paragraph(it,
-            "Le richieste possono essere inviate al recapito privacy indicato sopra o attraverso il Centro privacy autenticato dell'applicazione. Le richieste sono tracciate per stato e cronologia. Il titolare risponde, di regola, entro un mese; in casi complessi il termine può essere esteso di ulteriori due mesi, informando l'interessato entro il primo mese. Può essere richiesta un'informazione aggiuntiva proporzionata per verificare l'identità.",
-            "Requests may be sent to the privacy contact above or through the authenticated in-app Privacy Center. Requests are tracked by status and history. The controller normally responds within one month; in complex cases the period may be extended by a further two months, with notice within the first month. Proportionate additional information may be requested to verify identity.")}
+            "Le richieste possono essere inviate alla PEC simonevaira@postecertifica.it, al recapito email privacy indicato nella pagina o tramite il Centro privacy autenticato di Vivarqo. Il titolare risponde senza ingiustificato ritardo e, di regola, entro un mese dal ricevimento. In casi complessi o per il numero delle richieste, il termine può essere prorogato di ulteriori due mesi, informando l’interessato entro il primo mese e indicando i motivi della proroga.",
+            "Requests may be sent to the certified email address (PEC) simonevaira@postecertifica.it, to the privacy email address shown on this page or through Vivarqo's authenticated Privacy Center. The controller responds without undue delay and normally within one month of receipt. In complex cases or where there are numerous requests, the period may be extended by a further two months; the individual will be informed within the first month and given the reasons for the extension.")}
+          {paragraph(it,
+            "Il titolare può chiedere informazioni aggiuntive strettamente necessarie a verificare l’identità del richiedente, quando sussistono ragionevoli dubbi. L’interessato ha inoltre diritto di proporre reclamo al Garante per la protezione dei dati personali (www.garanteprivacy.it) o all’autorità di controllo competente.",
+            "Where there are reasonable doubts, the controller may request additional information strictly necessary to verify the identity of the requester. Individuals also have the right to lodge a complaint with the Italian Data Protection Authority (www.garanteprivacy.it) or the competent supervisory authority.")}
         </>,
       },
       {
         id: "cancellazione",
-        title: it ? "Cancellazione dell'account e dei contenuti" : "Account and content deletion",
+        title: it ? "Cancellazione dell’account e dei dati" : "Account and data deletion",
         content: <>
           {paragraph(it,
-            "La cancellazione dell'account richiede la password corrente e una conferma esplicita. Il backend tenta prima di annullare l'abbonamento Stripe, rimuove i file privati e cancella i principali record gestionali, le sessioni, le notifiche e i riferimenti ai documenti; infine sostituisce l'identità dell'account con un record tecnico pseudonimizzato. Se la cancellazione dei file o l'annullamento dell'abbonamento non riescono, l'operazione non viene completata e deve essere ripetuta o gestita dall'assistenza.",
-            "Account deletion requires the current password and an explicit confirmation. The backend first attempts to cancel the Stripe subscription, removes private files and deletes the main workspace records, sessions, notifications and document references; it then replaces the account identity with a pseudonymised technical record. If private-file deletion or subscription cancellation fails, the operation is not completed and must be retried or handled by support.")}
+            "La cancellazione dell’account richiede l’autenticazione con la password corrente e una conferma esplicita. Il backend tenta prima di annullare l’abbonamento Stripe; se il provider non conferma l’annullamento, la procedura viene interrotta. La procedura rimuove quindi i file privati e i principali record gestionali, le sessioni, i token, le notifiche, le iscrizioni push e i riferimenti ai documenti.",
+            "Account deletion requires authentication with the current password and explicit confirmation. The backend first attempts to cancel the Stripe subscription; if the provider does not confirm cancellation, the procedure is stopped. The procedure then removes private files and the main management records, sessions, tokens, notifications, push subscriptions and document references.")}
           {paragraph(it,
-            "Le copie di backup e gli archivi di terzi non vengono riscritti istantaneamente dalla cancellazione operativa: seguono le rispettive finestre di retention e le regole del fornitore. I documenti soggetti a obbligo legale di conservazione possono essere mantenuti nella misura strettamente necessaria.",
-            "Backups and third-party archives are not rewritten instantly by live account deletion; they follow their respective retention windows and provider rules. Documents subject to legal retention duties may be kept to the strictly necessary extent.")}
+            "Al termine, il record dell’account viene sostituito con un identificativo tecnico pseudonimizzato. Se la cancellazione dei file o l’annullamento dell’abbonamento non riescono, la procedura non è considerata completata e deve essere ripetuta o gestita tramite assistenza.",
+            "At the end of the procedure, the account record is replaced with a pseudonymised technical identifier. If file deletion or subscription cancellation fails, the procedure is not considered complete and must be retried or handled through support.")}
+          {paragraph(it,
+            "La cancellazione dai sistemi principali non modifica immediatamente i backup già creati né gli archivi autonomi dei fornitori. Le copie di backup seguono i termini di conservazione indicati sopra; i dati che devono essere mantenuti per obblighi fiscali, contabili o per la tutela di diritti possono essere conservati per il periodo strettamente necessario.",
+            "Deletion from primary systems does not immediately modify existing backups or independent provider archives. Backup copies follow the retention periods stated above; data that must be retained for tax, accounting or legal-claim purposes may be kept for the strictly necessary period.")}
         </>,
       },
       {
         id: "sicurezza",
-        title: it ? "Sicurezza e decisioni automatizzate" : "Security and automated decisions",
+        title: it ? "Sicurezza del trattamento" : "Security of processing",
         content: <>
           {paragraph(it,
-            "Il codice applicativo include hash Argon2id delle password, token casuali memorizzati come hash, cookie HttpOnly/SameSite e Secure in produzione, protezione CSRF, controlli di autorizzazione, rate limiting, upload limitati per formato e dimensione e accesso autenticato ai file privati. Il service worker memorizza la shell e gli asset statici e non intercetta le API né la rotta delle metriche.",
-            "Application code includes Argon2id password hashing, random tokens stored as hashes, HttpOnly/SameSite cookies and Secure cookies in production, CSRF protection, authorisation checks, rate limiting, file-type and size-limited uploads, and authenticated access to private files. The service worker caches the application shell and static assets and does not intercept API routes or the metrics endpoint.")}
+            "Il servizio applica misure tecniche e organizzative coerenti con la natura dei dati e i rischi del trattamento. Tra le misure implementate nel software rientrano hashing Argon2id delle password, memorizzazione hash dei token, cookie di sessione HttpOnly e Secure in produzione, protezione CSRF, controlli di autorizzazione, limitazione delle richieste, validazione dei file caricati e accesso autenticato ai documenti privati.",
+            "The service applies technical and organisational measures appropriate to the nature of the data and the risks of processing. Measures implemented in the software include Argon2id password hashing, hashed token storage, HttpOnly and Secure session cookies in production, CSRF protection, authorisation checks, request rate limiting, uploaded-file validation and authenticated access to private documents.")}
           {paragraph(it,
-            "Il repository Restic cifra le copie di backup, ma ciò non implica che i volumi applicativi in esecuzione o il disco VPS siano cifrati. Non si dichiarano come già attive cifratura del disco, replica S3, monitoraggio Prometheus/Alertmanager o un particolare provider VPS: tali controlli dipendono dalla configurazione infrastrutturale e devono essere verificati sul server reale. Il servizio non adotta decisioni automatizzate o profilazione che producano effetti giuridici o analogamente significativi sull'utente.",
-            "Restic encrypts backup copies, but this does not mean that live application volumes or the VPS disk are encrypted. Disk encryption, S3 replication, Prometheus/Alertmanager monitoring or a particular VPS provider are not represented as active controls: those measures depend on infrastructure configuration and must be verified on the live server. The service does not use automated decision-making or profiling producing legal or similarly significant effects on users.")}
+            "I backup Restic sono cifrati. Tale cifratura riguarda le copie di backup e non implica automaticamente che il disco o i volumi del server in esercizio siano cifrati. L’accesso all’infrastruttura e ai dati è limitato ai soggetti autorizzati.",
+            "Restic backups are encrypted. This encryption applies to backup copies and does not automatically mean that the live server disk or volumes are encrypted. Access to infrastructure and data is restricted to authorised persons.")}
         </>,
       },
       {
-        id: "minori-modifiche",
-        title: it ? "Minori e modifiche dell'informativa" : "Children and notice updates",
+        id: "minori-aggiornamenti",
+        title: it ? "Minori e aggiornamenti dell’informativa" : "Children and updates to this notice",
         content: <>
           {paragraph(it,
-            "Vivarqo è un gestionale destinato a persone in grado di assumere obblighi contrattuali e non è progettato per essere rivolto ai minori. Le condizioni di accesso per eventuali utenti minorenni devono essere definite dal gestore prima del lancio. La versione e la data di aggiornamento dell'informativa sono riportate nell'intestazione; modifiche sostanziali saranno comunicate con modalità adeguate.",
-            "Vivarqo is a management service intended for people able to enter contractual obligations and is not designed for children. The operator must define access conditions for any underage users before launch. The notice version and update date appear in its heading; material changes will be communicated through appropriate means.")}
+            "Vivarqo è un servizio gestionale destinato a persone in grado di assumere validamente gli obblighi contrattuali connessi all’utilizzo del servizio e non è progettato specificamente per i minori. Le persone che non hanno la capacità richiesta devono utilizzare il servizio soltanto con l’assistenza o l’autorizzazione del proprio rappresentante legale, quando prevista.",
+            "Vivarqo is a management service intended for people able to validly enter into the contractual obligations associated with its use and is not specifically designed for children. Persons who lack the required legal capacity may use the service only with the assistance or authorisation of their legal representative, where required.")}
+          {paragraph(it,
+            "Questa informativa può essere aggiornata quando cambiano le funzionalità, i trattamenti o i fornitori utilizzati. La versione e la data di aggiornamento sono indicate all’inizio della pagina. In caso di modifiche sostanziali, gli utenti saranno informati con modalità adeguate e, quando necessario, sarà richiesto un nuovo consenso.",
+            "This notice may be updated when features, processing activities or service providers change. The version and update date are shown at the beginning of the page. Users will be informed of material changes through appropriate means and, where required, renewed consent will be requested.")}
         </>,
       },
     ],
@@ -315,10 +363,14 @@ export function LegalPage({ path, locale, navigate }: {
         title: it ? "Gestore e servizio" : "Operator and service",
         content: <>
           {paragraph(it,
-            "Gestore: il soggetto che opera Vivarqo, la cui identità giuridica, sede geografica, codice fiscale/partita IVA e recapiti devono essere inseriti prima della pubblicazione definitiva. Vivarqo è un software gestionale online per organizzare schede animali, registri di cura, alimentazioni, pesi, mute, attività, riproduzione, inventario, documenti, dati economici, notifiche, collaboratori, importazioni, esportazioni e condivisioni volontarie.",
-            "Operator: the person or entity operating Vivarqo. Its legal identity, geographic address, tax/VAT number and contact details must be inserted before final publication. Vivarqo is an online management application for animal profiles, care logs, feeding, weights, sheds, activities, breeding, inventory, documents, financial records, notifications, collaborators, imports, exports and voluntary sharing.")}
+            "Il servizio Vivarqo è gestito da Simone Vaira, titolare di ditta individuale, partita IVA 13308020018, con sede in Via Varaita 10, 10126 Torino (TO), Italia. PEC: simonevaira@postecertifica.it. Il recapito email per le comunicazioni è indicato nel Centro assistenza e nella sezione contatti dell'applicazione.",
+            "Vivarqo is operated by Simone Vaira, a sole trader registered for Italian VAT under number 13308020018, with registered address at Via Varaita 10, 10126 Turin (TO), Italy. Certified email (PEC): simonevaira@postecertifica.it. The email contact for communications is shown in the Help Center and the application's contact section.")}
+          <p>{it ? "Email di contatto: " : "Contact email: "}<PrivacyContact locale={locale} /></p>
           {paragraph(it,
-            "Vivarqo è uno strumento organizzativo e di archiviazione. Non fornisce diagnosi, prescrizioni o consulenza veterinaria, certificazioni genealogiche ufficiali, consulenza legale o fiscale, né sostituisce obblighi di registrazione, identificazione, detenzione, benessere o tracciabilità previsti dalla legge.",
+            "Vivarqo è un servizio digitale online per organizzare schede di animali e altri soggetti gestiti, registri di cura, alimentazioni, pesi, mute, attività, riproduzione, incubazione, inventario, documenti, dati economici, notifiche, collaboratori, importazioni, esportazioni e condivisioni volontarie.",
+            "Vivarqo is an online digital service for managing animal and other managed-subject profiles, care records, feeding, weights, sheds, activities, breeding, incubation, inventory, documents, financial records, notifications, collaborators, imports, exports and voluntary sharing.")}
+          {paragraph(it,
+            "Vivarqo è uno strumento organizzativo e di archiviazione. Non fornisce diagnosi, prescrizioni o consulenza veterinaria, certificazioni genealogiche ufficiali, consulenza legale o fiscale, né sostituisce gli obblighi di registrazione, identificazione, detenzione, benessere o tracciabilità previsti dalla legge.",
             "Vivarqo is an organisational and record-keeping tool. It does not provide veterinary diagnoses, prescriptions or advice, official pedigree certifications, legal or tax advice, and does not replace statutory duties concerning registration, identification, possession, welfare or traceability.")}
         </>,
       },
@@ -327,11 +379,14 @@ export function LegalPage({ path, locale, navigate }: {
         title: it ? "Account e uso consentito" : "Accounts and permitted use",
         content: <>
           {paragraph(it,
-            "Per creare un account occorre fornire nome visualizzato, email e password, confermare i Termini e verificare l'indirizzo email. L'utente deve mantenere riservate le credenziali, proteggere i dispositivi, aggiornare i dati e segnalare accessi non autorizzati. Le sessioni possono essere revocate e sono soggette a scadenza.",
-            "To create an account, users provide a display name, email and password, accept the Terms and verify the email address. Users must keep credentials confidential, protect devices, keep details current and report unauthorised access. Sessions can be revoked and are subject to expiry.")}
+            "Per creare un account occorre indicare nome visualizzato, indirizzo email e password, accettare i presenti Termini e verificare l'indirizzo email. La registrazione non avvia un pagamento: l'eventuale acquisto Premium richiede una successiva conferma nel checkout Stripe. L'utente deve mantenere riservate le credenziali, proteggere i dispositivi, aggiornare i dati e segnalare accessi non autorizzati.",
+            "To create an account, users provide a display name, email address and password, accept these Terms and verify their email address. Registration does not initiate a payment: any Premium purchase requires a separate confirmation in Stripe Checkout. Users must keep credentials confidential, protect their devices, keep account details current and report unauthorised access.")}
           {paragraph(it,
-            "È vietato usare il servizio per attività illecite, violare diritti di terzi, tentare accessi non autorizzati, interferire con sicurezza o disponibilità, caricare malware o contenuti di cui non si dispone dei diritti o delle autorizzazioni necessarie.",
+            "È vietato utilizzare il servizio per attività illecite, violare diritti di terzi, tentare accessi non autorizzati, interferire con sicurezza o disponibilità, caricare malware o contenuti di cui non si dispone dei diritti o delle autorizzazioni necessarie.",
             "Users must not use the service unlawfully, infringe third-party rights, attempt unauthorised access, interfere with security or availability, upload malware or upload content for which they lack the required rights or permissions.")}
+          {paragraph(it,
+            "L'utente resta responsabile della correttezza dei registri, delle autorizzazioni sui dati e sui contenuti caricati e del rispetto degli obblighi normativi relativi agli animali e alla propria attività. Il servizio non è progettato specificamente per i minori; chi non dispone della capacità necessaria può utilizzarlo soltanto con l'assistenza o l'autorizzazione del rappresentante legale, quando richiesta.",
+            "Users remain responsible for record accuracy, permissions relating to uploaded data and content, and compliance with legal duties concerning animals and their activities. The service is not specifically designed for children; anyone who lacks the required legal capacity may use it only with the assistance or authorisation of a legal representative where required.")}
         </>,
       },
       {
@@ -339,14 +394,17 @@ export function LegalPage({ path, locale, navigate }: {
         title: it ? "Piani, prezzi e limiti" : "Plans, prices and limits",
         content: <>
           {paragraph(it,
-            "Il piano Free costa 0 euro e, secondo la configurazione predefinita del prodotto, consente fino a 15 animali, 30 documenti attivi e 512 MiB di spazio privato complessivo. Il piano Premium elimina i limiti numerici su animali e documenti, ma mantiene un limite predefinito di 2 GiB di storage privato e consente fino a 2 collaboratori aggiuntivi attivi.",
-            "The Free plan costs €0 and, under the product's default configuration, includes up to 15 animals, 30 active documents and 512 MiB of combined private storage. Premium removes animal-count and document-count limits but has a default 2 GiB private-storage allowance and up to 2 additional active collaborators.")}
+            "Il piano Free ha un prezzo pari a 0 €. La configurazione predefinita comprende fino a 15 animali, 30 documenti attivi e 512 MiB di spazio privato complessivo.",
+            "The Free plan costs €0. Its default configuration includes up to 15 animals, 30 active documents and 512 MiB of combined private storage.")}
           {paragraph(it,
-            "Il prezzo Premium mensile mostrato nell'applicazione è 4,99 euro, con rinnovo mensile. Il prezzo Premium annuale è 49,99 euro, con rinnovo annuale. La tariffazione è in EUR. Non è previsto un periodo di prova gratuito nel flusso di checkout esaminato. I limiti possono essere modificati per il futuro; le modifiche materiali saranno comunicate prima di incidere sul piano in corso, nei limiti previsti dalla legge.",
-            "The monthly Premium price displayed in the application is €4.99, recurring monthly. The annual Premium price is €49.99, recurring yearly. Billing is in EUR. The reviewed checkout flow does not configure a free trial. Limits may be changed prospectively; material changes will be communicated before affecting an ongoing plan, subject to applicable law.")}
+            "Il piano Premium è disponibile a 4,99 € per mese oppure 49,99 € per anno. Entrambe le opzioni rimuovono i limiti numerici su animali e documenti e prevedono, nella configurazione standard, 2 GiB di spazio privato e fino a 2 collaboratori aggiuntivi attivi. La periodicità di fatturazione scelta determina il rinnovo dell'abbonamento.",
+            "Premium is available for €4.99 per month or €49.99 per year. Both options remove numerical limits on animals and documents and include, under the standard configuration, 2 GiB of private storage and up to 2 additional active collaborators. The selected billing interval determines the subscription renewal period.")}
           {paragraph(it,
-            "Il trattamento IVA e fiscale, l'identità del soggetto che emette eventuali documenti fiscali e il totale finale devono corrispondere alla configurazione effettiva dell'account Stripe e alle informazioni mostrate prima della conferma del pagamento. Non viene dichiarato in questa bozza che i prezzi siano IVA inclusa o esclusa: il gestore deve verificarlo e renderlo esplicito nel checkout e nei documenti fiscali. Per i contratti con consumatori, il prezzo totale per ciascun periodo di fatturazione deve essere mostrato prima dell'ordine comprensivo delle imposte applicabili. La configurazione Stripe e il checkout effettivamente pubblicato devono essere verificati: il repository, da solo, non consente di stabilire se i prezzi indicati includano IVA, quale aliquota sia applicata o quale soggetto emetta il documento fiscale. Fino a tale verifica questa bozza non può essere considerata informazione precontrattuale completa.",
-            "VAT and tax treatment, the identity of the party issuing any tax documents and the final total must match the actual Stripe account configuration and the information shown before payment confirmation. This draft does not claim that prices include or exclude VAT: the operator must verify this and make it explicit at checkout and in tax documents. For consumer contracts, the total price for each billing period must be displayed before the order, inclusive of applicable taxes. The actual Stripe configuration and deployed checkout must be checked: the repository alone does not establish whether the listed prices include VAT, which rate applies or which party issues the tax document. Until that verification is complete, this draft cannot be treated as complete pre-contract information.")}
+            "I prezzi sono espressi in euro. Il riepilogo del checkout Stripe indica il piano, il periodo di fatturazione e l'importo complessivo da pagare prima che l'utente confermi l'acquisto. Non sono previsti costi di attivazione separati. Eventuali sconti o promozioni sono applicati soltanto quando risultano espressamente indicati nel riepilogo dell'ordine.",
+            "Prices are shown in euros. Stripe Checkout displays the plan, billing interval and total amount payable before the user confirms the purchase. No separate activation fee applies. Discounts or promotions apply only when expressly shown in the order summary.")}
+          {paragraph(it,
+            "Il checkout attualmente utilizzato non prevede un periodo di prova gratuito. I limiti dei piani possono essere aggiornati per il futuro; le modifiche non incidono retroattivamente sui periodi già pagati e sono comunicate con modalità adeguate, nel rispetto della normativa applicabile.",
+            "The checkout currently used does not provide a free trial. Plan limits may be updated prospectively; changes do not apply retroactively to periods already paid and are communicated through appropriate means in accordance with applicable law.")}
         </>,
       },
       {
@@ -354,14 +412,17 @@ export function LegalPage({ path, locale, navigate }: {
         title: it ? "Pagamenti, rinnovi e disdetta" : "Payments, renewals and cancellation",
         content: <>
           {paragraph(it,
-            "Il pagamento avviene tramite Stripe Checkout. Il metodo di pagamento e i dettagli della carta sono gestiti dal provider, non dal database applicativo. L'abbonamento Premium si rinnova automaticamente alla periodicità scelta fino alla disdetta. Il portale Stripe consente di gestire il metodo di pagamento e di richiedere la cancellazione.",
-            "Payments are made through Stripe Checkout. Payment methods and card details are handled by the provider, not the application database. Premium renews automatically at the selected interval until cancelled. The Stripe portal allows customers to manage payment methods and request cancellation.")}
+            "I pagamenti sono gestiti tramite Stripe Checkout. I dati completi della carta e gli strumenti di pagamento sono raccolti e trattati da Stripe secondo le proprie condizioni; non sono memorizzati nel database applicativo di Vivarqo.",
+            "Payments are handled through Stripe Checkout. Full card details and payment instruments are collected and processed by Stripe under its own terms; they are not stored in Vivarqo's application database.")}
           {paragraph(it,
-            "Quando Stripe conferma una cancellazione a fine periodo, il piano resta attivo fino alla data già pagata e poi torna Free. In caso di pagamento scaduto, il backend applica una finestra di tolleranza predefinita di 7 giorni; terminata la finestra, le autorizzazioni Premium possono cessare secondo lo stato sincronizzato con Stripe. La cancellazione dell'account tenta di annullare anche l'abbonamento Stripe prima di eliminare i dati.",
-            "When Stripe confirms cancellation at period end, the plan remains active until the paid-through date and then returns to Free. For overdue payments, the backend applies a default 7-day grace period; after that period, Premium entitlements may end according to the status synchronised with Stripe. Account deletion also attempts to cancel the Stripe subscription before erasing data.")}
+            "Gli abbonamenti Premium si rinnovano automaticamente alla periodicità selezionata fino alla disdetta. L'utente può gestire il metodo di pagamento e richiedere la cancellazione tramite il portale di fatturazione Stripe, raggiungibile dall'area Abbonamento dell'applicazione.",
+            "Premium subscriptions renew automatically at the selected interval until cancelled. Users can manage their payment method and request cancellation through the Stripe billing portal, accessible from the application's Subscription area.")}
           {paragraph(it,
-            "Non sono previsti costi di attivazione separati nel checkout attualmente esaminato. Eventuali sconti, promozioni o modifiche di prezzo devono essere mostrati in modo chiaro prima dell'acquisto e registrati nella configurazione commerciale.",
-            "The reviewed checkout does not configure a separate activation fee. Any discounts, promotions or price changes must be clearly displayed before purchase and recorded in the commercial configuration.")}
+            "Quando Stripe conferma la cancellazione con effetto a fine periodo, il piano resta attivo fino alla data già pagata e successivamente torna al piano Free. Per i pagamenti non riusciti il sistema applica una finestra di tolleranza predefinita di 7 giorni; allo scadere, le funzionalità Premium possono essere sospese o rimosse in base allo stato dell'abbonamento comunicato da Stripe.",
+            "When Stripe confirms cancellation at the end of the billing period, the plan remains active until the paid-through date and then returns to Free. For failed payments, the system applies a default 7-day grace period; after it expires, Premium features may be suspended or removed according to the subscription status reported by Stripe.")}
+          {paragraph(it,
+            "La disdetta impedisce i rinnovi successivi secondo la data di efficacia confermata dal portale; non equivale automaticamente all'esercizio del diritto di recesso, alla risoluzione per difetto di conformità o a una richiesta di rimborso. La cancellazione dell'account tenta di annullare l'abbonamento prima di eliminare i dati.",
+            "Cancellation prevents subsequent renewals according to the effective date confirmed by the portal; it is not automatically equivalent to exercising the statutory withdrawal right, terminating for lack of conformity or requesting a refund. Account deletion attempts to cancel the subscription before erasing data.")}
         </>,
       },
       {
@@ -369,14 +430,14 @@ export function LegalPage({ path, locale, navigate }: {
         title: it ? "Diritto di recesso, rimborsi e conformità" : "Withdrawal, refunds and conformity",
         content: <>
           {paragraph(it,
-            "Se l'utente agisce come consumatore e il contratto Premium è concluso a distanza, dispone in via generale di 14 giorni dalla conclusione del contratto per esercitare il recesso, senza dover indicare una motivazione, salvo le eccezioni previste dalla legge. Restano applicabili eventuali termini più favorevoli o diversi imposti dalla normativa vigente. Il modulo tipo di recesso previsto dal Codice del consumo può essere utilizzato, ma non è l'unico mezzo per esprimere in modo inequivocabile la volontà di recedere.",
-            "Where the user acts as a consumer and the Premium contract is concluded at a distance, the consumer generally has 14 days from contract conclusion to withdraw without giving a reason, subject to statutory exceptions. Any more favourable or different mandatory rights under applicable law remain unaffected. The model withdrawal form under the Italian Consumer Code may be used, but it is not the only way to make an unequivocal withdrawal declaration.")}
+            "Quando l'utente agisce come consumatore e il contratto Premium è concluso a distanza, si applica il diritto di recesso previsto dal Codice del consumo. Il termine ordinario è di 14 giorni dalla conclusione del contratto, salvi i casi in cui la legge preveda un termine diverso o più favorevole. Il recesso può essere comunicato senza indicare una motivazione mediante una dichiarazione esplicita e inequivocabile inviata alla PEC simonevaira@postecertifica.it o al recapito email indicato nei contatti. È possibile utilizzare il modulo tipo di recesso previsto dalla normativa, senza che ciò costituisca l'unico mezzo valido.",
+            "Where the user acts as a consumer and the Premium contract is concluded at a distance, the withdrawal rights under the Italian Consumer Code apply. The ordinary period is 14 days from contract conclusion, except where the law provides a different or more favourable period. Withdrawal may be communicated without giving a reason through an explicit and unequivocal statement sent to simonevaira@postecertifica.it or to the email address shown in the contact details. The statutory model withdrawal form may be used, but it is not the only valid method.")}
           {paragraph(it,
-            "L'avvio del servizio durante il periodo di recesso deve essere trattato separatamente dall'accettazione dei Termini. Quando la legge lo richiede, il consumatore deve formulare una richiesta espressa di iniziare la prestazione prima della scadenza del periodo di recesso. Se poi recede, può essere tenuto a corrispondere l'importo proporzionale alla parte di servizio già fornita, nei casi e alle condizioni previsti dalla legge. L'avvio del servizio o il pagamento, da soli, non comportano la perdita automatica del diritto di recesso. Per i servizi, la perdita del diritto dopo la completa esecuzione richiede i presupposti specifici dell'articolo 59; per il contenuto digitale non fornito su supporto materiale si applicano i distinti presupposti previsti dalla stessa disposizione.",
-            "Starting the service during the withdrawal period must be handled separately from accepting the Terms. Where required by law, the consumer must expressly request performance to begin before the withdrawal period expires. If the consumer then withdraws, they may have to pay a proportionate amount for the service already supplied, in the cases and under the conditions provided by law. Starting the service or making payment does not, by itself, automatically remove the right to withdraw. For service contracts, loss of the right after full performance requires the specific conditions in Article 59; digital content supplied on a non-tangible medium is subject to the separate conditions in that provision.")}
+            "L'avvio della prestazione durante il periodo di recesso è soggetto alle condizioni previste dalla legge. Quando richiesto, il consumatore deve formulare una richiesta espressa di iniziare la prestazione prima della scadenza del termine. Se esercita successivamente il recesso, può essere dovuto un importo proporzionale alla parte di servizio già fornita, esclusivamente nei casi e alle condizioni stabiliti dalla normativa. La sola registrazione, l'accesso al servizio o il pagamento non comportano una rinuncia automatica al diritto di recesso.",
+            "Starting performance during the withdrawal period is subject to the statutory conditions. Where required, the consumer must expressly request that performance begin before the period expires. If the consumer subsequently withdraws, a proportionate amount for the service already supplied may be due only in the cases and under the conditions established by law. Registration, access to the service or payment alone does not automatically waive the right of withdrawal.")}
           {paragraph(it,
-            "Il checkout attualmente esaminato non registra ancora una richiesta separata di avvio anticipato né la relativa evidenza. Fino all'implementazione e alla verifica del flusso, Vivarqo non presume una rinuncia al recesso e non fonda un addebito proporzionale su un consenso che non è stato raccolto. La disdetta dell'abbonamento Premium tramite il portale Stripe impedisce il rinnovo secondo le opzioni effettivamente offerte dal portale; la cancellazione a fine periodo mantiene l'accesso fino alla data già pagata. La disdetta non equivale automaticamente a recesso, risoluzione o richiesta di rimborso. Il servizio digitale è soggetto alla garanzia legale di conformità prevista dal Codice del consumo. Restano disponibili, ricorrendone i presupposti, i rimedi di ripristino della conformità, riduzione del prezzo e risoluzione del contratto, oltre agli altri diritti inderogabili del consumatore. Nessuna clausola limita tali tutele.",
-            "The checkout currently reviewed does not yet record a separate request for immediate performance or the related evidence. Until that flow is implemented and verified, Vivarqo does not assume a waiver of withdrawal and does not base a proportional charge on consent that has not been collected. Cancelling Premium through the Stripe portal prevents renewal according to the options actually offered by the portal; cancellation at the end of the billing period preserves access until the paid-through date. Cancellation is not automatically equivalent to withdrawal, termination or a refund request. The digital service is subject to the statutory conformity guarantee under the Italian Consumer Code. Where the legal conditions are met, consumers retain remedies including bringing the service into conformity, a price reduction or termination, together with all other mandatory rights. No clause limits those protections.")}
+            "Il consumatore conserva le garanzie legali di conformità applicabili ai servizi digitali e, quando ne ricorrono i presupposti, i rimedi previsti dalla legge, inclusi il ripristino della conformità, la riduzione del prezzo e la risoluzione del contratto. Nessuna disposizione dei presenti Termini limita diritti inderogabili del consumatore o esclude responsabilità che non possono essere escluse per legge.",
+            "Consumers retain the statutory conformity guarantees applicable to digital services and, where the legal conditions are met, the remedies provided by law, including bringing the service into conformity, a price reduction and termination. Nothing in these Terms limits mandatory consumer rights or excludes liability that cannot legally be excluded.")}
         </>,
       },
       {
@@ -384,14 +445,14 @@ export function LegalPage({ path, locale, navigate }: {
         title: it ? "Contenuti, proprietà e condivisioni" : "Content, ownership and sharing",
         content: <>
           {paragraph(it,
-            "L'utente mantiene i diritti sui dati, documenti e immagini caricati. Concede al gestore una licenza limitata, non esclusiva e non trasferibile a conservare, elaborare, riprodurre tecnicamente e rendere disponibili tali contenuti nella sola misura necessaria a erogare le funzioni richieste, eseguire backup e garantire sicurezza e assistenza. La licenza termina quando i contenuti vengono cancellati, salvo copie di backup o conservazioni imposte dalla legge.",
-            "Users retain rights in uploaded data, documents and images. They grant the operator a limited, non-exclusive and non-transferable licence to store, process, technically reproduce and make those materials available only as necessary to provide requested features, perform backups and ensure security and support. The licence ends when content is deleted, subject to backup copies and legally required retention.")}
+            "L'utente mantiene i diritti sui dati, documenti e immagini caricati. Concede al gestore una licenza limitata, non esclusiva e non trasferibile a conservare, elaborare, riprodurre tecnicamente e rendere disponibili tali contenuti nella sola misura necessaria a erogare le funzioni richieste, eseguire backup e garantire sicurezza e assistenza. La licenza termina quando i contenuti vengono cancellati, fatti salvi i backup e gli obblighi di conservazione previsti dalla legge.",
+            "Users retain rights in uploaded data, documents and images. They grant the operator a limited, non-exclusive and non-transferable licence to store, process, technically reproduce and make those materials available only as necessary to provide requested features, perform backups and ensure security and support. The licence ends when content is deleted, subject to backups and legally required retention.")}
           {paragraph(it,
-            "Documenti e dati del workspace restano privati per impostazione predefinita. Le schede pubbliche sono attivate volontariamente e mostrano soltanto i campi selezionati dall'utente; i link possono essere copiati e diffusi da terzi. Revocare il link impedisce ulteriori accessi tramite Vivarqo, ma non elimina copie o screenshot già ottenuti da altri.",
-            "Workspace documents and data are private by default. Public profiles are enabled voluntarily and show only fields selected by the user; links may be copied and redistributed by third parties. Revoking a link prevents further access through Vivarqo but cannot remove copies or screenshots already obtained by others.")}
+            "I documenti e i dati del workspace restano privati per impostazione predefinita. Le schede pubbliche sono attivate volontariamente e mostrano soltanto i campi selezionati dall'utente. Chiunque possieda il collegamento può consultare le informazioni condivise; il link può essere copiato o inoltrato. La revoca impedisce ulteriori accessi tramite Vivarqo, ma non elimina copie o screenshot già ottenuti da terzi.",
+            "Workspace documents and data are private by default. Public profiles are enabled voluntarily and show only fields selected by the user. Anyone with the link can view the shared information; the link may be copied or forwarded. Revocation prevents further access through Vivarqo but cannot remove copies or screenshots already obtained by third parties.")}
           {paragraph(it,
             "L'utente dichiara di avere il diritto di caricare e condividere i contenuti e si assume la responsabilità delle autorizzazioni, dell'esattezza dei registri e degli obblighi relativi agli animali e alla propria attività.",
-            "Users represent that they are entitled to upload and share the content and remain responsible for permissions, accuracy of records and duties relating to animals and their activities.")}
+            "Users represent that they are entitled to upload and share the content and remain responsible for permissions, record accuracy and duties relating to animals and their activities.")}
         </>,
       },
       {
@@ -399,11 +460,17 @@ export function LegalPage({ path, locale, navigate }: {
         title: it ? "Disponibilità, assistenza ed esportazione" : "Availability, support and export",
         content: <>
           {paragraph(it,
-            "Il servizio è una web application accessibile tramite browser e può essere installato come PWA quando il browser e il dispositivo supportano tale funzione. Per autenticazione, consultazione e registrazione dei dati è necessaria una connessione Internet. Il service worker conserva nella cache la shell e alcuni asset statici: non è prevista la modifica offline dei dati privati né una sincronizzazione differita delle operazioni. In assenza di connessione alcune funzioni non sono disponibili. Non viene garantita la compatibilità con ogni browser, sistema operativo o dispositivo; requisiti minimi e versioni supportate devono essere pubblicati dopo una verifica sulla build distribuita. Il servizio può essere soggetto a manutenzioni programmate o urgenti, aggiornamenti, sospensioni di sicurezza e interruzioni dovute a connettività, provider o cause fuori dal controllo del gestore. Non è promesso uno SLA, un uptime percentuale o un tempo di ripristino non espressamente concordato. Restano ferme le garanzie inderogabili previste dalla legge, inclusi gli obblighi di conformità e aggiornamento dei servizi digitali applicabili al caso concreto.",
-            "The service is a web application accessed through a browser and may be installed as a PWA where the browser and device support that feature. An Internet connection is required to authenticate, view and record data. The service worker caches the application shell and certain static assets; private data cannot be edited offline and operations are not queued for later synchronisation. Some features are unavailable without a connection. Compatibility with every browser, operating system or device is not guaranteed; minimum requirements and supported versions must be published after testing the deployed build. The service may be subject to scheduled or urgent maintenance, updates, security suspensions and interruptions caused by connectivity, providers or events beyond the operator's control. No SLA, uptime percentage or recovery time is promised unless expressly agreed. Mandatory statutory guarantees remain unaffected, including the conformity and update obligations applicable to digital services in the circumstances concerned.")}
+            "Vivarqo è una web application accessibile tramite browser e può essere installata come applicazione PWA quando browser e dispositivo supportano tale funzione. Per autenticazione, consultazione e registrazione dei dati è necessaria una connessione Internet. Il servizio non consente di modificare i dati privati offline e sincronizzarli successivamente.",
+            "Vivarqo is a web application accessed through a browser and may be installed as a PWA where the browser and device support that feature. An Internet connection is required to authenticate, view and record data. The service does not allow private data to be edited offline and synchronised later.")}
           {paragraph(it,
-            "L'utente può esportare i dati tramite le funzioni disponibili nell'applicazione. Gli archivi ZIP generati sono temporanei e, in base al codice attuale, hanno una scadenza di 24 ore. Prima della cancellazione dell'account l'utente dovrebbe generare e scaricare l'esportazione che desidera conservare.",
-            "Users may export data through the features available in the application. Generated ZIP archives are temporary and, under the current code, expire after 24 hours. Before deleting an account, users should generate and download any export they wish to retain.")}
+            "Il servizio può essere soggetto a manutenzioni programmate o urgenti, aggiornamenti, sospensioni necessarie per ragioni di sicurezza e interruzioni dovute a connettività, fornitori o cause fuori dal controllo del gestore. Non è previsto uno SLA, una percentuale di disponibilità o un tempo di ripristino garantito, salvo diverso accordo espresso. Restano ferme le garanzie inderogabili previste dalla legge.",
+            "The service may be subject to scheduled or urgent maintenance, updates, security-related suspensions and interruptions caused by connectivity, providers or events beyond the operator's control. No SLA, uptime percentage or recovery time is guaranteed unless expressly agreed. Mandatory statutory guarantees remain unaffected.")}
+          {paragraph(it,
+            "L'utente può esportare i dati tramite le funzioni disponibili nell'applicazione. Gli archivi ZIP generati sono temporanei e scadono dopo 24 ore; alla scadenza il file privato e il relativo record vengono rimossi. Prima di cancellare l'account, l'utente è invitato a generare e scaricare l'esportazione che desidera conservare.",
+            "Users may export data through the features available in the application. Generated ZIP archives are temporary and expire after 24 hours; after expiry, the private file and related record are removed. Before deleting an account, users should generate and download any export they wish to retain.")}
+          {paragraph(it,
+            "Per assistenza è disponibile il modulo pubblico del Centro assistenza e, per gli utenti autenticati, il canale di supporto interno all'applicazione.",
+            "Support is available through the public Help Center form and, for signed-in users, the in-app support channel.")}
         </>,
       },
       {
@@ -411,11 +478,26 @@ export function LegalPage({ path, locale, navigate }: {
         title: it ? "Sospensione, cessazione e cancellazione" : "Suspension, termination and deletion",
         content: <>
           {paragraph(it,
-            "Il gestore può limitare o sospendere l'accesso quando necessario per sicurezza, abuso, violazione dei Termini o obbligo di legge, adottando misure proporzionate e comunicando le ragioni quando consentito. L'utente può cessare l'uso del servizio e richiedere la cancellazione dell'account dalle impostazioni. La cancellazione elimina i dati gestionali e i file dai sistemi primari quando il flusso termina correttamente; backup e conservazioni legali seguono i rispettivi tempi.",
-            "The operator may restrict or suspend access where necessary for security, abuse, breach of the Terms or legal obligation, using proportionate measures and communicating reasons where permitted. Users may stop using the service and request account deletion through settings. Successful deletion removes workspace data and files from primary systems; backups and legally required retention follow their respective periods.")}
+            "Il gestore può limitare o sospendere l'accesso quando necessario per proteggere la sicurezza, prevenire abusi, gestire una violazione dei presenti Termini o adempiere un obbligo di legge. Le misure sono proporzionate alla situazione e le ragioni vengono comunicate all'utente quando ciò è consentito e non compromette la sicurezza o gli accertamenti.",
+            "The operator may restrict or suspend access where necessary to protect security, prevent abuse, address a breach of these Terms or comply with a legal obligation. Measures are proportionate to the circumstances and reasons are communicated to the user where permitted and where doing so does not compromise security or investigations.")}
           {paragraph(it,
-            "La cancellazione dell'account non annulla automaticamente eventuali obblighi di pagamento già maturati né elimina documenti che il gestore debba conservare per obbligo legale. In caso di problemi con la cancellazione o con il rimborso, l'utente può contattare il servizio di assistenza.",
-            "Account deletion does not automatically cancel payment obligations already accrued or erase documents the operator must retain by law. If deletion or refund issues arise, users may contact support.")}
+            "L'utente può cessare l'utilizzo del servizio e richiedere la cancellazione dell'account dalle impostazioni. La procedura di cancellazione tenta prima di annullare l'abbonamento Stripe e, se l'operazione non riesce, non considera completata la cancellazione. Quando il flusso termina correttamente, i dati gestionali e i file vengono rimossi dai sistemi principali; backup e conservazioni imposte dalla legge seguono i rispettivi tempi.",
+            "Users may stop using the service and request account deletion through settings. The deletion procedure first attempts to cancel the Stripe subscription and does not treat deletion as complete if that operation fails. When the flow completes successfully, workspace data and files are removed from primary systems; backups and legally required retention follow their respective periods.")}
+          {paragraph(it,
+            "La cancellazione dell'account non annulla automaticamente obblighi di pagamento già maturati né elimina documenti che il gestore debba conservare per obbligo legale. Gli eventuali importi già dovuti restano soggetti alla normativa applicabile e ai diritti di recesso, rimborso e conformità riconosciuti all'utente.",
+            "Account deletion does not automatically cancel payment obligations already accrued or erase documents the operator must retain by law. Any amounts already due remain subject to applicable law and to the withdrawal, refund and conformity rights available to the user.")}
+        </>,
+      },
+      {
+        id: "responsabilita",
+        title: it ? "Responsabilità e obblighi dell'utente" : "Liability and user obligations",
+        content: <>
+          {paragraph(it,
+            "L'utente è responsabile della liceità dei dati e dei contenuti caricati, delle autorizzazioni alla condivisione, della sicurezza delle credenziali e del rispetto delle norme applicabili alle proprie attività. Deve verificare le informazioni registrate e mantenere copie autonome dei dati che ritiene essenziali.",
+            "Users are responsible for the lawfulness of uploaded data and content, sharing permissions, credential security and compliance with rules applicable to their activities. They must verify entered information and maintain independent copies of data they consider essential.")}
+          {paragraph(it,
+            "Vivarqo è uno strumento gestionale e non sostituisce il giudizio professionale di veterinari, consulenti legali o fiscali, né gli obblighi normativi dell'utente. Il gestore risponde nei limiti previsti dalla legge; nessuna disposizione esclude responsabilità inderogabili o limita i rimedi spettanti ai consumatori.",
+            "Vivarqo is a management tool and does not replace the professional judgement of veterinarians, legal or tax advisers, or users' statutory duties. The operator is liable to the extent required by law; no provision excludes non-excludable liability or limits remedies available to consumers.")}
         </>,
       },
       {
@@ -423,58 +505,100 @@ export function LegalPage({ path, locale, navigate }: {
         title: it ? "Modifiche ai Termini e legge applicabile" : "Changes to the Terms and governing law",
         content: <>
           {paragraph(it,
-            "La versione e la data dei Termini sono indicate nell'intestazione. Il backend registra la versione e la data accettate al momento della registrazione. Il codice attuale non impone ancora in automatico una nuova accettazione a tutti gli account esistenti quando la versione cambia: prima di rendere efficaci modifiche sostanziali il gestore deve attivare un flusso di comunicazione e, quando necessario, di nuova accettazione. Questa pagina resta quindi una bozza fino a tale decisione.",
-            "The version and date of the Terms appear in the heading. The backend records the version and date accepted at registration. The current code does not yet automatically require all existing accounts to re-accept when the version changes: before material changes take effect, the operator must implement notice and, where required, renewed acceptance. This page therefore remains a draft pending that decision.")}
+            "La versione e la data dei Termini sono indicate nell'intestazione. Il sistema registra la versione e la data accettate durante la registrazione. Il gestore può aggiornare i Termini quando cambiano il servizio o le norme applicabili; le modifiche sostanziali vengono comunicate con modalità adeguate e, quando richiesto dalla legge o dalla natura della modifica, diventano efficaci solo dopo una nuova accettazione dell'utente. Le modifiche non incidono retroattivamente sui periodi di abbonamento già pagati, salvo quanto consentito dalla legge.",
+            "The version and date of the Terms appear in the heading. The system records the version and date accepted during registration. The operator may update the Terms when the service or applicable law changes; material changes are communicated through appropriate means and, where required by law or by the nature of the change, take effect only after the user's renewed acceptance. Changes do not apply retroactively to subscription periods already paid, except as permitted by law.")}
           {paragraph(it,
-            "Per il servizio rivolto al mercato italiano si assume, come impostazione preliminare, l'applicazione della legge italiana, fatti salvi i diritti inderogabili dei consumatori e le norme imperative del paese di residenza abituale del consumatore. Foro competente e dati del gestore devono essere verificati in base alla forma giuridica e ai mercati effettivamente serviti; non viene introdotto un foro esclusivo che possa derogare alle tutele inderogabili.",
-            "For a service directed to the Italian market, the preliminary assumption is that Italian law applies, without prejudice to mandatory consumer rights and overriding rules of the consumer's habitual-residence country. Jurisdiction and operator details must be checked against the actual legal form and markets served; no exclusive forum is imposed where it would override mandatory protections.")}
+            "Ai rapporti contrattuali si applica la legge italiana, fatti salvi i diritti inderogabili riconosciuti ai consumatori e l'applicazione delle norme imperative del Paese di residenza abituale del consumatore. Per i consumatori resta competente il giudice individuato dalla normativa applicabile; nessuna clausola introduce un foro esclusivo in deroga alle tutele inderogabili.",
+            "These contractual relationships are governed by Italian law, without prejudice to mandatory consumer rights and the overriding rules of the consumer's habitual-residence country. For consumers, jurisdiction is determined by the applicable law; no clause imposes an exclusive forum in derogation of mandatory protections.")}
+        </>,
+      },
+      {
+        id: "contatti-contratto",
+        title: it ? "Contatti contrattuali" : "Contractual contact details",
+        content: <>
+          {paragraph(it,
+            "Per comunicazioni contrattuali, richieste relative agli abbonamenti, esercizio dei diritti e reclami puoi utilizzare la PEC simonevaira@postecertifica.it oppure il recapito email indicato nella sezione contatti. Per assistenza tecnica e segnalazioni è disponibile il modulo del Centro assistenza.",
+            "For contractual communications, subscription requests, exercise of rights and complaints, you may use the certified email address simonevaira@postecertifica.it or the email contact shown in the contact section. For technical support and reports, use the Help Center form.")}
+          <p>{it ? "Email: " : "Email: "}<PrivacyContact locale={locale} /></p>
         </>,
       },
     ],
     accessibility: [
       {
-        id: "stato",
-        title: it ? "Stato della dichiarazione" : "Statement status",
+        id: "ambito",
+        title: it ? "Ambito e impegno" : "Scope and commitment",
         content: <>
           {paragraph(it,
-            "Questa dichiarazione descrive gli obiettivi e lo stato delle verifiche di accessibilità di Vivarqo. Il prodotto adotta come obiettivo progettuale WCAG 2.2 livello AA, ma questa pagina non certifica che tutte le schermate, i contenuti e i flussi rispettino integralmente tale livello, EN 301 549 o l'European Accessibility Act.",
-            "This statement describes Vivarqo's accessibility objectives and current review status. The product uses WCAG 2.2 Level AA as a design target, but this page does not certify that every screen, content item and workflow fully conforms to that level, EN 301 549 or the European Accessibility Act.")}
+            "Questa dichiarazione riguarda il sito pubblico vivarqo.it e il servizio Vivarqo accessibile da browser, compresa l'interfaccia web installabile come PWA. Il servizio è gestito da Simone Vaira, titolare di ditta individuale, partita IVA 13308020018, con sede in Via Varaita 10, 10126 Torino (TO), Italia.",
+            "This statement covers the public vivarqo.it website and the Vivarqo service accessed through a browser, including the web interface that can be installed as a PWA. The service is operated by Simone Vaira, an Italian sole trader registered for VAT under number 13308020018, with registered address at Via Varaita 10, 10126 Turin (TO), Italy.")}
           {paragraph(it,
-            "Il D.Lgs. 82/2022 attua in Italia la disciplina europea sui requisiti di accessibilità per determinati prodotti e servizi. Gli obblighi si applicano dal 28 giugno 2025 ai servizi rientranti nel campo di applicazione, inclusi i servizi di commercio elettronico rivolti ai consumatori. L'offerta di un abbonamento e la conclusione del contratto tramite un sito o un'app possono rendere necessaria una valutazione specifica dell'applicabilità a Vivarqo. Le microimprese che forniscono servizi sono esentate dagli obblighi del decreto. L'esenzione non può essere presunta dal solo fatto che il gestore sia una persona fisica o una nuova attività: occorre verificare la definizione europea di microimpresa, il numero di addetti, i dati economici e la natura del servizio offerto. Le Linee guida AgID sull'accessibilità dei servizi, versione 1.0 del 4 marzo 2026, costituiscono il riferimento operativo nazionale da considerare nella valutazione. La valutazione di applicabilità per il gestore effettivo di Vivarqo non è deducibile dal repository e resta da completare. Indipendentemente dall'obbligo formale, Vivarqo mantiene l'obiettivo di migliorare l'accessibilità del prodotto.",
-            "Italian Legislative Decree 82/2022 implements the European accessibility requirements for certain products and services. The obligations apply from 28 June 2025 to services within scope, including e-commerce services provided to consumers. Offering a subscription and concluding the contract through a website or application may require a specific assessment of whether Vivarqo falls within scope. Micro-enterprises providing services are exempt from the obligations of the decree. The exemption cannot be assumed merely because the operator is an individual or a new business: the EU definition of a micro-enterprise, headcount, financial figures and the nature of the service must be checked. The AgID Guidelines on service accessibility, version 1.0 dated 4 March 2026, are the relevant national operational guidance to consider. Applicability for the actual Vivarqo operator cannot be determined from the repository and remains to be assessed. Regardless of any formal exemption, Vivarqo retains accessibility as a product-design objective.")}
+            "Vivarqo considera l'accessibilità un requisito di progettazione e manutenzione del servizio. Il riferimento tecnico adottato come obiettivo è WCAG 2.2 livello AA; EN 301 549 è un ulteriore riferimento tecnico quando applicabile.",
+            "Vivarqo treats accessibility as a design and maintenance requirement. WCAG 2.2 Level AA is the technical design target; EN 301 549 is an additional technical reference where applicable.")}
+          {paragraph(it,
+            "Questa pagina è la dichiarazione informativa pubblicata dal gestore. Non costituisce una certificazione indipendente né una dichiarazione di conformità integrale. L'eventuale applicabilità degli obblighi del D.Lgs. 82/2022 dipende dalla natura del servizio e dai requisiti soggettivi previsti dalla norma. Il decreto si applica dal 28 giugno 2025 ai servizi rientranti nel suo ambito; le microimprese che forniscono servizi sono escluse. La qualifica di microimpresa deve essere verificata sulla base del numero di addetti e dei parametri economici previsti dalla normativa europea: non è dedotta automaticamente dalla forma individuale dell'attività.",
+            "This page is the operator's published accessibility information statement. It is not an independent certification or a declaration of full conformance. Whether Legislative Decree 82/2022 applies depends on the nature of the service and the criteria set by the law. The decree applies from 28 June 2025 to services within its scope; microenterprises providing services are excluded. Microenterprise status must be assessed against the headcount and financial thresholds set by EU law and is not automatically inferred from the sole-trader legal form.")}
         </>,
       },
       {
-        id: "obiettivi",
-        title: it ? "Misure e obiettivi tecnici" : "Technical measures and objectives",
+        id: "accessibilita",
+        title: it ? "Caratteristiche di accessibilità implementate" : "Implemented accessibility features",
         content: <>
           {paragraph(it,
-            "Gli obiettivi includono navigazione da tastiera, focus visibile, ordine logico, etichette e messaggi accessibili, contrasto adeguato, controlli con target touch, layout responsive, ridimensionamento del testo e supporto alle tecnologie assistive. Il codice include controlli automatici con axe/Playwright e verifiche su temi chiaro e scuro; questi controlli sono una parte del processo e non sostituiscono la valutazione manuale.",
-            "Objectives include keyboard navigation, visible focus, logical order, accessible labels and status messages, adequate contrast, touch targets, responsive layouts, text resizing and assistive-technology support. The code includes automated axe/Playwright checks and light/dark theme checks; these are only part of the process and do not replace manual evaluation.")}
+            "L'interfaccia include un collegamento per saltare direttamente al contenuto principale, indicatori di focus visibili, etichette accessibili per i controlli, messaggi di stato, navigazione da tastiera, gestione del focus in alcuni dialoghi e layout adattivi per schermi di dimensioni differenti.",
+            "The interface includes a skip link to the main content, visible focus indicators, accessible control labels, status messages, keyboard navigation, focus management in certain dialogs and responsive layouts for different screen sizes.")}
+          {paragraph(it,
+            "Il sistema di progettazione definisce dimensioni minime leggibili per il testo operativo e i controlli, target touch di almeno 44 px per i principali controlli, e comportamenti specifici per tabelle e navigazione su dispositivi mobili. Sono disponibili temi chiaro e scuro.",
+            "The design system defines readable minimum sizes for operational text and controls, touch targets of at least 44 px for primary controls, and specific table and navigation behaviours on mobile devices. Light and dark themes are available.")}
         </>,
       },
       {
-        id: "limiti",
-        title: it ? "Verifiche effettuate e limitazioni" : "Checks performed and limitations",
+        id: "verifiche",
+        title: it ? "Verifiche e conformità" : "Checks and conformance",
         content: <>
           {paragraph(it,
-            "La presenza di test automatici nel repository non equivale a un audit completo. Prima di dichiarare una conformità devono essere verificati manualmente i flussi principali, i moduli, i dialoghi, gli errori, il calendario, le tabelle, la navigazione mobile e le pagine pubbliche, oltre all'uso con screen reader e tastiera. Le barriere residue devono essere registrate con priorità e piano di correzione.",
-            "The presence of automated tests in the repository is not equivalent to a full audit. Before claiming conformance, the main workflows, forms, dialogs, errors, calendar, tables, mobile navigation and public pages must be manually reviewed, including screen-reader and keyboard use. Remaining barriers must be recorded with priorities and a remediation plan.")}
+            "La suite E2E del progetto contiene verifiche automatiche Playwright e axe sulle principali aree autenticate: oggi, animali, alimentazione, attività, calendario, riproduzione, covate, inventario, documenti, finanze, impostazioni, notifiche, abbonamento, importazioni ed esportazioni. Le scansioni utilizzano regole automatiche WCAG 2.0 e 2.1 di livello A/AA e WCAG 2.2 di livello AA, sia con tema chiaro sia con tema scuro.",
+            "The project's E2E suite includes automated Playwright and axe checks on the main authenticated areas: today, animals, feeding, tasks, calendar, reproduction, clutches, inventory, documents, finances, settings, notifications, subscription, imports and exports. The scans use automated WCAG 2.0, 2.1 and 2.2 Level A/AA rules and run in both light and dark themes.")}
           {paragraph(it,
-            "Non viene dichiarato un livello di conformità già raggiunto né una certificazione indipendente. La dichiarazione sarà aggiornata dopo una verifica effettiva del prodotto distribuito e la valutazione degli obblighi applicabili al gestore.",
-            "No achieved conformance level or independent certification is claimed. This statement will be updated after review of the deployed product and assessment of the operator's applicable obligations.")}
+            "Sono inoltre verificati alcuni percorsi da tastiera: accesso allo skip link e al contenuto principale, navigazione tra schede tramite frecce e tasti Home, apertura e chiusura del menu mobile, gestione del focus nei dialoghi e ripristino del focus dopo la chiusura. Sono presenti test dedicati alla leggibilità del testo, alla dimensione dei controlli, ai target touch e al contrasto di alcune azioni nei due temi.",
+            "Some keyboard workflows are also tested: reaching the skip link and main content, moving between tabs with arrow and Home keys, opening and closing the mobile menu, dialog focus management and focus restoration after closing. Dedicated tests cover text readability, control sizing, touch targets and the contrast of selected actions in both themes.")}
+          {paragraph(it,
+            "Queste verifiche automatiche coprono percorsi e componenti selezionati, non tutte le combinazioni di pagina, contenuto, dispositivo e tecnologia assistiva. Alla data di aggiornamento di questa dichiarazione non è documentato un audit manuale completo di tutte le schermate con più screen reader e tecnologie assistive. Per questo motivo il gestore non dichiara la piena conformità di ogni parte del servizio a WCAG 2.2 livello AA o a EN 301 549, né una certificazione indipendente. La valutazione è parziale e il lavoro di miglioramento prosegue.",
+            "These automated checks cover selected workflows and components, not every combination of page, content, device and assistive technology. As of the date of this statement, a complete manual audit of every screen with multiple screen readers and assistive technologies has not been documented. For this reason, the operator does not claim that every part of the service fully conforms to WCAG 2.2 Level AA or EN 301 549, and does not claim independent certification. The assessment is partial and accessibility improvements remain ongoing.")}
+        </>,
+      },
+      {
+        id: "limitazioni",
+        title: it ? "Limitazioni note e miglioramento continuo" : "Known limitations and continuous improvement",
+        content: <>
+          {paragraph(it,
+            "Non è disponibile una mappatura completa e verificata di tutte le barriere residue. I controlli automatici possono non rilevare difficoltà di comprensione, ordine di lettura, uso prolungato, interazioni complesse o compatibilità con specifiche tecnologie assistive. In particolare, la navigazione di flussi estesi, tabelle complesse, calendari, grafici, importazioni e dialoghi richiede anche verifiche manuali.",
+            "A complete, verified inventory of all remaining barriers is not currently available. Automated checks may not detect difficulties involving comprehension, reading order, prolonged use, complex interactions or compatibility with specific assistive technologies. In particular, extended workflows, complex tables, calendars, charts, imports and dialogs also require manual testing.")}
+          {paragraph(it,
+            "Le segnalazioni ricevute vengono utilizzate per individuare e dare priorità alle correzioni. La dichiarazione viene aggiornata quando cambiano in modo significativo il servizio, le verifiche o le caratteristiche di accessibilità.",
+            "Reports received are used to identify and prioritise fixes. This statement is updated when the service, test coverage or accessibility features change materially.")}
         </>,
       },
       {
         id: "segnalazioni",
-        title: it ? "Segnalazioni e richiesta di formato accessibile" : "Reporting barriers and requesting accessible formats",
+        title: it ? "Segnalazioni e assistenza" : "Reporting accessibility barriers and support",
         content: <>
           {paragraph(it,
-            "Per segnalare una barriera o chiedere assistenza nell'accesso a una funzione è possibile utilizzare il modulo pubblico del Centro Assistenza. Indica la pagina interessata, l'operazione che stavi tentando, il dispositivo, il browser e, se possibile, la tecnologia assistiva utilizzata. Non inviare password, token o dati riservati nel modulo.",
-            "To report an accessibility barrier or request help accessing a feature, use the public Help Center form. Include the affected page, the action you were attempting, your device, browser and, where possible, the assistive technology used. Do not submit passwords, tokens or confidential data through the form.")}
+            "Per segnalare una barriera o chiedere assistenza nell'accesso a una funzione, utilizza il modulo pubblico del Centro assistenza oppure invia una comunicazione alla PEC simonevaira@postecertifica.it. Nel messaggio indica la pagina interessata, l'operazione che stavi tentando, il dispositivo, il browser e, se possibile, la tecnologia assistiva utilizzata. Non inviare password, token o altri dati di accesso.",
+            "To report an accessibility barrier or request help using a feature, use the public Help Center form or send a message to the certified email address (PEC) simonevaira@postecertifica.it. Include the affected page, the action you were attempting, your device, browser and, where possible, the assistive technology used. Do not send passwords, tokens or other sign-in credentials.")}
           {paragraph(it,
-            "Il gestore deve designare un referente, definire un canale alternativo accessibile e pubblicare un recapito geografico e digitale verificato prima di approvare questa dichiarazione.",
-            "The operator must appoint a contact person, define an accessible alternative channel and publish verified geographic and digital contact details before approving this statement.")}
+            "Il modulo pubblico non richiede la creazione di un account, ma può non essere temporaneamente disponibile. In alternativa è sempre possibile utilizzare la PEC indicata in questa dichiarazione.",
+            "The public form does not require an account, but it may be temporarily unavailable. The PEC address stated in this declaration is available as an alternative contact channel.")}
+        </>,
+      },
+      {
+        id: "riferimenti",
+        title: it ? "Riferimenti" : "References",
+        content: <>
+          {paragraph(it,
+            "I riferimenti principali utilizzati per la progettazione e la valutazione sono le Web Content Accessibility Guidelines (WCAG) 2.2, livello AA, la norma EN 301 549 quando applicabile, il D.Lgs. 82/2022 e le Linee guida AgID sull'accessibilità dei servizi. Il riferimento normativo non rappresenta, da solo, una dichiarazione di conformità.",
+            "The main references used for design and assessment are the Web Content Accessibility Guidelines (WCAG) 2.2, Level AA, EN 301 549 where applicable, Italian Legislative Decree 82/2022 and the AgID service accessibility guidelines. Referencing a standard does not, by itself, constitute a conformance claim.")}
+          <p><a href="https://www.agid.gov.it/it/ambiti-intervento/accessibilita-usabilita" target="_blank" rel="noreferrer">AgID — Accessibilità e usabilità</a></p>
+          <p><a href="https://www.normattiva.it/eli/id/2022/07/01/22G00089/CONSOLIDATED/20260101" target="_blank" rel="noreferrer">D.Lgs. 82/2022 — Normattiva</a></p>
         </>,
       },
     ],
@@ -483,7 +607,7 @@ export function LegalPage({ path, locale, navigate }: {
   const contact: Record<DocumentKind, { title: string; text: string }> = {
     privacy: {
       title: it ? "Contatto privacy" : "Privacy contact",
-      text: it ? "Per esercitare i diritti o inviare richieste relative ai dati personali:" : "To exercise your rights or submit a personal-data request:",
+      text: it ? "Per esercitare i diritti o inviare richieste relative ai dati personali, utilizza la PEC o il recapito email indicati nell’informativa:" : "To exercise your rights or submit a personal-data request, use the PEC or email contact details stated in this notice:",
     },
     cookies: {
       title: it ? "Domande e contatti" : "Questions and contact",
@@ -491,17 +615,13 @@ export function LegalPage({ path, locale, navigate }: {
     },
     terms: {
       title: it ? "Assistenza e comunicazioni" : "Support and notices",
-      text: it ? "Per assistenza utilizza il modulo pubblico del Centro Assistenza. Per richieste privacy:" : "For support, use the public Help Center form. For privacy requests:",
+      text: it ? "Per assistenza utilizza il modulo pubblico del Centro Assistenza. Per comunicazioni contrattuali e richieste relative ai dati personali:" : "For support, use the public Help Center form. For contractual communications and personal-data requests:",
     },
     accessibility: {
       title: it ? "Segnalazioni di accessibilità" : "Accessibility contact",
       text: it ? "Utilizza il modulo pubblico del Centro Assistenza e indica la barriera incontrata:" : "Use the public Help Center form and describe the barrier encountered:",
     },
   };
-
-  const draftNotice = it
-    ? "BOZZA COMPLETA PER REVISIONE — I testi sono stati allineati al codice e alla configurazione documentata, ma non sono approvati né pronti per essere considerati definitivi. Restano bloccanti l'identità e la sede del titolare, i recapiti obbligatori, i fornitori e le regioni effettivi, la fiscalità e il prezzo totale comprensivo di imposte, il flusso di richiesta di avvio anticipato del servizio e la funzione online di recesso con conferma e ricevuta richiesta dall'articolo 54-bis del Codice del consumo. Non sono stati inventati dati societari, fiscali, contratti o indirizzi."
-    : "COMPLETE REVIEW DRAFT — The text has been aligned with the code and documented configuration, but it has not been approved and must not be treated as final. Publication blockers remain: the controller's identity and address, mandatory contact details, actual providers and processing regions, tax treatment and total price including taxes, the express request for early service performance, and the online withdrawal function with confirmation and receipt required by Article 54-bis of the Italian Consumer Code. No corporate, tax, contractual or address details have been fabricated.";
 
   return (
     <main className="legal-page">
@@ -520,10 +640,7 @@ export function LegalPage({ path, locale, navigate }: {
         </div>
       </header>
 
-      {kind !== "cookies" && <aside className="legal-draft-notice" role="alert">
-        <strong>{it ? "Bozza completa da revisionare" : "Complete draft for review"}</strong>
-        <p>{draftNotice}</p>
-      </aside>}
+
 
       <div className="legal-document-heading">
         <p className="legal-eyebrow">{it ? "VIVARQO · DOCUMENTAZIONE LEGALE" : "VIVARQO · LEGAL DOCUMENTATION"}</p>
@@ -531,14 +648,17 @@ export function LegalPage({ path, locale, navigate }: {
         <p className="legal-document-description">
           {kind === "cookies"
             ? (it ? "Questa informativa descrive i cookie e gli strumenti simili utilizzati da Vivarqo, le loro finalità e le modalità per gestirli." : "This notice describes the cookies and similar tools used by Vivarqo, why they are used and how to manage them.")
-            : (it
-              ? "Versione di lavoro basata sulle funzionalità effettivamente presenti nel repository. La pubblicazione definitiva richiede la conferma dei dati indicati nella nota di revisione."
-              : "Working version based on features actually present in the repository. Final publication requires confirmation of the items listed in the review notice.")}
+            : kind === "privacy"
+              ? (it ? "Informazioni sul titolare, sui dati trattati, sulle finalità, sui fornitori e sui diritti delle persone che utilizzano Vivarqo." : "Information about the controller, data processed, purposes, service providers and the rights of people who use Vivarqo.")
+              : kind === "terms"
+                ? (it ? "Condizioni di accesso e utilizzo di Vivarqo, piani, pagamenti, rinnovi, diritti degli utenti e responsabilità." : "Terms governing access to and use of Vivarqo, plans, payments, renewals, user rights and responsibilities.")
+                : kind === "accessibility"
+                  ? (it ? "Dichiarazione del gestore sulle caratteristiche di accessibilità, sulle verifiche automatizzate e sui canali per segnalare eventuali barriere." : "The operator's statement about accessibility features, automated checks and channels for reporting barriers.")
+                  : ""}
         </p>
         <div className="legal-document-meta" aria-label={it ? "Versione del documento" : "Document version"}>
           <span><strong>{it ? "Versione" : "Version"}</strong> {version[kind]}</span>
-          <span><strong>{it ? "Aggiornamento" : "Updated"}</strong> {kind === "cookies" ? (it ? "12 dicembre 2026" : "12 December 2026") : "10 dicembre 2026"}</span>
-          {kind !== "cookies" && <span><strong>{it ? "Stato" : "Status"}</strong> {it ? "In revisione · non efficace" : "Under review · not effective"}</span>}
+          <span><strong>{it ? "Aggiornamento" : "Updated"}</strong> {kind === "cookies" || kind === "privacy" || kind === "terms" || kind === "accessibility" ? (it ? "12 dicembre 2026" : "12 December 2026") : "10 dicembre 2026"}</span>
         </div>
       </div>
 

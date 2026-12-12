@@ -18,7 +18,7 @@
 - [x] Pagina Privacy aggiornata sulla base del codice, in italiano e inglese.
 - [x] Pagina Cookie aggiornata su cookie sessione/CSRF, localStorage e service worker.
 - [x] Termini aggiornati con prezzi, limiti, rinnovi, disdetta e recesso, in italiano e inglese.
-- [x] Dichiarazione di accessibilità come bozza, senza claim di conformità, in italiano e inglese.
+- [x] Dichiarazione di accessibilità versione 1.0, senza claim non dimostrati di conformità, in italiano e inglese.
 - [x] Modello DPA e allegati.
 - [x] Registro sub-responsabili con provider non confermati evidenziati.
 - [x] Registro interno dei trattamenti.

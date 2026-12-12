@@ -119,20 +119,86 @@ describe("support and legal publication readiness", () => {
     expect(landing).not.toContain("dog- and cat-specific clinical and reproductive records are not included");
   });
 
-  it("publishes the cookie notice as a reader-facing document while keeping other legal drafts marked for review", () => {
+
+  it("publishes the privacy notice as a final document with controller identity and IONOS hosting", () => {
+    const privacyNotice = read("../../docs/legal/PRIVACY-NOTICE-IT.md");
+    expect(legal).toContain('privacy: "1.0"');
+    expect(legal).toContain("Simone Vaira");
+    expect(legal).toContain("13308020018");
+    expect(legal).toContain("simonevaira@postecertifica.it");
+    expect(legal).toContain("IONOS SE");
+    expect(legal).not.toContain("legal-draft-notice");
+    expect(legal).not.toContain("In revisione · non efficace");
+    expect(privacyNotice).toContain("**Versione:** 1.0");
+    expect(privacyNotice).not.toContain("bozza");
+    expect(privacyNotice).toContain("IONOS SE");
+    expect(privacyNotice).toContain("Stripe Checkout");
+    expect(privacyNotice).toContain("Brevo");
+    expect(privacyNotice).toContain("365 giorni");
+  });
+
+
+  it("publishes final Terms in Italian and English and records their current acceptance version", () => {
+    const termsIt = read("../../docs/legal/TERMS-AND-CONDITIONS-IT.md");
+    const termsEn = read("../../docs/legal/TERMS-AND-CONDITIONS-EN.md");
+    const authPage = read("src/features/AuthPage.tsx");
+    const authSchema = read("../../backend/api/src/modules/auth/auth.schemas.ts");
+    const termsSection = legal.split("    terms: [")[1]?.split("    accessibility: [")[0] ?? "";
+
+    expect(legal).toContain('terms: "1.0"');
+    expect(legal).not.toContain("legal-draft-notice");
+    expect(termsSection).not.toMatch(/bozza|draft|review|in revisione|non efficace|under review/i);
+    expect(termsIt).toContain("**Versione:** 1.0");
+    expect(termsIt).toContain("Simone Vaira");
+    expect(termsIt).toContain("13308020018");
+    expect(termsIt).toContain("4,99 €/mese");
+    expect(termsIt).toContain("49,99 €/anno");
+    expect(termsIt).toContain("diritto di recesso");
+    expect(termsIt).not.toMatch(/bozza|draft|review|in revisione|non efficace/i);
+    expect(termsEn).toContain("**Version:** 1.0");
+    expect(termsEn).toContain("Simone Vaira");
+    expect(termsEn).toContain("right of withdrawal");
+    expect(termsEn).not.toMatch(/draft|review|under review|not effective/i);
+    expect(authPage).toContain('termsVersion: "2026-12-12"');
+    expect(authSchema).toContain('termsVersion: z.literal("2026-12-12")');
+  });
+
+  it("publishes all public legal documents without draft banners or review states", () => {
     const cookieNoticeIt = read("../../docs/legal/COOKIE-NOTICE-IT.md");
     const cookieNoticeEn = read("../../docs/legal/COOKIE-NOTICE-EN.md");
     const consent = read("src/lib/cookieConsent.ts");
 
-    expect(legal).toContain('kind !== "cookies" && <aside className="legal-draft-notice"');
+    const accessibilityIt = read("../../docs/legal/ACCESSIBILITY-STATEMENT-IT.md");
+    const accessibilityEn = read("../../docs/legal/ACCESSIBILITY-STATEMENT-EN.md");
+    const legalCss = read("src/styles/10-legal-and-public-pages.css");
+    const accessibilitySection = legal.split("    accessibility: [")[1]?.split("  };")[0] ?? "";
+
+    expect(legal).not.toContain("legal-draft-notice");
+    expect(legalCss).not.toContain("legal-draft-notice");
+    expect(legal).not.toContain("const draftNotice");
+    expect(legal).not.toContain("In revisione · non efficace");
+    expect(legal).not.toContain("Under review · not effective");
+    expect(accessibilitySection).not.toMatch(/bozza|draft|review|in revisione|non efficace|under review/i);
+    expect(legal).toContain('privacy: "1.0"');
+    expect(legal).toContain('terms: "1.0"');
+    expect(legal).toContain('accessibility: "1.0"');
     expect(legal).toContain('cookies: "1.1"');
-    expect(legal).toContain("Informazioni salvate sul dispositivo");
-    expect(legal).toContain("Bozza completa da revisionare");
-    expect(legal).toContain("Complete draft for review");
-    expect(legal).toContain("nome o ragione sociale");
-    expect(legal).toContain("full name or legal name");
-    expect(legal).toContain("non efficace");
-    expect(legal).toContain("not effective");
+    expect(legal).toContain("Dichiarazione del gestore sulle caratteristiche di accessibilità");
+
+    expect(accessibilityIt).toContain("# Dichiarazione di accessibilità — Vivarqo");
+    expect(accessibilityIt).toContain("**Versione:** 1.0");
+    expect(accessibilityIt).toContain("Simone Vaira");
+    expect(accessibilityIt).toContain("13308020018");
+    expect(accessibilityIt).toContain("Playwright e axe");
+    expect(accessibilityIt).toContain("simonevaira@postecertifica.it");
+    expect(accessibilityIt).not.toMatch(/bozza|draft|review|in revisione|non efficace|under review/i);
+
+    expect(accessibilityEn).toContain("# Accessibility Statement — Vivarqo");
+    expect(accessibilityEn).toContain("**Version:** 1.0");
+    expect(accessibilityEn).toContain("Simone Vaira");
+    expect(accessibilityEn).toContain("Playwright and axe");
+    expect(accessibilityEn).toContain("simonevaira@postecertifica.it");
+    expect(accessibilityEn).not.toMatch(/draft|review|under review|not effective/i);
 
     expect(cookieNoticeIt).toContain("# Informativa sui cookie e tecnologie simili");
     expect(cookieNoticeIt).toContain("**Versione:** 1.1");

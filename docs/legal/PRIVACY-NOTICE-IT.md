@@ -1,110 +1,122 @@
 # Informativa sul trattamento dei dati personali — Vivarqo
 
-**Versione:** 1.0-review  
-**Aggiornamento:** 10 dicembre 2026  
-**Stato:** bozza completa per revisione; non efficace fino all'approvazione e al completamento dei dati identificativi del titolare.
+**Versione:** 1.0  
+**Ultimo aggiornamento:** 12 dicembre 2026
 
-> **Dati da completare prima della pubblicazione:** nome o ragione sociale del titolare, forma giuridica, indirizzo geografico completo, codice fiscale e partita IVA ove applicabile, eventuale PEC, recapito telefonico se richiesto, identificazione dei fornitori effettivi e regioni di trattamento. Tali dati non sono contenuti nel repository e non vengono inventati.
+## 1. Titolare del trattamento e contatti
 
-## 1. Titolare e contatti
+Il titolare del trattamento è **Simone Vaira**, persona fisica che esercita l’attività con partita IVA **13308020018**.
 
-Il titolare del trattamento è il soggetto giuridico o la persona fisica che gestisce Vivarqo. Inserire qui la denominazione o il nome completo, la forma giuridica, la sede o il domicilio professionale, il codice fiscale, la partita IVA ove applicabile e i recapiti. DPO/RPD: indicare i contatti soltanto se formalmente nominato o richiesto dalla legge.
+**Sede legale:** Via Varaita 10, 10126 Torino (TO), Italia.  
+**PEC:** simonevaira@postecertifica.it.  
+**Email per le comunicazioni privacy:** il recapito email pubblicato nel Centro privacy di Vivarqo.
 
-Il recapito privacy pubblico è quello configurato tramite `PRIVACY_CONTACT_EMAIL` e mostrato nell'applicazione. Per l'assistenza generale è disponibile il modulo pubblico del Centro Assistenza. Il recapito privacy non sostituisce i dati identificativi e geografici del titolare.
+Le richieste relative ai dati personali possono essere inviate alla PEC, al recapito email privacy o tramite il Centro privacy autenticato dell’applicazione.
 
 ## 2. Ruoli privacy
 
-Vivarqo opera come **titolare autonomo** per i dati relativi agli account, all'autenticazione, alla sicurezza della piattaforma, all'assistenza, alla gestione del servizio e alla fatturazione, perché determina finalità e mezzi di questi trattamenti.
+Simone Vaira opera come titolare autonomo per i dati relativi alla registrazione e gestione degli account Vivarqo, all’autenticazione, alla sicurezza della piattaforma, all’assistenza, alla gestione del servizio e ai rapporti contrattuali e di fatturazione.
 
-Quando un cliente utilizza il proprio workspace per registrare dati personali di collaboratori, clienti, fornitori o altri interessati, il cliente determina le finalità e Vivarqo tratta tali dati per fornire il servizio, secondo istruzioni documentate e un accordo sul trattamento dei dati (DPA). Il ruolo effettivo dipende dal trattamento concreto. Il cliente deve verificare di avere una base giuridica e un'informativa adeguate verso le persone i cui dati inserisce.
+Quando un cliente utilizza il proprio workspace per registrare informazioni personali riferite a collaboratori, clienti, fornitori o altri interessati, il cliente determina le finalità e i mezzi di tale trattamento e agisce, di regola, come titolare. Vivarqo tratta tali dati per conto del cliente e secondo le sue istruzioni, nei limiti necessari a fornire il servizio. In questi casi i ruoli e gli obblighi sono disciplinati anche dall’accordo sul trattamento dei dati (DPA) applicabile.
 
-## 3. Categorie di dati
+Il cliente deve disporre di una base giuridica valida, fornire agli interessati le informazioni richieste e inserire soltanto dati che è autorizzato a trattare. La qualificazione dei ruoli dipende dal trattamento concreto e non soltanto dal tipo di account.
 
-- **Account e autenticazione:** nome visualizzato, email, lingua, fuso orario, hash della password, stato di verifica email, versione e data di accettazione dei Termini, token di sessione memorizzati come hash e dati tecnici di sessione. Le password sono sottoposte ad hashing Argon2id e non sono conservate in chiaro.
-- **Workspace:** schede di animali e altri soggetti gestiti, identificativi, specie, genealogia, cure, alimentazioni, pesi, mute, salute animale, riproduzione, incubazione, inventario, attività, note, dati economici, documenti, fotografie, registri e dati relativi ai collaboratori.
-- **Documenti e media:** PDF, JPEG, PNG e WebP, metadati, nome originale, dimensione, categoria, note, scadenze e riferimenti di archiviazione. La configurazione production predefinita salva i file con chiavi casuali in uno storage privato persistente gestito dal VPS (volume Docker); il database conserva i riferimenti e i metadati. Il driver S3 è opzionale.
-- **Pagamenti e assistenza:** identificativi cliente e abbonamento Stripe, piano, stato e periodo di fatturazione; nome, email e messaggi inviati attraverso i moduli di assistenza; richieste privacy e relativo storico di gestione. I dati completi della carta sono raccolti dal checkout del provider di pagamento e non sono previsti nel database applicativo.
-- **Dati tecnici:** user-agent, hash HMAC dell'indirizzo IP nelle sessioni, timestamp, identificativi di richiesta, eventi di sicurezza, tentativi di notifica e dati diagnostici strettamente necessari.
-- **Statistiche facoltative del sito:** se acconsenti, Umami riceve le visite alle sole pagine pubbliche, il titolo della pagina, il referrer limitato all'origine (e al percorso per link interni), i parametri UTM ammessi e gli eventi selezionati del percorso di registrazione con il solo piano scelto. Per generare un identificativo pseudonimo di sessione che ruota giornalmente, Umami elabora l'indirizzo IP insieme allo user-agent; l'IP non è memorizzato come campo della statistica. Possono essere ricavati dati approssimativi su browser, sistema operativo, dispositivo e area geografica. Non vengono inviati nome, email, ID account, dati del workspace o informazioni sugli animali.
+## 3. Categorie di dati personali trattati
 
-I dati relativi alla salute degli animali non sono, di per sé, dati sanitari di una persona. Gli utenti non devono inserire dati sanitari umani, categorie particolari o dati di terzi non necessari nei campi liberi.
+- **Account e autenticazione:** nome visualizzato, indirizzo email, lingua, fuso orario, hash della password, stato di verifica email, versione e data di accettazione dei Termini, token di sessione memorizzati come hash e informazioni tecniche relative alle sessioni. Le password non sono conservate in chiaro: il backend utilizza hashing Argon2id.
+- **Workspace:** schede di animali e altri soggetti gestiti, identificativi, specie, morfologia, genealogia, sesso, date, cure, alimentazioni, pesi, mute, informazioni sulla salute degli animali, riproduzione, incubazione, acquari, voliere, inventario, attività, promemoria, note, dati economici e informazioni sui collaboratori. Le informazioni sulla salute degli animali non costituiscono, di per sé, dati relativi alla salute di una persona.
+- **Documenti e media:** file PDF e immagini JPEG, PNG e WebP, fotografie, nome originale, dimensione, categoria, note, scadenze e metadati di archiviazione. I file privati sono conservati nello spazio di archiviazione associato al server IONOS; il database contiene i relativi riferimenti e metadati.
+- **Condivisioni pubbliche:** quando l’utente attiva un collegamento pubblico a una scheda animale, il sistema può rendere visibili, secondo i campi selezionati dall’utente, nome, specie, morfologia, sesso, data di nascita, fotografia e descrizione. La pagina è accessibile a chiunque disponga del collegamento e la condivisione può essere revocata dall’utente.
+- **Pagamenti e assistenza:** identificativi cliente e abbonamento Stripe, piano, stato e periodo di fatturazione; nome, email, categoria e contenuto dei messaggi inviati attraverso i moduli di assistenza; richieste privacy, stato della pratica e cronologia delle comunicazioni. I dati completi della carta sono gestiti dal checkout del fornitore di pagamento e non sono previsti nel database applicativo.
+- **Notifiche e dati tecnici:** endpoint delle notifiche push, chiavi tecniche necessarie alla consegna cifrata, preferenze, categorie e tentativi di consegna; user-agent, informazioni sul browser e dispositivo, timestamp, identificativi di richiesta, eventi di sicurezza e dati diagnostici. Gli indirizzi IP possono essere trattati nei log tecnici dell’infrastruttura; nelle sessioni applicative il valore utilizzato è sottoposto a HMAC.
+- **Statistiche facoltative:** se l’utente presta il consenso, Umami riceve dati relativi alle sole pagine pubbliche autorizzate, titolo della pagina, referrer limitato all’origine (e al percorso per collegamenti interni), parametri UTM ammessi ed eventi selezionati del percorso di registrazione con il solo piano scelto. L’indirizzo IP e lo User-Agent sono elaborati per generare un identificativo pseudonimo con rotazione giornaliera. Non vengono inviati nome, email, identificativo account, dati del workspace o informazioni sugli animali.
 
-## 4. Finalità e basi giuridiche
+## 4. Finalità del trattamento e basi giuridiche
 
-| Finalità | Base giuridica indicativa da validare sul trattamento concreto |
+| Finalità | Base giuridica |
 |---|---|
-| Registrazione, verifica email, autenticazione, workspace, documenti, import/export e funzioni richieste | Esecuzione del contratto o misure precontrattuali |
-| Pagamenti, abbonamenti e gestione degli addebiti | Esecuzione del contratto |
-| Obblighi amministrativi, fiscali e contabili | Obbligo legale |
-| Sicurezza, prevenzione abusi, rate limiting, gestione incidenti e continuità | Legittimo interesse documentato e bilanciato |
-| Notifiche push richieste dall'utente | Funzione richiesta dall'utente e preferenze espresse nel browser/app |
-| Statistiche facoltative delle pagine pubbliche tramite Umami | Consenso facoltativo e revocabile, previa scelta positiva nel pannello cookie |
-| Assistenza e gestione delle richieste privacy | Contratto, obbligo legale o legittimo interesse documentato, secondo il caso |
+| Registrazione, verifica email, autenticazione, account, workspace e funzioni richieste | Esecuzione del contratto o misure precontrattuali richieste dall’interessato, art. 6(1)(b) GDPR |
+| Pagamenti, abbonamenti e gestione dei rinnovi | Esecuzione del contratto, art. 6(1)(b) GDPR |
+| Fatturazione e obblighi amministrativi, fiscali e contabili | Obbligo legale, art. 6(1)(c) GDPR |
+| Sicurezza, prevenzione degli abusi, protezione degli account, gestione incidenti e continuità del servizio | Legittimo interesse del titolare, art. 6(1)(f) GDPR |
+| Assistenza e gestione delle richieste privacy | Esecuzione del contratto, obbligo legale o legittimo interesse alla gestione documentata delle richieste, secondo il caso |
+| Notifiche push richieste dall’utente | Erogazione della funzione richiesta e preferenze espresse dall’utente, oltre all’autorizzazione tecnica del browser/dispositivo |
+| Statistiche aggregate delle pagine pubbliche tramite Umami | Consenso facoltativo e revocabile, art. 6(1)(a) GDPR |
 
-Non è configurato un sistema di newsletter, advertising o profilazione commerciale. Le statistiche Umami non sono usate per pubblicità o profilazione commerciale e restano disattivate fino al consenso facoltativo. La scelta può essere revocata in qualsiasi momento; la revoca interrompe la raccolta successiva ma non elimina i dati già raccolti. Non viene utilizzato un consenso privacy generico per trattamenti necessari all'erogazione del servizio. Le basi giuridiche devono essere confermate dal titolare per ogni flusso.
+Il tracker Umami non viene caricato prima della scelta positiva dell’utente. Il consenso alle statistiche può essere revocato in qualsiasi momento; la revoca interrompe la raccolta successiva ma non elimina automaticamente i dati già raccolti. Non sono configurati newsletter, pubblicità comportamentale o profilazione commerciale.
 
 ## 5. Conferimento dei dati
 
-Email, credenziali e dati indispensabili all'account sono necessari per registrazione, verifica e accesso. I dati necessari a una funzione sono richiesti quando l'utente decide di utilizzarla. Il mancato conferimento dei dati indispensabili impedisce di fornire la funzione o concludere il contratto; i campi non obbligatori possono essere lasciati vuoti.
+I dati identificativi e di contatto necessari alla registrazione e all’accesso sono indispensabili per creare e utilizzare un account. I dati richiesti per una singola funzione sono necessari per erogare quella funzione. Il mancato conferimento dei dati obbligatori può impedire la registrazione, l’esecuzione del contratto o l’utilizzo della funzione richiesta; i campi facoltativi possono essere lasciati vuoti.
 
-L'utente deve caricare soltanto dati che è autorizzato a trattare e non deve inserire dati di terzi non necessari o informazioni riservate in campi pubblici.
+L’utente deve inserire soltanto dati che è autorizzato a trattare e deve evitare di inserire nei campi liberi dati sanitari riferiti a persone, categorie particolari di dati o informazioni di terzi non necessarie.
 
-## 6. Destinatari e fornitori
+## 6. Condivisione pubblica delle schede
 
-I dati possono essere trattati da personale autorizzato e da fornitori tecnici nei limiti necessari. L'architettura prevede API, worker e PostgreSQL gestiti in container Docker, file privati persistenti sul VPS, invio email transazionale, Stripe per i pagamenti, backup Restic cifrati conservati sullo stesso VPS e servizi browser push. Le statistiche facoltative sono gestite da Umami self-hosted, che utilizza un database PostgreSQL separato sullo stesso VPS e non introduce un ulteriore fornitore SaaS di analytics. Il driver S3 è opzionale e non è attivo nella configurazione predefinita.
+La funzione di condivisione consente all’utente di generare un collegamento pubblico a una scheda animale e di scegliere quali campi mostrare. Chiunque possieda il collegamento può consultare i dati selezionati senza autenticarsi. Le pagine condivise sono contrassegnate per non essere indicizzate dai motori di ricerca, ma tale impostazione non garantisce riservatezza né impedisce a chi riceve il collegamento di copiarlo o inoltrarlo.
 
-Il repository non identifica ancora la società che fornisce il VPS/hosting né il gestore DNS. Queste entità e i relativi paesi devono essere inseriti nel registro dei sub-responsabili prima della pubblicazione definitiva. Se in futuro viene attivato S3, anche quel provider dovrà essere identificato.
+L’utente che attiva la condivisione è responsabile della scelta dei dati pubblicati e deve verificare di avere titolo e base giuridica per renderli accessibili. Può disattivare il collegamento dalle funzioni di gestione delle condivisioni.
 
-Il provider email è selezionato tramite `EMAIL_PROVIDER`: il Compose di produzione usa Brevo come valore predefinito, mentre il codice supporta anche Resend. Il provider realmente attivo dipende dalla configurazione del server. Stripe gestisce checkout e portale abbonamenti; il suo ruolo privacy e l'entità contrattuale applicabile devono essere verificati nell'account Stripe. Sentry è opzionale e non va indicato come attivo se `SENTRY_DSN` non è configurato. Prometheus e Alertmanager non sono attualmente inclusi nell'infrastruttura di produzione.
+## 7. Destinatari e fornitori di servizi
 
-I servizi push dei browser possono ricevere endpoint e payload cifrati per consegnare le notifiche; il destinatario effettivo varia in base al browser e al dispositivo. Il payload applicativo evita nomi degli animali, titoli personalizzati e dettagli sanitari.
+Il fornitore dell’infrastruttura VPS e dell’hosting applicativo è **IONOS SE**. Sull’infrastruttura IONOS sono ospitati i container applicativi, il database PostgreSQL, i file privati, il servizio Umami e i backup Restic configurati. La località fisica del server dipende dal datacenter associato al servizio IONOS acquistato dal titolare.
 
-Umami è raggiungibile dall'applicazione tramite un percorso same-origin e dal pannello di amministrazione tramite un sottodominio dedicato. Il tracker viene caricato soltanto dopo consenso e raccoglie soltanto pagine pubbliche e gli eventi descritti nella sezione 3. L'indirizzo IP è elaborato per calcolare l'identificativo pseudonimo di sessione; può inoltre comparire nei log tecnici dell'infrastruttura. La società che fornisce il VPS/hosting e la regione fisica restano da identificare e verificare: l'assenza di un fornitore analytics esterno non significa che l'hosting sia privo di responsabilità o di trattamento dati.
+Per i pagamenti e gli abbonamenti Vivarqo utilizza **Stripe Checkout** e il portale di gestione degli abbonamenti. I dati inseriti nella procedura ospitata da Stripe sono trattati secondo le informative e le condizioni di quel servizio. Il ruolo privacy di Stripe può variare in base alla specifica operazione e alle finalità perseguite.
 
-## 7. Luogo del trattamento e trasferimenti
+Le email transazionali (ad esempio verifica dell’indirizzo email, recupero dell’accesso e comunicazioni di servizio) sono inviate tramite il provider configurato per l’infrastruttura Vivarqo: **Brevo** nella configurazione predefinita del deployment; il software supporta anche **Resend** se selezionato. Il provider riceve i dati necessari all’invio, quali indirizzo email, mittente, oggetto e contenuto del messaggio.
 
-La regione effettiva del database, dei file privati e dei backup coincide con quella dell'infrastruttura VPS configurata; il fornitore, la regione fisica e gli eventuali accessi di supporto devono essere verificati nel contratto e nel pannello del provider. Email, Stripe, DNS e servizi push seguono le rispettive configurazioni e contratti. Non viene dichiarato che tutti i dati restino nello Spazio economico europeo senza verificare tutti i fornitori e i relativi sub-responsabili.
+Le notifiche push sono recapitate attraverso i servizi push associati al browser e al sistema operativo scelti dall’utente. Tali servizi possono ricevere l’endpoint del dispositivo e il payload cifrato necessario alla consegna. I messaggi push generati dall’applicazione non includono nomi degli animali, titoli personalizzati o dettagli sanitari.
 
-Prima dell'attivazione devono essere verificate località, entità contrattuali, sub-responsabili e trasferimenti fuori SEE. Quando necessario, i trasferimenti devono basarsi su una decisione di adeguatezza o su garanzie appropriate, come le clausole contrattuali tipo, con valutazione delle misure supplementari applicabili.
+Le statistiche Umami sono ospitate autonomamente sull’infrastruttura IONOS e utilizzano un database PostgreSQL separato: non è previsto un fornitore esterno di analytics SaaS. L’accesso ai dati è limitato alle persone autorizzate e ai fornitori che ne abbiano necessità per l’erogazione dei servizi.
 
-## 8. Tempi di conservazione
+## 8. Luogo del trattamento e trasferimenti internazionali
 
-- Sessioni applicative: 30 giorni di inattività, con limite assoluto di 90 giorni; le sessioni scadute vengono rimosse dal worker.
-- Token di verifica email: 24 ore; token di reset password: 60 minuti. Token scaduti o consumati vengono rimossi dal worker.
-- Cookie CSRF: 24 ore.
-- Esportazioni ZIP: scadenza di 24 ore; il worker rimuove l'oggetto privato e il relativo record dopo la scadenza.
-- Importazioni e relative anteprime/report: la data di scadenza è registrata nel job e il worker elimina i job scaduti; il periodo specifico è impostato alla creazione del job.
-- Tentativi di consegna Web Push completati, falliti o non più validi: 90 giorni.
-- Statistiche Umami: il database viene ripulito quotidianamente mantenendo gli ultimi 365 giorni di eventi e dati analitici. Il dump analytics è separato dai backup applicativi e viene mantenuto in un solo snapshot Restic, sostituito dopo la verifica del nuovo backup. Se la pulizia o il backup non riescono, l'ultimo snapshot valido può temporaneamente contenere dati più vecchi di 365 giorni. La configurazione è subordinata all'attivazione in produzione e all'approvazione del titolare.
-- Backup production: snapshot Restic cifrati con retention di 7 giornalieri, 5 settimanali e 12 mensili, quando il timer systemd è attivo. Ogni snapshot include i dump PostgreSQL di Vivarqo e Umami e i file privati. I dati analitici cancellati dal database primario possono restare nelle copie di backup fino alla scadenza dello snapshot.
-- Richieste privacy, log del server, record contabili del provider di pagamento e tombstone tecnico creato alla cancellazione dell'account: criteri distinti che il titolare deve approvare e configurare prima di dichiarare la cancellazione completa da tutti i sistemi.
+I dati applicativi, i database, i file privati e i backup sono conservati sull’infrastruttura IONOS nella località associata al server selezionato dal titolare nel proprio account IONOS. La località fisica e l’eventuale accesso tecnico da altre sedi dipendono dal prodotto, dal datacenter e dalle condizioni contrattuali effettivamente attivati.
 
-Il repository Restic è conservato sullo stesso filesystem della VPS: non è una copia off-site e non protegge dalla perdita del disco o dell'host. I backup possono contenere dati già cancellati dai sistemi primari fino alla scadenza delle copie. Se viene attivato il driver S3, la protezione degli oggetti richiede una procedura separata.
+Stripe, il provider email eventualmente configurato e i servizi push del browser trattano i dati secondo le rispettive condizioni, informative e localizzazioni. In relazione a tali servizi possono verificarsi trattamenti o trasferimenti al di fuori dello Spazio economico europeo. Quando richiesto dal GDPR, tali trasferimenti sono effettuati sulla base di una decisione di adeguatezza oppure di garanzie appropriate, incluse le clausole contrattuali tipo e le eventuali misure supplementari applicabili.
 
-## 9. Diritti degli interessati
+L’interessato può chiedere al titolare ulteriori informazioni sui fornitori, sulle località di trattamento e sulle garanzie applicate ai trasferimenti.
 
-Nei limiti previsti dal GDPR puoi chiedere accesso, rettifica, cancellazione, limitazione, portabilità e opposizione; puoi inoltre revocare il consenso quando il trattamento si basa sul consenso, senza pregiudicare la liceità del trattamento precedente. Puoi presentare reclamo al Garante per la protezione dei dati personali o all'autorità di controllo competente.
+## 9. Tempi di conservazione
 
-Le richieste possono essere inviate al recapito privacy oppure attraverso il Centro privacy autenticato dell'applicazione. Le richieste sono tracciate per stato e cronologia. Il titolare risponde, di regola, entro un mese; in casi complessi il termine può essere esteso di ulteriori due mesi, informando l'interessato entro il primo mese. Può essere richiesta un'informazione aggiuntiva proporzionata per verificare l'identità.
+- **Dati del workspace, documenti e fotografie:** per la durata dell’account e secondo le operazioni richieste dall’utente, fatti salvi obblighi di legge e dati necessari alla tutela dei diritti.
+- **Sessioni applicative:** 30 giorni di inattività, con limite assoluto di 90 giorni.
+- **Token di verifica email:** 24 ore.
+- **Token di reset password:** 60 minuti.
+- **Cookie CSRF:** 24 ore.
+- **Esportazioni ZIP:** 24 ore; alla scadenza il worker rimuove il file privato e il relativo record.
+- **Importazioni e anteprime/report:** fino alla scadenza registrata nel job; il periodo dipende dal tipo di importazione e dalla funzione utilizzata.
+- **Tentativi di consegna push completati, falliti o non più validi:** 90 giorni. Le iscrizioni push restano associate all’account finché l’utente non le disattiva, rimuove il dispositivo o l’endpoint risulta non valido.
+- **Statistiche Umami:** procedura di pulizia programmata con periodo configurato di 365 giorni. Il relativo dump è conservato in uno snapshot Restic analytics separato, mantenendo l’ultimo snapshot verificato; in caso di errore della pulizia o della creazione del nuovo backup, l’ultimo snapshot valido può contenere temporaneamente dati più vecchi.
+- **Backup applicativi Restic:** retention configurata di 7 snapshot giornalieri, 5 settimanali e 12 mensili. I backup sono cifrati e conservati sullo stesso server IONOS, nello stesso filesystem della VPS; non costituiscono una copia off-site. I dati cancellati dai sistemi principali possono rimanere nei backup fino alla scadenza o sostituzione degli snapshot.
+- **Richieste privacy:** per il tempo necessario alla loro gestione, alla dimostrazione delle attività svolte e alla tutela dei diritti del titolare e degli interessati.
+- **Log tecnici e di sicurezza:** secondo le esigenze di sicurezza, diagnosi e continuità del servizio e le impostazioni di rotazione dell’infrastruttura.
+- **Dati contabili e fiscali:** per i periodi previsti dalla normativa applicabile.
 
-## 10. Cancellazione dell'account
+## 10. Diritti degli interessati
 
-La cancellazione dell'account richiede la password corrente e una conferma esplicita. Il backend tenta prima di annullare l'abbonamento Stripe, rimuove i file privati e cancella i principali record gestionali, le sessioni, le notifiche e i riferimenti ai documenti; infine sostituisce l'identità dell'account con un record tecnico pseudonimizzato. Se la cancellazione dei file o l'annullamento dell'abbonamento non riescono, l'operazione non viene completata.
+Nei limiti e alle condizioni previste dal GDPR, l’interessato può chiedere accesso ai dati personali, rettifica, cancellazione, limitazione del trattamento e portabilità, e può opporsi ai trattamenti basati sul legittimo interesse. Quando il trattamento si basa sul consenso, l’interessato può revocarlo in qualsiasi momento, senza pregiudicare la liceità del trattamento effettuato prima della revoca.
 
-Le copie di backup e gli archivi di terzi non vengono riscritti istantaneamente dalla cancellazione operativa: seguono le rispettive finestre di retention e le regole del fornitore. I documenti soggetti a obbligo legale di conservazione possono essere mantenuti nella misura strettamente necessaria.
+Le richieste possono essere inviate alla PEC **simonevaira@postecertifica.it**, al recapito email privacy indicato nella pagina o tramite il Centro privacy autenticato di Vivarqo. Il titolare risponde senza ingiustificato ritardo e, di regola, entro un mese dal ricevimento. In casi complessi o per il numero delle richieste, il termine può essere prorogato di ulteriori due mesi, informando l’interessato entro il primo mese e indicando i motivi della proroga.
 
-## 11. Sicurezza e decisioni automatizzate
+Il titolare può chiedere informazioni aggiuntive strettamente necessarie a verificare l’identità del richiedente, quando sussistono ragionevoli dubbi. L’interessato ha inoltre diritto di proporre reclamo al **Garante per la protezione dei dati personali** (https://www.garanteprivacy.it) o all’autorità di controllo competente.
 
-Il codice include hash Argon2id delle password, token casuali memorizzati come hash, cookie HttpOnly/SameSite e Secure in produzione, protezione CSRF, controlli di autorizzazione, rate limiting, upload limitati per formato e dimensione e accesso autenticato ai file privati. Il service worker memorizza la shell e gli asset statici e non intercetta le API né la rotta delle metriche.
+## 11. Cancellazione dell’account e dei dati
 
-Non si dichiarano come già attive cifratura del disco, replica S3, monitoraggio Prometheus/Alertmanager o un particolare provider VPS: tali controlli dipendono dalla configurazione infrastrutturale e devono essere verificati sul server reale. Il servizio non adotta decisioni automatizzate o profilazione che producano effetti giuridici o analogamente significativi sull'utente.
+La cancellazione dell’account richiede l’autenticazione con la password corrente e una conferma esplicita. Il backend tenta prima di annullare l’abbonamento Stripe; se il provider non conferma l’annullamento, la procedura viene interrotta. La procedura rimuove quindi i file privati e i principali record gestionali, le sessioni, i token, le notifiche, le iscrizioni push e i riferimenti ai documenti.
 
-## 12. Minori e aggiornamenti
+Al termine, il record dell’account viene sostituito con un identificativo tecnico pseudonimizzato. Se la cancellazione dei file o l’annullamento dell’abbonamento non riescono, la procedura non è considerata completata e deve essere ripetuta o gestita tramite assistenza.
 
-Vivarqo è un gestionale destinato a persone in grado di assumere obblighi contrattuali e non è progettato per essere rivolto ai minori. Le condizioni di accesso per eventuali utenti minorenni devono essere definite dal gestore prima del lancio.
+La cancellazione dai sistemi principali non modifica immediatamente i backup già creati né gli archivi autonomi dei fornitori. Le copie di backup seguono i termini di conservazione indicati sopra; i dati che devono essere mantenuti per obblighi fiscali, contabili o per la tutela di diritti possono essere conservati per il periodo strettamente necessario.
 
-La versione e la data di aggiornamento dell'informativa sono riportate nell'intestazione. Modifiche sostanziali saranno comunicate con modalità adeguate.
+## 12. Sicurezza del trattamento
 
-## 13. Riferimenti
+Il servizio applica misure tecniche e organizzative coerenti con la natura dei dati e i rischi del trattamento. Tra le misure implementate nel software rientrano hashing Argon2id delle password, memorizzazione hash dei token, cookie di sessione HttpOnly e Secure in produzione, protezione CSRF, controlli di autorizzazione, limitazione delle richieste, validazione dei file caricati e accesso autenticato ai documenti privati.
 
-Regolamento (UE) 2016/679 (GDPR), Codice in materia di protezione dei dati personali e normativa applicabile in materia di comunicazioni elettroniche. Il testo deve essere verificato rispetto ai trattamenti effettivi e ai contratti con i fornitori.
+I backup Restic sono cifrati. Tale cifratura riguarda le copie di backup e non implica automaticamente che il disco o i volumi del server in esercizio siano cifrati. L’accesso all’infrastruttura e ai dati è limitato ai soggetti autorizzati.
+
+## 13. Minori e aggiornamenti
+
+Vivarqo è un servizio gestionale destinato a persone in grado di assumere validamente gli obblighi contrattuali connessi all’utilizzo del servizio e non è progettato specificamente per i minori. Le persone che non hanno la capacità richiesta devono utilizzare il servizio soltanto con l’assistenza o l’autorizzazione del proprio rappresentante legale, quando prevista.
+
+Questa informativa può essere aggiornata quando cambiano le funzionalità, i trattamenti o i fornitori utilizzati. La versione e la data di aggiornamento sono indicate all’inizio della pagina. In caso di modifiche sostanziali, gli utenti saranno informati con modalità adeguate e, quando necessario, sarà richiesto un nuovo consenso.
