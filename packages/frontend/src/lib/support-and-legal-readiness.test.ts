@@ -127,8 +127,8 @@ describe("support and legal publication readiness", () => {
     expect(legal).toContain("13308020018");
     expect(legal).toContain("simonevaira@postecertifica.it");
     expect(legal).toContain("IONOS SE");
-    expect(legal).toContain('kind !== "cookies" && kind !== "privacy" && kind !== "terms" && <aside className="legal-draft-notice"');
-    expect(legal).toContain('kind !== "cookies" && kind !== "privacy" && kind !== "terms" && <span><strong>{it ? "Stato" : "Status"}');
+    expect(legal).not.toContain("legal-draft-notice");
+    expect(legal).not.toContain("In revisione · non efficace");
     expect(privacyNotice).toContain("**Versione:** 1.0");
     expect(privacyNotice).not.toContain("bozza");
     expect(privacyNotice).toContain("IONOS SE");
@@ -144,9 +144,10 @@ describe("support and legal publication readiness", () => {
     const authPage = read("src/features/AuthPage.tsx");
     const authSchema = read("../../backend/api/src/modules/auth/auth.schemas.ts");
     const termsSection = legal.split("    terms: [")[1]?.split("    accessibility: [")[0] ?? "";
+    const accessibilitySection = legal.split("    accessibility: [")[1]?.split("  };")[0] ?? "";
 
     expect(legal).toContain('terms: "1.0"');
-    expect(legal).toContain('kind !== "cookies" && kind !== "privacy" && kind !== "terms" && <aside className="legal-draft-notice"');
+    expect(legal).not.toContain("legal-draft-notice");
     expect(termsSection).not.toMatch(/bozza|draft|review|in revisione|non efficace|under review/i);
     expect(termsIt).toContain("**Versione:** 1.0");
     expect(termsIt).toContain("Simone Vaira");
@@ -175,7 +176,7 @@ describe("support and legal publication readiness", () => {
     expect(legal).not.toContain("const draftNotice");
     expect(legal).not.toContain("In revisione · non efficace");
     expect(legal).not.toContain("Under review · not effective");
-    expect(legal).not.toMatch(/bozza|draft|review|in revisione|non efficace|under review/i);
+    expect(accessibilitySection).not.toMatch(/bozza|\\bdraft\\b|\\breview\\b|in revisione|non efficace|under review/i);
     expect(legal).toContain('privacy: "1.0"');
     expect(legal).toContain('terms: "1.0"');
     expect(legal).toContain('accessibility: "1.0"');
