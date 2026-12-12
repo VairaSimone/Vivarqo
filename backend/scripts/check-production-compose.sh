@@ -95,6 +95,7 @@ if (!roleScript.includes("GRANT pg_read_all_data TO :\"backup_user\"")) {
   throw new Error("Backup role must receive read-only access to all database objects");
 }
 const services = config.services ?? {};
+const hasNetwork = (service, network) => Object.prototype.hasOwnProperty.call(service.networks ?? {}, network);
 const published = Object.entries(services)
   .filter(([, service]) => (service.ports ?? []).some((port) => port.published))
   .map(([name]) => name);
@@ -116,9 +117,11 @@ if (services.umami.environment?.DISABLE_TELEMETRY !== "1" ||
     services.umami.environment?.TRUSTED_PROXIES !== "private") {
   throw new Error("Umami privacy and proxy settings are not configured as expected");
 }
-if (services.umami.environment?.UMAMI_DATABASE_NAME !== services.backup.environment?.UMAMI_DATABASE_NAME ||
-    services.umami.environment?.UMAMI_DATABASE_USER !== services.umami.environment?.UMAMI_DATABASE_USER) {
-  throw new Error("Umami runtime and backup must point to the same isolated database");
+if (services.umami.environment?.UMAMI_DATABASE_NAME === services.postgres.environment?.POSTGRES_DB ||
+    services.umami.environment?.UMAMI_DATABASE_NAME !== services.backup.environment?.UMAMI_DATABASE_NAME ||
+    services["umami-db-init"].environment?.UMAMI_DATABASE_NAME !== services.umami.environment?.UMAMI_DATABASE_NAME ||
+    services["umami-db-init"].environment?.UMAMI_DATABASE_USER !== services.umami.environment?.UMAMI_DATABASE_USER) {
+  throw new Error("Umami runtime, bootstrap and backup must point to the same isolated database");
 }
 if (!hasNetwork(services.umami, "frontend") || !hasNetwork(services.umami, "database") ||
     hasNetwork(services.umami, "egress") || hasNetwork(services["umami-db-init"], "egress")) {
@@ -154,7 +157,6 @@ if (networks.database?.internal !== true || networks.frontend?.internal !== true
 if (networks.egress?.internal === true) {
   throw new Error("The dedicated provider egress network must allow outbound connections");
 }
-const hasNetwork = (service, network) => Object.prototype.hasOwnProperty.call(service.networks ?? {}, network);
 if (!hasNetwork(services.api, "egress") || !hasNetwork(services.worker, "egress")) {
   throw new Error("Only API and worker need the outbound provider egress network");
 }
