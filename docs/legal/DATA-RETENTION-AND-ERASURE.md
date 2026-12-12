@@ -26,6 +26,7 @@ I periodi seguenti distinguono:
 | Rate limit bucket | Record eliminati quando `resetAt` è trascorso. |
 | Backup PostgreSQL locale | Default configurato a 30 giorni; può essere modificato tramite variabile ambiente. |
 | Backup off-site Restic | Se configurato e attivo: 7 snapshot giornalieri, 5 settimanali e 12 mensili, con prune. L'attivazione e il repository remoto non sono ancora dimostrati dal codice. |
+| Statistiche web Umami | Database self-hosted separato; nessuna retention automatica è configurata dal deployment. Eventi e aggregati restano fino a cancellazione manuale. |
 
 ## 3. Categorie senza retention completa verificata
 
@@ -36,6 +37,7 @@ I periodi seguenti distinguono:
 | Feedback/assistenza | I messaggi sono inoltrati via email; retention del mailbox provider e cancellazione dai sistemi mail da definire. |
 | Log applicativi / reverse proxy / sistema operativo | Rotazione e retention dipendono dal server e dal provider; non ricavabili dal repository. |
 | Documenti e foto degli account attivi | Conservati finché restano associati ai record. La cancellazione dell'account tenta la rimozione degli oggetti privati prima di cancellare i record principali. |
+| Statistiche Umami e copie di backup | La cancellazione manuale nel database primario non rimuove immediatamente le copie presenti negli snapshot Restic; gli snapshot seguono la retention configurata. | Definire un periodo di conservazione analytics, implementare cleanup di eventi/sessioni e verificare la cancellazione nei backup secondo la relativa policy. |
 | Versioni oggetto S3 e replica | Dipendono dal provider e dalle policy del bucket; non si può dichiarare versioning o replica attivi. |
 | Dati del provider pagamenti | Stripe mantiene i dati propri secondo i contratti e gli obblighi applicabili; l'applicazione non controlla integralmente tali tempi. |
 
@@ -49,6 +51,7 @@ I seguenti valori sono proposte da sottoporre ad approvazione del titolare e a v
 | Richieste privacy | Conservazione proposta 36 mesi dalla chiusura, salvo contenzioso o obbligo diverso. | Introdurre retention job e valutare contenuto, audit trail e minimizzazione. |
 | Log di sicurezza applicativi | Conservazione proposta 90 giorni per log operativi, con estensione limitata per incidenti aperti. | Configurare rotazione log, accesso ristretto e cancellazione sul VPS e nei provider. |
 | Log email provider | Conservazione secondo il contratto/provider, con target interno massimo 90 giorni salvo necessità documentata. | Verificare retention nel pannello del provider e log esportati. |
+| Statistiche web Umami | Da approvare: attualmente indefinite fino a cancellazione manuale. | Scegliere una durata proporzionata (ad esempio 6 o 12 mesi solo dopo approvazione), implementare job compatibile con lo schema Umami e testare backup/restore. Non dichiarare una durata finché il job non è operativo. |
 | Backup PostgreSQL locale | 30 giorni già configurati; verificare effettivo filesystem, cifratura e cleanup. | Confermare mount dedicato e spazio/capacità. |
 | Backup off-site | Snapshot 7 daily / 5 weekly / 12 monthly previsti dallo script. | Attivare Restic, repository esterno, password protetta, accessi e restore drill. |
 | Versioni S3 | Periodo di recuperabilità coerente con i backup DB, obiettivo interno 400 giorni da valutare. | Provider effettivo, versioning, replica, lifecycle e restore coordinato DB/oggetti. |
