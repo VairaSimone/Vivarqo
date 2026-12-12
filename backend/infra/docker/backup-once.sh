@@ -95,8 +95,8 @@ mv "$dump_sum_tmp" "$dump.sha256"
 mv "$files_sum_tmp" "$files.sha256"
 (
   cd /backups
-  sha256sum --check "$(basename "$dump").sha256"
-  sha256sum --check "$(basename "$files").sha256"
+  sha256sum -c "$(basename "$dump").sha256"
+  sha256sum -c "$(basename "$files").sha256"
 )
 tar -tf "$files" >/dev/null
 pg_restore --list "$dump" >/dev/null
