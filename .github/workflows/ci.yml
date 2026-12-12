@@ -118,6 +118,8 @@ jobs:
           node --check backend/scripts/verify-account-backup.mjs
           sh -n backend/infra/docker/backup-once.sh
           sh -n backend/infra/docker/backup-loop.sh
+          sh -n backend/infra/docker/init-umami-db.sh
+          sh -n backend/infra/docker/umami-start-with-secrets.sh
       - name: Docker build
         run: docker build -f backend/Dockerfile -t vivarqo-api:ci .
       - name: Docker build and validate frontend web target
