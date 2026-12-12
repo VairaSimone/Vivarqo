@@ -127,8 +127,8 @@ describe("support and legal publication readiness", () => {
     expect(legal).toContain("13308020018");
     expect(legal).toContain("simonevaira@postecertifica.it");
     expect(legal).toContain("IONOS SE");
-    expect(legal).toContain('kind !== "cookies" && kind !== "privacy" && <aside className="legal-draft-notice"');
-    expect(legal).toContain('kind !== "cookies" && kind !== "privacy" && <span><strong>{it ? "Stato" : "Status"}');
+    expect(legal).toContain('kind !== "cookies" && kind !== "privacy" && kind !== "terms" && <aside className="legal-draft-notice"');
+    expect(legal).toContain('kind !== "cookies" && kind !== "privacy" && kind !== "terms" && <span><strong>{it ? "Stato" : "Status"}');
     expect(privacyNotice).toContain("**Versione:** 1.0");
     expect(privacyNotice).not.toContain("bozza");
     expect(privacyNotice).toContain("IONOS SE");
@@ -137,7 +137,33 @@ describe("support and legal publication readiness", () => {
     expect(privacyNotice).toContain("365 giorni");
   });
 
-  it("publishes the cookie notice as a reader-facing document while keeping other legal drafts marked for review", () => {
+
+  it("publishes final Terms in Italian and English and records their current acceptance version", () => {
+    const termsIt = read("../../docs/legal/TERMS-AND-CONDITIONS-IT.md");
+    const termsEn = read("../../docs/legal/TERMS-AND-CONDITIONS-EN.md");
+    const authPage = read("src/features/AuthPage.tsx");
+    const authSchema = read("../../backend/api/src/modules/auth/auth.schemas.ts");
+    const termsSection = legal.split("    terms: [")[1]?.split("    accessibility: [")[0] ?? "";
+
+    expect(legal).toContain('terms: "1.0"');
+    expect(legal).toContain('kind !== "cookies" && kind !== "privacy" && kind !== "terms" && <aside className="legal-draft-notice"');
+    expect(termsSection).not.toMatch(/bozza|draft|review|in revisione|non efficace|under review/i);
+    expect(termsIt).toContain("**Versione:** 1.0");
+    expect(termsIt).toContain("Simone Vaira");
+    expect(termsIt).toContain("13308020018");
+    expect(termsIt).toContain("4,99 €/mese");
+    expect(termsIt).toContain("49,99 €/anno");
+    expect(termsIt).toContain("diritto di recesso");
+    expect(termsIt).not.toMatch(/bozza|draft|review|in revisione|non efficace/i);
+    expect(termsEn).toContain("**Version:** 1.0");
+    expect(termsEn).toContain("Simone Vaira");
+    expect(termsEn).toContain("right of withdrawal");
+    expect(termsEn).not.toMatch(/draft|review|under review|not effective/i);
+    expect(authPage).toContain('termsVersion: "2026-12-12"');
+    expect(authSchema).toContain('termsVersion: z.literal("2026-12-12")');
+  });
+
+  it("publishes the cookie notice and final privacy/terms documents while retaining the accessibility review notice", () => {
     const cookieNoticeIt = read("../../docs/legal/COOKIE-NOTICE-IT.md");
     const cookieNoticeEn = read("../../docs/legal/COOKIE-NOTICE-EN.md");
     const consent = read("src/lib/cookieConsent.ts");
