@@ -29,8 +29,8 @@ Il recapito pubblico per richieste relative ai dati personali è `PRIVACY_CONTAC
 Generare i segreti iniziali:
 
 ```bash
-sudo bash backend/scripts/init-umami-secrets.sh /etc/vivarqo/prod/secrets
-sudo backend/scripts/init-production-secrets.sh /etc/vivarqo/staging/secrets
+sudo bash backend/scripts/init-production-secrets.sh /etc/vivarqo/prod/secrets
+sudo bash backend/scripts/init-production-secrets.sh /etc/vivarqo/staging/secrets
 ```
 
 La directory dei segreti applicativi deve essere `root:docker` con mode `0710`: Docker Compose legge i file-backed secrets come l'utente host che esegue il comando, quindi il deploy user nel gruppo `docker` deve poter attraversare la directory. I file applicativi sono `root:root` mode `0444`, necessari perché i bind mount di Compose non rimappano uid/gid e i processi Node/PostgreSQL nei container possano leggerli. La password `restic_repository_password` è esclusa da questa regola e resta `root:root` mode `0600`; solo il servizio systemd root la legge. Gli account nel gruppo `docker` sono di fatto root-equivalent: limitarne rigorosamente l'appartenenza. Non mettere questi file in backup non cifrati o nel repository.
@@ -62,7 +62,7 @@ Umami è fissato a `ghcr.io/umami-software/umami:3.5.1`; il progetto non usa il 
 
 Prima del primo deploy:
 1. Verificare che il record DNS `stats.vivarqo.it` punti all'IPv4 del VPS (e all'IPv6 soltanto se il VPS è raggiungibile anche via IPv6).
-2. Eseguire una volta sul VPS `sudo bash backend/scripts/init-production-secrets.sh /etc/vivarqo/prod/secrets`. Lo script conserva i segreti esistenti e genera soltanto i file Umami mancanti.
+2. Eseguire una volta sul VPS `sudo bash backend/scripts/init-umami-secrets.sh /etc/vivarqo/prod/secrets`. Lo script crea soltanto `umami_db_password` e `umami_app_secret` se mancanti e non modifica permessi o ACL dei segreti esistenti.
 3. Verificare in `.env.production` `UMAMI_DOMAIN`, `UMAMI_DATABASE_NAME`, `UMAMI_DATABASE_USER` e lasciare inizialmente vuoto `UMAMI_WEBSITE_ID`.
 4. Dopo il merge della modifica su `main`, lanciare il workflow manuale di production. Il deploy avvia PostgreSQL, esegue il profilo `manual-umami-init` (creazione isolata DB/ruolo), include il nuovo database nel backup Restic, quindi avvia Umami e Caddy.
 5. Accedere a `https://stats.vivarqo.it`. Per l'installazione iniziale Umami usa l'account `admin` con password temporanea `umami`: cambiarla immediatamente con una password robusta e conservarla in un password manager.
