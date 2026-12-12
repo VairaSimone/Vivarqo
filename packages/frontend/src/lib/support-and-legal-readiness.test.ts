@@ -175,6 +175,7 @@ describe("support and legal publication readiness", () => {
     expect(legal).not.toContain("const draftNotice");
     expect(legal).not.toContain("In revisione · non efficace");
     expect(legal).not.toContain("Under review · not effective");
+    expect(legal).not.toMatch(/bozza|draft|review|in revisione|non efficace|under review/i);
     expect(legal).toContain('privacy: "1.0"');
     expect(legal).toContain('terms: "1.0"');
     expect(legal).toContain('accessibility: "1.0"');
