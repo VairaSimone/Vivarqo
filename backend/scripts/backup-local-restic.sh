@@ -128,7 +128,8 @@ if [[ "$database_ready" != "1" ]]; then
 fi
 
 # Discard only abandoned partial files from an interrupted previous run.
-find "$VIVARQO_BACKUP_DIR" -maxdepth 1 -type f -name 'vivarqo-*.partial' -delete
+find "$VIVARQO_BACKUP_DIR" -maxdepth 1 -type f \
+  \( -name 'vivarqo-*.partial' -o -name 'umami-*.partial' \) -delete
 "${compose[@]}" run --rm --no-deps backup
 
 mapfile -d '' archives < <(find "$VIVARQO_BACKUP_DIR" -maxdepth 1 -type f -name 'vivarqo-*.dump' -print0)
@@ -136,25 +137,35 @@ mapfile -d '' archives < <(find "$VIVARQO_BACKUP_DIR" -maxdepth 1 -type f -name 
   echo "No PostgreSQL dump was produced; refusing an empty Restic backup." >&2
   exit 4
 }
+umami_verified=0
 for archive in "${archives[@]}"; do
   stamp="${archive##*/vivarqo-}"
   stamp="${stamp%.dump}"
   umami_archive="$VIVARQO_BACKUP_DIR/umami-$stamp.dump"
   files_archive="${archive%.dump}.files.tar"
-  [[ -s "$archive" && -s "${archive}.sha256" && -s "$umami_archive" && -s "${umami_archive}.sha256" && -s "$files_archive" && -s "${files_archive}.sha256" ]] || {
-    echo "Incomplete Vivarqo DB, Umami DB or private-files backup set for $archive" >&2
+  [[ -s "$archive" && -s "${archive}.sha256" && -s "$files_archive" && -s "${files_archive}.sha256" ]] || {
+    echo "Incomplete Vivarqo DB or private-files backup set for $archive" >&2
     exit 4
   }
   (
     cd "$VIVARQO_BACKUP_DIR"
     sha256sum --check "$(basename "$archive").sha256"
-    sha256sum --check "$(basename "$umami_archive").sha256"
     sha256sum --check "$(basename "$files_archive").sha256"
     tar -tf "$(basename "$files_archive")" >/dev/null
   )
   pg_restore --list "$archive" >/dev/null
-  pg_restore --list "$umami_archive" >/dev/null
+  if [[ -s "$umami_archive" && -s "${umami_archive}.sha256" ]]; then
+    (cd "$VIVARQO_BACKUP_DIR" && sha256sum --check "$(basename "$umami_archive").sha256")
+    pg_restore --list "$umami_archive" >/dev/null
+    umami_verified=1
+  else
+    echo "Legacy pre-Umami archive found for $stamp; Umami DB is not present in this backup set."
+  fi
 done
+(( umami_verified == 1 )) || {
+  echo "No complete Umami database archive was found; refusing to create a new backup snapshot." >&2
+  exit 4
+}
 
 # Restic stores encrypted, deduplicated snapshots locally. Require free space
 # for a conservative second copy of the staged data plus the configured reserve.
