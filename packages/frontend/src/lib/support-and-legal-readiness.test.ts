@@ -170,9 +170,11 @@ describe("support and legal publication readiness", () => {
 
     const accessibilityIt = read("../../docs/legal/ACCESSIBILITY-STATEMENT-IT.md");
     const accessibilityEn = read("../../docs/legal/ACCESSIBILITY-STATEMENT-EN.md");
+    const legalCss = read("src/styles/10-legal-and-public-pages.css");
     const accessibilitySection = legal.split("    accessibility: [")[1]?.split("  };")[0] ?? "";
 
     expect(legal).not.toContain("legal-draft-notice");
+    expect(legalCss).not.toContain("legal-draft-notice");
     expect(legal).not.toContain("const draftNotice");
     expect(legal).not.toContain("In revisione · non efficace");
     expect(legal).not.toContain("Under review · not effective");
