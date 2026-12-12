@@ -142,7 +142,7 @@ describe("support and legal publication readiness", () => {
     const cookieNoticeEn = read("../../docs/legal/COOKIE-NOTICE-EN.md");
     const consent = read("src/lib/cookieConsent.ts");
 
-    expect(legal).toContain('kind !== "cookies" && <aside className="legal-draft-notice"');
+    expect(legal).toContain('kind !== "cookies" && kind !== "privacy" && <aside className="legal-draft-notice"');
     expect(legal).toContain('cookies: "1.1"');
     expect(legal).toContain("Informazioni salvate sul dispositivo");
     expect(legal).toContain("Bozza completa da revisionare");
