@@ -241,11 +241,6 @@
   .legal-header-actions .btn {
     flex: 1 1 auto;
   }
-  .legal-draft-notice {
-    margin: 16px 0 24px;
-    padding: 13px 14px;
-  }
-  .legal-draft-notice p,
   .legal-section-content,
   .legal-contact > p {
     font-size: 14px;
@@ -280,9 +275,6 @@
   .legal-page {
     width: 100%;
     padding: 0;
-  }
-  .legal-draft-notice {
-    break-inside: avoid;
   }
 }
 
