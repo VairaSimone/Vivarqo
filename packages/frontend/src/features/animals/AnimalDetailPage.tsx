@@ -105,8 +105,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
   }, [feedings.data?.pagination.totalPages, feedingPage]);
 
   function openAnimalEdit() {
-    const returnTo = `/animals/${encodeURIComponent(id)}`;
-    navigate(`/animals?edit=${encodeURIComponent(id)}&returnTo=${encodeURIComponent(returnTo)}`);
+    navigate(`/animals?edit=${encodeURIComponent(id)}`);
   }
 
   function openRecord(kind: "weight" | "shed" | "note", existing?: CareRecordDto) {
