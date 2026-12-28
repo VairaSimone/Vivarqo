@@ -7,6 +7,7 @@ import { prisma } from "../../db/prisma.js";
 import { requireSession, type AuthContext } from "../auth/session.js";
 import { persistentRateLimit } from "../../middleware/persistent-rate-limit.js";
 import { deletePrivateObject, openPrivateObjectStream, storePrivateObject, validatePrivateImage } from "./private-storage.js";
+import { enqueuePrivateObjectDeletions } from "./private-object-deletion.js";
 import { assertStorageCapacity, backfillLegacyPhotoSizes, lockPrivateStorageQuota } from "./billing-entitlements.js";
 
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
@@ -139,7 +140,7 @@ export function createAnimalPhotoRouter() {
           });
           if (!existing) throw new AppError(404, "ANIMAL_NOT_FOUND", "Animal not found");
           await assertStorageCapacity(tx, auth.userId, BigInt(req.body.length), existing.photoSizeBytes ?? 0n);
-          if (existing.photoKey) await deletePrivateObject(existing.photoKey);
+          if (existing.photoKey) await enqueuePrivateObjectDeletions(tx, [existing.photoKey]);
           const animal = await tx.animal.update({
             where: { id: animalId },
             data: { photoKey: storageKey, photoSizeBytes: BigInt(req.body.length) },
@@ -164,6 +165,11 @@ export function createAnimalPhotoRouter() {
         try {
           await deletePrivateObject(storageKey);
         } catch (cleanupError) {
+          try {
+            await enqueuePrivateObjectDeletions(prisma, [storageKey]);
+          } catch (queueError) {
+            logger.error({ animalId, storageKey, error: queueError }, "Failed to queue an orphaned animal photo for cleanup");
+          }
           logger.error({ animalId, storageKey, error: cleanupError }, "Failed to clean up an animal photo after an unsuccessful update");
         }
         throw error;
@@ -182,7 +188,7 @@ export function createAnimalPhotoRouter() {
       });
       if (!existing) throw new AppError(404, "ANIMAL_NOT_FOUND", "Animal not found");
       if (!existing.photoKey) return;
-      await deletePrivateObject(existing.photoKey);
+      await enqueuePrivateObjectDeletions(tx, [existing.photoKey]);
       await tx.animal.update({ where: { id: animalId }, data: { photoKey: null, photoSizeBytes: null } });
       await tx.auditEvent.create({
         data: {

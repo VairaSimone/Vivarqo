@@ -7,6 +7,7 @@ import { prisma } from "../../db/prisma.js";
 import { requireSession, type AuthContext } from "../auth/session.js";
 import { persistentRateLimit } from "../../middleware/persistent-rate-limit.js";
 import { deletePrivateObject, openPrivateObjectStream, storePrivateObject, validatePrivateImage } from "./private-storage.js";
+import { enqueuePrivateObjectDeletions } from "./private-object-deletion.js";
 import { assertStorageCapacity, backfillLegacyPhotoSizes, lockPrivateStorageQuota } from "./billing-entitlements.js";
 
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
@@ -83,7 +84,7 @@ export function createEggPhotoRouter() {
         });
         if (!existing) throw new AppError(404, "EGG_NOT_FOUND", "Egg not found");
         await assertStorageCapacity(tx, auth.userId, BigInt(req.body.length), existing.photoSizeBytes ?? 0n);
-        if (existing.photoKey) await deletePrivateObject(existing.photoKey);
+        if (existing.photoKey) await enqueuePrivateObjectDeletions(tx, [existing.photoKey]);
         const egg = await tx.egg.update({
           where: { id: eggId },
           data: { photoKey: storageKey, photoSizeBytes: BigInt(req.body.length) },
@@ -96,7 +97,11 @@ export function createEggPhotoRouter() {
       res.status(200).json({ photoUrl: photoUrl(eggId, updated.updatedAt) });
     } catch (error) {
       try { await deletePrivateObject(storageKey); }
-      catch (cleanupError) { logger.error({ eggId, storageKey, error: cleanupError }, "Failed to clean up egg photo after unsuccessful update"); }
+      catch (cleanupError) {
+        try { await enqueuePrivateObjectDeletions(prisma, [storageKey]); }
+        catch (queueError) { logger.error({ eggId, storageKey, error: queueError }, "Failed to queue an orphaned egg photo for cleanup"); }
+        logger.error({ eggId, storageKey, error: cleanupError }, "Failed to clean up egg photo after unsuccessful update");
+      }
       throw error;
     }
   });
@@ -112,7 +117,7 @@ export function createEggPhotoRouter() {
       });
       if (!existing) throw new AppError(404, "EGG_NOT_FOUND", "Egg not found");
       if (!existing.photoKey) return;
-      await deletePrivateObject(existing.photoKey);
+      await enqueuePrivateObjectDeletions(tx, [existing.photoKey]);
       await tx.egg.update({ where: { id: eggId }, data: { photoKey: null, photoSizeBytes: null } });
       await tx.auditEvent.create({ data: { userId: auth.userId, action: "egg.photo_deleted", entityType: "egg", entityId: eggId } });
     }, { maxWait: 10_000, timeout: 30_000 });

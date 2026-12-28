@@ -5,6 +5,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { deletePrivateObject, readPrivateObject, storePrivateObject } from "../src/modules/domain/private-storage.js";
+import { dispatchPrivateObjectDeletionJobs } from "../src/modules/domain/private-object-deletion-worker.js";
 import { prisma } from "../src/db/prisma.js";
 
 const integrationEnabled = process.env.RUN_DB_INTEGRATION === "true";
@@ -203,6 +204,21 @@ describe.skipIf(!integrationEnabled)("Self-service account deletion PostgreSQL i
     expect(await prisma.aquariumPopulationMovement.count({
       where: { OR: [{ fromAquariumId: aquarium.id }, { toAquariumId: aquarium.id }] },
     })).toBe(0);
+    // The logical deletion committed first; the object is still present until
+    // the post-commit worker consumes its outbox row.
+    await expect(readPrivateObject(photoKey)).resolves.toBeInstanceOf(Buffer);
+    const deletionJob = await prisma.privateObjectDeletionJob.findUniqueOrThrow({
+      where: { storageKey: photoKey },
+      select: { id: true, status: true },
+    });
+    expect(deletionJob.status).toBe("queued");
+    const cleanup = await dispatchPrivateObjectDeletionJobs(deletionJob.id);
+    expect(cleanup.claimed).toBe(1);
+    expect(cleanup.deleted).toBe(1);
+    expect(await prisma.privateObjectDeletionJob.findUniqueOrThrow({
+      where: { id: deletionJob.id },
+      select: { status: true },
+    })).toMatchObject({ status: "completed" });
     await expect(readPrivateObject(photoKey)).rejects.toMatchObject({ statusCode: 404 });
   }, 45_000);
 });

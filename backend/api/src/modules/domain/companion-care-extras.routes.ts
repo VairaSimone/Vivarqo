@@ -22,18 +22,30 @@ const logSchema = z.object({
   if (v.kind === "feeding" && (v.quantity == null || !v.quantityUnit)) ctx.addIssue({ code: "custom", path: ["quantity"], message: "Feeding logs require quantity and unit" });
   if (v.kind === "walk" && v.durationMinutes == null) ctx.addIssue({ code: "custom", path: ["durationMinutes"], message: "Walk logs require duration" });
 });
+export const companionPolicyCalendarDateSchema = z.string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD")
+  .refine((value) => {
+    const parsed = new Date(value + "T00:00:00.000Z");
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  }, "Invalid calendar date");
+
+export function isValidCompanionPolicyDateRange(startsAt: string | null, expiresAt: string): boolean {
+  return startsAt === null || startsAt <= expiresAt;
+}
 const policySchema = z.object({
   animalId: uuid,
   kind: z.enum(["insurance", "document"]),
   title: z.string().trim().min(1).max(160),
   provider: z.string().trim().max(160).nullable().optional(),
   reference: z.string().trim().max(120).nullable().optional(),
-  startsAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
-  expiresAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  startsAt: companionPolicyCalendarDateSchema.nullable().optional(),
+  expiresAt: companionPolicyCalendarDateSchema,
   reminderDays: z.number().int().min(0).max(365).default(30),
   notes: z.string().max(5000).nullable().optional(),
-});
-const policyPatchSchema = policySchema.partial().extend({ animalId: uuid.optional() });
+}).strict();
+const policyPatchSchema = policySchema.partial().extend({ animalId: uuid.optional() })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, "At least one field is required");
 function parse<T extends z.ZodType>(schema: T, body: unknown): z.output<T> {
   const result = schema.safeParse(body);
   if (!result.success) throw new AppError(400, "VALIDATION_ERROR", "Request validation failed", { issues: result.error.issues });
@@ -95,7 +107,9 @@ export function createCompanionCareExtrasRouter() {
     await requireDogsCats(auth.userId);
     const input = parse(policySchema, req.body);
     await ownedAnimal(auth.userId, input.animalId);
-    if (input.startsAt && input.startsAt > input.expiresAt) throw new AppError(400, "VALIDATION_ERROR", "Start date must not be after expiry");
+    if (!isValidCompanionPolicyDateRange(input.startsAt ?? null, input.expiresAt)) {
+      throw new AppError(400, "VALIDATION_ERROR", "Start date must not be after expiry");
+    }
     const policy = await prisma.$transaction(async tx => {
       const created = await tx.companionPolicy.create({ data: {
         userId: auth.userId, animalId: input.animalId, kind: input.kind, title: input.title,
@@ -118,6 +132,15 @@ export function createCompanionCareExtrasRouter() {
     const existing = await prisma.companionPolicy.findFirst({ where: { id, userId: auth.userId } });
     if (!existing) throw new AppError(404, "COMPANION_POLICY_NOT_FOUND", "Policy not found");
     if (input.animalId) await ownedAnimal(auth.userId, input.animalId);
+    const effectiveStartDate = input.startsAt !== undefined
+      ? input.startsAt
+      : existing.startsAt?.toISOString().slice(0, 10) ?? null;
+    const effectiveExpiryDate = input.expiresAt !== undefined
+      ? input.expiresAt
+      : existing.expiresAt.toISOString().slice(0, 10);
+    if (!isValidCompanionPolicyDateRange(effectiveStartDate, effectiveExpiryDate)) {
+      throw new AppError(400, "VALIDATION_ERROR", "Start date must not be after expiry");
+    }
     const policy = await prisma.$transaction(async tx => {
       const updated = await tx.companionPolicy.update({ where: { id }, data: {
         ...input, ...(input.startsAt !== undefined ? { startsAt: input.startsAt ? new Date(input.startsAt + "T12:00:00.000Z") : null } : {}),

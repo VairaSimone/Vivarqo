@@ -236,7 +236,7 @@ CREATE TABLE reminder_rules (
     title           VARCHAR(160) NOT NULL,
     description     TEXT,
     category        VARCHAR(30) NOT NULL
-                    CHECK (category IN ('feeding', 'weighing', 'shed_check', 'cleaning', 'reproduction', 'document', 'inventory', 'custom')),
+                    CHECK (category IN ('feeding', 'weighing', 'shed_check', 'cleaning', 'reproduction', 'document', 'inventory', 'health', 'custom')),
     interval_days   INTEGER NOT NULL CHECK (interval_days > 0),
     next_due_at     TIMESTAMPTZ NOT NULL,
     is_enabled      BOOLEAN NOT NULL DEFAULT TRUE,
@@ -2719,3 +2719,30 @@ CREATE INDEX animal_tag_assignments_user_tag_idx ON animal_tag_assignments(user_
 ALTER TABLE animals
   ADD COLUMN species_template_id UUID REFERENCES species_templates(id) ON DELETE SET NULL;
 CREATE INDEX animals_species_template_idx ON animals(species_template_id);
+
+-- ---------------------------------------------------------------------------
+-- 18. Coda transazionale per la cancellazione post-commit degli oggetti privati
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE "private_object_deletion_jobs" (
+  "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+  "storage_key" TEXT NOT NULL,
+  "status" VARCHAR(20) NOT NULL DEFAULT 'queued',
+  "attempts" INTEGER NOT NULL DEFAULT 0,
+  "next_attempt_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "processing_started_at" TIMESTAMPTZ(6),
+  "lease_token" UUID,
+  "last_error_code" VARCHAR(80),
+  "completed_at" TIMESTAMPTZ(6),
+  "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT "private_object_deletion_jobs_pkey" PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX "private_object_deletion_jobs_storage_key_key"
+  ON "private_object_deletion_jobs" ("storage_key");
+CREATE INDEX "private_object_deletion_jobs_status_next_attempt_idx"
+  ON "private_object_deletion_jobs" ("status", "next_attempt_at");
+CREATE INDEX "private_object_deletion_jobs_completed_idx"
+  ON "private_object_deletion_jobs" ("completed_at")
+  WHERE "completed_at" IS NOT NULL;

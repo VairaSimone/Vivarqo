@@ -4,7 +4,7 @@ import { AppError } from "../../errors/app-error.js";
 import { prisma } from "../../db/prisma.js";
 import { requireSession, type AuthContext } from "../auth/session.js";
 import { assertAnimalCapacity, lockPrivateStorageQuota } from "./billing-entitlements.js";
-import { deletePrivateObject } from "./private-storage.js";
+import { enqueuePrivateObjectDeletions } from "./private-object-deletion.js";
 import { logger } from "../../logger.js";
 import { createAnimalSchema } from "../animals/animals.schemas.js";
 
@@ -1561,7 +1561,7 @@ export function createReproductionRouter() {
         select: { id: true, photoKey: true },
       });
       if (!existing) throw new AppError(404, "EGG_NOT_FOUND", "Egg not found");
-      if (existing.photoKey) await deletePrivateObject(existing.photoKey);
+      if (existing.photoKey) await enqueuePrivateObjectDeletions(tx, [existing.photoKey]);
       await tx.egg.delete({ where: { id: eggId } });
       await tx.auditEvent.create({ data: { userId: auth.userId, action: "egg.deleted", entityType: "egg", entityId: eggId } });
     }, { maxWait: 10_000, timeout: 30_000 });
@@ -1580,6 +1580,11 @@ export function createReproductionRouter() {
       throw new AppError(409, "CLUTCH_HAS_OFFSPRING", "This clutch is linked to offspring records. Remove or reassign those records before deleting the clutch.");
     }
     await prisma.$transaction(async (tx) => {
+      const eggsWithPhotos = await tx.egg.findMany({
+        where: { clutchId },
+        select: { photoKey: true },
+      });
+      await enqueuePrivateObjectDeletions(tx, eggsWithPhotos.map((egg) => egg.photoKey));
       await tx.incubationLog.deleteMany({ where: { clutchId } });
       await tx.egg.deleteMany({ where: { clutchId } });
       await tx.clutch.delete({ where: { id: clutchId } });

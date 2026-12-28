@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { env } from "../../config/env.js";
 import { prisma } from "../../db/prisma.js";
 import { AppError } from "../../errors/app-error.js";
-import { deletePrivateObject } from "../domain/private-storage.js";
+import { enqueuePrivateObjectDeletions } from "../domain/private-object-deletion.js";
 
 function providerError(): AppError {
   return new AppError(503, "ACCOUNT_DELETION_BILLING_UNAVAILABLE", "The subscription could not be safely cancelled. Contact support before deleting the account.");
@@ -55,36 +55,6 @@ export async function deleteUserAccount(userId: string, currentPassword: string)
   }
   if (!validPassword) throw new AppError(401, "INVALID_CREDENTIALS", "The current password is incorrect");
 
-  const [animals, cycles, eggs, documents, exports, imports] = await Promise.all([
-    prisma.animal.findMany({ where: { userId }, select: { id: true, photoKey: true } }),
-    prisma.reproductionCycle.findMany({ where: { userId }, select: { id: true } }),
-    prisma.egg.findMany({
-      where: { clutch: { is: { cycle: { is: { userId } } } } },
-      select: { photoKey: true },
-    }),
-    prisma.document.findMany({ where: { userId }, select: { storageKey: true } }),
-    prisma.exportJob.findMany({ where: { userId, storageKey: { not: null } }, select: { storageKey: true } }),
-    prisma.importJob.findMany({ where: { userId }, select: { storageKey: true } }),
-  ]);
-  const animalIds = animals.map((animal) => animal.id);
-  const cycleIds = cycles.map((cycle) => cycle.id);
-  const storageKeys = [
-    ...animals.flatMap((animal) => animal.photoKey ? [animal.photoKey] : []),
-    ...eggs.flatMap((egg) => egg.photoKey ? [egg.photoKey] : []),
-    ...documents.map((document) => document.storageKey),
-    ...exports.flatMap((job) => job.storageKey ? [job.storageKey] : []),
-    // Import previews are persisted in PostgreSQL; this sentinel is not an object key.
-    ...imports.flatMap((job) => job.storageKey !== "database-preview-report" ? [job.storageKey] : []),
-  ];
-
-  // Do not erase database references if private-object deletion fails. Retrying is safe:
-  // deleting an already-removed local/S3 object is idempotent.
-  try {
-    for (const key of storageKeys) await deletePrivateObject(key);
-  } catch {
-    throw new AppError(503, "ACCOUNT_DELETION_STORAGE_FAILED", "Private files could not all be removed. The account has not yet been erased; retry the request or contact support.");
-  }
-
   const anonymizedEmail = `deleted+${userId}@accounts-deleted.invalid`;
   const unusablePasswordHash = await argon2.hash(randomBytes(64).toString("hex"), {
     type: argon2.argon2id,
@@ -94,11 +64,39 @@ export async function deleteUserAccount(userId: string, currentPassword: string)
   });
   const now = new Date();
 
-  // Only contact Stripe after every fallible local preparation and private-object
-  // cleanup has succeeded. Stripe DELETE is idempotent, so a DB retry is safe.
+  // Cancel the external subscription before committing local erasure. If the
+  // database transaction fails, the account and all files remain intact; a
+  // retry safely repeats the idempotent Stripe DELETE.
   await cancelStripeSubscription(userId);
 
   await prisma.$transaction(async (tx) => {
+    const [animals, cycles, eggs, documents, exports, imports] = await Promise.all([
+      tx.animal.findMany({ where: { userId }, select: { id: true, photoKey: true } }),
+      tx.reproductionCycle.findMany({ where: { userId }, select: { id: true } }),
+      tx.egg.findMany({
+        where: { clutch: { is: { cycle: { is: { userId } } } } },
+        select: { photoKey: true },
+      }),
+      tx.document.findMany({ where: { userId }, select: { storageKey: true } }),
+      tx.exportJob.findMany({ where: { userId, storageKey: { not: null } }, select: { storageKey: true } }),
+      tx.importJob.findMany({ where: { userId }, select: { storageKey: true } }),
+    ]);
+    const animalIds = animals.map((animal) => animal.id);
+    const cycleIds = cycles.map((cycle) => cycle.id);
+    const storageKeys = [
+      ...animals.flatMap((animal) => animal.photoKey ? [animal.photoKey] : []),
+      ...eggs.flatMap((egg) => egg.photoKey ? [egg.photoKey] : []),
+      ...documents.map((document) => document.storageKey),
+      ...exports.flatMap((job) => job.storageKey ? [job.storageKey] : []),
+      // Import previews are persisted in PostgreSQL; this sentinel is not an object key.
+      ...imports.flatMap((job) => job.storageKey !== "database-preview-report" ? [job.storageKey] : []),
+    ];
+
+    // The outbox rows and account tombstone commit atomically. The worker only
+    // deletes objects afterwards, so a rollback can never leave live DB rows
+    // pointing to files that have already been removed.
+    await enqueuePrivateObjectDeletions(tx, storageKeys);
+
     // Remove restrictive references before their parent records. Historical business
     // data is erased as a group; no animal/care/reproduction record is retained.
     await tx.publicShare.deleteMany({ where: { userId } });

@@ -8,6 +8,7 @@ import { persistentRateLimit } from "../../middleware/persistent-rate-limit.js";
 import { requireSession, type AuthContext } from "../auth/session.js";
 import { deletePrivateObject, storePrivateObject, validatePrivateFile } from "./private-storage.js";
 import { assertDocumentCapacity } from "./billing-entitlements.js";
+import { enqueuePrivateObjectDeletions } from "./private-object-deletion.js";
 
 const MAX_ENTRIES = 20_000;
 const MAX_ROWS = 100_000;
@@ -772,29 +773,26 @@ export function createBackupRestoreRouter() {
             });
           }
         }
+        // Queue only replaced objects that are no longer referenced by the
+        // restored database. The outbox row commits atomically with the restore.
+        const currentStorageRows = await Promise.all([
+          tx.document.findMany({ where: { userId: auth.userId, storageKey: { in: oldStorageKeys } }, select: { storageKey: true } }),
+          tx.animal.findMany({ where: { userId: auth.userId, photoKey: { in: oldStorageKeys } }, select: { photoKey: true } }),
+          tx.egg.findMany({ where: { photoKey: { in: oldStorageKeys }, clutch: { is: { cycle: { is: { userId: auth.userId } } } } }, select: { photoKey: true } }),
+        ]);
+        const currentKeys = new Set<string>([
+          ...currentStorageRows[0].map((row) => row.storageKey),
+          ...currentStorageRows[1].flatMap((row) => row.photoKey ? [row.photoKey] : []),
+          ...currentStorageRows[2].flatMap((row) => row.photoKey ? [row.photoKey] : []),
+        ]);
+        await enqueuePrivateObjectDeletions(tx, oldStorageKeys.filter((key) => !currentKeys.has(key)));
+
         await tx.auditEvent.create({ data: {
           userId: auth.userId, action: "account.backup_restored", entityType: "account",
           metadata: { sourceAccountId: manifest.accountId as string, restoredRecords: restored, updatedRecords, formatVersion, mergeMode: mergingSameAccount },
         } });
         return { restoredRecords: restored, updatedRecords, merged: mergingSameAccount };
       }, { maxWait: 10_000, timeout: 120_000 });
-      // Replaced private objects are no longer referenced after the transaction commits.
-      // Cleanup is deliberately best-effort: a storage/DB cleanup failure must never
-      // turn a committed restore into an error or remove newly referenced objects.
-      try {
-        const currentKeys = new Set<string>();
-        const [documentKeys, animalPhotoKeys, eggPhotoKeys] = await Promise.all([
-          prisma.document.findMany({ where: { userId: auth.userId, storageKey: { in: oldStorageKeys } }, select: { storageKey: true } }),
-          prisma.animal.findMany({ where: { userId: auth.userId, photoKey: { in: oldStorageKeys } }, select: { photoKey: true } }),
-          prisma.egg.findMany({ where: { photoKey: { in: oldStorageKeys }, clutch: { is: { cycle: { is: { userId: auth.userId } } } } }, select: { photoKey: true } }),
-        ]);
-        for (const row of documentKeys) currentKeys.add(row.storageKey);
-        for (const row of animalPhotoKeys) if (row.photoKey) currentKeys.add(row.photoKey);
-        for (const row of eggPhotoKeys) if (row.photoKey) currentKeys.add(row.photoKey);
-        await Promise.all([...new Set(oldStorageKeys)].filter((key) => !currentKeys.has(key)).map((key) => deletePrivateObject(key).catch(() => undefined)));
-      } catch {
-        // Stale storage objects can be removed by maintenance; imported data is already committed.
-      }
       res.status(200).json({ status: result.merged ? "merged" : "restored", ...result, sourceAccountId: manifest.accountId });
     } catch (error) {
       await Promise.all(uploadedObjects.map((key) => deletePrivateObject(key).catch(() => undefined)));

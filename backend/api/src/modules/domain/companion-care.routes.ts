@@ -171,19 +171,32 @@ export function createCompanionCareRouter() {
       } else if (reminderRuleId) {
         await tx.reminderRule.update({ where: { id: reminderRuleId }, data: { title: updated.title, description: updated.notes, nextDueAt: updated.nextDueAt!, animalId: updated.animalId } });
       }
-      const dueTask = await tx.task.findFirst({ where: { companionCareRecordId: id } });
+      // A completed recurrence leaves its historical task linked to the care
+      // record, while the current occurrence is linked through reminderRuleId.
+      // Prefer the open rule occurrence so editing the record never creates a
+      // duplicate beside an already-scheduled recurrence.
+      const linkedTask = await tx.task.findFirst({
+        where: { companionCareRecordId: id, userId: auth.userId },
+        select: { id: true, status: true },
+      });
+      const ruleTask = reminderRuleId ? await tx.task.findFirst({
+        where: { userId: auth.userId, reminderRuleId, status: "open" },
+        orderBy: [{ dueAt: "asc" }, { id: "asc" }],
+        select: { id: true, status: true },
+      }) : null;
+      const dueTask = ruleTask ?? (linkedTask?.status === "open" ? linkedTask : null);
       if (!updated.nextDueAt) {
-        if (dueTask?.status === "open") await tx.task.update({ where: { id: dueTask.id }, data: { status: "dismissed" } });
-      } else if (dueTask?.status === "open") {
+        if (dueTask) await tx.task.update({ where: { id: dueTask.id }, data: { status: "dismissed" } });
+      } else if (dueTask) {
         await tx.task.update({ where: { id: dueTask.id }, data: {
           title: updated.title, description: updated.notes, dueAt: updated.nextDueAt,
           animalId: updated.animalId, reminderRuleId,
         } });
-      } else if (!dueTask || dueDateChanged) {
+      } else if (dueDateChanged || (!linkedTask && !ruleTask)) {
         await tx.task.create({ data: {
           userId: auth.userId, animalId: updated.animalId, title: updated.title,
           description: updated.notes, category: "health", dueAt: updated.nextDueAt,
-          ...(dueTask?.status === "completed" ? (reminderRuleId ? { reminderRuleId } : {}) : { companionCareRecordId: updated.id, ...(reminderRuleId ? { reminderRuleId } : {}) }),
+          ...(linkedTask?.status === "completed" ? (reminderRuleId ? { reminderRuleId } : {}) : { companionCareRecordId: updated.id, ...(reminderRuleId ? { reminderRuleId } : {}) }),
         } });
       }
       return updated;
