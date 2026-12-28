@@ -171,6 +171,33 @@ describe.skipIf(!integrationEnabled)("Animals and care records PostgreSQL integr
     return result.body.animal as { id: string; name: string; identifier: string };
   }
 
+  it("omits internal BigInt photo storage metadata from animal list and detail responses", async () => {
+    const owner = await account();
+    const animal = await createAnimal(owner, "Photographed animal");
+
+    await prisma.animal.update({
+      where: { id: animal.id },
+      data: {
+        photoKey: "animal-photos/integration-photo.jpg",
+        photoSizeBytes: 128n,
+      },
+    });
+
+    const list = await owner.agent
+      .get("/api/v1/animals?page=1&pageSize=1&status=all")
+      .expect(200);
+    expect(list.body.animals).toHaveLength(1);
+    expect(list.body.animals[0]).toMatchObject({
+      id: animal.id,
+      photoUrl: expect.stringContaining(`/animals/${animal.id}/photo?`),
+    });
+    expect(list.body.animals[0]).not.toHaveProperty("photoSizeBytes");
+
+    const detail = await owner.agent.get(`/api/v1/animals/${animal.id}`).expect(200);
+    expect(detail.body.animal).toMatchObject({ id: animal.id });
+    expect(detail.body.animal).not.toHaveProperty("photoSizeBytes");
+  });
+
   it("creates, searches, filters, edits and archives animals without exposing other accounts", async () => {
     const owner = await account();
     const other = await account();
