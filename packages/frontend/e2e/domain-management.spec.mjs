@@ -127,17 +127,28 @@ test("dog and cat profiles are validated, displayed and partially editable", asy
   await expect(page.getByText("Alto", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Modifica scheda", exact: true }).click();
   const editDialog = page.getByRole("dialog");
+  await expect(editDialog).toBeVisible();
+  // Editing from the detail page must open the same three-step wizard as the list.
+  await editDialog.getByRole("button", { name: "Continua", exact: true }).click();
   await editDialog.getByLabel("Razza").fill("Labrador Retriever");
   await editDialog.getByLabel("Livello di attività").selectOption("moderate");
+  await editDialog.getByRole("button", { name: "Continua", exact: true }).click();
+  await editDialog.getByLabel("Oppure nome e razza").nth(0).fill("Luna · Labrador");
+  await editDialog.getByLabel("Oppure nome e razza").nth(1).fill("Milo · Labrador");
   const saveResponse = page.waitForResponse((response) =>
     response.request().method() === "PATCH" &&
     new URL(response.url()).pathname === "/api/v1/animals/" + dog.id
   );
   await editDialog.getByRole("button", { name: "Salva modifiche", exact: true }).click();
   expect((await saveResponse).status()).toBe(200);
+  await expect(page).toHaveURL(new RegExp("/animals/" + dog.id + "$"));
   const updatedDog = await page.context().request.get("http://127.0.0.1:4173/api/v1/animals/" + dog.id).then((response) => response.json());
   expect(updatedDog.animal.domainProfile).toMatchObject({
     animalType: "dog", breed: "Labrador Retriever", activityLevel: "moderate",
+  });
+  expect(updatedDog.animal).toMatchObject({
+    motherDescription: "Luna · Labrador",
+    fatherDescription: "Milo · Labrador",
   });
 
   await page.goto("/animals/" + encodeURIComponent(cat.id));
