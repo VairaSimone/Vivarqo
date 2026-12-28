@@ -297,9 +297,11 @@ async function replaceAnimalIdentifiers(
 }
 
 
-function animalResponse<T extends { id: string; photoKey: string | null; qrToken?: string | null; updatedAt: Date }>(animal: T) {
+function animalResponse<T extends { id: string; photoKey: string | null; photoSizeBytes?: bigint | null; qrToken?: string | null; updatedAt: Date }>(animal: T) {
   const metadata = animal as T & { _count?: { weightMeasurements?: number; feedingEntries?: number; documents?: number; geneticTraits?: number } };
-  const { photoKey, qrToken: _qrToken, ...safeAnimal } = animal;
+  const { photoKey, photoSizeBytes: _photoSizeBytes, qrToken: _qrToken, ...safeAnimal } = animal;
+  // Storage metadata is internal and BigInt cannot be serialized by JSON.stringify.
+  void _photoSizeBytes;
   void _qrToken;
   return {
     ...safeAnimal,
