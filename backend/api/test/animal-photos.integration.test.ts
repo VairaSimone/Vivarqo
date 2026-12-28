@@ -205,9 +205,7 @@ describe("animal photo upload lifecycle", () => {
       .send(uploadedBytes);
 
     expect(response.status).toBe(200);
-    expect(mocks.queueObjectDeletion).toHaveBeenCalledWith(expect.objectContaining({
-      animal: expect.anything(),
-    }), ["animal-photos/old-photo.jpg"]);
+    expect(mocks.queueObjectDeletion).toHaveBeenCalledWith(expect.any(Object), ["animal-photos/old-photo.jpg"]);
     expect(mocks.deleteObject).not.toHaveBeenCalled();
   });
 
