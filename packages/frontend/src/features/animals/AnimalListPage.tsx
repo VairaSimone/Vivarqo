@@ -130,6 +130,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
     ? requestedEditReturnTo
     : "";
   const autoEditRequested = useRef("");
+  const openEditRef = useRef<(animal: AnimalDto) => void>(() => {});
   const [q, setQ] = useState(query.get("q") ?? "");
   const [search, setSearch] = useState(q);
   const [species, setSpecies] = useState("");
@@ -596,6 +597,8 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
     setError(""); setModal(true);
   }
 
+  openEditRef.current = openEdit;
+
   function closeAnimalEditor() {
     setModal(false);
     if (editorReturnPath) navigate(editorReturnPath);
@@ -611,7 +614,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
     let active = true;
     api.get<{ animal: AnimalDto }>("/animals/" + encodeURIComponent(requestedEditId))
       .then(({ animal }) => {
-        if (active) openEdit(animal);
+        if (active) openEditRef.current(animal);
       })
       .catch((reason: unknown) => {
         if (!active) return;
