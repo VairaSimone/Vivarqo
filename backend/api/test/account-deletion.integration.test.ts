@@ -207,9 +207,18 @@ describe.skipIf(!integrationEnabled)("Self-service account deletion PostgreSQL i
     // The logical deletion committed first; the object is still present until
     // the post-commit worker consumes its outbox row.
     await expect(readPrivateObject(photoKey)).resolves.toBeInstanceOf(Buffer);
-    expect(await prisma.privateObjectDeletionJob.count({ where: { storageKey: photoKey, status: "queued" } })).toBe(1);
-    const cleanup = await dispatchPrivateObjectDeletionJobs();
+    const deletionJob = await prisma.privateObjectDeletionJob.findUniqueOrThrow({
+      where: { storageKey: photoKey },
+      select: { id: true, status: true },
+    });
+    expect(deletionJob.status).toBe("queued");
+    const cleanup = await dispatchPrivateObjectDeletionJobs(deletionJob.id);
+    expect(cleanup.claimed).toBe(1);
     expect(cleanup.deleted).toBe(1);
+    expect(await prisma.privateObjectDeletionJob.findUniqueOrThrow({
+      where: { id: deletionJob.id },
+      select: { status: true },
+    })).toMatchObject({ status: "completed" });
     await expect(readPrivateObject(photoKey)).rejects.toMatchObject({ statusCode: 404 });
   }, 45_000);
 });
