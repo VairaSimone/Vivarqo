@@ -8,6 +8,7 @@ import { startNotificationWorker } from "./modules/domain/notification-worker.js
 import { startRetentionWorker } from "./modules/domain/retention-worker.js";
 import { startPushDeliveryWorker } from "./modules/domain/push-delivery-worker.js";
 import { startDataJobsWorker } from "./modules/domain/data-jobs-worker.js";
+import { startPrivateObjectDeletionWorker } from "./modules/domain/private-object-deletion-worker.js";
 
 const workerId = randomUUID();
 const heartbeatKey = createHash("sha256").update(workerId).digest("hex");
@@ -18,6 +19,7 @@ let stopNotificationWorker: () => void = () => undefined;
 let stopRetentionWorker: () => void = () => undefined;
 let stopPushDeliveryWorker: () => void = () => undefined;
 let stopDataJobsWorker: () => void = () => undefined;
+let stopPrivateObjectDeletionWorker: () => void = () => undefined;
 let shuttingDown = false;
 
 async function writeHeartbeat(): Promise<void> {
@@ -40,6 +42,7 @@ async function start(): Promise<void> {
   stopRetentionWorker = startRetentionWorker();
   stopPushDeliveryWorker = startPushDeliveryWorker();
   stopDataJobsWorker = startDataJobsWorker();
+  stopPrivateObjectDeletionWorker = startPrivateObjectDeletionWorker();
   heartbeatTimer = setInterval(() => {
     void writeHeartbeat().catch((error: unknown) => {
       logger.error({ workerId, errorName: error instanceof Error ? error.name : "UnknownError" }, "Background worker heartbeat failed");
@@ -58,6 +61,7 @@ async function shutdown(signal: string): Promise<void> {
   stopRetentionWorker();
   stopPushDeliveryWorker();
   stopDataJobsWorker();
+  stopPrivateObjectDeletionWorker();
 
   const forcedExit = setTimeout(() => {
     logger.error({ signal, workerId }, "Background worker shutdown timed out");
