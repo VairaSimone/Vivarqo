@@ -6,7 +6,7 @@ import { AppError } from "../../errors/app-error.js";
 import { prisma } from "../../db/prisma.js";
 import { env } from "../../config/env.js";
 import { logger } from "../../logger.js";
-import { deletePrivateObject } from "../domain/private-storage.js";
+import { enqueuePrivateObjectDeletions } from "../domain/private-object-deletion.js";
 import { assertAnimalCapacity, lockPrivateStorageQuota } from "../domain/billing-entitlements.js";
 import { requireSession, type AuthContext } from "../auth/session.js";
 import { persistAnimalProductivityData } from "./animal-productivity.service.js";
@@ -1089,7 +1089,7 @@ export function createAnimalRouter() {
         select: { photoKey: true },
       });
       if (!current) throw new AppError(404, "ANIMAL_NOT_FOUND", "Animal not found");
-      if (current.photoKey) await deletePrivateObject(current.photoKey);
+      if (current.photoKey) await enqueuePrivateObjectDeletions(tx, [current.photoKey]);
       await tx.animal.delete({ where: { id } });
     }, { maxWait: 10_000, timeout: 30_000 });
     res.status(204).send();
