@@ -8,7 +8,7 @@ Per produzione non usare la sola procedura `pnpm db:backup` come backup completo
 
 La procedura production/staging usa `PRIVATE_STORAGE_DRIVER=local`, il volume persistente Compose `private-data` e il job host `vivarqo-local-backup.service`. Il job crea un dump PostgreSQL e un archivio `.files.tar` del volume privato, verifica entrambi con checksum SHA-256, li salva in un repository Restic locale cifrato e applica retention 7 giornalieri, 5 settimanali e 12 mensili.
 
-Configurazione, inizializzazione del repository, timer, deploy pre-migrazione e restore sono descritti in [production-deployment.md](production-deployment.md). Il repository è sullo stesso filesystem della VPS: non è off-site e non protegge da perdita fisica della VPS o compromissione root.
+Configurazione, inizializzazione del repository, timer, deploy pre-migrazione e restore sono descritti in [production-deployment.md](production-deployment.md). Il repository locale è sullo stesso filesystem della VPS: da solo non è off-site e non protegge da perdita fisica della VPS o compromissione root. Lo script supporta un secondo repository remoto Restic tramite `RESTIC_OFFSITE_REPOSITORY`; in produzione imposta `REQUIRE_OFFSITE_BACKUP=true` dopo aver provisionato e inizializzato il repository esterno.
 
 ### Dump PostgreSQL manuale
 
