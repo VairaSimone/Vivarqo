@@ -25,7 +25,7 @@ export type PrivateObjectDeletionSummary = {
  * replicas; a crashed worker's lease is reclaimed after five minutes. Every
  * delete is idempotent and failures are retried with capped exponential backoff.
  */
-export async function dispatchPrivateObjectDeletionJobs(now = new Date()): Promise<PrivateObjectDeletionSummary> {
+export async function dispatchPrivateObjectDeletionJobs(jobId?: string, now = new Date()): Promise<PrivateObjectDeletionSummary> {
   const staleLeaseBefore = new Date(now.getTime() - LEASE_TIMEOUT_MS);
   const jobs = await prisma.$transaction((tx) => tx.$queryRaw<ClaimedDeletion[]>`
     WITH candidates AS (
@@ -33,6 +33,7 @@ export async function dispatchPrivateObjectDeletionJobs(now = new Date()): Promi
       FROM private_object_deletion_jobs
       WHERE (status = 'queued' AND next_attempt_at <= ${now})
          OR (status = 'processing' AND (processing_started_at IS NULL OR processing_started_at <= ${staleLeaseBefore}))
+        AND (${jobId ?? null}::uuid IS NULL OR id = ${jobId ?? null}::uuid)
       ORDER BY created_at ASC, id ASC
       LIMIT ${CLAIM_BATCH_SIZE}
       FOR UPDATE SKIP LOCKED
