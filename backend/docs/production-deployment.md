@@ -14,6 +14,23 @@ Usare `backend/infra/docker/compose.production.yaml` sia per staging sia per pro
 - Le API e i worker usano il ruolo PostgreSQL applicativo (`vivarqo_app` o l'equivalente staging), senza privilegi amministrativi. Le migrazioni usano il ruolo admin. Il backup usa un terzo account dedicato, membro soltanto del ruolo predefinito `pg_read_all_data` e con attributo `BYPASSRLS`: resta non-superuser e senza privilegi di scrittura, ma può leggere tutte le righe anche quando saranno introdotte policy Row-Level Security. Il ruolo applicativo rimane `NOBYPASSRLS`.
 - Documenti, fotografie, allegati ed export sono salvati per impostazione predefinita nel volume Docker privato `private-data`, tramite `PRIVATE_STORAGE_DRIVER=local`. Il backup locale cifrato include i database PostgreSQL di Vivarqo e Umami e questo volume; S3 è una modalità opzionale e non viene usata dalla configurazione predefinita.
 
+## Backup off-site indipendente
+
+Il servizio locale usa Restic cifrato, ma un repository sullo stesso host o filesystem non protegge dalla perdita della VPS. Per la produzione configura nel file root-only `/etc/vivarqo/local-backup.env` una seconda destinazione Restic remota e rendila obbligatoria per i deploy:
+
+```ini
+RESTIC_OFFSITE_REPOSITORY=s3:s3.eu-central-1.amazonaws.com/<bucket>/<repository>
+RESTIC_OFFSITE_PASSWORD_FILE=/etc/vivarqo/restic/offsite-password
+REQUIRE_OFFSITE_BACKUP=true
+AWS_ACCESS_KEY_ID=<access-key>
+AWS_SECRET_ACCESS_KEY=<secret-key>
+AWS_DEFAULT_REGION=eu-central-1
+```
+
+Usa un bucket privato, un account/provider separato dalla VPS e credenziali con permessi limitati al solo repository. La password del repository remoto deve essere conservata root-only (mode `0600`) e il repository va inizializzato una sola volta con `restic init` usando gli stessi valori `RESTIC_OFFSITE_REPOSITORY` e `RESTIC_OFFSITE_PASSWORD_FILE`. Non inserire password, access key o URL con credenziali nel repository Git.
+
+Lo script `backend/scripts/backup-local-restic.sh` verifica il repository locale e quello remoto, invia entrambi gli snapshot applicativi e analytics, applica le retention e lancia `restic check` su entrambi. Con `REQUIRE_OFFSITE_BACKUP=true`, repository remoto non configurato, non raggiungibile o non inizializzato blocca il job e quindi il deploy prima delle migrazioni. La configurazione versionata non prova che il repository remoto esista o sia già attivo: serve una verifica del server e un restore drill da host indipendente.
+
 Con Caddy → Nginx → Express impostare `TRUST_PROXY_HOPS=2`. Se cambia la catena proxy, ricalcolare il numero; non usare `true` o fiducia indiscriminata negli header forwarded.
 
 ## File di configurazione e segreti
