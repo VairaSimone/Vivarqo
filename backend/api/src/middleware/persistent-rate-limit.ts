@@ -45,12 +45,12 @@ export function persistentRateLimit(
   limit: number,
   namespace: string,
   windowMs = 15 * 60 * 1000,
-  overrides: Pick<Options, "keyGenerator" | "limit"> = {},
+  overrides: Partial<Pick<Options, "keyGenerator" | "limit">> = {},
 ): RequestHandler {
   return rateLimit({
     windowMs,
-    limit,
     ...overrides,
+    limit: overrides.limit ?? limit,
     skip: () => process.env.NODE_ENV === "test",
     store: new PostgresRateLimitStore(namespace),
     standardHeaders: "draft-8",
