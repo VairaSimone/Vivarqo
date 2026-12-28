@@ -373,7 +373,7 @@ Il file può usare le colonne `animalIdentifier,measuredAt,weightG,notes`; il si
 
 ## Sicurezza e privacy: configurazione di produzione
 
-- I limiti di registrazione/login/reset/verifica e il limite globale API (`300/15 minuti`) sono persistenti su PostgreSQL e condivisi tra repliche tramite `PostgresRateLimitStore`. Il test `rate-limit.integration.test.ts` verifica la condivisione del contatore fra istanze store indipendenti.
+- I limiti di registrazione/login/reset/verifica restano dedicati agli endpoint sensibili. Il limite globale API è di `3.000 richieste/15 minuti` per account autenticato e `300/15 minuti` per IP anonimo: i contatori sono persistenti su PostgreSQL, condivisi tra repliche e le chiavi (account/IP) sono HMACate. `persistent-rate-limit.test.ts` verifica la separazione degli account; `rate-limit.integration.test.ts` verifica lo store condiviso.
 - `TRUST_PROXY_HOPS=0` è il default sicuro. Impostarlo a un valore superiore solo se l'API è raggiungibile esclusivamente attraverso una catena nota di proxy fidati; non esporre direttamente l'API mantenendo una fiducia indiscriminata negli header forwarded.
 - Le risposte API e le schede pubbliche non sono memorizzate nelle cache HTTP (`Cache-Control: no-store`). Gli access log registrano il template della rotta e non il percorso grezzo, per evitare di registrare slug di condivisione e identificativi presenti nella URL.
 - Il worker di retention cancella token scaduti/consumati, sessioni scadute, anteprime di import scadute, contatori di rate limit scaduti ed export scaduti. Questo non sostituisce una policy documentata per log, backup, documenti cancellati e dati amministrativi.

@@ -4,9 +4,10 @@ import { env } from "../config/env.js";
 import { prisma } from "../db/prisma.js";
 
 /**
- * PostgreSQL-backed fixed-window store for sensitive authentication limits.
- * IP-derived keys are HMACed before persistence; raw addresses never enter this
- * table. A shared database makes limits consistent across API replicas/restarts.
+ * PostgreSQL-backed fixed-window store for shared API and authentication limits.
+ * Account IDs and IP-derived keys are HMACed before persistence; neither raw
+ * addresses nor account identifiers enter this table. A shared database keeps
+ * limits consistent across API replicas and restarts.
  */
 export class PostgresRateLimitStore implements Store {
   private windowMs = 15 * 60 * 1000;

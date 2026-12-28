@@ -7,7 +7,7 @@ import { AppError } from "./errors/app-error.js";
 import { checkDatabaseConnection } from "./db/prisma.js";
 import { errorHandler } from "./middleware/error-handler.js";
 import { requestContext } from "./middleware/request-context.js";
-import { persistentRateLimit } from "./middleware/persistent-rate-limit.js";
+import { apiGlobalRateLimit, apiGlobalRateLimitKey, persistentRateLimit } from "./middleware/persistent-rate-limit.js";
 import { requestMetrics, metricsHandler } from "./middleware/observability.js";
 import { localizationMiddleware } from "./i18n/localization.js";
 import { csrfProtection } from "./modules/auth/csrf.js";
@@ -113,15 +113,21 @@ export function createApp(dependencies: AppDependencies = {}): Express {
   app.use("/api/v1/webhooks/stripe", express.raw({ type: "application/json", limit: "1mb" }));
 
 
-  // Shared PostgreSQL counters keep the global API limit consistent across replicas.
-  app.use("/api/v1", persistentRateLimit(300, "api-global"));
-
-  // Rate-limit before parsing JSON so abusive requests do not consume parser CPU and memory first.
+  // Keep request bodies bounded before authentication and application routing.
   app.use(express.json({ limit: "1mb", strict: true }));
 
   // Validate browser intent before touching a server-side session.
   app.use("/api/v1", csrfProtection);
   app.use("/api/v1", loadOptionalSession);
+
+  // Shared PostgreSQL counters: authenticated traffic is keyed by account,
+  // while anonymous traffic stays IP-limited. Public VPN egress IPs therefore
+  // cannot make independent signed-in accounts consume each other's budget.
+  app.use("/api/v1", persistentRateLimit(300, "api-global", 15 * 60 * 1000, {
+    limit: apiGlobalRateLimit,
+    keyGenerator: apiGlobalRateLimitKey,
+  }));
+
   app.use("/api/v1", createCollaboratorRouter(dependencies.emailSender, dependencies.premiumEntitlement));
   // Resolve the effective workspace identity before checking account-scoped animal categories.
   app.use("/api/v1", createWorkspaceAccessGuard(dependencies.premiumEntitlement));
