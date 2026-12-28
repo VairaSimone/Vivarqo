@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   validateImage: vi.fn(),
   storeObject: vi.fn(),
   deleteObject: vi.fn(),
+  queueObjectDeletion: vi.fn(),
   openObject: vi.fn(),
   assertStorageCapacity: vi.fn(),
   backfillLegacyPhotoSizes: vi.fn(),
@@ -34,6 +35,10 @@ vi.mock("../src/modules/domain/private-storage.js", () => ({
   storePrivateObject: mocks.storeObject,
   deletePrivateObject: mocks.deleteObject,
   openPrivateObjectStream: mocks.openObject,
+}));
+
+vi.mock("../src/modules/domain/private-object-deletion.js", () => ({
+  enqueuePrivateObjectDeletions: mocks.queueObjectDeletion,
 }));
 
 vi.mock("../src/modules/domain/billing-entitlements.js", () => ({
@@ -86,6 +91,7 @@ describe("animal photo upload lifecycle", () => {
     mocks.validateImage.mockReturnValue({ mimeType: "image/jpeg", extension: "jpg" });
     mocks.storeObject.mockResolvedValue("animal-photos/new-photo.jpg");
     mocks.deleteObject.mockResolvedValue(undefined);
+    mocks.queueObjectDeletion.mockResolvedValue(1);
   });
 
   it("streams a private photo only after confirming the authenticated owner", async () => {
@@ -190,7 +196,7 @@ describe("animal photo upload lifecycle", () => {
     });
   });
 
-  it("replaces an existing photo and deletes the previous private object", async () => {
+  it("replaces an existing photo and queues the previous private object after commit", async () => {
     mocks.animalFindFirst.mockResolvedValue({ id: animalId, photoKey: "animal-photos/old-photo.jpg" });
 
     const response = await request(authenticatedApp())
@@ -199,8 +205,10 @@ describe("animal photo upload lifecycle", () => {
       .send(uploadedBytes);
 
     expect(response.status).toBe(200);
-    expect(mocks.deleteObject).toHaveBeenCalledOnce();
-    expect(mocks.deleteObject).toHaveBeenCalledWith("animal-photos/old-photo.jpg");
+    expect(mocks.queueObjectDeletion).toHaveBeenCalledWith(expect.objectContaining({
+      animal: expect.anything(),
+    }), ["animal-photos/old-photo.jpg"]);
+    expect(mocks.deleteObject).not.toHaveBeenCalled();
   });
 
   it("does not clear or delete a photo when the animal is not owned by the account", async () => {
@@ -213,7 +221,7 @@ describe("animal photo upload lifecycle", () => {
     expect(mocks.deleteObject).not.toHaveBeenCalled();
   });
 
-  it("clears the photo reference and deletes the stored object", async () => {
+  it("clears the photo reference and queues the stored object for deletion", async () => {
     mocks.animalFindFirst.mockResolvedValue({ id: animalId, photoKey: "animal-photos/current-photo.jpg" });
 
     const response = await request(authenticatedApp()).delete("/animals/" + animalId + "/photo");
@@ -223,17 +231,18 @@ describe("animal photo upload lifecycle", () => {
       where: { id: animalId },
       data: { photoKey: null, photoSizeBytes: null },
     });
-    expect(mocks.deleteObject).toHaveBeenCalledWith("animal-photos/current-photo.jpg");
+    expect(mocks.queueObjectDeletion).toHaveBeenCalledWith(expect.any(Object), ["animal-photos/current-photo.jpg"]);
+    expect(mocks.deleteObject).not.toHaveBeenCalled();
   });
 
-  it("keeps the photo reference when physical deletion fails", async () => {
+  it("keeps the photo reference when the deletion outbox cannot be committed", async () => {
     mocks.animalFindFirst.mockResolvedValue({ id: animalId, photoKey: "animal-photos/current-photo.jpg" });
-    mocks.deleteObject.mockRejectedValueOnce(new Error("storage unavailable"));
+    mocks.queueObjectDeletion.mockRejectedValueOnce(new Error("database unavailable"));
 
     const response = await request(authenticatedApp()).delete("/animals/" + animalId + "/photo");
 
     expect(response.status).toBe(500);
-    expect(mocks.deleteObject).toHaveBeenCalledWith("animal-photos/current-photo.jpg");
+    expect(mocks.queueObjectDeletion).toHaveBeenCalledWith(expect.any(Object), ["animal-photos/current-photo.jpg"]);
     expect(mocks.animalUpdate).not.toHaveBeenCalled();
   });
 });
