@@ -9,10 +9,46 @@ umask 077
 : "${RESTIC_PASSWORD_FILE:?Set RESTIC_PASSWORD_FILE}"
 : "${RESTIC_HOSTNAME:=vivarqo-production}"
 : "${BACKUP_MIN_FREE_KIB:=1048576}"
+: "${RESTIC_OFFSITE_REPOSITORY:=}"
+: "${RESTIC_OFFSITE_PASSWORD_FILE:=$RESTIC_PASSWORD_FILE}"
+: "${REQUIRE_OFFSITE_BACKUP:=false}"
 
 if (( EUID != 0 )); then
   echo "This backup job must run as root through systemd." >&2
   exit 2
+fi
+if [[ "$REQUIRE_OFFSITE_BACKUP" != "true" && "$REQUIRE_OFFSITE_BACKUP" != "false" ]]; then
+  echo "REQUIRE_OFFSITE_BACKUP must be true or false." >&2
+  exit 2
+fi
+if [[ -z "$RESTIC_OFFSITE_REPOSITORY" ]]; then
+  if [[ "$REQUIRE_OFFSITE_BACKUP" == "true" ]]; then
+    echo "Off-site backup is required, but RESTIC_OFFSITE_REPOSITORY is not configured." >&2
+    exit 2
+  fi
+  echo "WARNING: no off-site Restic repository is configured; this is local recovery only." >&2
+else
+  case "$RESTIC_OFFSITE_REPOSITORY" in
+    s3:*|sftp:*|rest:*|rclone:*) ;;
+    *)
+      echo "RESTIC_OFFSITE_REPOSITORY must use a supported remote backend (s3:, sftp:, rest: or rclone:)." >&2
+      exit 2
+      ;;
+  esac
+  [[ "$RESTIC_OFFSITE_REPOSITORY" != "$RESTIC_REPOSITORY" ]] || {
+    echo "The off-site repository must differ from the local Restic repository." >&2
+    exit 2
+  }
+  [[ -s "$RESTIC_OFFSITE_PASSWORD_FILE" ]] || {
+    echo "Off-site Restic password file is missing or empty." >&2
+    exit 2
+  }
+  offsite_password_mode="$(stat -c '%a' "$RESTIC_OFFSITE_PASSWORD_FILE")"
+  offsite_password_owner="$(stat -c '%u' "$RESTIC_OFFSITE_PASSWORD_FILE")"
+  if [[ "$offsite_password_owner" != "0" ]] || (( (8#$offsite_password_mode & 077) != 0 )); then
+    echo "Off-site Restic password file must be root-owned and inaccessible to group/other users (use root:root mode 0600)." >&2
+    exit 2
+  fi
 fi
 for command in docker restic sha256sum find df du realpath stat flock install awk tail seq sleep tar sed sort; do
   command -v "$command" >/dev/null 2>&1 || {
@@ -211,6 +247,30 @@ restic forget --host "$RESTIC_HOSTNAME" --tag vivarqo \
   --keep-daily 7 --keep-weekly 5 --keep-monthly 12 --prune
 restic check
 
+# Mirror the same verified DB + private-file recovery set to an independent
+# Restic repository. A remote failure is fatal when REQUIRE_OFFSITE_BACKUP=true.
+if [[ -n "$RESTIC_OFFSITE_REPOSITORY" ]]; then
+  offsite_restic_env=(
+    "RESTIC_REPOSITORY=$RESTIC_OFFSITE_REPOSITORY"
+    "RESTIC_PASSWORD_FILE=$RESTIC_OFFSITE_PASSWORD_FILE"
+    "RESTIC_CACHE_DIR=$RESTIC_CACHE_DIR"
+  )
+  env "${offsite_restic_env[@]}" restic snapshots >/dev/null 2>&1 || {
+    echo "Off-site Restic repository is not initialized or cannot be read. Initialize it deliberately with 'restic init'." >&2
+    exit 7
+  }
+  env "${offsite_restic_env[@]}" restic backup "$VIVARQO_BACKUP_DIR" --host "$RESTIC_HOSTNAME" \
+    --tag vivarqo --tag postgres --tag private-files \
+    --exclude 'umami-*.dump' --exclude 'umami-*.dump.sha256' --exclude '*.partial'
+  env "${offsite_restic_env[@]}" restic backup "$latest_umami_archive" "$latest_umami_archive.sha256" \
+    --host "$RESTIC_HOSTNAME" --tag umami --tag analytics
+  env "${offsite_restic_env[@]}" restic forget --host "$RESTIC_HOSTNAME" --tag analytics --keep-last 1 --prune
+  env "${offsite_restic_env[@]}" restic forget --host "$RESTIC_HOSTNAME" --tag vivarqo \
+    --keep-daily 7 --keep-weekly 5 --keep-monthly 12 --prune
+  env "${offsite_restic_env[@]}" restic check
+  echo "Independent off-site DB, private-files and analytics snapshots verified."
+fi
+
 # Remove plaintext staging archives only after the encrypted snapshot and
 # repository check have succeeded. On failure, leave them for a safe retry.
 find "$VIVARQO_BACKUP_DIR" -maxdepth 1 -type f \
@@ -219,4 +279,4 @@ find "$VIVARQO_BACKUP_DIR" -maxdepth 1 -type f \
      -o -name 'vivarqo-*.files.tar' -o -name 'vivarqo-*.files.tar.sha256' \) \
   -delete
 
-echo "Vivarqo application history and latest-only Umami analytics snapshot encrypted and verified in $RESTIC_REPOSITORY"
+echo "Vivarqo local application history and latest-only Umami analytics snapshot encrypted and verified in $RESTIC_REPOSITORY"
