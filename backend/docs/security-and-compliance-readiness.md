@@ -78,7 +78,7 @@ Non esiste una singola legge mondiale applicabile in modo identico a tutti gli u
 - [ ] Definire e provare il piano di risposta ai data breach con responsabilità, escalation e tempistiche.
 - [ ] Configurare e verificare TLS, storage/database/backup cifrati, regione UE ove richiesta, secret manager e accessi minimi.
 - [ ] Verificare che `PRIVATE_STORAGE_DRIVER=local` usi il volume persistente `private-data` e che il backup Restic includa insieme dump PostgreSQL e archivio completo dei file. Eseguire restore drill DB + file. Il repository locale è sullo stesso disco: predisporre una seconda copia indipendente prima di dichiarare un disaster recovery adeguato. Se si passa a S3, aggiungere versioning/replica e restore degli oggetti separati.
-- [x] Il limite globale `300/15 minuti` su `/api/v1` usa `persistentRateLimit(300, "api-global")` e `PostgresRateLimitStore`: i contatori HMAC sono persistenti e condivisi tra repliche. Il test `rate-limit.integration.test.ts` verifica che istanze store indipendenti vedano lo stesso contatore.
+- [x] Il limite globale `/api/v1` usa `3.000 richieste/15 minuti` per account autenticato e `300/15 minuti` per IP anonimo. Le chiavi account/IP sono HMACate e i contatori persistono su PostgreSQL tra repliche; `persistent-rate-limit.test.ts` verifica l’isolamento per account e `rate-limit.integration.test.ts` la condivisione dello store.
 - [ ] Aggiungere test di sicurezza periodici, scansione delle dipendenze, patching e test di ripristino.
 - [ ] Valutare DSA per le schede pubbliche e implementare una procedura di segnalazione prima di promuovere la funzione.
 - [ ] Far revisionare il contratto di abbonamento e i diritti del consumatore da un professionista competente.
