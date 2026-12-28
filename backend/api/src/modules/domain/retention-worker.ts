@@ -2,6 +2,7 @@ import { prisma } from "../../db/prisma.js";
 import { logger } from "../../logger.js";
 import { captureException } from "../../middleware/observability.js";
 import { deletePrivateObject } from "./private-storage.js";
+import { dispatchPrivateObjectDeletionJobs } from "./private-object-deletion-worker.js";
 
 const DEFAULT_RETENTION_INTERVAL_MS = 60 * 60 * 1000;
 const DB_CLEANUP_BATCH_SIZE = 500;
@@ -16,6 +17,8 @@ export interface RetentionCleanupSummary {
   expiredRateLimitBuckets: number;
   failedExportDeletes: number;
   oldPushAttempts: number;
+  privateObjectDeletes: number;
+  failedPrivateObjectDeletes: number;
 }
 
 const expiredOrDeletedUser = (now: Date) => ({
@@ -132,6 +135,8 @@ export async function cleanupExpiredPrivateData(now = new Date()): Promise<Reten
     expiredRateLimitBuckets,
     failedExportDeletes: 0,
     oldPushAttempts: 0,
+    privateObjectDeletes: 0,
+    failedPrivateObjectDeletes: 0,
   };
 
   // Delivery history is retained for 90 days and pruned in bounded batches.
@@ -209,6 +214,19 @@ export async function cleanupExpiredPrivateData(now = new Date()): Promise<Reten
       }, "Expired export cleanup failed; it will be retried");
     }
   }
+
+  // Generic private-object outbox is used by photo replacement/deletion,
+  // animal/egg/clutch deletion and account erasure. It is independent of the
+  // owning rows so a committed deletion cannot orphan its cleanup job.
+  const privateObjectCleanup = await dispatchPrivateObjectDeletionJobs(now);
+  summary.privateObjectDeletes = privateObjectCleanup.deleted;
+  summary.failedPrivateObjectDeletes = privateObjectCleanup.failed;
+
+  // Completed outbox rows are retained briefly for operational diagnosis.
+  const completedPrivateObjectJobsCutoff = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+  await prisma.privateObjectDeletionJob.deleteMany({
+    where: { status: "completed", completedAt: { lt: completedPrivateObjectJobsCutoff } },
+  });
 
   return summary;
 }
