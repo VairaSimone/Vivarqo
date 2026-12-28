@@ -117,6 +117,18 @@ test("dog and cat profiles are validated, displayed and partially editable", asy
     species: "Canis lupus familiaris",
     domainProfile: { animalType: "dog", breed: "Labrador", activityLevel: "high" },
   });
+  const dogMotherName = "E2E mother " + Date.now();
+  const dogFatherName = "E2E father " + Date.now();
+  const dogMother = await createAnimal(page, dogMotherName, {
+    species: "Canis lupus familiaris",
+    sex: "female",
+    domainProfile: { animalType: "dog", breed: "Labrador", vaccinationStatus: "unknown" },
+  });
+  const dogFather = await createAnimal(page, dogFatherName, {
+    species: "Canis lupus familiaris",
+    sex: "male",
+    domainProfile: { animalType: "dog", breed: "Labrador", vaccinationStatus: "unknown" },
+  });
   const cat = await createAnimal(page, "Micio", {
     species: "Felis catus",
     domainProfile: { animalType: "cat", breed: "Europeo", indoorOutdoor: "indoor" },
@@ -133,8 +145,16 @@ test("dog and cat profiles are validated, displayed and partially editable", asy
   await editDialog.getByLabel("Razza").fill("Labrador Retriever");
   await editDialog.getByLabel("Livello di attività").selectOption("moderate");
   await editDialog.getByRole("button", { name: "Continua", exact: true }).click();
-  await editDialog.getByLabel("Oppure nome e razza").nth(0).fill("Luna · Labrador");
-  await editDialog.getByLabel("Oppure nome e razza").nth(1).fill("Milo · Labrador");
+  const motherSearch = editDialog.getByLabel("Cerca seleziona dalla piattaforma").nth(0);
+  const motherSelect = editDialog.getByRole("combobox", { name: "Seleziona dalla piattaforma" }).nth(0);
+  await motherSearch.fill(dogMotherName);
+  await expect(motherSelect.locator(`option[value="${dogMother.id}"]`)).toHaveCount(1);
+  await motherSelect.selectOption(dogMother.id);
+  const fatherSearch = editDialog.getByLabel("Cerca seleziona dalla piattaforma").nth(1);
+  const fatherSelect = editDialog.getByRole("combobox", { name: "Seleziona dalla piattaforma" }).nth(1);
+  await fatherSearch.fill(dogFatherName);
+  await expect(fatherSelect.locator(`option[value="${dogFather.id}"]`)).toHaveCount(1);
+  await fatherSelect.selectOption(dogFather.id);
   const saveResponse = page.waitForResponse((response) =>
     response.request().method() === "PATCH" &&
     new URL(response.url()).pathname === "/api/v1/animals/" + dog.id
@@ -147,8 +167,8 @@ test("dog and cat profiles are validated, displayed and partially editable", asy
     animalType: "dog", breed: "Labrador Retriever", activityLevel: "moderate",
   });
   expect(updatedDog.animal).toMatchObject({
-    motherDescription: "Luna · Labrador",
-    fatherDescription: "Milo · Labrador",
+    motherAnimalId: dogMother.id,
+    fatherAnimalId: dogFather.id,
   });
 
   await page.goto("/animals/" + encodeURIComponent(cat.id));
