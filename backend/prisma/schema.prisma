@@ -997,6 +997,28 @@ model DocumentDeletionJob {
   @@map("document_deletion_jobs")
 }
 
+/**
+ * Post-commit outbox for all private objects whose owning rows are being
+ * replaced/deleted. It intentionally has no user/document FK so jobs survive
+ * account anonymization and parent-row deletion.
+ */
+model PrivateObjectDeletionJob {
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  storageKey          String    @unique(map: "private_object_deletion_jobs_storage_key_key") @map("storage_key")
+  status              String    @default("queued") @db.VarChar(20)
+  attempts            Int       @default(0)
+  nextAttemptAt       DateTime  @default(now()) @map("next_attempt_at") @db.Timestamptz(6)
+  processingStartedAt DateTime? @map("processing_started_at") @db.Timestamptz(6)
+  leaseToken          String?   @map("lease_token") @db.Uuid
+  lastErrorCode       String?   @map("last_error_code") @db.VarChar(80)
+  completedAt         DateTime? @map("completed_at") @db.Timestamptz(6)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  @@index([status, nextAttemptAt], map: "private_object_deletion_jobs_status_next_attempt_idx")
+  @@index([completedAt], where: raw("\"completed_at\" IS NOT NULL"), map: "private_object_deletion_jobs_completed_idx")
+  @@map("private_object_deletion_jobs")
+}
+
 model PublicShare {
   id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId            String    @map("user_id") @db.Uuid
