@@ -41,6 +41,6 @@
   },
   "dependencies": {
     "dotenv": "^18.0.10",
-    "prisma": "^7.0.0"
+    "prisma": "^8.0.1"
   }
 }
