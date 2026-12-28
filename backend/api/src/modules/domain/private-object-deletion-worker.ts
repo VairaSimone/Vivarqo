@@ -31,8 +31,10 @@ export async function dispatchPrivateObjectDeletionJobs(jobId?: string, now = ne
     WITH candidates AS (
       SELECT id
       FROM private_object_deletion_jobs
-      WHERE (status = 'queued' AND next_attempt_at <= ${now})
-         OR (status = 'processing' AND (processing_started_at IS NULL OR processing_started_at <= ${staleLeaseBefore}))
+      WHERE (
+        (status = 'queued' AND next_attempt_at <= ${now})
+        OR (status = 'processing' AND (processing_started_at IS NULL OR processing_started_at <= ${staleLeaseBefore}))
+      )
         AND (${jobId ?? null}::uuid IS NULL OR id = ${jobId ?? null}::uuid)
       ORDER BY created_at ASC, id ASC
       LIMIT ${CLAIM_BATCH_SIZE}
