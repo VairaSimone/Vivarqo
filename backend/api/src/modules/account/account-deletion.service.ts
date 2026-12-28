@@ -74,7 +74,7 @@ export async function deleteUserAccount(userId: string, currentPassword: string)
       tx.animal.findMany({ where: { userId }, select: { id: true, photoKey: true } }),
       tx.reproductionCycle.findMany({ where: { userId }, select: { id: true } }),
       tx.egg.findMany({
-        where: { clutch: { is: { cycle: { is: { userId } } } },
+        where: { clutch: { is: { cycle: { is: { userId } } } } },
         select: { photoKey: true },
       }),
       tx.document.findMany({ where: { userId }, select: { storageKey: true } }),
