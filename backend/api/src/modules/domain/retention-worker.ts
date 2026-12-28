@@ -218,7 +218,7 @@ export async function cleanupExpiredPrivateData(now = new Date()): Promise<Reten
   // Generic private-object outbox is used by photo replacement/deletion,
   // animal/egg/clutch deletion and account erasure. It is independent of the
   // owning rows so a committed deletion cannot orphan its cleanup job.
-  const privateObjectCleanup = await dispatchPrivateObjectDeletionJobs(now);
+  const privateObjectCleanup = await dispatchPrivateObjectDeletionJobs(undefined, now);
   summary.privateObjectDeletes = privateObjectCleanup.deleted;
   summary.failedPrivateObjectDeletes = privateObjectCleanup.failed;
 
