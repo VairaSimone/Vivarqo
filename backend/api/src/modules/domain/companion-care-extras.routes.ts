@@ -22,20 +22,24 @@ const logSchema = z.object({
   if (v.kind === "feeding" && (v.quantity == null || !v.quantityUnit)) ctx.addIssue({ code: "custom", path: ["quantity"], message: "Feeding logs require quantity and unit" });
   if (v.kind === "walk" && v.durationMinutes == null) ctx.addIssue({ code: "custom", path: ["durationMinutes"], message: "Walk logs require duration" });
 });
-const calendarDate = z.string()
+export const companionPolicyCalendarDateSchema = z.string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD")
   .refine((value) => {
     const parsed = new Date(value + "T00:00:00.000Z");
     return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
   }, "Invalid calendar date");
+
+export function isValidCompanionPolicyDateRange(startsAt: string | null, expiresAt: string): boolean {
+  return startsAt === null || startsAt <= expiresAt;
+}
 const policySchema = z.object({
   animalId: uuid,
   kind: z.enum(["insurance", "document"]),
   title: z.string().trim().min(1).max(160),
   provider: z.string().trim().max(160).nullable().optional(),
   reference: z.string().trim().max(120).nullable().optional(),
-  startsAt: calendarDate.nullable().optional(),
-  expiresAt: calendarDate,
+  startsAt: companionPolicyCalendarDateSchema.nullable().optional(),
+  expiresAt: companionPolicyCalendarDateSchema,
   reminderDays: z.number().int().min(0).max(365).default(30),
   notes: z.string().max(5000).nullable().optional(),
 }).strict();
@@ -103,7 +107,9 @@ export function createCompanionCareExtrasRouter() {
     await requireDogsCats(auth.userId);
     const input = parse(policySchema, req.body);
     await ownedAnimal(auth.userId, input.animalId);
-    if (input.startsAt && input.startsAt > input.expiresAt) throw new AppError(400, "VALIDATION_ERROR", "Start date must not be after expiry");
+    if (!isValidCompanionPolicyDateRange(input.startsAt ?? null, input.expiresAt)) {
+      throw new AppError(400, "VALIDATION_ERROR", "Start date must not be after expiry");
+    }
     const policy = await prisma.$transaction(async tx => {
       const created = await tx.companionPolicy.create({ data: {
         userId: auth.userId, animalId: input.animalId, kind: input.kind, title: input.title,
@@ -132,7 +138,7 @@ export function createCompanionCareExtrasRouter() {
     const effectiveExpiryDate = input.expiresAt !== undefined
       ? input.expiresAt
       : existing.expiresAt.toISOString().slice(0, 10);
-    if (effectiveStartDate && effectiveStartDate > effectiveExpiryDate) {
+    if (!isValidCompanionPolicyDateRange(effectiveStartDate, effectiveExpiryDate)) {
       throw new AppError(400, "VALIDATION_ERROR", "Start date must not be after expiry");
     }
     const policy = await prisma.$transaction(async tx => {
