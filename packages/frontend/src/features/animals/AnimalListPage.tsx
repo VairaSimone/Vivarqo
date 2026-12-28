@@ -125,10 +125,9 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
   const t = (key: string, values?: Record<string, string | number>) => translate(locale, key, values);
   const query = new URLSearchParams(path.includes("?") ? path.slice(path.indexOf("?")) : "");
   const requestedEditId = query.get("edit");
-  const requestedEditReturnTo = query.get("returnTo");
-  const editorReturnPath = requestedEditReturnTo?.startsWith("/animals/") && !requestedEditReturnTo.startsWith("//")
-    ? requestedEditReturnTo
-    : "";
+  // The return destination is derived from the requested animal ID, never
+  // accepted as an arbitrary URL from the query string.
+  const editorReturnPath = requestedEditId ? `/animals/${encodeURIComponent(requestedEditId)}` : "";
   const autoEditRequested = useRef("");
   const openEditRef = useRef<(animal: AnimalDto) => void>(() => {});
   const [q, setQ] = useState(query.get("q") ?? "");
