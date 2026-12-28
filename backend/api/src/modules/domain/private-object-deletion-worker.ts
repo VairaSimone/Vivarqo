@@ -98,3 +98,36 @@ export async function dispatchPrivateObjectDeletionJobs(now = new Date()): Promi
 
   return summary;
 }
+
+let workerTimer: NodeJS.Timeout | null = null;
+let workerInFlight = false;
+
+/** Polls the shared outbox frequently so removed photos/documents are cleaned promptly. */
+export function startPrivateObjectDeletionWorker(intervalMs = 15_000): () => void {
+  if (workerTimer) return () => stopPrivateObjectDeletionWorker();
+  const run = async () => {
+    if (workerInFlight) return;
+    workerInFlight = true;
+    try {
+      const summary = await dispatchPrivateObjectDeletionJobs();
+      if (summary.deleted || summary.failed) {
+        logger.info(summary, "Private object deletion worker completed a batch");
+      }
+    } catch (error) {
+      logger.error({
+        errorName: error instanceof Error ? error.name : "UnknownError",
+      }, "Private object deletion worker failed");
+    } finally {
+      workerInFlight = false;
+    }
+  };
+  void run();
+  workerTimer = setInterval(() => void run(), intervalMs);
+  workerTimer.unref();
+  return () => stopPrivateObjectDeletionWorker();
+}
+
+export function stopPrivateObjectDeletionWorker(): void {
+  if (workerTimer) clearInterval(workerTimer);
+  workerTimer = null;
+}
