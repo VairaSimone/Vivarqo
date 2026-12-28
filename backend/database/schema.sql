@@ -236,7 +236,7 @@ CREATE TABLE reminder_rules (
     title           VARCHAR(160) NOT NULL,
     description     TEXT,
     category        VARCHAR(30) NOT NULL
-                    CHECK (category IN ('feeding', 'weighing', 'shed_check', 'cleaning', 'reproduction', 'document', 'inventory', 'custom')),
+                    CHECK (category IN ('feeding', 'weighing', 'shed_check', 'cleaning', 'reproduction', 'document', 'inventory', 'health', 'custom')),
     interval_days   INTEGER NOT NULL CHECK (interval_days > 0),
     next_due_at     TIMESTAMPTZ NOT NULL,
     is_enabled      BOOLEAN NOT NULL DEFAULT TRUE,
