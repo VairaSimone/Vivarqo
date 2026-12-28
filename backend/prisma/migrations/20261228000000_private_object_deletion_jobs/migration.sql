@@ -10,9 +10,11 @@ CREATE TABLE "private_object_deletion_jobs" (
     "completed_at" TIMESTAMPTZ(6),
     "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT "private_object_deletion_jobs_pkey" PRIMARY KEY ("id"),
-    CONSTRAINT "private_object_deletion_jobs_storage_key_key" UNIQUE ("storage_key")
+    CONSTRAINT "private_object_deletion_jobs_pkey" PRIMARY KEY ("id")
 );
+
+CREATE UNIQUE INDEX "private_object_deletion_jobs_storage_key_key"
+ON "private_object_deletion_jobs"("storage_key");
 
 CREATE INDEX "private_object_deletion_jobs_status_next_attempt_idx"
 ON "private_object_deletion_jobs"("status", "next_attempt_at");
