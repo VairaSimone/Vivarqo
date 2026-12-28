@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { AnimalProductivityPanel } from "./AnimalProductivityPanel";
 import { api, ApiError } from "../../lib/api";
 import { downloadQrSvg, qrMatrix } from "../../lib/qr";
@@ -124,6 +124,12 @@ const animalCategoryCards: Array<{
 export function AnimalListPage({ locale, navigate, path }: { locale: Locale; navigate: (path: string) => void; path: string }) {
   const t = (key: string, values?: Record<string, string | number>) => translate(locale, key, values);
   const query = new URLSearchParams(path.includes("?") ? path.slice(path.indexOf("?")) : "");
+  const requestedEditId = query.get("edit");
+  const requestedEditReturnTo = query.get("returnTo");
+  const editorReturnPath = requestedEditReturnTo?.startsWith("/animals/") && !requestedEditReturnTo.startsWith("//")
+    ? requestedEditReturnTo
+    : "";
+  const autoEditRequested = useRef("");
   const [q, setQ] = useState(query.get("q") ?? "");
   const [search, setSearch] = useState(q);
   const [species, setSpecies] = useState("");
@@ -590,6 +596,30 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
     setError(""); setModal(true);
   }
 
+  function closeAnimalEditor() {
+    setModal(false);
+    if (editorReturnPath) navigate(editorReturnPath);
+  }
+
+  useEffect(() => {
+    if (!requestedEditId) {
+      autoEditRequested.current = "";
+      return;
+    }
+    if (autoEditRequested.current === requestedEditId) return;
+    autoEditRequested.current = requestedEditId;
+    let active = true;
+    api.get<{ animal: AnimalDto }>("/animals/" + encodeURIComponent(requestedEditId))
+      .then(({ animal }) => {
+        if (active) openEdit(animal);
+      })
+      .catch((reason: unknown) => {
+        if (!active) return;
+        setError(reason instanceof ApiError ? reason.message : t("operationFailed"));
+      });
+    return () => { active = false; };
+  }, [requestedEditId, locale]);
+
   function openDuplicate(animal: AnimalDto) {
     setDuplicateSource(animal);
     setDuplicateOptions({ species: true, category: true, location: true, housing: true, feeding: true, morph: false, parents: false, tags: false, customFields: false });
@@ -939,6 +969,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
       setPhotoFile(null);
       reloadAnimalResources();
       show(editing ? t("animalUpdated") : t("animalCreated"));
+      if (editorReturnPath) navigate(editorReturnPath);
     } catch (reason) {
       if (targetAnimal && !editing) reloadAnimalResources();
       setError(reason instanceof ApiError ? reason.message : t("operationFailed"));
@@ -1428,7 +1459,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
         <div className="modal-actions"><Button onClick={createDuplicateDraft}>{locale === "it" ? "Continua con la copia" : "Continue with copy"}</Button><Button variant="secondary" onClick={() => setDuplicateSource(null)}>{t("cancel")}</Button></div>
       </div>
     </Modal>}
-    {modal && <Modal title={editing ? t("animalEdit") : t("animalNew")} onClose={() => setModal(false)} wide>
+    {modal && <Modal title={editing ? t("animalEdit") : t("animalNew")} onClose={closeAnimalEditor} wide>
       <form className="form-stack animal-editor animal-wizard" onSubmit={handleWizardSubmit}>
         <div className="animal-editor-intro animal-wizard-intro">
           <span className="animal-editor-mark"><Icon name="snake" size={22} /></span>
@@ -2019,7 +2050,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
           <div className="animal-wizard-footer-back">
             {wizardStep > 0
               ? <Button type="button" variant="secondary" disabled={busy} onClick={() => { setWizardStepError(""); setWizardStep((current) => (current - 1) as 0 | 1); }}><Icon name="chevron" size={15} />{locale === "it" ? "Indietro" : "Back"}</Button>
-              : <Button type="button" variant="ghost" disabled={busy} onClick={() => setModal(false)}>{t("cancel")}</Button>}
+              : <Button type="button" variant="ghost" disabled={busy} onClick={closeAnimalEditor}>{t("cancel")}</Button>}
           </div>
           <div className="animal-wizard-footer-next">
             {wizardStep === 1 && <Button type="button" variant="ghost" disabled={busy} onClick={() => { setWizardStepError(""); setWizardStep(2); }}>{locale === "it" ? "Salta gestione" : "Skip management"}<Icon name="arrow" size={15} /></Button>}
