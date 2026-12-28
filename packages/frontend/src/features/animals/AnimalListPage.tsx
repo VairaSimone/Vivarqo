@@ -128,7 +128,6 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
   // The return destination is derived from the requested animal ID, never
   // accepted as an arbitrary URL from the query string.
   const editorReturnPath = requestedEditId ? `/animals/${encodeURIComponent(requestedEditId)}` : "";
-  const autoEditRequested = useRef("");
   const openEditRef = useRef<(animal: AnimalDto) => void>(() => {});
   const [q, setQ] = useState(query.get("q") ?? "");
   const [search, setSearch] = useState(q);
@@ -604,22 +603,17 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
   }
 
   useEffect(() => {
-    if (!requestedEditId) {
-      autoEditRequested.current = "";
-      return;
-    }
-    if (autoEditRequested.current === requestedEditId) return;
-    autoEditRequested.current = requestedEditId;
-    let active = true;
-    api.get<{ animal: AnimalDto }>("/animals/" + encodeURIComponent(requestedEditId))
+    if (!requestedEditId) return;
+    const controller = new AbortController();
+    api.get<{ animal: AnimalDto }>("/animals/" + encodeURIComponent(requestedEditId), { signal: controller.signal })
       .then(({ animal }) => {
-        if (active) openEditRef.current(animal);
+        if (!controller.signal.aborted) openEditRef.current(animal);
       })
       .catch((reason: unknown) => {
-        if (!active) return;
+        if (controller.signal.aborted) return;
         setError(reason instanceof ApiError ? reason.message : t("operationFailed"));
       });
-    return () => { active = false; };
+    return () => controller.abort();
   }, [requestedEditId, locale]);
 
   function openDuplicate(animal: AnimalDto) {
