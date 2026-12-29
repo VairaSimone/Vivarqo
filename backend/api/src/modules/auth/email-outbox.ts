@@ -55,9 +55,16 @@ export function decryptEmailMessage(value: string): EmailMessage {
 }
 
 export async function queueEmailMessage(
-  tx: Pick<Prisma.TransactionClient, "emailDeliveryAttempt">,
+  tx: Pick<Prisma.TransactionClient, "emailDeliveryAttempt" | "notificationPreferences">,
   input: QueueEmailInput,
 ): Promise<boolean> {
+  if (input.requiresOptIn) {
+    const preferences = await tx.notificationPreferences.findUnique({
+      where: { userId: input.userId },
+      select: { serviceEmailEnabled: true },
+    });
+    if (preferences?.serviceEmailEnabled !== true) return false;
+  }
   const result = await tx.emailDeliveryAttempt.createMany({
     data: [{
       userId: input.userId,
