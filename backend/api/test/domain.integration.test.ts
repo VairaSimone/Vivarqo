@@ -1010,7 +1010,7 @@ describe.skipIf(!enabled)("Remaining domain modules PostgreSQL integration", () 
     const delivery = await dispatchEmailDeliveryBatch(now, { async send(message) { messages.push(message); } }, owner.userId);
     expect(delivery.sent).toBe(1);
     expect(messages).toHaveLength(1);
-    expect(messages[0]?.subject).toContain("inventory");
+    expect(messages[0]?.subject).toContain("inventario");
     expect(messages[0]?.html).toContain("Email-only inventory food");
   });
 
