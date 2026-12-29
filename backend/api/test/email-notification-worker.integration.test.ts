@@ -84,6 +84,70 @@ describe.skipIf(!enabled)("Email notification delivery worker", () => {
     expect(delivered.sentAt).toBeInstanceOf(Date);
   });
 
+
+  it("filters daily digest emails to tasks that became due after email opt-in", async () => {
+    const user = await createUser();
+    const now = new Date();
+    const enabledAt = new Date(now.getTime() - 5 * 60_000);
+    await prisma.notificationPreferences.create({
+      data: { userId: user.id, emailEnabled: true, emailEnabledAt: enabledAt },
+    });
+    const oldTask = await prisma.task.create({
+      data: {
+        userId: user.id,
+        title: "Old feeding task",
+        category: "feeding",
+        dueAt: new Date(enabledAt.getTime() - 60_000),
+      },
+    });
+    const newTask = await prisma.task.create({
+      data: {
+        userId: user.id,
+        title: "New feeding task",
+        category: "feeding",
+        dueAt: new Date(enabledAt.getTime() + 60_000),
+      },
+    });
+    const notification = await prisma.notification.create({
+      data: {
+        userId: user.id,
+        category: "care",
+        title: "Today: 2 feedings",
+        body: "Old and new task",
+        targetPath: "/tasks?status=open&category=feeding&reminderSummary=2026-12-29",
+        metadata: {
+          kind: "task_digest",
+          taskCategory: "feeding",
+          digestDate: "2026-12-29",
+          taskCount: 2,
+          taskIds: [oldTask.id, newTask.id],
+        },
+        createdAt: new Date(enabledAt.getTime() + 30_000),
+      },
+    });
+    const attempt = await prisma.emailDeliveryAttempt.create({
+      data: {
+        userId: user.id,
+        notificationId: notification.id,
+        deliveryKey: notification.id,
+        attemptNumber: 1,
+        status: "queued",
+        scheduledAt: now,
+      },
+    });
+    const messages: Array<{ to: string; subject: string; html: string }> = [];
+    const sender: EmailSender = { async send(message) { messages.push(message); } };
+
+    const result = await dispatchEmailDeliveryBatch(now, sender, user.id);
+
+    expect(result).toEqual({ processed: 1, sent: 1, retried: 0, failed: 0 });
+    expect(messages).toHaveLength(1);
+    expect(messages[0]?.subject).toContain("1 feedings");
+    expect(messages[0]?.html).toContain("New feeding task");
+    expect(messages[0]?.html).not.toContain("Old feeding task");
+    expect((await prisma.emailDeliveryAttempt.findUniqueOrThrow({ where: { id: attempt.id } })).status).toBe("sent");
+  });
+
   it("suppresses queued emails after the user disables the email channel", async () => {
     const user = await createUser();
     const enabledAt = new Date(Date.now() - 10 * 60_000);
