@@ -168,6 +168,51 @@ export const api = {
     invalidateAfterMutation(path);
     return await response.json() as T;
   },
+  async downloadFile(path: string, fallbackFilename = "download"): Promise<void> {
+    const response = await fetch(API_BASE + path, {
+      method: "GET",
+      credentials: "include",
+      cache: "no-store",
+      headers: {
+        "Accept": "text/csv, application/octet-stream;q=0.9, */*;q=0.8",
+        "Accept-Language": apiLocale
+      }
+    });
+    if (!response.ok) {
+      const error = await parseError(response);
+      notifyUnauthorized(path, error.status);
+      throw error;
+    }
+
+    const blob = await response.blob();
+    if (blob.size === 0) {
+      throw new ApiError(502, "The server returned an empty download", "DOWNLOAD_EMPTY");
+    }
+
+    const disposition = response.headers.get("content-disposition") ?? "";
+    const encodedFilename = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(disposition)?.[1];
+    const plainFilename = /filename\s*=\s*(?:"([^"]+)"|([^;]+))/i.exec(disposition);
+    let filename = fallbackFilename;
+    const sourceFilename = encodedFilename ?? plainFilename?.[1] ?? plainFilename?.[2];
+    if (sourceFilename) {
+      try {
+        filename = encodedFilename ? decodeURIComponent(sourceFilename) : sourceFilename.trim();
+      } catch {
+        filename = fallbackFilename;
+      }
+    }
+    filename = filename.replace(/[\\/\r\n]/g, "_").slice(0, 180) || "download";
+
+    const objectUrl = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = objectUrl;
+    anchor.download = filename;
+    anchor.rel = "noopener";
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1_000);
+  },
   async download(path: string, fallbackFilename = "download"): Promise<void> {
     // Use a same-origin native download so large files stream directly to disk rather
     // than being duplicated in JavaScript memory through response.blob().

@@ -293,6 +293,11 @@ describe.skipIf(!enabled)("Remaining domain modules PostgreSQL integration", () 
       .expect(201);
     const docId = upload.body.document.id as string;
     expect(upload.body.document.sizeBytes).toBe(String(pdf.length));
+
+    const detailWithDocument = await owner.agent.get(`/api/v1/animals/${animal.id}`).expect(200);
+    expect(detailWithDocument.body.animal.hasDocuments).toBe(true);
+    const listWithDocument = await owner.agent.get("/api/v1/animals?category=reptiles").expect(200);
+    expect(listWithDocument.body.animals.find((item: { id: string }) => item.id === animal.id).hasDocuments).toBe(true);
     const storedDocument = await prisma.document.findUniqueOrThrow({
       where: { id: docId },
       select: { storageKey: true },
@@ -335,6 +340,10 @@ describe.skipIf(!enabled)("Remaining domain modules PostgreSQL integration", () 
     expect(queuedDeletion.body.deletion.status).toBe("queued");
     expect((await owner.agent.get(`/api/v1/documents?animalId=${animal.id}`).expect(200)).body.documents)
       .toHaveLength(0);
+    const detailWithoutDocuments = await owner.agent.get(`/api/v1/animals/${animal.id}`).expect(200);
+    expect(detailWithoutDocuments.body.animal.hasDocuments).toBe(false);
+    const listWithoutDocuments = await owner.agent.get("/api/v1/animals?category=reptiles").expect(200);
+    expect(listWithoutDocuments.body.animals.find((item: { id: string }) => item.id === animal.id).hasDocuments).toBe(false);
     const jobs = await owner.agent.get("/api/v1/document-deletions").expect(200);
     const job = jobs.body.deletions.find((entry: { id: string }) => entry.id === queuedDeletion.body.deletion.id);
     expect(job).toBeDefined();

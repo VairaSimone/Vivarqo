@@ -347,7 +347,7 @@ export function createImportRouter() {
     const outputHeaders = entity === "animals" ? animalTemplateHeaders : headers;
     const csv = "\uFEFF" + outputHeaders.map((header) => `"${header}"`).join(",") + "\r\n";
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
-    res.setHeader("Content-Disposition", `attachment; filename="snakebee-${entity}-template.csv"`);
+    res.setHeader("Content-Disposition", `attachment; filename="vivarqo-${entity}-template.csv"`);
     res.setHeader("Cache-Control", "private, no-store");
     res.status(200).send(csv);
   });

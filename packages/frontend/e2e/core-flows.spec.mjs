@@ -484,6 +484,22 @@ test("animal CSV import preview, confirmation and persisted result", async ({ pa
   await enableAllAnimalCategories(page);
   await page.goto("/imports");
   await page.getByLabel("Tipo di dati").selectOption("animals");
+
+  const templateResponsePromise = page.waitForResponse((response) =>
+    response.url().includes("/api/v1/imports/templates/animals") && response.request().method() === "GET"
+  );
+  const templateDownloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Scarica modello CSV", exact: true }).click();
+  const templateResponse = await templateResponsePromise;
+  expect(templateResponse.status()).toBe(200);
+  const templateDownload = await templateDownloadPromise;
+  expect(templateDownload.suggestedFilename()).toBe("vivarqo-animals-template.csv");
+  const templatePath = path.join("test-results", "exports", templateDownload.suggestedFilename());
+  await mkdir(path.dirname(templatePath), { recursive: true });
+  await templateDownload.saveAs(templatePath);
+  const templateContent = await readFile(templatePath, "utf8");
+  expect(templateContent).toContain('"Nome","Identificativo","Specie","Categoria"');
+
   await page.getByLabel("Scegli CSV o XLSX").setInputFiles({
     name: "vivarqo-e2e-animals.csv",
     mimeType: "text/csv",

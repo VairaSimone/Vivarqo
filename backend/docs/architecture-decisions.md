@@ -51,7 +51,7 @@
 - La scheda animale espone ora annotazioni genetiche, indicatore di data di nascita stimata, data di acquisizione, provenienza e allevatore precedente; la lista evidenzia le date stimate.
 - La lista animali offre filtri server-side per specie, sesso, morph e posizione, oltre all'ordinamento per nome, creazione e ultima attività.
 - Il service worker attende l'accettazione esplicita prima di attivare un aggiornamento disponibile; la UI può mostrare l'avviso e ricaricare la pagina dopo il cambio di controller.
-- La prima bozza OpenAPI è disponibile in `docs/openapi.yaml`. Diverse request/response restano documentate con uno schema generico: il contratto va completato e validato in CI prima di considerarlo conforme alla sezione 20.
+- La specifica OpenAPI è disponibile in `docs/openapi.yaml`. Diverse request/response restano documentate con uno schema generico: il contratto va completato e validato in CI prima di considerarlo conforme alla sezione 20.
 - Test E2E aggiunti per il blocco delle mutazioni offline, i campi anagrafici estesi e la trasmissione all'API dei filtri/ordinamenti.
 
 
@@ -90,4 +90,4 @@ Questa sezione prevale sulle osservazioni storiche degli incrementi precedenti q
 - **OpenAPI e monitoraggio:** `docs/openapi.yaml` è una specifica iniziale e richiede ancora completamento/verifica automatica rispetto a tutte le route. Il middleware `observability.ts` include un sender Sentry minimale e privacy-conscious, attivabile tramite `SENTRY_DSN`; non è installato l'SDK `@sentry/node`.
 - **Verifiche esterne ancora necessarie:** prova Stripe Test Mode con credenziali reali di test, prova Web Push su browser/dispositivo reale, restore drill su staging, verifica delle regioni e dei contratti dei provider, revisione legale delle informative e dei termini. Queste verifiche non possono essere dedotte dai test automatici.
 
-Le informative in `docs/legal/` sono bozze con campi da completare, non contenuti dimostrativi destinati agli utenti. Le credenziali e gli account `@vivarqo.test` presenti nel seed E2E sono limitati alla CI e non sono dati precaricati nell'applicazione.
+Le credenziali e gli account `@vivarqo.test` presenti nel seed E2E sono limitati alla CI e non sono dati precaricati nell'applicazione.

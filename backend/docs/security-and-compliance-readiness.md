@@ -23,7 +23,7 @@ Riferimenti di base: [Regolamento (UE) 2016/679 — GDPR](https://eur-lex.europa
 | Area | Stato tecnico attuale | Attività necessaria prima del lancio |
 |---|---|---|
 | Privacy by design/minimizzazione | Query separate per account; campi pubblici in allowlist; log redatti; artefatti temporanei con scadenza. | Verificare il ciclo di vita di tutti i dati, inclusi log, backup, email, fornitori e account disattivati. |
-| Informativa artt. 13–14 | È presente una bozza in `docs/legal/PRIVACY-NOTICE-IT.md`, ancora incompleta e con segnaposto. | Identificare il titolare legale, contatti, finalità, basi giuridiche, categorie di dati, destinatari/responsabili, trasferimenti, retention, diritti e reclamo al Garante. Non inventare questi dati nel codice. |
+| Informativa artt. 13–14 | Informativa ufficiale pubblicata in italiano e inglese in `docs/legal/PRIVACY-NOTICE-IT.md` e `docs/legal/PRIVACY-NOTICE-EN.md`. | Mantenere finalità, basi giuridiche, categorie di dati, destinatari/responsabili, trasferimenti, retention, diritti e canale di reclamo allineati ai trattamenti effettivi. |
 | Diritti dell'interessato | È disponibile l'export tecnico, gli endpoint di modifica e `DELETE /api/v1/account` per la cancellazione self-service con verifica della password e conferma esplicita. | Verificare in staging il ciclo completo di cancellazione, inclusi file privati locali (o oggetti S3 quando il driver è configurato), abbonamento Stripe, copie residue e retention dei backup; documentare i canali per accesso, rettifica, limitazione, opposizione e portabilità quando applicabili. Definire e applicare le eccezioni di conservazione legale. |
 | Responsabili del trattamento art. 28 | Email transazionali, storage e pagamenti sono integrazioni esterne configurabili. | Verificare e archiviare DPA/accordi con ogni provider, elenco sub-responsabili, regioni effettive e istruzioni di trattamento. |
 | Trasferimenti internazionali | Il codice non dimostra dove il provider o ogni sub-responsabile tratti tutti i dati. | Verificare regione, accessi di supporto, sub-responsabili e meccanismo GDPR per eventuali trasferimenti extra-SEE; predisporre valutazioni supplementari se necessarie. |
@@ -61,7 +61,7 @@ L'applicabilità di obblighi specifici e possibili esenzioni dipende dal ruolo c
 
 ## 5. Abbonamenti e tutela del consumatore in Italia/UE
 
-L'API integra Stripe Checkout e Customer Portal e il frontend contiene la pagina di gestione dell'abbonamento. Restano da completare e pubblicare le condizioni contrattuali e le informazioni precontrattuali, e da verificare i flussi reali di checkout, rinnovo, disdetta e recesso. Se il servizio è offerto anche a consumatori, serve una revisione rispetto al Codice del Consumo e alle norme sui contratti di servizi digitali, inclusa la [Direttiva (UE) 2019/770](https://eur-lex.europa.eu/eli/dir/2019/770/oj?locale=it) e il recepimento nazionale.
+L'API integra Stripe Checkout e Customer Portal e il frontend contiene la pagina di gestione dell'abbonamento. Le condizioni contrattuali e le informazioni precontrattuali ufficiali sono pubblicate in `docs/legal/TERMS-AND-CONDITIONS-IT.md` e `docs/legal/TERMS-AND-CONDITIONS-EN.md`; restano da verificare i flussi reali di checkout, rinnovo, disdetta e recesso. Se il servizio è offerto anche a consumatori, serve una revisione rispetto al Codice del Consumo e alle norme sui contratti di servizi digitali, inclusa la [Direttiva (UE) 2019/770](https://eur-lex.europa.eu/eli/dir/2019/770/oj?locale=it) e il recepimento nazionale.
 
 Prima del lancio commerciale verificare: identità del professionista, prezzo totale e imposte, frequenza di addebito, rinnovo e cessazione, funzionalità del piano, prova gratuita se presente, modalità di reclamo, diritto di recesso ed eventuali eccezioni/consensi specifici, aggiornamenti e rimedi per difetti di conformità. Le schermate Stripe da sole non sostituiscono le informazioni precontrattuali e i termini legali.
 
@@ -102,7 +102,7 @@ Non esiste una singola legge mondiale applicabile in modo identico a tutti gli u
 - Il workflow CI è configurato per un backup/restore drill su un database temporaneo del PostgreSQL effimero.
 - Il workflow manuale staging richiede `STAGING_DATABASE_URL` e un ruolo autorizzato a creare/eliminare database; ripristina solo nel database temporaneo e non modifica il database sorgente.
 - Gli script Stripe Test Mode e Web Push effettuano chiamate reali solo quando eseguiti esplicitamente con chiavi e sottoscrizioni di test. Non sono eseguiti automaticamente dalla CI.
-- Le bozze in `docs/legal/` contengono segnaposto per informazioni che il codice non può conoscere. Non pubblicarle né dichiarare conformità prima di compilazione, verifica dei provider e revisione professionale.
+- Le pagine pubbliche ufficiali in `docs/legal/` devono restare allineate alla configurazione effettiva dei provider, ai trattamenti svolti e ai processi organizzativi.
 
 
 ## Aggiornamento 11 novembre 2026 — deployment e rate limiting

@@ -366,7 +366,7 @@ export function BillingPage({ locale }: { locale: Locale }) {
 
     <div className="billing-legal-links">
       <a href="/legal/terms">{t("billingTermsLink")}</a>
-      <span>{t("billingTermsDraftNotice")}</span>
+      
     </div>
 
     {pendingAction && (

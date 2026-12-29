@@ -125,7 +125,7 @@ Il backend implementa API per account/autenticazione, animali, registri di cura,
 
 Le richieste di importazione ed esportazione usano job persistenti PostgreSQL: conferme e richieste rispondono `202 Accepted`, i worker recuperano job abbandonati con lease e token di proprietà e lo stato è consultabile tramite le API dedicate. Gli export generano gli archivi in streaming su file temporanei privati. I test di codice non sostituiscono le prove reali dei provider descritte nella guida operativa.
 
-Prima del lancio restano da completare o validare: configurazione dei provider reali e dei relativi contratti/regioni; prova Stripe Test Mode e Web Push sullo staging; restore drill effettivamente eseguito sul cluster staging; pubblicazione dei documenti legali solo dopo aver compilato i dati effettivi del titolare e dei fornitori e aver ottenuto revisione professionale; mantenimento del contratto OpenAPI, la cui copertura delle route, i DTO, gli schemi JSON, gli operationId e i riferimenti interni sono già controllati automaticamente dalla CI; verifica operativa del sender Sentry custom. Il frontend è presente; prima del rilascio vanno ancora eseguiti i controlli end-to-end su staging, test cross-browser e verifica del percorso reale di installazione PWA. Le bozze legali in [docs/legal](docs/legal/) non sono pronte per la pubblicazione.
+Prima del lancio restano da completare o validare: configurazione dei provider reali e dei relativi contratti/regioni; prova Stripe Test Mode e Web Push sullo staging; restore drill effettivamente eseguito sul cluster staging; mantenimento del contratto OpenAPI, la cui copertura delle route, i DTO, gli schemi JSON, gli operationId e i riferimenti interni sono già controllati automaticamente dalla CI; verifica operativa del sender Sentry custom. Il frontend è presente; prima del rilascio vanno ancora eseguiti i controlli end-to-end su staging, test cross-browser e verifica del percorso reale di installazione PWA.
 
 La PWA include manifest, icona e service worker. Per scelta di sicurezza la cache contiene soltanto la shell HTML e gli asset statici: le API e i dati privati non vengono memorizzati offline. Non sono ancora implementate modifiche offline né sincronizzazione automatica. La checklist [sicurezza e conformità](backend/docs/security-and-compliance-readiness.md) mantiene separati i controlli di codice da quelli operativi e legali.
 
@@ -404,7 +404,7 @@ Nota tecnica: le notifiche push e i job di importazione/esportazione usano worke
 
 ## Documentazione legale e privacy
 
-Le bozze italiane di informativa privacy, termini e condizioni e cookie/tracking notice sono in [docs/legal](docs/legal/). Sono documenti di lavoro, non pronti per la pubblicazione: vanno completati con i dati reali del titolare, dei provider, delle regioni, delle retention, dei prezzi e dei flussi commerciali, quindi revisionati da un professionista competente. Vedi [la checklist di rilascio](docs/legal/RELEASE-CHECKLIST.md).
+Le pagine ufficiali in italiano e inglese di informativa privacy, Termini e condizioni e cookie/tracking notice sono raccolte in [docs/legal](docs/legal/), insieme ai documenti interni di governance e alle copie documentali versionate.
 
 
 ## Frontend React e PWA

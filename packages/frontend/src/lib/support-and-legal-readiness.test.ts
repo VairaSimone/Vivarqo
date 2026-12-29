@@ -10,6 +10,14 @@ describe("support and legal publication readiness", () => {
   const legal = read("src/features/LegalPage.tsx");
   const landing = read("src/features/LandingPage.tsx");
 
+  it("does not show an obsolete draft warning next to the official billing terms", () => {
+    const billingPage = read("src/features/settings/BillingPage.tsx");
+    const translations = read("src/lib/i18n.ts");
+
+    expect(billingPage).not.toContain("billingTermsDraftNotice");
+    expect(translations).not.toContain("billingTermsDraftNotice");
+  });
+
   it("offers a public support form without requiring an account", () => {
     expect(help).toContain('api.get<{ enabled: boolean }>("/feedback/status")');
     expect(help).toContain('api.post("/feedback/public"');
