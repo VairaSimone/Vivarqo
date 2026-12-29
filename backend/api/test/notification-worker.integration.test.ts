@@ -110,6 +110,53 @@ describe.skipIf(!enabled)("Due-task notification worker", () => {
     expect(await prisma.notification.count({ where: { userId: user.id, category: "reproduction" } })).toBe(1);
   });
 
+
+  it("creates one daily digest for many feeding tasks by default", async () => {
+    const user = await prisma.user.create({
+      data: {
+        email: "notification-digest-" + randomUUID() + "@example.com",
+        passwordHash: await argon2.hash("Test-Password-42!", { type: argon2.argon2id, memoryCost: 19_456, timeCost: 2, parallelism: 1 }),
+        displayName: "Daily Digest Worker",
+        emailVerifiedAt: new Date(),
+        timezone: "Europe/Rome",
+      },
+    });
+    userIds.push(user.id);
+    const enabledAt = new Date("2026-12-29T06:00:00.000Z");
+    const now = new Date("2026-12-29T09:10:00.000Z");
+    await prisma.notificationPreferences.create({
+      data: { userId: user.id, emailEnabled: true, emailEnabledAt: enabledAt },
+    });
+    await prisma.task.createMany({
+      data: Array.from({ length: 30 }, (_, index) => ({
+        userId: user.id,
+        title: "Feeding animal " + String(index + 1).padStart(2, "0"),
+        category: "feeding",
+        dueAt: new Date("2026-12-29T07:00:00.000Z"),
+      })),
+    });
+
+    const first = await dispatchDueTaskNotifications(now, user.id);
+    expect(first.created).toBe(1);
+    expect(first.emailQueued).toBe(1);
+    const digest = await prisma.notification.findFirstOrThrow({
+      where: {
+        userId: user.id,
+        category: "care",
+        targetPath: { startsWith: "/tasks?status=open&category=feeding&reminderSummary=2026-12-29" },
+      },
+    });
+    expect(digest.title).toContain("30 alimentazioni");
+    expect(digest.body).toContain("Feeding animal 01");
+    const metadata = digest.metadata as { taskIds: string[]; taskCount: number };
+    expect(metadata.taskCount).toBe(30);
+    expect(metadata.taskIds).toHaveLength(30);
+    const second = await dispatchDueTaskNotifications(now, user.id);
+    expect(second.created).toBe(0);
+    expect(await prisma.notification.count({ where: { userId: user.id, category: "care" } })).toBe(1);
+    expect(await prisma.emailDeliveryAttempt.count({ where: { userId: user.id, notificationId: digest.id } })).toBe(1);
+  });
+
   it("only queues reminder emails for task due dates on or after email opt-in", async () => {
     const user = await prisma.user.create({
       data: {
@@ -152,14 +199,17 @@ describe.skipIf(!enabled)("Due-task notification worker", () => {
 
     expect(result.created).toBe(1);
     expect(result.emailQueued).toBe(1);
-    expect(await prisma.notification.findFirst({
-      where: { userId: user.id, targetPath: "/tasks/" + oldTask.id },
-    })).toBeNull();
-    const newNotification = await prisma.notification.findFirstOrThrow({
-      where: { userId: user.id, targetPath: "/tasks/" + newTask.id },
+    const digest = await prisma.notification.findFirstOrThrow({
+      where: {
+        userId: user.id,
+        category: "care",
+        targetPath: { startsWith: "/tasks?status=open&category=feeding&reminderSummary=" },
+      },
     });
+    const metadata = digest.metadata as { taskIds: string[] };
+    expect(metadata.taskIds).toEqual(expect.arrayContaining([oldTask.id, newTask.id]));
     expect(await prisma.emailDeliveryAttempt.count({
-      where: { userId: user.id, notificationId: newNotification.id },
+      where: { userId: user.id, notificationId: digest.id },
     })).toBe(1);
   });
 
@@ -207,6 +257,9 @@ describe.skipIf(!enabled)("Due-task notification worker", () => {
       },
     });
     userIds.push(user.id);
+    await prisma.notificationPreferences.create({
+      data: { userId: user.id, reminderMode: "individual" },
+    });
     const task = await prisma.task.create({
       data: {
         userId: user.id,
