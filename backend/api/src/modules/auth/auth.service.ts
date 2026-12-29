@@ -362,7 +362,7 @@ export async function patchAccount(
   input: AccountPatchInput,
   _sender: EmailSender,
   _requestId: string,
-): Promise<{ user: { id: string; email: string; displayName: string; locale: string; timezone: string }; emailChanged: boolean; passwordChanged: boolean }> {
+): Promise<{ user: { id: string; email: string; displayName: string; locale: string; timezone: string; emailVerifiedAt: Date | null }; emailChanged: boolean; passwordChanged: boolean }> {
   const current = await prisma.user.findFirst({ where: { id: userId, deletedAt: null } });
   if (!current || current.accountStatus !== "active") {
     throw new AppError(401, "AUTHENTICATION_REQUIRED", "Authentication required");
@@ -399,7 +399,7 @@ export async function patchAccount(
 
   const rawVerificationToken = emailChanged ? createOpaqueToken() : undefined;
   const now = new Date();
-  let updatedUser: { id: string; email: string; displayName: string; locale: string; timezone: string };
+  let updatedUser: { id: string; email: string; displayName: string; locale: string; timezone: string; emailVerifiedAt: Date | null };
 
   try {
     updatedUser = await prisma.$transaction(async (tx) => {
@@ -413,7 +413,7 @@ export async function patchAccount(
           ...(emailChanged ? { email: normalizedEmail!, emailVerifiedAt: null } : {}),
           ...(newPasswordHash ? { passwordHash: newPasswordHash } : {}),
         },
-        select: { id: true, email: true, displayName: true, locale: true, timezone: true },
+        select: { id: true, email: true, displayName: true, locale: true, timezone: true, emailVerifiedAt: true },
       });
 
       if (emailChanged || passwordChanged) {
