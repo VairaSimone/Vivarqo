@@ -50,7 +50,7 @@ function buildReminderEmail(input: {
   const heading = english ? "Vivarqo reminder" : "Promemoria Vivarqo";
   const action = english ? "Open Vivarqo" : "Apri Vivarqo";
   const title = escapeHtml(input.title);
-  const body = escapeHtml(input.body);
+  const body = escapeHtml(input.body).replace(/\r?\n/g, "<br>");
   const link = escapeHtml(actionUrl);
   const subjectTitle = input.title.replace(/[\\r\\n\\x00-\\x1f\\x7f]+/g, " ").slice(0, 140);
   return {
@@ -188,10 +188,55 @@ async function processOne(now: Date, sender: EmailSender, userId?: string): Prom
     return "failed";
   }
 
+  let emailTitle = attempt.notification.title;
+  let emailBody = attempt.notification.body;
+  const metadata = attempt.notification.metadata as Record<string, unknown> | null;
+  if (metadata?.kind === "task_digest") {
+    const taskIds = Array.isArray(metadata.taskIds)
+      ? metadata.taskIds.filter((value): value is string => typeof value === "string")
+      : [];
+    const taskCategory = typeof metadata.taskCategory === "string" ? metadata.taskCategory : "feeding";
+    const digestTasks = taskIds.length
+      ? await prisma.task.findMany({
+          where: {
+            userId: attempt.userId,
+            id: { in: taskIds },
+            category: taskCategory,
+            status: "open",
+            dueAt: { gte: preferences.emailEnabledAt },
+          },
+          include: { animal: { select: { name: true } } },
+          orderBy: [{ dueAt: "asc" }, { createdAt: "asc" }],
+        })
+      : [];
+    if (!digestTasks.length) {
+      await markFailed(id, "digest_no_eligible_tasks");
+      return "failed";
+    }
+
+    const english = attempt.user.locale === "en";
+    const labels: Record<string, [string, string]> = {
+      feeding: ["alimentazioni", "feedings"],
+      weighing: ["pesature", "weigh-ins"],
+      shed_check: ["mute da verificare", "sheds to check"],
+      cleaning: ["pulizie", "cleaning tasks"],
+    };
+    const label = labels[taskCategory]?.[english ? 1 : 0] ?? (english ? "care tasks" : "attività di cura");
+    const count = digestTasks.length;
+    emailTitle = english ? "Today: " + count + " " + label : "Oggi: " + count + " " + label;
+    const lines = digestTasks.slice(0, 10).map((task) =>
+      (task.animal?.name ? task.animal.name + " — " : "") + task.title
+    );
+    if (count > lines.length) lines.push(english ? "and " + (count - lines.length) + " more…" : "e altre " + (count - lines.length) + "…");
+    emailBody = (english
+      ? "You have " + count + " " + label + " to manage today.\n"
+      : "Oggi hai " + count + " " + label + " da gestire.\n") + lines.join("\n");
+  }
+
   const message = buildReminderEmail({
     locale: attempt.user.locale,
-    title: attempt.notification.title,
-    body: attempt.notification.body,
+    title: emailTitle,
+    body: emailBody,
     targetPath: attempt.notification.targetPath,
   });
 
