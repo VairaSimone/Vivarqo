@@ -97,7 +97,7 @@ describe.skipIf(!enabled)("Due-task notification worker", () => {
       },
     });
 
-    const first = await dispatchDueTaskNotifications(new Date());
+    const first = await dispatchDueTaskNotifications(new Date(), user.id);
     expect(first.created).toBe(1);
     const alert = await prisma.notification.findFirstOrThrow({
       where: { userId: user.id, category: "reproduction", targetPath: "/tasks/" + task.id },
@@ -105,7 +105,7 @@ describe.skipIf(!enabled)("Due-task notification worker", () => {
     expect(alert.title).toContain("Check incubator");
     expect(alert.body).toBe("È scaduta.");
 
-    const second = await dispatchDueTaskNotifications(new Date());
+    const second = await dispatchDueTaskNotifications(new Date(), user.id);
     expect(second.created).toBe(0);
     expect(await prisma.notification.count({ where: { userId: user.id, category: "reproduction" } })).toBe(1);
   });
@@ -148,7 +148,7 @@ describe.skipIf(!enabled)("Due-task notification worker", () => {
       },
     });
 
-    const result = await dispatchDueTaskNotifications(now);
+    const result = await dispatchDueTaskNotifications(now, user.id);
 
     expect(result.created).toBe(1);
     expect(result.emailQueued).toBe(1);
@@ -183,7 +183,7 @@ describe.skipIf(!enabled)("Due-task notification worker", () => {
       },
     });
 
-    const result = await dispatchDueTaskNotifications(new Date());
+    const result = await dispatchDueTaskNotifications(new Date(), user.id);
     expect(result.created).toBe(1);
     const alert = await prisma.notification.findFirstOrThrow({
       where: { userId: user.id, category: "reproduction", targetPath: "/tasks/" + task.id },
@@ -216,7 +216,7 @@ describe.skipIf(!enabled)("Due-task notification worker", () => {
       },
     });
 
-    await dispatchDueTaskNotifications(new Date());
+    await dispatchDueTaskNotifications(new Date(), user.id);
     const alert = await prisma.notification.findFirstOrThrow({
       where: { userId: user.id, category: notificationCategory, targetPath: "/tasks/" + task.id },
     });
