@@ -676,9 +676,19 @@ export function createNotificationRouter() {
         throw new AppError(409, "EMAIL_VERIFICATION_REQUIRED", "Verify your account email before enabling email reminders");
       }
     }
+    const currentPreferences = input.emailEnabled !== undefined
+      ? await prisma.notificationPreferences.findUnique({
+          where: { userId: auth.userId },
+          select: { emailEnabled: true, emailEnabledAt: true },
+        })
+      : null;
     const data = {
       ...input,
-      ...(input.emailEnabled === true ? { emailEnabledAt: new Date() } : {}),
+      ...(input.emailEnabled === true ? {
+        emailEnabledAt: currentPreferences?.emailEnabled
+          ? currentPreferences.emailEnabledAt ?? new Date()
+          : new Date(),
+      } : {}),
       ...(input.emailEnabled === false ? { emailEnabledAt: null } : {}),
       ...(input.quietHoursStart !== undefined ? { quietHoursStart: parseTime(input.quietHoursStart) } : {}),
       ...(input.quietHoursEnd !== undefined ? { quietHoursEnd: parseTime(input.quietHoursEnd) } : {}),
