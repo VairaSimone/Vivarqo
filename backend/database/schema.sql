@@ -273,7 +273,7 @@ CREATE TABLE notification_preferences (
     push_enabled        BOOLEAN NOT NULL DEFAULT FALSE,
     email_enabled       BOOLEAN NOT NULL DEFAULT FALSE,
     email_enabled_at    TIMESTAMPTZ,
-    service_email_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    service_email_enabled BOOLEAN NOT NULL DEFAULT FALSE,
     reminder_mode       VARCHAR(20) NOT NULL DEFAULT 'digest',
     categories          JSONB NOT NULL DEFAULT '{}'::jsonb,
     quiet_hours_start   TIME,
