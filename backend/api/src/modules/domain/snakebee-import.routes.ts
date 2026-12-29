@@ -42,7 +42,7 @@ const columnAliases: Record<string, string[]> = {
   totalEggs: ["uovapiccolitotali", "uovaepiccolitotali"], fertileEggs: ["uovafertili"],
   hatched: ["schiusi", "nati"], reproductiveOutcome: ["esito"], reproductiveEvents: ["eventiriproduttivi"],
   offspringName: ["nome"], offspringMorph: ["morph"], offspringSex: ["sesso"],
-  offspringBirthDate: ["datadinascita"], movementType: ["tipomovimento"], amount: ["importo"],
+  offspringBirthDate: ["datadinascita"], movementType: ["tipomovimento", "tipomovimentoentratauscita"], amount: ["importo"],
   currency: ["valuta"], category: ["categoria"], date: ["data"], description: ["descrizione"], origin: ["origine"],
   itemType: ["tipoalimento"], itemWeight: ["pesoperunita"], unitCost: ["costounitario"],
   totalValue: ["valoretotalescorta"], createdAt: ["creatoil"], updatedAt: ["aggiornatoil"],
@@ -427,7 +427,7 @@ function buildReport(
     if (animalKey && occurredOn) feedings.push({
       animalKey, performedAt: atNoon(occurredOn), outcome: ate === true ? "ate" : ate === false ? "refused" : "unknown",
       foodType: getCell(row.values, "foodType").slice(0, 120) || null,
-      foodWeightG: unitWeight !== null && unitWeight > 0 ? unitWeight : null,
+      foodWeightG: unitWeight !== null && unitWeight > 0 ? unitWeight * (quantity !== null && quantity > 0 ? quantity : 1) : null,
       notes: [getCell(row.values, "notes"), notes].filter(Boolean).join("\n\n").slice(0, 5_000) || null,
       nextFeedingAt: nextOn ? atNoon(nextOn) : null,
     });
@@ -574,6 +574,7 @@ function buildReport(
       currency: getCell(row.values, "currency") || "EUR",
       notes: makeNote([
         ["Peso unitario (g)", unitWeight === null ? "" : String(unitWeight)],
+        ["Costo unitario", unitCost === null ? "" : String(unitCost)],
         ["Valore totale scorta", total === null ? "" : String(total)],
         ["Valuta", getCell(row.values, "currency")],
         ["Creato il", getCell(row.values, "createdAt")],
@@ -837,7 +838,7 @@ export async function processQueuedSnakeBeeImport(jobId: string, userId: string,
         add("weightMeasurements", saved.id);
       } else if (kind.includes("muta") || kind.includes("shed")) {
         const saved = await tx.shedRecord.create({ data: {
-          animalId, occurredAt: new Date(String(event.occurredAt)), outcome: "complete", notes: eventNotes,
+          animalId, occurredAt: new Date(String(event.occurredAt)), outcome: kind.includes("parzial") || kind.includes("incomplet") ? "partial" : "complete", notes: eventNotes,
         }, select: { id: true } });
         add("shedRecords", saved.id);
       } else if (kind.includes("visita") || kind.includes("veterin")) {
@@ -877,7 +878,8 @@ export async function processQueuedSnakeBeeImport(jobId: string, userId: string,
       if (Number(item.quantity) > 0) {
         const movement = await tx.stockMovement.create({ data: {
           itemId: saved.id, movementType: "in", quantity: Number(item.quantity),
-          unitCostCents: item.unitCost == null ? null : Math.max(0, Math.min(2_147_483_647, Math.round(Number(item.unitCost) * 100))),
+          unitCostCents: String(item.currency ?? "EUR").toUpperCase() !== "EUR" || item.unitCost == null
+            ? null : Math.max(0, Math.min(2_147_483_647, Math.round(Number(item.unitCost) * 100))),
           occurredAt: createdAt, reference: "Import SnakeBee", notes: "Giacenza iniziale importata da SnakeBee.",
         }, select: { id: true } });
         add("stockMovements", movement.id);
