@@ -5,6 +5,7 @@ import { persistentRateLimit } from "../../middleware/persistent-rate-limit.js";
 import { prisma } from "../../db/prisma.js";
 import { requireSession, type AuthContext } from "../auth/session.js";
 import { env } from "../../config/env.js";
+import { createBrandedEmail, queueEmailMessage } from "../auth/email-outbox.js";
 
 const privacyRequestStatuses = [
   "received",
@@ -127,7 +128,7 @@ export function createPrivacyRequestsRouter(
     const id = requestIdFromParams(req.params.id);
     const input = parseBody(updatePrivacyRequestSchema, req.body);
 
-    const updated = await prisma.$transaction(async (tx) => {
+    const updateResult = await prisma.$transaction(async (tx) => {
       // Serialize ownership and status transitions so two staff members cannot
       // take the same unassigned request at the same time.
       const locked = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM privacy_requests WHERE id = ${id}::uuid FOR UPDATE`;
@@ -211,7 +212,7 @@ export function createPrivacyRequestsRouter(
         });
       }
 
-      return tx.privacyRequest.findUniqueOrThrow({
+      const request = await tx.privacyRequest.findUniqueOrThrow({
         where: { id },
         include: {
           user: { select: { id: true, displayName: true, email: true } },
@@ -222,10 +223,45 @@ export function createPrivacyRequestsRouter(
           },
         },
       });
+      return { request, notifyUser: events.some((event) => event.eventType === "status_changed" || event.eventType === "public_response") };
     });
 
+    if (updateResult.notifyUser) {
+      await prisma.$transaction(async (tx) => {
+        const user = await tx.user.findFirst({
+          where: { id: updateResult.request.user.id, deletedAt: null, accountStatus: "active" },
+          select: { email: true, locale: true },
+        });
+        if (!user) return;
+        const english = user.locale === "en";
+        const status = updateResult.request.status;
+        const statusLabels: Record<string, [string, string]> = {
+          received: ["ricevuta", "received"],
+          in_review: ["in lavorazione", "in review"],
+          waiting_for_information: ["in attesa di informazioni", "waiting for information"],
+          completed: ["completata", "completed"],
+          rejected: ["rifiutata", "rejected"],
+        };
+        const statusLabel = statusLabels[status] ?? [status, status];
+        await queueEmailMessage(tx, {
+          userId: updateResult.request.user.id,
+          to: user.email,
+          deliveryKey: "privacy:update:" + id + ":" + updateResult.request.updatedAt.getTime(),
+          emailKind: "privacy_request_updated",
+          message: createBrandedEmail({
+            locale: user.locale,
+            title: english ? "An update is available for your privacy request" : "È disponibile un aggiornamento sulla tua richiesta privacy",
+            paragraphs: english
+              ? ["The status of your privacy request is now: " + statusLabel[1] + ".", "Sign in to Vivarqo to review the update. The email does not contain the request details."]
+              : ["Lo stato della tua richiesta privacy è: " + statusLabel[0] + ".", "Accedi a Vivarqo per consultare l'aggiornamento. Questa email non contiene i dettagli della richiesta."],
+            actionPath: "/settings/privacy",
+          }),
+        });
+      });
+    }
+
     res.setHeader("Cache-Control", "private, no-store");
-    res.status(200).json({ request: updated });
+    res.status(200).json({ request: updateResult.request });
   });
 
   router.get("/", requireSession, async (_req, res) => {
@@ -278,6 +314,21 @@ export function createPrivacyRequestsRouter(
           eventType: "created",
           newStatus: "received",
         },
+      });
+      const english = auth.locale === "en";
+      await queueEmailMessage(tx, {
+        userId: auth.userId,
+        to: auth.email,
+        deliveryKey: "privacy:received:" + created.id,
+        emailKind: "privacy_request_received",
+        message: createBrandedEmail({
+          locale: auth.locale,
+          title: english ? "Your privacy request was received" : "La tua richiesta privacy è stata ricevuta",
+          paragraphs: english
+            ? ["Vivarqo has received your privacy request.", "You can review its progress from the Privacy area of your account."]
+            : ["Vivarqo ha ricevuto la tua richiesta relativa ai dati personali.", "Puoi consultare gli aggiornamenti dalla sezione Privacy del tuo account."],
+          actionPath: "/settings/privacy",
+        }),
       });
       return tx.privacyRequest.findUniqueOrThrow({
         where: { id: created.id },

@@ -273,6 +273,7 @@ CREATE TABLE notification_preferences (
     push_enabled        BOOLEAN NOT NULL DEFAULT FALSE,
     email_enabled       BOOLEAN NOT NULL DEFAULT FALSE,
     email_enabled_at    TIMESTAMPTZ,
+    service_email_enabled BOOLEAN NOT NULL DEFAULT FALSE,
     reminder_mode       VARCHAR(20) NOT NULL DEFAULT 'digest',
     categories          JSONB NOT NULL DEFAULT '{}'::jsonb,
     quiet_hours_start   TIME,
@@ -567,6 +568,7 @@ CREATE TABLE subscriptions (
     current_period_start    TIMESTAMPTZ,
     current_period_end      TIMESTAMPTZ,
     cancel_at_period_end    BOOLEAN NOT NULL DEFAULT FALSE,
+    premium_access_lost_at   TIMESTAMPTZ,
     last_stripe_event_created_at TIMESTAMPTZ,
     created_at              TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at              TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -949,6 +951,7 @@ CREATE TABLE email_delivery_attempts (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id         UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     notification_id UUID REFERENCES notifications(id) ON DELETE SET NULL,
+    auth_token_id UUID REFERENCES auth_tokens(id) ON DELETE SET NULL,
     delivery_key    VARCHAR(180) NOT NULL,
     attempt_number  INTEGER NOT NULL,
     status          VARCHAR(24) NOT NULL DEFAULT 'queued',
@@ -957,6 +960,11 @@ CREATE TABLE email_delivery_attempts (
     sent_at         TIMESTAMPTZ,
     next_attempt_at TIMESTAMPTZ,
     error_code      VARCHAR(80),
+    recipient_email CITEXT,
+    encrypted_message TEXT,
+    requires_opt_in BOOLEAN NOT NULL DEFAULT TRUE,
+    preference_category VARCHAR(40),
+    email_kind VARCHAR(40),
     created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -968,6 +976,8 @@ CREATE INDEX email_delivery_attempts_user_created_idx
     ON email_delivery_attempts (user_id, created_at DESC);
 CREATE INDEX email_delivery_attempts_notification_idx
     ON email_delivery_attempts (notification_id);
+CREATE INDEX email_delivery_attempts_user_status_created_idx
+    ON email_delivery_attempts (user_id, status, created_at DESC);
 
 -- Limiti di tentativi e lease dei job asincroni.
 ALTER TABLE import_jobs

@@ -9,6 +9,7 @@ import { prisma } from "../../db/prisma.js";
 import { issueSession, revokeCurrentSession, requireSession, type AuthContext } from "./session.js";
 import { setCsrfCookie } from "./csrf.js";
 import { createConfiguredEmailSender, type EmailSender } from "./email-sender.js";
+import { createBrandedEmail, formatEmailDate, queueEmailMessage } from "./email-outbox.js";
 import {
   emailRequestSchema,
   loginSchema,
@@ -157,7 +158,26 @@ export function createAuthRouter(sender?: EmailSender) {
 
   router.post("/sessions/revoke-all", requireSession, async (req, res) => {
     const auth = res.locals.auth as AuthContext;
-    await prisma.userSession.deleteMany({ where: { userId: auth.userId } });
+    const now = new Date();
+    await prisma.$transaction(async (tx) => {
+      await tx.userSession.deleteMany({ where: { userId: auth.userId } });
+      const english = auth.locale === "en";
+      const occurredAt = formatEmailDate(now, auth.locale, auth.timezone);
+      await queueEmailMessage(tx, {
+        userId: auth.userId,
+        to: auth.email,
+        deliveryKey: "security:sessions-revoked:" + auth.userId + ":" + now.getTime(),
+        emailKind: "security_sessions_revoked",
+        message: createBrandedEmail({
+          locale: auth.locale,
+          title: english ? "All Vivarqo sessions were revoked" : "Tutte le sessioni Vivarqo sono state revocate",
+          paragraphs: english
+            ? ["A request from your account revoked all active Vivarqo sessions, including this one.", "Date and time: " + occurredAt + ".", "If you did not request this action, change your password and contact support."]
+            : ["Una richiesta effettuata dal tuo account ha revocato tutte le sessioni Vivarqo attive, inclusa quella corrente.", "Data e ora: " + occurredAt + ".", "Se non hai richiesto questa operazione, modifica la password e contatta l'assistenza."],
+          actionPath: "/settings",
+        }),
+      });
+    });
     await revokeCurrentSession(req, res);
     res.status(200).json({ message: "All sessions have been revoked" });
   });

@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { prisma } from "../src/db/prisma.js";
 import type { EmailSender, TransactionalEmail } from "../src/modules/auth/email-sender.js";
+import { dispatchEmailDeliveryBatch } from "../src/modules/domain/email-delivery-worker.js";
 
 const integrationEnabled = process.env.RUN_DB_INTEGRATION === "true";
 
@@ -21,6 +22,15 @@ describe.skipIf(!integrationEnabled)("Authentication and account integration", (
   beforeAll(() => {
     app = createApp({ checkDatabase: async () => undefined, emailSender: sender });
   });
+
+  async function deliverPendingEmails(email: string): Promise<void> {
+    const user = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+    if (!user) throw new Error("Test user for queued email was not found");
+    for (let batch = 0; batch < 5; batch += 1) {
+      const result = await dispatchEmailDeliveryBatch(new Date(), sender, user.id);
+      if (result.processed === 0) break;
+    }
+  }
 
   afterAll(async () => {
     if (testEmails.size > 0) {
@@ -45,6 +55,7 @@ describe.skipIf(!integrationEnabled)("Authentication and account integration", (
       .set("X-CSRF-Token", csrfToken)
       .send({ displayName: "Integration Breeder", email, password, termsAccepted: true, termsVersion: "2026-12-12" });
     expect(registerResponse.status).toBe(202);
+    await deliverPendingEmails(email);
 
     const verificationEmail = [...emails].reverse().find((message) =>
       message.to === email && message.subject.includes("Verifica"),
@@ -141,6 +152,7 @@ describe.skipIf(!integrationEnabled)("Authentication and account integration", (
       .set("X-CSRF-Token", account.csrfToken)
       .send({ email: account.email });
     expect(forgotResponse.status).toBe(202);
+    await deliverPendingEmails(account.email);
 
     const resetEmail = [...emails].reverse().find((message) =>
       message.to === account.email && message.subject.includes("Reimposta"),
@@ -157,6 +169,7 @@ describe.skipIf(!integrationEnabled)("Authentication and account integration", (
       .set("X-CSRF-Token", account.csrfToken)
       .send({ token: resetToken, password: newPassword });
     expect(resetResponse.status).toBe(200);
+    await deliverPendingEmails(account.email);
     expect((await agent.get("/api/v1/auth/me")).status).toBe(401);
 
     const oldPasswordResponse = await agent
@@ -200,7 +213,13 @@ describe.skipIf(!integrationEnabled)("Authentication and account integration", (
       .set("X-CSRF-Token", account.csrfToken)
       .send({ email: newEmail, currentPassword: account.password });
     expect(emailChangeResponse.status).toBe(202);
+    await deliverPendingEmails(newEmail);
     expect((await agent.get("/api/v1/auth/me")).status).toBe(401);
+
+    const oldAddressNotice = [...emails].reverse().find((message) =>
+      message.to === account.email && message.subject.includes("modificato"),
+    );
+    expect(oldAddressNotice).toBeDefined();
 
     const verificationEmail = [...emails].reverse().find((message) =>
       message.to === newEmail && message.subject.includes("Conferma"),
@@ -230,6 +249,7 @@ describe.skipIf(!integrationEnabled)("Authentication and account integration", (
       .set("X-CSRF-Token", account.csrfToken)
       .send({ currentPassword: account.password, newPassword });
     expect(passwordChangeResponse.status).toBe(200);
+    await deliverPendingEmails(newEmail);
     expect((await agent.get("/api/v1/auth/me")).status).toBe(401);
 
     const oldPasswordResponse = await agent
@@ -269,6 +289,7 @@ describe.skipIf(!integrationEnabled)("Authentication and account integration", (
         premiumBillingInterval: "annual",
       });
     expect(registerResponse.status).toBe(202);
+    await deliverPendingEmails(email);
 
     const verificationEmail = [...emails].reverse().find((message) =>
       message.to === email && message.subject.includes("Verifica"),

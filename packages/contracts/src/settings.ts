@@ -24,6 +24,7 @@ export interface NotificationPreferencesDto {
   pushEnabled: boolean;
   emailEnabled: boolean;
   emailEnabledAt?: string | null;
+  serviceEmailEnabled: boolean;
   reminderMode: "digest" | "individual";
   quietHoursStart: string | null;
   quietHoursEnd: string | null;

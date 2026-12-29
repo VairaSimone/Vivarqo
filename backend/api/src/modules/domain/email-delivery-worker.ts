@@ -3,6 +3,7 @@ import { prisma } from "../../db/prisma.js";
 import { logger } from "../../logger.js";
 import { captureException } from "../../middleware/observability.js";
 import { createConfiguredEmailSender, type EmailSender } from "../auth/email-sender.js";
+import { decryptEmailMessage } from "../auth/email-outbox.js";
 
 const MAX_ATTEMPTS = 5;
 const BATCH_SIZE = 10;
@@ -18,6 +19,12 @@ type AttemptContext = {
   notificationId: string | null;
   deliveryKey: string;
   attemptNumber: number;
+  recipientEmail: string | null;
+  encryptedMessage: string | null;
+  requiresOptIn: boolean;
+  preferenceCategory: string | null;
+  emailKind: string | null;
+  authTokenId: string | null;
 };
 
 export interface EmailDeliverySummary {
@@ -123,6 +130,12 @@ async function scheduleRetry(
         attemptNumber: nextNumber,
         status: "queued",
         scheduledAt: nextAttemptAt,
+        recipientEmail: attempt.recipientEmail,
+        encryptedMessage: attempt.encryptedMessage,
+        requiresOptIn: attempt.requiresOptIn,
+        preferenceCategory: attempt.preferenceCategory,
+        emailKind: attempt.emailKind,
+        authTokenId: attempt.authTokenId,
       }],
       skipDuplicates: true,
     });
@@ -158,93 +171,160 @@ async function processOne(now: Date, sender: EmailSender, userId?: string): Prom
     notificationId: attempt.notificationId,
     deliveryKey: attempt.deliveryKey,
     attemptNumber: attempt.attemptNumber,
+    recipientEmail: attempt.recipientEmail,
+    encryptedMessage: attempt.encryptedMessage,
+    requiresOptIn: attempt.requiresOptIn,
+    preferenceCategory: attempt.preferenceCategory,
+    emailKind: attempt.emailKind,
+    authTokenId: attempt.authTokenId,
   };
 
-  if (!attempt.notification) {
-    await markFailed(id, "related_record_missing");
-    return "failed";
-  }
   if (!attempt.user || attempt.user.deletedAt !== null || attempt.user.accountStatus !== "active") {
     await markFailed(id, "account_inactive");
     return "failed";
   }
-  if (!attempt.user.emailVerifiedAt) {
-    await markFailed(id, "email_not_verified");
-    return "failed";
-  }
 
-  const preferences = await prisma.notificationPreferences.findUnique({
-    where: { userId: attempt.userId },
-    select: { emailEnabled: true, emailEnabledAt: true, categories: true },
-  });
-  const categoryEnabled = (preferences?.categories as Record<string, unknown> | null)?.[attempt.notification.category];
-  if (
-    !preferences?.emailEnabled ||
-    !preferences.emailEnabledAt ||
-    attempt.notification.createdAt < preferences.emailEnabledAt ||
-    categoryEnabled === false
-  ) {
-    await markFailed(id, "notifications_disabled");
-    return "failed";
-  }
+  let message: { subject: string; html: string };
+  let recipientEmail = attempt.recipientEmail ?? attempt.user.email;
 
-  let emailTitle = attempt.notification.title;
-  let emailBody = attempt.notification.body;
-  const metadata = attempt.notification.metadata as Record<string, unknown> | null;
-  if (metadata?.kind === "task_digest") {
-    const taskIds = Array.isArray(metadata.taskIds)
-      ? metadata.taskIds.filter((value): value is string => typeof value === "string")
-      : [];
-    const taskCategory = typeof metadata.taskCategory === "string" ? metadata.taskCategory : "feeding";
-    const digestTasks = taskIds.length
-      ? await prisma.task.findMany({
-          where: {
-            userId: attempt.userId,
-            id: { in: taskIds },
-            category: taskCategory,
-            status: "open",
-            dueAt: { gte: preferences.emailEnabledAt },
-          },
-          include: { animal: { select: { name: true } } },
-          orderBy: [{ dueAt: "asc" }, { createdAt: "asc" }],
-        })
-      : [];
-    if (!digestTasks.length) {
-      await markFailed(id, "digest_no_eligible_tasks");
+  if (attempt.notification) {
+    if (!attempt.user.emailVerifiedAt) {
+      await markFailed(id, "email_not_verified");
+      return "failed";
+    }
+    const preferences = await prisma.notificationPreferences.findUnique({
+      where: { userId: attempt.userId },
+      select: { emailEnabled: true, emailEnabledAt: true, categories: true },
+    });
+    const categoryEnabled = (preferences?.categories as Record<string, unknown> | null)?.[attempt.notification.category];
+    if (
+      !preferences?.emailEnabled ||
+      !preferences.emailEnabledAt ||
+      attempt.notification.createdAt < preferences.emailEnabledAt ||
+      categoryEnabled === false
+    ) {
+      await markFailed(id, "notifications_disabled");
       return "failed";
     }
 
-    const english = attempt.user.locale === "en";
-    const count = digestTasks.length;
-    const labels: Record<string, { one: [string, string]; many: [string, string] }> = {
-      feeding: { one: ["alimentazione", "feeding"], many: ["alimentazioni", "feedings"] },
-      weighing: { one: ["pesatura", "weigh-in"], many: ["pesature", "weigh-ins"] },
-      shed_check: { one: ["muta da verificare", "shed to check"], many: ["mute da verificare", "sheds to check"] },
-      cleaning: { one: ["pulizia", "cleaning task"], many: ["pulizie", "cleaning tasks"] },
-    };
-    const entry = labels[taskCategory];
-    const label = entry
-      ? (count === 1 ? entry.one : entry.many)[english ? 1 : 0]
-      : (english ? (count === 1 ? "care task" : "care tasks") : "attività di cura");
-    emailTitle = english ? "Daily summary: " + count + " " + label : "Riepilogo giornaliero: " + count + " " + label;
-    const lines = digestTasks.slice(0, 10).map((task) =>
-      (task.animal?.name ? task.animal.name + " — " : "") + task.title
-    );
-    if (count > lines.length) lines.push(english ? "and " + (count - lines.length) + " more…" : "e altre " + (count - lines.length) + "…");
-    emailBody = (english
-      ? count + " " + label + " to manage.\n"
-      : "Hai " + count + " " + label + " da gestire.\n") + lines.join("\n");
+    let emailTitle = attempt.notification.title;
+    let emailBody = attempt.notification.body;
+    const metadata = attempt.notification.metadata as Record<string, unknown> | null;
+    if (metadata?.kind === "task_digest") {
+      const taskIds = Array.isArray(metadata.taskIds)
+        ? metadata.taskIds.filter((value): value is string => typeof value === "string")
+        : [];
+      const taskCategory = typeof metadata.taskCategory === "string" ? metadata.taskCategory : "feeding";
+      const digestTasks = taskIds.length
+        ? await prisma.task.findMany({
+            where: {
+              userId: attempt.userId,
+              id: { in: taskIds },
+              category: taskCategory,
+              status: "open",
+              dueAt: { gte: preferences.emailEnabledAt },
+            },
+            include: { animal: { select: { name: true } } },
+            orderBy: [{ dueAt: "asc" }, { createdAt: "asc" }],
+          })
+        : [];
+      if (!digestTasks.length) {
+        await markFailed(id, "digest_no_eligible_tasks");
+        return "failed";
+      }
+
+      const english = attempt.user.locale === "en";
+      const count = digestTasks.length;
+      const labels: Record<string, { one: [string, string]; many: [string, string] }> = {
+        feeding: { one: ["alimentazione", "feeding"], many: ["alimentazioni", "feedings"] },
+        weighing: { one: ["pesatura", "weigh-in"], many: ["pesature", "weigh-ins"] },
+        shed_check: { one: ["muta da verificare", "shed to check"], many: ["mute da verificare", "sheds to check"] },
+        cleaning: { one: ["pulizia", "cleaning task"], many: ["pulizie", "cleaning tasks"] },
+      };
+      const entry = labels[taskCategory];
+      const label = entry
+        ? (count === 1 ? entry.one : entry.many)[english ? 1 : 0]
+        : (english ? (count === 1 ? "care task" : "care tasks") : "attività di cura");
+      emailTitle = english ? "Daily summary: " + count + " " + label : "Riepilogo giornaliero: " + count + " " + label;
+      const lines = digestTasks.slice(0, 10).map((task) =>
+        (task.animal?.name ? task.animal.name + " — " : "") + task.title
+      );
+      if (count > lines.length) lines.push(english ? "and " + (count - lines.length) + " more…" : "e altre " + (count - lines.length) + "…");
+      emailBody = (english
+        ? count + " " + label + " to manage.\n"
+        : "Hai " + count + " " + label + " da gestire.\n") + lines.join("\n");
+    }
+
+    message = buildReminderEmail({
+      locale: attempt.user.locale,
+      title: emailTitle,
+      body: emailBody,
+      targetPath: attempt.notification.targetPath,
+    });
+  } else {
+    if (!attempt.encryptedMessage) {
+      await markFailed(id, "related_record_missing");
+      return "failed";
+    }
+    if (attempt.emailKind === "auth_verification" || attempt.emailKind === "auth_email_verification" || attempt.emailKind === "auth_password_reset") {
+      const activeToken = attempt.authTokenId
+        ? await prisma.authToken.findFirst({
+            where: { id: attempt.authTokenId, consumedAt: null, expiresAt: { gt: now } },
+            select: { id: true },
+          })
+        : null;
+      if (!activeToken) {
+        await markFailed(id, "auth_token_inactive");
+        return "failed";
+      }
+    }
+    if (attempt.emailKind === "billing_premium_access_lost") {
+      const subscriptionId = attempt.deliveryKey.split(":").at(-1);
+      const subscription = subscriptionId
+        ? await prisma.subscription.findUnique({
+            where: { id: subscriptionId },
+            select: { status: true, premiumAccessLostAt: true },
+          })
+        : null;
+      if (
+        !subscription ||
+        subscription.premiumAccessLostAt === null ||
+        ["active", "trialing"].includes(subscription.status)
+      ) {
+        await markFailed(id, "premium_access_restored");
+        return "failed";
+      }
+    }
+    if (attempt.requiresOptIn) {
+      const preferences = await prisma.notificationPreferences.findUnique({
+        where: { userId: attempt.userId },
+        select: { serviceEmailEnabled: true, categories: true },
+      });
+      const categories = preferences?.categories as Record<string, unknown> | null;
+      if (!attempt.user.emailVerifiedAt || preferences?.serviceEmailEnabled !== true) {
+        await markFailed(id, "service_email_disabled");
+        return "failed";
+      }
+      if (attempt.preferenceCategory && categories?.[attempt.preferenceCategory] === false) {
+        await markFailed(id, "notification_category_disabled");
+        return "failed";
+      }
+    }
+    try {
+      message = decryptEmailMessage(attempt.encryptedMessage);
+    } catch {
+      await markFailed(id, "invalid_encrypted_payload");
+      return "failed";
+    }
   }
 
-  const message = buildReminderEmail({
-    locale: attempt.user.locale,
-    title: emailTitle,
-    body: emailBody,
-    targetPath: attempt.notification.targetPath,
-  });
+  if (!recipientEmail || !message.subject || !message.html) {
+    await markFailed(id, "invalid_email_message");
+    return "failed";
+  }
 
   try {
-    await sender.send({ to: attempt.user.email, subject: message.subject, html: message.html });
+    await sender.send({ to: recipientEmail, subject: message.subject, html: message.html });
     await prisma.emailDeliveryAttempt.updateMany({
       where: { id, status: "processing" },
       data: { status: "sent", sentAt: new Date(), errorCode: null, nextAttemptAt: null },

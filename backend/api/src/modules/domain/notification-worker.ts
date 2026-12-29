@@ -2,6 +2,7 @@ import { prisma } from "../../db/prisma.js";
 import { env } from "../../config/env.js";
 import { logger } from "../../logger.js";
 import { captureException } from "../../middleware/observability.js";
+import { createBrandedEmail, formatEmailDate, queueEmailMessage } from "../auth/email-outbox.js";
 
 type DueTask = {
   id: string;
@@ -388,6 +389,68 @@ export async function dispatchDueTaskNotifications(now = new Date(), userId?: st
 }
 
 
+/**
+ * Detects the exact moment when a subscription stops granting Premium access.
+ * The row lock and timestamp make this idempotent across worker replicas.
+ */
+export async function dispatchPremiumAccessLossEmails(now = new Date()): Promise<number> {
+  return prisma.$transaction(async (tx) => {
+    const candidates = await tx.$queryRaw<Array<{
+      id: string;
+      userId: string;
+      email: string;
+      locale: string;
+      timezone: string;
+      status: string;
+    }>>`
+      SELECT s.id::text AS "id", s.user_id::text AS "userId",
+        u.email, u.locale, u.timezone, s.status
+      FROM subscriptions s
+      JOIN users u ON u.id = s.user_id
+      WHERE s.premium_access_lost_at IS NULL
+        AND u.deleted_at IS NULL
+        AND u.account_status = 'active'
+        AND u.email_verified_at IS NOT NULL
+        AND (
+          (s.status = 'past_due'
+            AND s.current_period_end IS NOT NULL
+            AND s.current_period_end + make_interval(days => ${env.BILLING_PAST_DUE_GRACE_DAYS}) <= ${now})
+          OR s.status IN ('unpaid', 'incomplete_expired')
+        )
+      ORDER BY s.updated_at ASC, s.id ASC
+      LIMIT 100
+      FOR UPDATE OF s SKIP LOCKED
+    `;
+    let queued = 0;
+    for (const subscription of candidates) {
+      const updated = await tx.subscription.updateMany({
+        where: { id: subscription.id, premiumAccessLostAt: null },
+        data: { premiumAccessLostAt: now },
+      });
+      if (updated.count !== 1) continue;
+      const english = subscription.locale === "en";
+      const occurredAt = formatEmailDate(now, subscription.locale, subscription.timezone);
+      const message = createBrandedEmail({
+        locale: subscription.locale,
+        title: english ? "Premium access has ended" : "L'accesso Premium è terminato",
+        paragraphs: english
+          ? ["Your Vivarqo subscription no longer grants Premium access.", "Date and time: " + occurredAt + ".", "You can review your subscription and restore Premium access from the Billing area."]
+          : ["Il tuo abbonamento Vivarqo non concede più l'accesso Premium.", "Data e ora: " + occurredAt + ".", "Puoi consultare l'abbonamento e ripristinare l'accesso Premium dalla sezione Abbonamento."],
+        actionPath: "/billing",
+      });
+      await queueEmailMessage(tx, {
+        userId: subscription.userId,
+        to: subscription.email,
+        deliveryKey: "billing:premium-access-lost:" + subscription.id,
+        emailKind: "billing_premium_access_lost",
+        message,
+      });
+      queued += 1;
+    }
+    return queued;
+  });
+}
+
 type InventoryAlert = { userId: string; locale: string; title: string; body: string; targetPath: string };
 
 export async function dispatchInventoryNotifications(now = new Date()): Promise<{ scanned: number; created: number; pushQueued: number }> {
@@ -446,6 +509,7 @@ export async function dispatchInventoryNotifications(now = new Date()): Promise<
     }),
   ];
   let created = 0, pushQueued = 0;
+  const emailGroups = new Map<string, InventoryAlert[]>();
   for (const alert of alerts) {
     const result = await prisma.$transaction(async (tx) => {
       const lock = await tx.$queryRaw<Array<{ locked: boolean }>>`
@@ -453,11 +517,13 @@ export async function dispatchInventoryNotifications(now = new Date()): Promise<
       `;
       if (!lock[0]?.locked) return null;
       const prefs = await tx.notificationPreferences.findUnique({
-        where: { userId: alert.userId }, select: { inAppEnabled: true, pushEnabled: true, categories: true },
+        where: { userId: alert.userId },
+        select: { inAppEnabled: true, pushEnabled: true, serviceEmailEnabled: true, categories: true },
       });
       const categories = prefs?.categories as Record<string, unknown> | null;
       const inApp = prefs?.inAppEnabled ?? true, push = prefs?.pushEnabled ?? false;
-      if ((!inApp && !push) || categories?.inventory === false) return null;
+      const emailEnabled = prefs?.serviceEmailEnabled ?? false;
+      if ((!inApp && !push && !emailEnabled) || categories?.inventory === false) return null;
       const existing = await tx.notification.findFirst({
         where: { userId: alert.userId, category: "inventory", targetPath: alert.targetPath }, select: { id: true },
       });
@@ -479,9 +545,56 @@ export async function dispatchInventoryNotifications(now = new Date()): Promise<
           queued = batch.count;
         }
       }
-      return queued;
+      return { queued, emailEnabled };
     });
-    if (result !== null) { created += 1; pushQueued += result; }
+    if (result !== null) {
+      created += 1;
+      pushQueued += result.queued;
+      if (result.emailEnabled) {
+        const group = emailGroups.get(alert.userId) ?? [];
+        group.push(alert);
+        emailGroups.set(alert.userId, group);
+      }
+    }
+  }
+
+  for (const [userId, userAlerts] of emailGroups) {
+    await prisma.$transaction(async (tx) => {
+      const account = await tx.user.findFirst({
+        where: { id: userId, deletedAt: null, accountStatus: "active", emailVerifiedAt: { not: null } },
+        select: { email: true, locale: true, timezone: true },
+      });
+      if (!account) return;
+      const english = account.locale === "en";
+      const dateParts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: account.timezone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).formatToParts(now);
+      const datePart = (type: string) => dateParts.find((part) => part.type === type)?.value ?? "00";
+      const localDayKey = datePart("year") + "-" + datePart("month") + "-" + datePart("day");
+      const lines = userAlerts.slice(0, 20).map((alert) => "• " + alert.title + " — " + alert.body);
+      if (userAlerts.length > lines.length) lines.push(english ? "and " + (userAlerts.length - lines.length) + " more…" : "e altri " + (userAlerts.length - lines.length) + "…");
+      await queueEmailMessage(tx, {
+        userId,
+        to: account.email,
+        deliveryKey: "inventory:digest:" + userId + ":" + localDayKey,
+        emailKind: "inventory_daily_digest",
+        requiresOptIn: true,
+        preferenceCategory: "inventory",
+        message: createBrandedEmail({
+          locale: account.locale,
+          title: english ? "Daily inventory summary" : "Riepilogo giornaliero inventario",
+          paragraphs: [
+            english ? "New inventory alerts were recorded in Vivarqo:" : "In Vivarqo sono stati registrati nuovi avvisi di inventario:",
+            lines.join("\n"),
+          ],
+          actionPath: "/inventory",
+        }),
+        scheduledAt: now,
+      });
+    });
   }
   return { scanned: alerts.length, created, pushQueued };
 }
@@ -497,7 +610,10 @@ export function startNotificationWorker(intervalMs = 60_000): () => void {
     try {
       const result = await dispatchDueTaskNotifications();
       const inventory = await dispatchInventoryNotifications();
-      if (result.created || result.pushFailed || inventory.created) logger.info({ tasks: result, inventory }, "Notification worker finished");
+      const premiumAccessLossEmails = await dispatchPremiumAccessLossEmails();
+      if (result.created || result.pushFailed || inventory.created || premiumAccessLossEmails) {
+        logger.info({ tasks: result, inventory, premiumAccessLossEmails }, "Notification worker finished");
+      }
     } catch (error) {
       logger.warn({ errorName: error instanceof Error ? error.name : "UnknownError" }, "Task reminder notification worker failed");
       captureException(error, { worker: "notifications" });

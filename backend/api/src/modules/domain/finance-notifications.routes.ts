@@ -559,6 +559,43 @@ export function createNotificationRouter() {
   const router = Router();
 
 
+  router.get("/email-delivery-attempts", requireSession, async (req, res) => {
+    const auth = res.locals.auth as AuthContext;
+    const query = parseBody(z.object({
+      page: z.coerce.number().int().min(1).default(1),
+      pageSize: z.coerce.number().int().min(1).max(100).default(25),
+      status: z.enum(["queued", "processing", "retry_scheduled", "sent", "failed"]).optional(),
+    }), req.query);
+    const where = { userId: auth.userId, ...(query.status ? { status: query.status } : {}) };
+    const [total, attempts] = await Promise.all([
+      prisma.emailDeliveryAttempt.count({ where }),
+      prisma.emailDeliveryAttempt.findMany({
+        where,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        skip: (query.page - 1) * query.pageSize,
+        take: query.pageSize,
+        select: {
+          id: true,
+          emailKind: true,
+          preferenceCategory: true,
+          attemptNumber: true,
+          status: true,
+          scheduledAt: true,
+          attemptedAt: true,
+          sentAt: true,
+          nextAttemptAt: true,
+          errorCode: true,
+          createdAt: true,
+        },
+      }),
+    ]);
+    res.setHeader("Cache-Control", "private, no-store");
+    res.status(200).json({
+      attempts,
+      pagination: { page: query.page, pageSize: query.pageSize, total, totalPages: Math.ceil(total / query.pageSize) },
+    });
+  });
+
   router.get("/push-delivery-attempts", requireSession, async (req, res) => {
     const auth = res.locals.auth as AuthContext;
     const query = parseBody(z.object({
@@ -659,6 +696,7 @@ export function createNotificationRouter() {
       inAppEnabled: z.boolean().optional(),
       pushEnabled: z.boolean().optional(),
       emailEnabled: z.boolean().optional(),
+      serviceEmailEnabled: z.boolean().optional(),
       reminderMode: z.enum(["digest", "individual"]).optional(),
       categories: z.record(z.string().min(1).max(30), z.boolean()).optional(),
       quietHoursStart: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().optional(),
