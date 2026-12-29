@@ -115,10 +115,10 @@ const categorySteps: Record<AnimalCategory, TourStep[]> = {
       category: "reptiles",
       icon: "egg",
       path: "/reproduction",
-      title: { it: "Rettili: spazi, riproduzione e genetica", en: "Reptiles: spaces, breeding and genetics" },
+      title: { it: "Rettili: riproduzione e genetica", en: "Reptiles: breeding and genetics" },
       description: {
-        it: "Quando le schede sono pronte puoi passare all'organizzazione degli spazi e alla gestione riproduttiva. I dati dei genitori, gli eventi e le covate aiutano a mantenere collegata la storia degli animali.",
-        en: "Once profiles are in place, you can organise spaces and manage reproduction. Parent details, events and clutches help keep each animal's history connected.",
+        it: "Dopo aver organizzato le schede e le collocazioni, puoi passare alla gestione riproduttiva. I dati dei genitori, gli eventi e le covate aiutano a mantenere collegata la storia degli animali.",
+        en: "Once profiles and locations are in place, you can manage reproduction. Parent details, events and clutches help keep each animal's history connected.",
       },
       highlights: {
         it: [
