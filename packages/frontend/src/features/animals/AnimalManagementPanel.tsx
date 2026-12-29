@@ -9,7 +9,11 @@ type EnvironmentProfile = { temperatureMinC?: number | null; temperatureMaxC?: n
 type Location = { id: string; name: string; kind: string; parentId: string | null; sortOrder: number; isActive: boolean; environmentProfile?: EnvironmentProfile | null; _count?: { animals: number; children: number } };
 type Animal = { id: string; name: string; species: string; identifier?: string | null; locationId?: string | null; status: string };
 
-export function AnimalManagementPanel({ locale, scope = "all" }: { locale: Locale; scope?: "all" | "reptiles" }) {
+export function AnimalManagementPanel({ locale, scope = "all", onDataChange }: {
+  locale: Locale;
+  scope?: "all" | "reptiles";
+  onDataChange?: (locations: Location[], animals: Animal[]) => void;
+}) {
   const it = locale === "it";
   const labels: Record<string, string> = it
     ? { room: "Stanza", rack: "Rack", shelf: "Ripiano", container: scope === "reptiles" ? "Terrario / box" : "Contenitore", structure: "Struttura", aviary: "Voliera", cage: "Gabbia", aquarium: "Acquario", tank: "Vasca", home: "Abitazione", area: "Area" }
@@ -43,8 +47,12 @@ export function AnimalManagementPanel({ locale, scope = "all" }: { locale: Local
       const next = await api.get<{ animals: Animal[] }>("/animals?page=" + page + "&pageSize=100&status=active" + (scope === "reptiles" ? "&category=reptiles" : ""));
       allAnimals.push(...next.animals);
     }
-    setLocations(scope === "reptiles" ? l.locations.filter((location) => ["room", "rack", "shelf", "container"].includes(location.kind)) : l.locations);
+    const nextLocations = scope === "reptiles"
+      ? l.locations.filter((location) => ["room", "rack", "shelf", "container"].includes(location.kind))
+      : l.locations;
+    setLocations(nextLocations);
     setAnimals(allAnimals);
+    onDataChange?.(nextLocations, allAnimals);
   }
   useEffect(() => { void reload().catch((e) => setError(e instanceof ApiError ? e.message : "Unable to load animal locations")); }, []);
   const pathOf = (id: string | null | undefined): string => getLocationPath(locations, id, it ? "Non assegnato" : "Unassigned");

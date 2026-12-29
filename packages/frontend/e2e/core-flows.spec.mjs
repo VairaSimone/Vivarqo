@@ -1833,6 +1833,10 @@ test("animal hierarchy, bulk moves, QR, printable profile and transfer workflow"
   await management.getByRole("button", { name: "Sposta 1 selezionati" }).click();
   await moveResponse;
 
+  // The hierarchical overview must reflect locations and moves saved by the management panel.
+  await expect(page.locator(".reptile-space-room")).toContainText(room);
+  await expect(page.locator(".reptile-rack-card")).toContainText(rack);
+  await expect(page.locator(".reptile-space-direct-animals")).toContainText(name);
   await page.getByRole("button", { name: new RegExp(name) }).click();
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
 

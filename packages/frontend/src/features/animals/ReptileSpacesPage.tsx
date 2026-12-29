@@ -113,6 +113,13 @@ export function ReptileSpacesPage({ locale, navigate }: { locale: Locale; naviga
   const terrariumCount = locations.filter((location) => location.kind === "container").length;
   const assignedCount = animals.filter((animal) => Boolean(animal.locationId)).length;
 
+  function syncManagementData(nextLocations: Location[], nextAnimals: Animal[]) {
+    setLocations(nextLocations);
+    setAnimals(nextAnimals);
+    setLoading(false);
+    setError("");
+  }
+
   return (
     <div className="page-stack reptile-spaces-page">
       <PageHeader
@@ -267,7 +274,7 @@ export function ReptileSpacesPage({ locale, navigate }: { locale: Locale; naviga
         </div>
       </Panel>
 
-      <AnimalManagementPanel locale={locale} scope="reptiles" />
+      <AnimalManagementPanel locale={locale} scope="reptiles" onDataChange={syncManagementData} />
     </div>
   );
 }
