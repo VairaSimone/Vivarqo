@@ -271,11 +271,16 @@ CREATE TABLE notification_preferences (
     user_id             UUID NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
     in_app_enabled      BOOLEAN NOT NULL DEFAULT TRUE,
     push_enabled        BOOLEAN NOT NULL DEFAULT FALSE,
+    email_enabled       BOOLEAN NOT NULL DEFAULT FALSE,
+    email_enabled_at    TIMESTAMPTZ,
+    reminder_mode       VARCHAR(20) NOT NULL DEFAULT 'digest',
     categories          JSONB NOT NULL DEFAULT '{}'::jsonb,
     quiet_hours_start   TIME,
     quiet_hours_end     TIME,
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT notification_preferences_reminder_mode_check
+        CHECK (reminder_mode IN ('digest', 'individual'))
 );
 
 CREATE TABLE push_subscriptions (
@@ -296,6 +301,7 @@ CREATE TABLE notifications (
     title           VARCHAR(160) NOT NULL,
     body            TEXT NOT NULL,
     target_path     TEXT,
+    metadata        JSONB,
     read_at         TIMESTAMPTZ,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -937,6 +943,31 @@ CREATE INDEX push_delivery_attempts_user_created_idx
     ON push_delivery_attempts (user_id, created_at DESC);
 CREATE INDEX push_delivery_attempts_notification_idx
     ON push_delivery_attempts (notification_id);
+
+-- Outbox persistente dei tentativi di consegna email.
+CREATE TABLE email_delivery_attempts (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id         UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    notification_id UUID REFERENCES notifications(id) ON DELETE SET NULL,
+    delivery_key    VARCHAR(180) NOT NULL,
+    attempt_number  INTEGER NOT NULL,
+    status          VARCHAR(24) NOT NULL DEFAULT 'queued',
+    scheduled_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    attempted_at    TIMESTAMPTZ,
+    sent_at         TIMESTAMPTZ,
+    next_attempt_at TIMESTAMPTZ,
+    error_code      VARCHAR(80),
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE UNIQUE INDEX email_delivery_attempts_delivery_attempt_unique
+    ON email_delivery_attempts (delivery_key, attempt_number);
+CREATE INDEX email_delivery_attempts_status_scheduled_idx
+    ON email_delivery_attempts (status, scheduled_at);
+CREATE INDEX email_delivery_attempts_user_created_idx
+    ON email_delivery_attempts (user_id, created_at DESC);
+CREATE INDEX email_delivery_attempts_notification_idx
+    ON email_delivery_attempts (notification_id);
 
 -- Limiti di tentativi e lease dei job asincroni.
 ALTER TABLE import_jobs
