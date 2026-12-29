@@ -13,6 +13,20 @@ type DueTask = {
   emailVerifiedAt: Date | null;
 };
 
+type DigestItem = { id: string; title: string; animalName: string | null };
+type CareDigestGroup = {
+  userId: string;
+  taskCategory: string;
+  locale: string;
+  emailVerifiedAt: Date | null;
+  dayKey: string;
+  taskCount: number;
+  items: DigestItem[];
+};
+
+const DIGEST_CATEGORIES = ["feeding", "weighing", "shed_check", "cleaning"] as const;
+const DAILY_DIGEST_HOUR = "08:00";
+
 export interface ReminderDispatchSummary {
   scanned: number;
   created: number;
@@ -32,15 +46,40 @@ function notificationCategoryForTask(category: string): ReminderNotificationCate
   return "task_due";
 }
 
+function notificationCategoryForTask(category: string): ReminderNotificationCategory {
+  if (category === "reproduction" || category === "incubation") return "reproduction";
+  if (category === "health") return "health";
+  if (DIGEST_CATEGORIES.includes(category as typeof DIGEST_CATEGORIES[number])) return "care";
+  return "task_due";
+}
+
+function careTaskLabel(category: string, english: boolean): string {
+  const labels: Record<string, [string, string]> = {
+    feeding: ["alimentazioni", "feedings"],
+    weighing: ["pesature", "weigh-ins"],
+    shed_check: ["mute da verificare", "sheds to check"],
+    cleaning: ["pulizie", "cleaning tasks"],
+  };
+  return labels[category]?.[english ? 1 : 0] ?? (english ? "care tasks" : "attività di cura");
+}
+
+function digestPreview(items: DigestItem[], taskCount: number, english: boolean): string {
+  const preview = items.slice(0, 5).map((item) =>
+    (item.animalName ? item.animalName + " — " : "") + item.title
+  );
+  const remaining = Math.max(0, taskCount - preview.length);
+  if (remaining > 0) preview.push(english ? "and " + remaining + " more…" : "e altre " + remaining + "…");
+  return preview.join("\n");
+}
+
 async function createDueNotification(task: DueTask, now: Date): Promise<{ id: string; queuedCount: number; emailQueued: number } | null> {
   return prisma.$transaction(async (tx) => {
-    // Lock per task across replicas; notification and push outbox entries commit atomically.
     const locks = await tx.$queryRaw<Array<{ locked: boolean }>>`
       SELECT pg_try_advisory_xact_lock(hashtextextended(${"vivarqo:task-due:" + task.id}, 0)) AS locked
     `;
     if (!locks[0]?.locked) return null;
 
-    const path = `/tasks/${task.id}`;
+    const path = "/tasks/" + task.id;
     const notificationCategory = notificationCategoryForTask(task.category);
     const existing = await tx.notification.findFirst({
       where: { userId: task.userId, category: notificationCategory, targetPath: path },
@@ -50,8 +89,11 @@ async function createDueNotification(task: DueTask, now: Date): Promise<{ id: st
 
     const preferences = await tx.notificationPreferences.findUnique({
       where: { userId: task.userId },
-      select: { inAppEnabled: true, pushEnabled: true, emailEnabled: true, emailEnabledAt: true, categories: true },
+      select: { inAppEnabled: true, pushEnabled: true, emailEnabled: true, emailEnabledAt: true, reminderMode: true, categories: true },
     });
+    if (DIGEST_CATEGORIES.includes(task.category as typeof DIGEST_CATEGORIES[number]) && (preferences?.reminderMode ?? "digest") !== "individual") {
+      return null;
+    }
     const inAppEnabled = preferences?.inAppEnabled ?? true;
     const pushEnabled = preferences?.pushEnabled ?? false;
     const emailEnabled = preferences?.emailEnabled ?? false;
@@ -73,11 +115,11 @@ async function createDueNotification(task: DueTask, now: Date): Promise<{ id: st
       data: {
         userId: task.userId,
         category: notificationCategory,
-        title: (english ? `Task to complete: ${task.title}` : `Attività da completare: ${task.title}`).slice(0, 160),
+        title: (english ? "Task to complete: " + task.title : "Attività da completare: " + task.title).slice(0, 160),
         body: dueText,
         targetPath: path,
       },
-      select: { id: true, title: true, body: true, category: true, targetPath: true },
+      select: { id: true },
     });
 
     let queuedCount = 0;
@@ -90,7 +132,7 @@ async function createDueNotification(task: DueTask, now: Date): Promise<{ id: st
             userId: task.userId,
             notificationId: notification.id,
             pushSubscriptionId: subscription.id,
-            deliveryKey: `${notification.id}:${subscription.id}`,
+            deliveryKey: notification.id + ":" + subscription.id,
             attemptNumber: 1,
             status: "queued",
             scheduledAt: now,
@@ -118,9 +160,110 @@ async function createDueNotification(task: DueTask, now: Date): Promise<{ id: st
   });
 }
 
+async function createCareDigest(group: CareDigestGroup, now: Date): Promise<{ queuedCount: number; emailQueued: number } | null> {
+  return prisma.$transaction(async (tx) => {
+    const path = "/tasks?status=open&category=" + encodeURIComponent(group.taskCategory) + "&reminderSummary=" + group.dayKey;
+    const lockKey = "vivarqo:care-digest:" + group.userId + ":" + group.taskCategory + ":" + group.dayKey;
+    const locks = await tx.$queryRaw<Array<{ locked: boolean }>>`
+      SELECT pg_try_advisory_xact_lock(hashtextextended(${lockKey}, 0)) AS locked
+    `;
+    if (!locks[0]?.locked) return null;
+
+    const existing = await tx.notification.findFirst({
+      where: { userId: group.userId, category: "care", targetPath: path },
+      select: { id: true },
+    });
+    if (existing) return null;
+
+    const [preferences, user] = await Promise.all([
+      tx.notificationPreferences.findUnique({
+        where: { userId: group.userId },
+        select: { inAppEnabled: true, pushEnabled: true, emailEnabled: true, emailEnabledAt: true, reminderMode: true, categories: true },
+      }),
+      tx.user.findUnique({
+        where: { id: group.userId },
+        select: { emailVerifiedAt: true, accountStatus: true, deletedAt: true },
+      }),
+    ]);
+    if (!user || user.deletedAt !== null || user.accountStatus !== "active") return null;
+    if ((preferences?.reminderMode ?? "digest") !== "digest") return null;
+    const categories = preferences?.categories as Record<string, unknown> | null;
+    if (categories?.care === false) return null;
+
+    const inAppEnabled = preferences?.inAppEnabled ?? true;
+    const pushEnabled = preferences?.pushEnabled ?? false;
+    const emailEligible = Boolean(preferences?.emailEnabled && preferences.emailEnabledAt && user.emailVerifiedAt);
+    if (!inAppEnabled && !pushEnabled && !emailEligible) return null;
+
+    const english = group.locale === "en";
+    const label = careTaskLabel(group.taskCategory, english);
+    const title = english
+      ? "Today: " + group.taskCount + " " + label + " to manage"
+      : "Oggi: " + group.taskCount + " " + label + " da gestire";
+    const body = english
+      ? "You have " + group.taskCount + " " + label + " scheduled for today.\n" + digestPreview(group.items, group.taskCount, true)
+      : "Oggi hai " + group.taskCount + " " + label + " da completare.\n" + digestPreview(group.items, group.taskCount, false);
+    const notification = await tx.notification.create({
+      data: {
+        userId: group.userId,
+        category: "care",
+        title: title.slice(0, 160),
+        body,
+        targetPath: path,
+        metadata: {
+          kind: "task_digest",
+          taskCategory: group.taskCategory,
+          digestDate: group.dayKey,
+          taskCount: group.taskCount,
+          taskIds: group.items.map((item) => item.id),
+        },
+      },
+      select: { id: true },
+    });
+
+    let queuedCount = 0;
+    let emailQueued = 0;
+    if (pushEnabled && env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY && env.VAPID_SUBJECT) {
+      const subscriptions = await tx.pushSubscription.findMany({ where: { userId: group.userId }, select: { id: true } });
+      if (subscriptions.length) {
+        const queued = await tx.pushDeliveryAttempt.createMany({
+          data: subscriptions.map((subscription) => ({
+            userId: group.userId,
+            notificationId: notification.id,
+            pushSubscriptionId: subscription.id,
+            deliveryKey: notification.id + ":" + subscription.id,
+            attemptNumber: 1,
+            status: "queued",
+            scheduledAt: now,
+          })),
+          skipDuplicates: true,
+        });
+        queuedCount = queued.count;
+      }
+    }
+    if (emailEligible) {
+      const queued = await tx.emailDeliveryAttempt.createMany({
+        data: [{
+          userId: group.userId,
+          notificationId: notification.id,
+          deliveryKey: notification.id,
+          attemptNumber: 1,
+          status: "queued",
+          scheduledAt: now,
+        }],
+        skipDuplicates: true,
+      });
+      emailQueued = queued.count;
+    }
+    return { queuedCount, emailQueued };
+  });
+}
+
 /**
- * Idempotent worker entrypoint. Multiple app replicas can call it; PostgreSQL
- * advisory locks plus a unique logical notification check prevent duplicate alerts.
+ * The daily care digest runs after 08:00 in the account timezone. It groups
+ * open care tasks by account, task type and local date. Tasks already included
+ * in a previous reminder are not repeated. Health and reproduction remain
+ * immediate, and accounts can opt back into individual care reminders.
  */
 export async function dispatchDueTaskNotifications(now = new Date(), userId?: string): Promise<ReminderDispatchSummary> {
   const tasks = await prisma.$queryRaw<DueTask[]>`
@@ -128,29 +271,36 @@ export async function dispatchDueTaskNotifications(now = new Date(), userId?: st
       u.locale AS "locale", u.email_verified_at AS "emailVerifiedAt"
     FROM tasks t
     JOIN users u ON u.id = t.user_id
+    LEFT JOIN notification_preferences p ON p.user_id = t.user_id
     WHERE t.status = 'open'
       AND t.due_at <= ${now}
       AND u.deleted_at IS NULL
       AND u.account_status = 'active'
       AND (${userId ?? null}::uuid IS NULL OR t.user_id = ${userId ?? null}::uuid)
+      AND (
+        t.category NOT IN ('feeding', 'weighing', 'shed_check', 'cleaning')
+        OR COALESCE(p.reminder_mode, 'digest') = 'individual'
+      )
       AND NOT EXISTS (
         SELECT 1 FROM notifications n
         WHERE n.user_id = t.user_id
-          AND n.category IN ('task_due', 'reproduction', 'health', 'care')
-          AND n.target_path = '/tasks/' || t.id::text
+          AND (
+            n.target_path = '/tasks/' || t.id::text
+            OR jsonb_exists(n.metadata -> 'taskIds', t.id::text)
+          )
       )
       AND NOT EXISTS (
-        SELECT 1 FROM notification_preferences p
-        WHERE p.user_id = t.user_id
+        SELECT 1 FROM notification_preferences prefs
+        WHERE prefs.user_id = t.user_id
           AND (
-            (NOT p.in_app_enabled AND NOT p.push_enabled AND NOT (
-              p.email_enabled
-              AND p.email_enabled_at IS NOT NULL
-              AND t.due_at >= p.email_enabled_at
+            (NOT prefs.in_app_enabled AND NOT prefs.push_enabled AND NOT (
+              prefs.email_enabled
+              AND prefs.email_enabled_at IS NOT NULL
+              AND t.due_at >= prefs.email_enabled_at
               AND u.email_verified_at IS NOT NULL
             ))
             OR COALESCE(
-              p.categories -> CASE
+              prefs.categories -> CASE
                 WHEN t.category IN ('reproduction', 'incubation') THEN 'reproduction'
                 WHEN t.category = 'health' THEN 'health'
                 WHEN t.category IN ('feeding', 'weighing', 'shed_check', 'cleaning') THEN 'care'
@@ -164,9 +314,76 @@ export async function dispatchDueTaskNotifications(now = new Date(), userId?: st
     LIMIT 100
   `;
 
-  const summary: ReminderDispatchSummary = { scanned: tasks.length, created: 0, pushAttempted: 0, pushQueued: 0, emailQueued: 0, pushSent: 0, pushFailed: 0 };
+  const digests = await prisma.$queryRaw<CareDigestGroup[]>`
+    SELECT
+      t.user_id::text AS "userId",
+      t.category AS "taskCategory",
+      u.locale AS "locale",
+      u.email_verified_at AS "emailVerifiedAt",
+      to_char(${now} AT TIME ZONE u.timezone, 'YYYY-MM-DD') AS "dayKey",
+      COUNT(*)::int AS "taskCount",
+      jsonb_agg(
+        jsonb_build_object('id', t.id::text, 'title', t.title, 'animalName', a.name)
+        ORDER BY t.due_at ASC, t.id ASC
+      ) AS items
+    FROM tasks t
+    JOIN users u ON u.id = t.user_id
+    LEFT JOIN animals a ON a.id = t.animal_id AND a.user_id = t.user_id
+    LEFT JOIN notification_preferences p ON p.user_id = t.user_id
+    WHERE t.status = 'open'
+      AND t.category IN ('feeding', 'weighing', 'shed_check', 'cleaning')
+      AND u.deleted_at IS NULL
+      AND u.account_status = 'active'
+      AND (${userId ?? null}::uuid IS NULL OR t.user_id = ${userId ?? null}::uuid)
+      AND COALESCE(p.reminder_mode, 'digest') = 'digest'
+      AND (${now} AT TIME ZONE u.timezone)::time >= TIME '08:00'
+      AND t.due_at < (
+        (date_trunc('day', ${now} AT TIME ZONE u.timezone) + interval '1 day')
+        AT TIME ZONE u.timezone
+      )
+      AND (
+        COALESCE(p.in_app_enabled, TRUE)
+        OR COALESCE(p.push_enabled, FALSE)
+        OR (COALESCE(p.email_enabled, FALSE) AND p.email_enabled_at IS NOT NULL AND u.email_verified_at IS NOT NULL)
+      )
+      AND COALESCE(p.categories -> 'care', 'true'::jsonb) <> 'false'::jsonb
+      AND NOT EXISTS (
+        SELECT 1 FROM notifications n
+        WHERE n.user_id = t.user_id
+          AND n.target_path = '/tasks?status=open&category=' || t.category
+            || '&reminderSummary=' || to_char(${now} AT TIME ZONE u.timezone, 'YYYY-MM-DD')
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM notifications n
+        WHERE n.user_id = t.user_id
+          AND (
+            n.target_path = '/tasks/' || t.id::text
+            OR jsonb_exists(n.metadata -> 'taskIds', t.id::text)
+          )
+      )
+    GROUP BY t.user_id, t.category, u.locale, u.email_verified_at, u.timezone
+    ORDER BY t.user_id, t.category
+  `;
+
+  const summary: ReminderDispatchSummary = {
+    scanned: tasks.length + digests.reduce((total, group) => total + group.taskCount, 0),
+    created: 0,
+    pushAttempted: 0,
+    pushQueued: 0,
+    emailQueued: 0,
+    pushSent: 0,
+    pushFailed: 0,
+  };
   for (const task of tasks) {
     const created = await createDueNotification(task, now);
+    if (!created) continue;
+    summary.created += 1;
+    summary.pushQueued += created.queuedCount;
+    summary.pushAttempted += created.queuedCount;
+    summary.emailQueued += created.emailQueued;
+  }
+  for (const group of digests) {
+    const created = await createCareDigest(group, now);
     if (!created) continue;
     summary.created += 1;
     summary.pushQueued += created.queuedCount;
