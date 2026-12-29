@@ -9,6 +9,7 @@ import { processQueuedSnakeBeeImport } from "./snakebee-import.routes.js";
 import { processQueuedExtendedImport, extendedImportEntities } from "./extended-import.routes.js";
 import { processQueuedExportJob } from "./exports.routes.js";
 import { deletePrivateObject } from "./private-storage.js";
+import { createBrandedEmail, queueEmailMessage } from "../auth/email-outbox.js";
 
 const POLL_INTERVAL_MS = 2_000;
 const LEASE_MS = 5 * 60_000;
@@ -18,6 +19,62 @@ const MAX_ATTEMPTS = 3;
 type ClaimedImport = { id: string; userId: string; entityType: string; attempts: number; leaseToken: string };
 type ClaimedExport = { id: string; userId: string; attempts: number; leaseToken: string };
 type ClaimedDocumentDeletion = { id: string; userId: string; documentId: string; storageKey: string; attempts: number; leaseToken: string };
+
+async function queueDataJobEmail(
+  userId: string,
+  jobId: string,
+  kind: "import_completed" | "import_failed" | "export_ready" | "export_failed",
+  entityType?: string,
+): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    const user = await tx.user.findFirst({
+      where: { id: userId, deletedAt: null, accountStatus: "active", emailVerifiedAt: { not: null } },
+      select: { email: true, locale: true },
+    });
+    if (!user) return;
+    const english = user.locale === "en";
+    const titles = {
+      import_completed: ["Importazione completata", "Import completed"],
+      import_failed: ["Importazione non riuscita", "Import failed"],
+      export_ready: ["Esportazione ZIP pronta", "ZIP export ready"],
+      export_failed: ["Esportazione non riuscita", "Export failed"],
+    } as const;
+    const title = titles[kind][english ? 1 : 0];
+    const entityLabel = entityType ? " (" + entityType + ")" : "";
+    const paragraphs: Record<typeof kind, [string, string]> = {
+      import_completed: [
+        "L'importazione" + entityLabel + " è stata completata. Accedi a Vivarqo per verificare i dati importati.",
+        "Import" + entityLabel + " has completed. Sign in to Vivarqo to review the imported data.",
+      ],
+      import_failed: [
+        "L'importazione" + entityLabel + " non è riuscita dopo i tentativi disponibili. Apri Vivarqo per controllare il report e correggere i dati.",
+        "Import" + entityLabel + " failed after the available retries. Open Vivarqo to review the report and correct the data.",
+      ],
+      export_ready: [
+        "Il tuo archivio ZIP è pronto. Accedi a Vivarqo per scaricarlo; il collegamento è disponibile nell'area Esportazioni e scade secondo i tempi indicati nell'app.",
+        "Your ZIP archive is ready. Sign in to Vivarqo to download it; the link is available in Exports and expires according to the retention period shown in the app.",
+      ],
+      export_failed: [
+        "La creazione dell'archivio ZIP non è riuscita dopo i tentativi disponibili. Puoi controllare lo stato nell'area Esportazioni.",
+        "The ZIP archive could not be created after the available retries. You can review its status in Exports.",
+      ],
+    };
+    await queueEmailMessage(tx, {
+      userId,
+      to: user.email,
+      deliveryKey: "data-job:" + kind + ":" + jobId,
+      emailKind: "data_job_" + kind,
+      requiresOptIn: true,
+      preferenceCategory: "data_jobs",
+      message: createBrandedEmail({
+        locale: user.locale,
+        title,
+        paragraphs: [paragraphs[kind][english ? 1 : 0]],
+        actionPath: kind.startsWith("import") ? "/imports" : "/exports",
+      }),
+    });
+  });
+}
 
 async function claimImport(jobId?: string): Promise<ClaimedImport | null> {
   const now = new Date();
@@ -169,10 +226,16 @@ export async function dispatchImportJob(jobId?: string): Promise<boolean> {
       select: { id: true },
     });
     if (!completed) throw new Error("Import processor returned without completing the claimed job");
+    await queueDataJobEmail(job.userId, job.id, "import_completed", job.entityType);
   } catch (error) {
     logger.warn({ importId: job.id, entityType: job.entityType, errorName: error instanceof Error ? error.name : "UnknownError" }, "Import job failed");
     captureException(error, { worker: "data-jobs", code: "import_failed" });
     await failOrRetryImport(job);
+    const failed = await prisma.importJob.findFirst({
+      where: { id: job.id, userId: job.userId, status: "failed" },
+      select: { id: true },
+    });
+    if (failed) await queueDataJobEmail(job.userId, job.id, "import_failed", job.entityType);
   } finally {
     clearInterval(heartbeat);
   }
@@ -191,10 +254,16 @@ export async function dispatchExportJob(jobId?: string): Promise<boolean> {
       select: { id: true },
     });
     if (!completed) throw new Error("Export processor returned without completing the claimed job");
+    await queueDataJobEmail(job.userId, job.id, "export_ready");
   } catch (error) {
     logger.warn({ exportId: job.id, errorName: error instanceof Error ? error.name : "UnknownError" }, "Export job failed");
     captureException(error, { worker: "data-jobs", code: "export_failed" });
     await failOrRetryExport(job);
+    const failed = await prisma.exportJob.findFirst({
+      where: { id: job.id, userId: job.userId, status: "failed" },
+      select: { id: true },
+    });
+    if (failed) await queueDataJobEmail(job.userId, job.id, "export_failed");
   } finally {
     clearInterval(heartbeat);
   }
