@@ -105,7 +105,7 @@ export async function registerAccount(
           termsVersion: input.termsVersion,
         },
       });
-      await tx.authToken.create({
+      const authToken = await tx.authToken.create({
         data: {
           userId: user.id,
           tokenHash: hashOpaqueToken(rawToken),
@@ -116,6 +116,7 @@ export async function registerAccount(
       await queueEmailMessage(tx, {
         userId: user.id,
         to: user.email,
+        authTokenId: authToken.id,
         deliveryKey: "auth:verify:" + user.id + ":" + hashOpaqueToken(rawToken),
         emailKind: "auth_verification",
         message: verificationEmail(user.locale, makeLink("/verify-email", rawToken, input.premiumBillingInterval)),
@@ -196,7 +197,7 @@ export async function resendVerification(
       where: { userId: user.id, tokenType: "verify_email", consumedAt: null },
       data: { consumedAt: now },
     });
-    await tx.authToken.create({
+    const authToken = await tx.authToken.create({
       data: {
         userId: user.id,
         tokenHash: hashOpaqueToken(rawToken),
@@ -207,6 +208,7 @@ export async function resendVerification(
     await queueEmailMessage(tx, {
       userId: user.id,
       to: user.email,
+      authTokenId: authToken.id,
       deliveryKey: "auth:verify:" + user.id + ":" + hashOpaqueToken(rawToken),
       emailKind: "auth_verification",
       message: verificationEmail(user.locale, makeLink("/verify-email", rawToken)),
@@ -269,7 +271,7 @@ export async function requestPasswordReset(
       where: { userId: user.id, tokenType: "reset_password", consumedAt: null },
       data: { consumedAt: now },
     });
-    await tx.authToken.create({
+    const authToken = await tx.authToken.create({
       data: {
         userId: user.id,
         tokenHash: hashOpaqueToken(rawToken),
@@ -280,6 +282,7 @@ export async function requestPasswordReset(
     await queueEmailMessage(tx, {
       userId: user.id,
       to: user.email,
+      authTokenId: authToken.id,
       deliveryKey: "auth:password-reset:" + user.id + ":" + hashOpaqueToken(rawToken),
       emailKind: "auth_password_reset",
       message: passwordResetEmail(user.locale, makeLink("/reset-password", rawToken)),
@@ -420,7 +423,7 @@ export async function patchAccount(
           where: { userId, consumedAt: null },
           data: { consumedAt: now },
         });
-        await tx.authToken.create({
+        const verificationTokenRecord = await tx.authToken.create({
           data: {
             userId,
             tokenHash: hashOpaqueToken(rawVerificationToken),
@@ -428,6 +431,7 @@ export async function patchAccount(
             expiresAt: new Date(now.getTime() + VERIFY_EMAIL_TTL_MS),
           },
         });
+        (updated as typeof updated & { _verificationTokenId?: string })._verificationTokenId = verificationTokenRecord.id;
       }
       if (passwordChanged) {
         await tx.authToken.updateMany({
@@ -439,6 +443,7 @@ export async function patchAccount(
         await queueEmailMessage(tx, {
           userId,
           to: updated.email,
+          authTokenId: (updated as typeof updated & { _verificationTokenId?: string })._verificationTokenId,
           deliveryKey: "auth:verify-email-change:" + userId + ":" + hashOpaqueToken(rawVerificationToken),
           emailKind: "auth_email_verification",
           message: changedEmailVerification(updated.locale, makeLink("/verify-email", rawVerificationToken)),
