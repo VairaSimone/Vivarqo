@@ -31,6 +31,7 @@ describe.skipIf(!enabled)("Email notification delivery worker", () => {
         }),
         displayName: "Email Notification Worker",
         emailVerifiedAt: new Date(),
+        locale: "en",
       },
     });
     userIds.push(user.id);
