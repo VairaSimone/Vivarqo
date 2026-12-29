@@ -85,3 +85,15 @@ export function getSnakeBeeCell(
   }
   return "";
 }
+
+/**
+ * SnakeBee stores food stock as a count of pieces plus the weight of each piece.
+ * Vivarqo has no structured per-item weight field, so include it in the inventory
+ * name to keep different prey sizes selectable from the feeding form.
+ */
+export function formatSnakeBeeInventoryName(name: string, unitWeightG: number | null): string {
+  const cleanName = name.trim();
+  if (unitWeightG === null || !Number.isFinite(unitWeightG) || unitWeightG <= 0) return cleanName.slice(0, 160);
+  const weight = Number.isInteger(unitWeightG) ? String(unitWeightG) : String(Number(unitWeightG.toFixed(3)));
+  return (cleanName + " · " + weight + " g").slice(0, 160);
+}
