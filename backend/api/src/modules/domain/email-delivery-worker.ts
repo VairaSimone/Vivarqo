@@ -70,12 +70,15 @@ function buildReminderEmail(input: {
   };
 }
 
-async function claimAttempt(now: Date): Promise<string | null> {
+async function claimAttempt(now: Date, userId?: string): Promise<string | null> {
   const claimed = await prisma.$queryRaw<ClaimedAttempt[]>`
     WITH candidate AS (
       SELECT id FROM email_delivery_attempts
-      WHERE (status = 'queued' AND scheduled_at <= ${now})
-         OR (status = 'processing' AND attempted_at <= ${new Date(now.getTime() - CLAIM_LEASE_MS)})
+      WHERE (
+        (status = 'queued' AND scheduled_at <= ${now})
+        OR (status = 'processing' AND attempted_at <= ${new Date(now.getTime() - CLAIM_LEASE_MS)})
+      )
+        AND (${userId ?? null}::uuid IS NULL OR user_id = ${userId ?? null}::uuid)
       ORDER BY scheduled_at ASC, created_at ASC
       LIMIT 1 FOR UPDATE SKIP LOCKED
     )
@@ -128,8 +131,8 @@ async function scheduleRetry(
   return changed ? "retried" : "failed";
 }
 
-async function processOne(now: Date, sender: EmailSender): Promise<"sent" | "retried" | "failed" | null> {
-  const id = await claimAttempt(now);
+async function processOne(now: Date, sender: EmailSender, userId?: string): Promise<"sent" | "retried" | "failed" | null> {
+  const id = await claimAttempt(now, userId);
   if (!id) return null;
 
   const attempt = await prisma.emailDeliveryAttempt.findUnique({
@@ -212,10 +215,11 @@ async function processOne(now: Date, sender: EmailSender): Promise<"sent" | "ret
 export async function dispatchEmailDeliveryBatch(
   now = new Date(),
   sender: EmailSender = createConfiguredEmailSender(),
+  userId?: string,
 ): Promise<EmailDeliverySummary> {
   const summary: EmailDeliverySummary = { processed: 0, sent: 0, retried: 0, failed: 0 };
   for (let index = 0; index < BATCH_SIZE; index += 1) {
-    const result = await processOne(now, sender);
+    const result = await processOne(now, sender, userId);
     if (!result) break;
     summary.processed += 1;
     summary[result] += 1;
