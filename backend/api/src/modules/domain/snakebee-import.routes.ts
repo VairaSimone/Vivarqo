@@ -728,6 +728,9 @@ export async function processQueuedSnakeBeeImport(jobId: string, userId: string,
         motherAnimalId: resolveId(animal.motherKey),
         fatherAnimalId: resolveId(animal.fatherKey),
       } });
+      add("offspringReptileAnimals", animalId);
+      created.adultAnimals = (created.adultAnimals ?? []).filter((id) => id !== animalId);
+      if (created.adultAnimals.length === 0) delete created.adultAnimals;
       if (animal.birthWeight && animal.birthWeight > 0 && animal.data.birthDate) {
         const weight = await tx.weightMeasurement.create({ data: {
           animalId, measuredAt: new Date(String(animal.data.birthDate) + "T12:00:00.000Z"),
@@ -948,7 +951,8 @@ export async function processQueuedSnakeBeeImport(jobId: string, userId: string,
 
     const createdRecords = Object.entries(created).map(([kind, ids]) => ({ kind, ids }));
     const createdCount = Object.values(created).reduce((sum, ids) => sum + ids.length, 0);
-    const importedAnimalCount = (created.adultAnimals?.length ?? 0) + (created.offspringAnimals?.length ?? 0);
+    const importedAnimalCount = (created.adultAnimals?.length ?? 0) + (created.offspringAnimals?.length ?? 0)
+      + (created.offspringReptileAnimals?.length ?? 0);
     const finalReport = { ...report, createdRecords, createdCount, importedAnimalCount };
     await tx.auditEvent.create({
       data: { userId, action: "snakebee_import.confirmed", entityType: "import_job", entityId: jobId,
@@ -1069,6 +1073,9 @@ export function createSnakeBeeImportRouter() {
       await tx.animalIdentifier.deleteMany({ where: { id: { in: ids("animalIdentifiers") }, userId: auth.userId } });
       await tx.animalTagAssignment.deleteMany({ where: { id: { in: ids("animalTagAssignments") }, userId: auth.userId } });
       await tx.animal.deleteMany({ where: { id: { in: ids("offspringAnimals") }, userId: auth.userId } });
+      // Some offspring are repeated in the Rettili worksheet. Delete those before
+      // their batch too, because origin_offspring_batch_id uses ON DELETE RESTRICT.
+      await tx.animal.deleteMany({ where: { id: { in: ids("offspringReptileAnimals") }, userId: auth.userId } });
       await tx.offspringBatch.deleteMany({ where: { id: { in: ids("offspringBatches") }, cycle: { is: { userId: auth.userId } } } });
       await tx.reproductionCycle.deleteMany({ where: { id: { in: ids("reproductionCycles") }, userId: auth.userId } });
       await tx.animal.deleteMany({ where: { id: { in: ids("adultAnimals") }, userId: auth.userId } });
