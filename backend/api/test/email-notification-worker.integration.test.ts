@@ -75,7 +75,7 @@ describe.skipIf(!enabled)("Email notification delivery worker", () => {
   it("suppresses optional service emails after the operational email preference is disabled", async () => {
     const user = await createUser();
     await prisma.notificationPreferences.create({
-      data: { userId: user.id, serviceEmailEnabled: false },
+      data: { userId: user.id, serviceEmailEnabled: true },
     });
     await prisma.$transaction((tx) => queueEmailMessage(tx, {
       userId: user.id,
@@ -86,6 +86,10 @@ describe.skipIf(!enabled)("Email notification delivery worker", () => {
       preferenceCategory: "inventory",
       message: { subject: "Inventory", html: "<p>Stock alert</p>" },
     }));
+    await prisma.notificationPreferences.update({
+      where: { userId: user.id },
+      data: { serviceEmailEnabled: false },
+    });
     let sent = 0;
     const result = await dispatchEmailDeliveryBatch(new Date(), { async send() { sent += 1; } }, user.id);
 
