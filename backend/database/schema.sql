@@ -910,11 +910,19 @@ CREATE TABLE user_preferences (
 );
 
 CREATE TABLE account_configurations (
-    user_id           UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-    animal_categories VARCHAR(24)[] NOT NULL DEFAULT ARRAY[]::VARCHAR(24)[],
-    configured_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    user_id                    UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    animal_categories          VARCHAR(24)[] NOT NULL DEFAULT ARRAY[]::VARCHAR(24)[],
+    configured_at              TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    tutorial_status             VARCHAR(20) NOT NULL DEFAULT 'not_started'
+        CHECK (tutorial_status IN ('not_started', 'in_progress', 'interrupted', 'skipped', 'completed')),
+    tutorial_step               INTEGER NOT NULL DEFAULT 0 CHECK (tutorial_step >= 0),
+    tutorial_version            INTEGER NOT NULL DEFAULT 1 CHECK (tutorial_version >= 1),
+    tutorial_started_at         TIMESTAMPTZ,
+    tutorial_completed_at       TIMESTAMPTZ,
+    tutorial_skipped_at         TIMESTAMPTZ,
+    tutorial_interrupted_at     TIMESTAMPTZ,
+    created_at                  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at                  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX account_configurations_configured_at_idx
     ON account_configurations (configured_at);
