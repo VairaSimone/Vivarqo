@@ -1792,9 +1792,11 @@ test("animal hierarchy, bulk moves, QR, printable profile and transfer workflow"
   await page.goto("/animals");
   await createReptileThroughWizard(page, { name });
 
-  // The management controls are intentionally disclosed to keep the animal list focused.
-  await page.locator("details.animal-collection-tools > summary").click();
-  const management = page.locator(".panel").filter({ hasText: "Posizioni e movimentazione" });
+  // Location creation and bulk moves live only in Spazi, not in the Animali tools.
+  await expect(page.locator("details.animal-collection-tools .panel").filter({ hasText: "Posizioni e movimentazione" })).toHaveCount(0);
+  await page.goto("/spaces");
+  const management = page.locator(".panel").filter({ hasText: "Gestione delle postazioni" }).last();
+  await expect(management).toBeVisible();
   await management.getByLabel("Livello").selectOption("room");
   await management.getByLabel("Nome posizione").fill(room);
   await management.getByRole("button", { name: "Crea posizione" }).click();
