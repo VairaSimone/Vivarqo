@@ -5,6 +5,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { prisma } from "../src/db/prisma.js";
+import { snakeBeeImportTaskDescription } from "../src/modules/domain/snakebee-import-format.js";
 
 const integrationEnabled = process.env.RUN_DB_INTEGRATION === "true";
 const origin = "http://localhost:5173";
@@ -147,6 +148,53 @@ describe.skipIf(!integrationEnabled)("Operations, reminders, Today and calendar 
       .send({})
       .expect(409);
     expect(secondCompletion.body.code).toBe("TASK_NOT_OPEN");
+  });
+
+  it("bulk-cleans only this account's past open SnakeBee feeding reminders", async () => {
+    const owner = await account();
+    const other = await account();
+    const pastDueAt = new Date(Date.now() - 3 * 86_400_000).toISOString();
+    const futureDueAt = new Date(Date.now() + 3 * 86_400_000).toISOString();
+
+    const importedPast = await task(owner, {
+      title: "Prossima alimentazione",
+      category: "feeding",
+      description: snakeBeeImportTaskDescription,
+      dueAt: pastDueAt,
+    }).expect(201);
+    const importedFuture = await task(owner, {
+      title: "Prossima alimentazione",
+      category: "feeding",
+      description: snakeBeeImportTaskDescription,
+      dueAt: futureDueAt,
+    }).expect(201);
+    const manualPast = await task(owner, {
+      title: "Controllo manuale",
+      category: "feeding",
+      description: "Promemoria inserito manualmente.",
+      dueAt: pastDueAt,
+    }).expect(201);
+    const otherImportedPast = await task(other, {
+      title: "Prossima alimentazione",
+      category: "feeding",
+      description: snakeBeeImportTaskDescription,
+      dueAt: pastDueAt,
+    }).expect(201);
+
+    const summary = await owner.agent.get("/api/v1/tasks/imports/snakebee/overdue").expect(200);
+    expect(summary.body.count).toBe(1);
+
+    const removed = await owner.agent
+      .delete("/api/v1/tasks/imports/snakebee/overdue")
+      .set("Origin", origin)
+      .set("X-CSRF-Token", owner.csrf)
+      .expect(200);
+    expect(removed.body.deletedCount).toBe(1);
+
+    expect(await prisma.task.findUnique({ where: { id: importedPast.body.task.id } })).toBeNull();
+    expect(await prisma.task.findUnique({ where: { id: importedFuture.body.task.id } })).not.toBeNull();
+    expect(await prisma.task.findUnique({ where: { id: manualPast.body.task.id } })).not.toBeNull();
+    expect(await prisma.task.findUnique({ where: { id: otherImportedPast.body.task.id } })).not.toBeNull();
   });
 
   it("creates recurring rules, materializes occurrences, and preserves completed history", async () => {
