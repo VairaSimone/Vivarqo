@@ -122,7 +122,7 @@ async function createDueNotification(task: DueTask, now: Date): Promise<{ id: st
  * Idempotent worker entrypoint. Multiple app replicas can call it; PostgreSQL
  * advisory locks plus a unique logical notification check prevent duplicate alerts.
  */
-export async function dispatchDueTaskNotifications(now = new Date()): Promise<ReminderDispatchSummary> {
+export async function dispatchDueTaskNotifications(now = new Date(), userId?: string): Promise<ReminderDispatchSummary> {
   const tasks = await prisma.$queryRaw<DueTask[]>`
     SELECT t.id::text AS "id", t.user_id::text AS "userId", t.title, t.category, t.due_at AS "dueAt",
       u.locale AS "locale", u.email_verified_at AS "emailVerifiedAt"
@@ -132,6 +132,7 @@ export async function dispatchDueTaskNotifications(now = new Date()): Promise<Re
       AND t.due_at <= ${now}
       AND u.deleted_at IS NULL
       AND u.account_status = 'active'
+      AND (${userId ?? null}::uuid IS NULL OR t.user_id = ${userId ?? null}::uuid)
       AND NOT EXISTS (
         SELECT 1 FROM notifications n
         WHERE n.user_id = t.user_id
