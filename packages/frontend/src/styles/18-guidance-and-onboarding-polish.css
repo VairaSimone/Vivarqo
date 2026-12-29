@@ -520,3 +520,123 @@
   font-size: 14px;
   line-height: 1.6;
 }
+
+/* Expanded onboarding content: scannable explanations without hiding the actions. */
+.onboarding-body {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.onboarding-category-label {
+  display: inline-block;
+  margin-top: -8px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-soft);
+  letter-spacing: .06em;
+}
+
+.onboarding-highlights {
+  display: grid;
+  gap: 14px;
+  margin-top: 24px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--surface-soft) 58%, var(--surface));
+}
+
+.onboarding-highlights-heading {
+  color: var(--forest-2);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .09em;
+}
+
+.onboarding-highlights ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.onboarding-highlights li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+}
+
+.onboarding-highlight-icon {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  margin-top: 1px;
+  color: var(--forest-2);
+}
+
+.onboarding-highlights li > span:last-child {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.onboarding-highlights li strong {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.onboarding-highlights li small {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.onboarding-tip > span {
+  display: grid;
+  gap: 4px;
+}
+
+.onboarding-tip > span strong {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.onboarding-footer {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+}
+
+@media (max-width: 600px) {
+  .onboarding-highlights {
+    gap: 12px;
+    margin-top: 20px;
+    padding: 15px;
+  }
+
+  .onboarding-highlights ul {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 13px;
+  }
+
+  .onboarding-highlights li strong {
+    font-size: 14px;
+  }
+
+  .onboarding-highlights li small {
+    font-size: 13px;
+  }
+}
+
