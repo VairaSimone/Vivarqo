@@ -4038,6 +4038,30 @@ paths:
                 $ref: '#/components/schemas/NotificationPreferencesResponse'
         '409':
           $ref: '#/components/responses/Error'
+  /api/v1/email-delivery-attempts:
+    get:
+      operationId: getEmailDeliveryAttempts
+      tags: [Notifications]
+      summary: Elenca i tentativi email dell'account senza esporre destinatari o contenuti
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: pageSize
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [queued, processing, retry_scheduled, sent, failed]
+      responses:
+        '200':
+          description: Tentativi email, tempi, categoria e codici tecnici dell'account autenticato.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailDeliveryAttemptsResponse'
   /api/v1/push-delivery-attempts:
     get:
       operationId: getPushDeliveryAttempts
@@ -9631,6 +9655,9 @@ components:
           "emailEnabled": {
             "type": "boolean"
           },
+          "serviceEmailEnabled": {
+            "type": "boolean"
+          },
           "reminderMode": {
             "type": "string",
             "enum": ["digest", "individual"]
@@ -11685,6 +11712,7 @@ components:
           "inAppEnabled",
           "pushEnabled",
           "emailEnabled",
+          "serviceEmailEnabled",
           "reminderMode"
         ],
         "properties": {
@@ -11695,6 +11723,9 @@ components:
             "type": "boolean"
           },
           "emailEnabled": {
+            "type": "boolean"
+          },
+          "serviceEmailEnabled": {
             "type": "boolean"
           },
           "reminderMode": {
@@ -13716,6 +13747,42 @@ components:
             }
           }
         }
+      }
+    EmailDeliveryAttemptDto:
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "attemptNumber", "status", "scheduledAt", "createdAt"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "emailKind": { "type": ["string", "null"] },
+          "preferenceCategory": { "type": ["string", "null"] },
+          "attemptNumber": { "type": "integer" },
+          "status": { "type": "string", "enum": ["queued", "processing", "retry_scheduled", "sent", "failed"] },
+          "scheduledAt": { "type": "string", "format": "date-time" },
+          "attemptedAt": { "type": ["string", "null"], "format": "date-time" },
+          "sentAt": { "type": ["string", "null"], "format": "date-time" },
+          "nextAttemptAt": { "type": ["string", "null"], "format": "date-time" },
+          "errorCode": { "type": ["string", "null"] },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      }
+    EmailDeliveryAttemptsResponse:
+      {
+        "allOf": [
+          { "$ref": "#/components/schemas/PaginationEnvelope" },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["attempts"],
+            "properties": {
+              "attempts": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/EmailDeliveryAttemptDto" }
+              }
+            }
+          }
+        ]
       }
     PushDeliveryAttemptsResponse:
       {
