@@ -213,6 +213,8 @@ export const isSubscriptionAccessExempt = (path: string) =>
   path.startsWith("/auth/") || path === "/account" || path.startsWith("/account/") || path === "/privacy-requests" || path.startsWith("/privacy-requests/") || path === "/collaborators" || path.startsWith("/collaborators/") ||
   path === "/billing" || path.startsWith("/billing/") || path === "/webhooks/stripe" ||
   path === "/push/public-key" || path.startsWith("/public/") ||
+  // Imports are available on every plan; import handlers enforce account quotas on confirmation.
+  path === "/imports" || path.startsWith("/imports/") ||
   // Animal-domain availability is controlled by account categories, not by a commercial tier.
   // Commercial plans still apply their quotas in the write services (e.g. assertAnimalCapacity).
   path.startsWith("/onboarding/") || path.startsWith("/animals") || path.startsWith("/care-records") ||
