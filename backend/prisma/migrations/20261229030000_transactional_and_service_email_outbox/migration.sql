@@ -1,5 +1,5 @@
 ALTER TABLE "notification_preferences"
-  ADD COLUMN "service_email_enabled" BOOLEAN NOT NULL DEFAULT TRUE;
+  ADD COLUMN "service_email_enabled" BOOLEAN NOT NULL DEFAULT FALSE;
 
 ALTER TABLE "email_delivery_attempts"
   ADD COLUMN "recipient_email" CITEXT,
