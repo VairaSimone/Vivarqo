@@ -52,8 +52,9 @@ function buildReminderEmail(input: {
   const title = escapeHtml(input.title);
   const body = escapeHtml(input.body);
   const link = escapeHtml(actionUrl);
+  const subjectTitle = input.title.replace(/[\\r\\n\\x00-\\x1f\\x7f]+/g, " ").slice(0, 140);
   return {
-    subject: (english ? "Vivarqo reminder: " : "Promemoria Vivarqo: ") + input.title.slice(0, 140),
+    subject: (english ? "Vivarqo reminder: " : "Promemoria Vivarqo: ") + subjectTitle,
     html: [
       '<!doctype html><html lang="' + (english ? "en" : "it") + '"><body style="margin:0;padding:24px;background:#f4f6f2;font-family:Arial,sans-serif;color:#24342b">',
       '<main style="max-width:560px;margin:0 auto;padding:28px;background:#ffffff;border:1px solid #dfe6df;border-radius:12px">',
