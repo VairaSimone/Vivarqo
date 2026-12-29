@@ -415,7 +415,7 @@ export async function dispatchPremiumAccessLossEmails(now = new Date()): Promise
           (s.status = 'past_due'
             AND s.current_period_end IS NOT NULL
             AND s.current_period_end + make_interval(days => ${env.BILLING_PAST_DUE_GRACE_DAYS}) <= ${now})
-          OR s.status IN ('canceled', 'unpaid', 'incomplete_expired')
+          OR s.status IN ('unpaid', 'incomplete_expired')
         )
       ORDER BY s.updated_at ASC, s.id ASC
       LIMIT 100
