@@ -171,6 +171,12 @@ async function processOne(now: Date, sender: EmailSender, userId?: string): Prom
     notificationId: attempt.notificationId,
     deliveryKey: attempt.deliveryKey,
     attemptNumber: attempt.attemptNumber,
+    recipientEmail: attempt.recipientEmail,
+    encryptedMessage: attempt.encryptedMessage,
+    requiresOptIn: attempt.requiresOptIn,
+    preferenceCategory: attempt.preferenceCategory,
+    emailKind: attempt.emailKind,
+    authTokenId: attempt.authTokenId,
   };
 
   if (!attempt.user || attempt.user.deletedAt !== null || attempt.user.accountStatus !== "active") {
