@@ -1072,6 +1072,13 @@ export function createSnakeBeeImportRouter() {
       await tx.animalTransfer.deleteMany({ where: { id: { in: ids("animalTransfers") }, userId: auth.userId } });
       await tx.animalIdentifier.deleteMany({ where: { id: { in: ids("animalIdentifiers") }, userId: auth.userId } });
       await tx.animalTagAssignment.deleteMany({ where: { id: { in: ids("animalTagAssignments") }, userId: auth.userId } });
+      // Break only parent links owned by the imported cycles. This avoids a
+      // restrict-FK cycle when a newborn from this workbook also parents another
+      // imported reproduction cycle.
+      await tx.reproductionCycle.updateMany({
+        where: { id: { in: ids("reproductionCycles") }, userId: auth.userId },
+        data: { parentAAnimalId: null, parentBAnimalId: null },
+      });
       await tx.animal.deleteMany({ where: { id: { in: ids("offspringAnimals") }, userId: auth.userId } });
       // Some offspring are repeated in the Rettili worksheet. Delete those before
       // their batch too, because origin_offspring_batch_id uses ON DELETE RESTRICT.
