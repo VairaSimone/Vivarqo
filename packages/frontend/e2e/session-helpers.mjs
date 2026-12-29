@@ -9,17 +9,18 @@ const FIRST_VISIT_OVERLAY_TIMEOUT_MS = 15_000;
  */
 export async function dismissFirstVisitOverlays(page) {
   const onboardingBackdrop = page.locator(".onboarding-backdrop");
-  const onboardingCompleted = await page.evaluate(() => {
+  const tutorialState = await page.evaluate(async () => {
     try {
-      return window.localStorage.getItem("vivarqo:onboarding:v2") === "completed";
+      const response = await fetch("/api/v1/onboarding/tutorial", { credentials: "include" });
+      return response.ok ? await response.json() : null;
     } catch {
-      return false;
+      return null;
     }
   });
 
-  if (!onboardingCompleted) {
-    // The test fixtures always enable at least one animal category. Wait for
-    // AppShell to finish loading them and render the first-visit tour.
+  if (tutorialState && ["not_started", "in_progress"].includes(tutorialState.status)) {
+    // The account-scoped API is now authoritative; browser localStorage must
+    // not decide whether a tutorial appears for another user on this device.
     await onboardingBackdrop.waitFor({
       state: "visible",
       timeout: FIRST_VISIT_OVERLAY_TIMEOUT_MS,
