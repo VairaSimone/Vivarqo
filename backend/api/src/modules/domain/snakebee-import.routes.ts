@@ -10,6 +10,7 @@ import { assertAnimalCapacity, getUserEntitlements } from "./billing-entitlement
 import {
   getSnakeBeeCell as getCell,
   normalizeSnakeBeeText as normalize,
+  snakeBeeRequiredSheets,
   snakeBeeSheetAliases as sheetAliases,
 } from "./snakebee-import-format.js";
 
@@ -196,7 +197,9 @@ function buildReport(
     const type = sheetAliases[sheetName(file)];
     if (type) byType.set(type, file);
   }
-  const missing = Object.entries(sheetAliases).filter((entry) => !byType.has(entry[1])).map((entry) => entry[0]);
+  const missing = snakeBeeRequiredSheets
+    .filter(({ type }) => !byType.has(type))
+    .map(({ name }) => name);
   if (missing.length) {
     throw new AppError(400, "SNAKEBEE_SHEETS_MISSING", "Il file deve contenere tutti gli otto fogli SnakeBee.", {
       missingSheets: missing, receivedSheets: files.map((file) => file.selectedSheet),
