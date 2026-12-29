@@ -87,7 +87,7 @@ const categorySteps: Record<AnimalCategory, TourStep[]> = {
       key: "reptiles-care",
       category: "reptiles",
       icon: "feed",
-      path: "/feeding",
+      path: "/feeding?create=1",
       title: { it: "Rettili: registra la gestione quotidiana", en: "Reptiles: record everyday care" },
       description: {
         it: "Alimentazioni, pesi, mute e note costruiscono lo storico dell'esemplare. Registrare gli eventi man mano che avvengono rende più semplice controllare andamento, regolarità e informazioni da recuperare.",
@@ -199,7 +199,7 @@ const categorySteps: Record<AnimalCategory, TourStep[]> = {
       key: "fish-management",
       category: "fish",
       icon: "feed",
-      path: "/aquariums",
+      path: "/aquariums?section=population",
       title: { it: "Pesci: popolazione, manutenzione e riproduzione", en: "Fish: population, maintenance and breeding" },
       description: {
         it: "La gestione dell'acquario non si ferma ai parametri dell'acqua. Puoi conservare lo storico delle operazioni, seguire i trattamenti e registrare i percorsi riproduttivi e la crescita degli avannotti.",
@@ -338,7 +338,7 @@ const categorySteps: Record<AnimalCategory, TourStep[]> = {
       key: "companions-care",
       category: "dogs_cats",
       icon: "calendar",
-      path: "/companion-care",
+      path: "/companion-care?create=1",
       title: { it: "Cani e gatti: gestisci salute e cure", en: "Dogs and cats: manage health and care" },
       description: {
         it: "La sezione Cura e salute raccoglie gli eventi sanitari e le attività ricorrenti. Puoi consultare lo storico, tenere traccia delle terapie e ricordare quando è previsto il prossimo controllo.",
