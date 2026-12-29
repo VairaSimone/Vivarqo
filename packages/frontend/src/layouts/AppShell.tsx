@@ -17,6 +17,14 @@ type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
 };
+
+function isPwaInstalled(): boolean {
+  if (typeof window === "undefined" || typeof navigator === "undefined") return false;
+  const standalone = window.matchMedia("(display-mode: standalone)").matches;
+  const iosStandalone = "standalone" in navigator
+    && Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
+  return standalone || iosStandalone;
+}
 type User = { displayName: string; email: string; locale: Locale };
 type TutorialStatus = "not_started" | "in_progress" | "interrupted" | "skipped" | "completed";
 type TutorialAction = "start" | "progress" | "interrupt" | "skip" | "complete";
@@ -187,7 +195,7 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
   const tutorialWriteQueue = useRef<Promise<void>>(Promise.resolve());
   const [installHelpOpen, setInstallHelpOpen] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [appInstalled, setAppInstalled] = useState(false);
+  const [appInstalled, setAppInstalled] = useState(isPwaInstalled);
   const [iosDevice, setIosDevice] = useState(false);
   const mobileMenuReturnFocusRef = useRef<HTMLElement | null>(null);
   const route = path.split("?")[0] || "/today";
@@ -287,12 +295,20 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
   }, [categoriesReady, animalCategories]);
 
   useEffect(() => {
-    const standalone = window.matchMedia("(display-mode: standalone)").matches
-      || ("standalone" in navigator && Boolean((navigator as Navigator & { standalone?: boolean }).standalone));
-    setAppInstalled(standalone);
+    const displayMode = window.matchMedia("(display-mode: standalone)");
+    const syncInstalledState = () => {
+      const installed = displayMode.matches
+        || ("standalone" in navigator && Boolean((navigator as Navigator & { standalone?: boolean }).standalone));
+      if (!installed) return;
+      setAppInstalled(true);
+      setInstallPrompt(null);
+      setInstallHelpOpen(false);
+    };
     const userAgent = navigator.userAgent;
     setIosDevice(/iPad|iPhone|iPod/.test(userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
     const readInstallPrompt = () => {
+      syncInstalledState();
+      if (isPwaInstalled()) return;
       const deferred = (window as Window & { __deferredPwaInstallPrompt?: BeforeInstallPromptEvent }).__deferredPwaInstallPrompt;
       if (deferred) setInstallPrompt(deferred);
     };
@@ -304,9 +320,15 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
     readInstallPrompt();
     window.addEventListener("pwa-install-available", readInstallPrompt);
     window.addEventListener("appinstalled", onAppInstalled);
+    window.addEventListener("focus", syncInstalledState);
+    document.addEventListener("visibilitychange", syncInstalledState);
+    displayMode.addEventListener("change", syncInstalledState);
     return () => {
       window.removeEventListener("pwa-install-available", readInstallPrompt);
       window.removeEventListener("appinstalled", onAppInstalled);
+      window.removeEventListener("focus", syncInstalledState);
+      document.removeEventListener("visibilitychange", syncInstalledState);
+      displayMode.removeEventListener("change", syncInstalledState);
     };
   }, []);
 
@@ -636,9 +658,9 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
         )}
         <div className="topbar-actions">
           <button className="global-search" onClick={() => setSearchOpen(true)} aria-label={t("search")} aria-haspopup="dialog"><Icon name="search" size={16} /><span>{t("search")}</span><kbd>Ctrl/⌘ K</kbd></button>
-          <button type="button" className="pwa-install-trigger" onClick={() => setInstallHelpOpen(true)} aria-haspopup="dialog" aria-label={t("pwaInstallTitle")}>
-            <Icon name="download" size={16} /><span>{appInstalled ? t("pwaInstalled") : t("pwaInstallButton")}</span>
-          </button>
+          {!appInstalled && <button type="button" className="pwa-install-trigger" onClick={() => setInstallHelpOpen(true)} aria-haspopup="dialog" aria-label={t("pwaInstallTitle")}>
+            <Icon name="download" size={16} /><span>{t("pwaInstallButton")}</span>
+          </button>}
           <button
             type="button"
             className="tour-trigger"
@@ -702,7 +724,7 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
       })}
       <button type="button" aria-label={t("more")} onClick={(event) => openMobileMenu(event.currentTarget)}><Icon name="more" size={18} /><span>{t("more")}</span></button>
     </nav>
-    {installHelpOpen && <div className="pwa-install-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setInstallHelpOpen(false); }}>
+    {installHelpOpen && !appInstalled && <div className="pwa-install-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setInstallHelpOpen(false); }}>
       <section className="pwa-install-dialog" role="dialog" aria-modal="true" aria-labelledby="pwa-install-title">
         <button autoFocus className="pwa-install-close" type="button" onClick={() => setInstallHelpOpen(false)} aria-label={t("close")}>×</button>
         <div className="pwa-install-icon"><Icon name="download" size={25} /></div>
