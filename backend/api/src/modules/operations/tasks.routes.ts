@@ -502,21 +502,30 @@ export function createTasksRouter() {
     const auth = res.locals.auth as AuthContext;
     const now = new Date();
     const deleted = await prisma.$transaction(async (tx) => {
-      const result = await tx.task.deleteMany({
-        where: {
-          userId: auth.userId,
-          status: "open",
-          category: "feeding",
-          title: "Prossima alimentazione",
-          description: snakeBeeImportTaskDescription,
-          assignedToUserId: null,
-          reminderRuleId: null,
-          healthRecordId: null,
-          companionCareRecordId: null,
-          documentId: null,
-          dueAt: { lt: now },
-        },
+      const where = {
+        userId: auth.userId,
+        status: "open",
+        category: "feeding",
+        title: "Prossima alimentazione",
+        description: snakeBeeImportTaskDescription,
+        assignedToUserId: null,
+        reminderRuleId: null,
+        healthRecordId: null,
+        companionCareRecordId: null,
+        documentId: null,
+        dueAt: { lt: now },
+      };
+      const candidates = await tx.task.findMany({ where, select: { id: true } });
+      if (candidates.length === 0) return 0;
+
+      const targetPaths = candidates.map(({ id }) => `/tasks/${id}`);
+      // Remove stale inbox entries too. Push attempts referencing these notifications
+      // have notificationId set to null by the FK, so the delivery worker will fail
+      // them as missing instead of sending a now-irrelevant reminder.
+      const notifications = await tx.notification.deleteMany({
+        where: { userId: auth.userId, targetPath: { in: targetPaths } },
       });
+      const result = await tx.task.deleteMany({ where });
       if (result.count > 0) {
         await tx.auditEvent.create({
           data: {
@@ -524,7 +533,12 @@ export function createTasksRouter() {
             action: "snakebee_import.overdue_tasks_cleaned",
             entityType: "task_collection",
             requestId: requestId(res),
-            metadata: { ownerUserId: auth.userId, deletedCount: result.count, cutoffAt: now.toISOString() },
+            metadata: {
+              ownerUserId: auth.userId,
+              deletedCount: result.count,
+              notificationsDeleted: notifications.count,
+              cutoffAt: now.toISOString(),
+            },
           },
         });
       }
