@@ -611,8 +611,8 @@ export async function processQueuedSnakeBeeImport(jobId: string, userId: string,
   });
   if (!job) return;
   const report = readReport(job.report);
-  const importNow = new Date();
   await prisma.$transaction(async (tx) => {
+    const importNow = new Date();
     // All imported animal profiles and linked registers are atomic; quota is rechecked under the account lock.
     await assertAnimalCapacity(tx, userId, report.capacity.requested);
     const created: Record<string, string[]> = {};
