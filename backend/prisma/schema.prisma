@@ -1337,12 +1337,19 @@ model UserPreference {
 
 
 model AccountConfiguration {
-  userId       String   @id @map("user_id") @db.Uuid
-  animalCategories String[] @default([]) @map("animal_categories") @db.VarChar(24)
-  configuredAt DateTime @default(now()) @map("configured_at") @db.Timestamptz(6)
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId              String    @id @map("user_id") @db.Uuid
+  animalCategories   String[]   @default([]) @map("animal_categories") @db.VarChar(24)
+  configuredAt        DateTime  @default(now()) @map("configured_at") @db.Timestamptz(6)
+  tutorialStatus      String    @default("not_started") @map("tutorial_status") @db.VarChar(20)
+  tutorialStep        Int       @default(0) @map("tutorial_step")
+  tutorialVersion     Int       @default(1) @map("tutorial_version")
+  tutorialStartedAt   DateTime? @map("tutorial_started_at") @db.Timestamptz(6)
+  tutorialCompletedAt DateTime? @map("tutorial_completed_at") @db.Timestamptz(6)
+  tutorialSkippedAt   DateTime? @map("tutorial_skipped_at") @db.Timestamptz(6)
+  tutorialInterruptedAt DateTime? @map("tutorial_interrupted_at") @db.Timestamptz(6)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@index([configuredAt], map: "account_configurations_configured_at_idx")
   @@map("account_configurations")
 }

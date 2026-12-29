@@ -51,10 +51,17 @@ describe.skipIf(!enabled)("Onboarding progress PostgreSQL integration", () => {
       .send({ email, password })
       .expect(200);
 
-    return { agent, id: user.id };
+    return { agent, csrf, id: user.id };
   }
 
-  it("returns each authenticated account's configured categories and an empty array when not configured", async () => {
+  function post(agent: ReturnType<typeof request.agent>, csrf: string, payload: Record<string, unknown>) {
+    return agent.post("/api/v1/onboarding/tutorial")
+      .set("Origin", origin)
+      .set("X-CSRF-Token", csrf)
+      .send(payload);
+  }
+
+  it("returns independent milestone maps for each animal category", async () => {
     const fishAndBirds = await account("onboarding-fish-birds", ["fish", "birds"]);
     const dogsAndCats = await account("onboarding-dogs-cats", ["dogs_cats"]);
     const notConfigured = await account("onboarding-not-configured");
@@ -64,13 +71,10 @@ describe.skipIf(!enabled)("Onboarding progress PostgreSQL integration", () => {
       .expect(200);
     expect(fishAndBirdsResponse.body.categories).toEqual(["fish", "birds"]);
     expect(fishAndBirdsResponse.body.completed).toMatchObject({
-      animal: false,
-      feeding: false,
-      weight: false,
-      shed: false,
-      reminder: false,
-      clutch: false,
-      egg: false,
+      reptiles: { animal: false, feeding: false, weight: false, shed: false, reminder: false, clutch: false, egg: false },
+      fish: { aquarium: false, reading: false, population: false },
+      birds: { aviary: false, bird: false, assignment: false, pair: false },
+      dogs_cats: { animal: false, care: false, reproduction: false },
     });
     expect(fishAndBirdsResponse.body.dismissedSuggestions).toEqual([]);
 
@@ -78,10 +82,59 @@ describe.skipIf(!enabled)("Onboarding progress PostgreSQL integration", () => {
       .get("/api/v1/onboarding/progress")
       .expect(200);
     expect(dogsAndCatsResponse.body.categories).toEqual(["dogs_cats"]);
+    expect(dogsAndCatsResponse.body.completed.dogs_cats).toEqual({
+      animal: false,
+      care: false,
+      reproduction: false,
+    });
 
     const notConfiguredResponse = await notConfigured.agent
       .get("/api/v1/onboarding/progress")
       .expect(200);
     expect(notConfiguredResponse.body.categories).toEqual([]);
+  });
+
+  it("persists tutorial lifecycle and resumes the last saved step", async () => {
+    const { agent, csrf } = await account("onboarding-tutorial-state", ["reptiles"]);
+
+    const initial = await agent.get("/api/v1/onboarding/tutorial").expect(200);
+    expect(initial.body).toMatchObject({ status: "not_started", step: 0, version: 1 });
+
+    const started = await post(agent, csrf, { action: "start" }).expect(200);
+    expect(started.body).toMatchObject({ status: "in_progress", step: 0 });
+
+    const progressed = await post(agent, csrf, { action: "progress", step: 1 }).expect(200);
+    expect(progressed.body).toMatchObject({ status: "in_progress", step: 1 });
+
+    const interrupted = await post(agent, csrf, { action: "interrupt", step: 1 }).expect(200);
+    expect(interrupted.body).toMatchObject({ status: "interrupted", step: 1 });
+    expect(interrupted.body.interruptedAt).toEqual(expect.any(String));
+
+    const resumed = await post(agent, csrf, { action: "start" }).expect(200);
+    expect(resumed.body).toMatchObject({ status: "in_progress", step: 1 });
+    expect(resumed.body.interruptedAt).toBeNull();
+
+    const skipped = await post(agent, csrf, { action: "skip", step: 1 }).expect(200);
+    expect(skipped.body).toMatchObject({ status: "skipped", step: 1 });
+    expect(skipped.body.skippedAt).toEqual(expect.any(String));
+
+    // A deliberate review after skipping starts from the beginning.
+    const restarted = await post(agent, csrf, { action: "start" }).expect(200);
+    expect(restarted.body).toMatchObject({ status: "in_progress", step: 0 });
+    expect(restarted.body.skippedAt).toBeNull();
+
+    const completed = await post(agent, csrf, { action: "complete", step: 1 }).expect(200);
+    expect(completed.body).toMatchObject({ status: "completed", step: 1 });
+    expect(completed.body.completedAt).toEqual(expect.any(String));
+
+    // The persistent Tour button can open a fresh review after completion.
+    const reviewed = await post(agent, csrf, { action: "start" }).expect(200);
+    expect(reviewed.body).toMatchObject({ status: "in_progress", step: 0 });
+    expect(reviewed.body.completedAt).toBeNull();
+  });
+
+  it("does not allow starting the tutorial before initial workspace setup", async () => {
+    const { agent, csrf } = await account("onboarding-tutorial-no-setup");
+    await post(agent, csrf, { action: "start" }).expect(409);
   });
 });
