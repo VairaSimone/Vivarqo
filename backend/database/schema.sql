@@ -951,6 +951,7 @@ CREATE TABLE email_delivery_attempts (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id         UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     notification_id UUID REFERENCES notifications(id) ON DELETE SET NULL,
+    auth_token_id UUID REFERENCES auth_tokens(id) ON DELETE CASCADE,
     delivery_key    VARCHAR(180) NOT NULL,
     attempt_number  INTEGER NOT NULL,
     status          VARCHAR(24) NOT NULL DEFAULT 'queued',
