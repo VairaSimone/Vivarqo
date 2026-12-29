@@ -99,7 +99,7 @@ function verifyStripeSignature(rawBody: Buffer, signatureHeader: string | undefi
   });
 }
 
-type BillingTransaction = Pick<typeof prisma, "$queryRaw" | "subscription" | "stripeWebhookEvent" | "user" | "emailDeliveryAttempt">;
+type BillingTransaction = Pick<typeof prisma, "$queryRaw" | "subscription" | "stripeWebhookEvent" | "user" | "emailDeliveryAttempt" | "notificationPreferences">;
 
 async function queueBillingEmail(
   tx: BillingTransaction,
