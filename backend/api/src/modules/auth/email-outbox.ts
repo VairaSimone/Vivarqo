@@ -15,6 +15,7 @@ export type QueueEmailInput = {
   message: EmailMessage;
   requiresOptIn?: boolean;
   preferenceCategory?: "inventory" | "collaboration" | "data_jobs";
+  emailKind?: string;
   notificationId?: string | null;
   scheduledAt?: Date;
 };
@@ -68,6 +69,7 @@ export async function queueEmailMessage(
       encryptedMessage: encryptMessage(input.message),
       requiresOptIn: input.requiresOptIn ?? false,
       preferenceCategory: input.preferenceCategory ?? null,
+      emailKind: input.emailKind?.slice(0, 40) ?? "service",
     }],
     skipDuplicates: true,
   });
