@@ -8,6 +8,7 @@ import { prisma } from "../src/db/prisma.js";
 import { deletePrivateObject } from "../src/modules/domain/private-storage.js";
 import { dispatchDocumentDeletionJob, dispatchExportJob, dispatchImportJob } from "../src/modules/domain/data-jobs-worker.js";
 import { dispatchInventoryNotifications } from "../src/modules/domain/notification-worker.js";
+import { dispatchEmailDeliveryBatch } from "../src/modules/domain/email-delivery-worker.js";
 
 const enabled = process.env.RUN_DB_INTEGRATION === "true";
 const origin = "http://localhost:5173";
@@ -68,6 +69,7 @@ describe.skipIf(!enabled)("Remaining domain modules PostgreSQL integration", () 
     await prisma.weightMeasurement.deleteMany({ where: { animalId: { in: animalIds } } });
     await prisma.shedRecord.deleteMany({ where: { animalId: { in: animalIds } } });
     await prisma.feedingSession.deleteMany({ where: { userId: ids } });
+    await prisma.emailDeliveryAttempt.deleteMany({ where: { userId: ids } });
     await prisma.notification.deleteMany({ where: { userId: ids } });
     await prisma.notificationPreferences.deleteMany({ where: { userId: ids } });
     await prisma.pushSubscription.deleteMany({ where: { userId: ids } });
@@ -984,6 +986,32 @@ describe.skipIf(!enabled)("Remaining domain modules PostgreSQL integration", () 
     expect(detail.body.litter.puppies[0].animal.id).toBe(converted.body.animal.id);
     expect(detail.body.litter.puppies[0].weights).toHaveLength(1);
     expect(detail.body.litter.puppies[0].events).toHaveLength(1);
+  });
+
+  it("emails a daily inventory digest when only operational email is enabled", async () => {
+    const owner = await account();
+    await prisma.notificationPreferences.create({
+      data: { userId: owner.userId, inAppEnabled: false, pushEnabled: false, serviceEmailEnabled: true },
+    });
+    await prisma.inventoryItem.create({
+      data: { userId: owner.userId, name: "Email-only inventory food", category: "food", unit: "pcs", quantityOnHand: 0, minimumQuantity: 2 },
+    });
+
+    const now = new Date("2026-11-17T12:00:00.000Z");
+    const result = await dispatchInventoryNotifications(now);
+    expect(result.created).toBeGreaterThanOrEqual(1);
+    const attempt = await prisma.emailDeliveryAttempt.findFirstOrThrow({
+      where: { userId: owner.userId, emailKind: "inventory_daily_digest" },
+    });
+    expect(attempt.requiresOptIn).toBe(true);
+    expect(attempt.preferenceCategory).toBe("inventory");
+
+    const messages: Array<{ to: string; subject: string; html: string }> = [];
+    const delivery = await dispatchEmailDeliveryBatch(now, { async send(message) { messages.push(message); } }, owner.userId);
+    expect(delivery.sent).toBe(1);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]?.subject).toContain("inventory");
+    expect(messages[0]?.html).toContain("Email-only inventory food");
   });
 
   it("creates persistent idempotent inventory notifications for low stock and expiry", async () => {
