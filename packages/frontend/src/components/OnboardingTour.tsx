@@ -445,7 +445,7 @@ const setupStep: TourStep = {
   },
 };
 
-function buildTourSteps(categories: string[]): TourStep[] {
+export function buildTourSteps(categories: string[]): TourStep[] {
   const selected = categories.filter((category): category is AnimalCategory => category in categorySteps);
   return selected.length
     ? [workspaceStep, ...selected.flatMap((category) => categorySteps[category]), finalStep]
