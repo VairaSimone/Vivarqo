@@ -4,7 +4,7 @@ import { prisma } from "../../db/prisma.js";
 import { AppError } from "../../errors/app-error.js";
 import { requireSession, type AuthContext } from "../auth/session.js";
 
-const TUTORIAL_VERSION = 1;
+const TUTORIAL_VERSION = 2;
 const milestonesByCategory = {
   reptiles: ["animal", "feeding", "weight", "shed", "reminder", "clutch", "egg"],
   fish: ["aquarium", "reading", "population"],
@@ -22,7 +22,7 @@ const configurationSchema = z.object({
 }).strict();
 const tutorialActionSchema = z.object({
   action: z.enum(["start", "progress", "interrupt", "skip", "complete"]),
-  step: z.number().int().min(0).max(10).optional(),
+  step: z.number().int().min(0).max(13).optional(),
 }).strict();
 
 type TutorialConfiguration = {
