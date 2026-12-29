@@ -10,6 +10,7 @@ import type {
   ResetPasswordInput,
 } from "./auth.schemas.js";
 import type { EmailSender } from "./email-sender.js";
+import { createBrandedEmail, formatEmailDate, queueEmailMessage } from "./email-outbox.js";
 import { createOpaqueToken, hashOpaqueToken } from "./token-utils.js";
 import type { Locale } from "../../i18n/localization.js";
 
@@ -63,18 +64,6 @@ function makeLink(path: string, token: string, premiumBillingInterval?: "monthly
   return url.toString();
 }
 
-async function sendWithoutLeakingDetails(
-  sender: EmailSender,
-  message: { to: string; subject: string; html: string },
-  requestId: string,
-): Promise<void> {
-  try {
-    await sender.send(message);
-  } catch {
-    logger.warn({ requestId }, "Transactional email could not be delivered");
-  }
-}
-
 function isUniqueConstraintError(error: unknown): boolean {
   return typeof error === "object" && error !== null && "code" in error &&
     (error as { code?: string }).code === "P2002";
@@ -90,7 +79,7 @@ function isUsableAccount(user: { deletedAt: Date | null; accountStatus: string }
 
 export async function registerAccount(
   input: RegisterInput,
-  sender: EmailSender,
+  _sender: EmailSender,
   requestId: string,
 ): Promise<void> {
   const passwordHash = await argon2.hash(input.password, {
@@ -124,6 +113,13 @@ export async function registerAccount(
           expiresAt: new Date(now.getTime() + VERIFY_EMAIL_TTL_MS),
         },
       });
+      await queueEmailMessage(tx, {
+        userId: user.id,
+        to: user.email,
+        deliveryKey: "auth:verify:" + user.id + ":" + hashOpaqueToken(rawToken),
+        emailKind: "auth_verification",
+        message: verificationEmail(user.locale, makeLink("/verify-email", rawToken, input.premiumBillingInterval)),
+      });
       return user;
     });
     userId = created.id;
@@ -131,11 +127,6 @@ export async function registerAccount(
     if (isUniqueConstraintError(error)) return;
     throw error;
   }
-
-  await sendWithoutLeakingDetails(sender, {
-    to: input.email,
-    ...verificationEmail(input.locale ?? "it", makeLink("/verify-email", rawToken, input.premiumBillingInterval)),
-  }, requestId);
 
   logger.info({ requestId, userId }, "Account registration created");
 }
@@ -188,8 +179,8 @@ export async function verifyEmail(rawToken: string): Promise<Locale> {
 
 export async function resendVerification(
   email: string,
-  sender: EmailSender,
-  requestId: string,
+  _sender: EmailSender,
+  _requestId: string,
 ): Promise<void> {
   const user = await prisma.user.findFirst({
     where: { email, emailVerifiedAt: null, deletedAt: null, accountStatus: "active" },
@@ -213,12 +204,14 @@ export async function resendVerification(
         expiresAt: new Date(now.getTime() + VERIFY_EMAIL_TTL_MS),
       },
     });
+    await queueEmailMessage(tx, {
+      userId: user.id,
+      to: user.email,
+      deliveryKey: "auth:verify:" + user.id + ":" + hashOpaqueToken(rawToken),
+      emailKind: "auth_verification",
+      message: verificationEmail(user.locale, makeLink("/verify-email", rawToken)),
+    });
   });
-
-  await sendWithoutLeakingDetails(sender, {
-    to: user.email,
-    ...verificationEmail(user.locale, makeLink("/verify-email", rawToken)),
-  }, requestId);
 }
 
 export async function authenticate(input: LoginInput): Promise<{ id: string; locale: Locale }> {
@@ -255,8 +248,8 @@ export async function authenticate(input: LoginInput): Promise<{ id: string; loc
 
 export async function requestPasswordReset(
   email: string,
-  sender: EmailSender,
-  requestId: string,
+  _sender: EmailSender,
+  _requestId: string,
 ): Promise<void> {
   const user = await prisma.user.findFirst({
     where: {
@@ -284,12 +277,14 @@ export async function requestPasswordReset(
         expiresAt: new Date(now.getTime() + RESET_PASSWORD_TTL_MS),
       },
     });
+    await queueEmailMessage(tx, {
+      userId: user.id,
+      to: user.email,
+      deliveryKey: "auth:password-reset:" + user.id + ":" + hashOpaqueToken(rawToken),
+      emailKind: "auth_password_reset",
+      message: passwordResetEmail(user.locale, makeLink("/reset-password", rawToken)),
+    });
   });
-
-  await sendWithoutLeakingDetails(sender, {
-    to: user.email,
-    ...passwordResetEmail(user.locale, makeLink("/reset-password", rawToken)),
-  }, requestId);
 }
 
 export async function resetPassword(input: ResetPasswordInput): Promise<Locale> {
@@ -339,6 +334,22 @@ export async function resetPassword(input: ResetPasswordInput): Promise<Locale> 
       },
       data: { consumedAt: now },
     });
+    const english = token.user.locale === "en";
+    const occurredAt = formatEmailDate(now, token.user.locale, "UTC");
+    await queueEmailMessage(tx, {
+      userId: token.userId,
+      to: token.user.email,
+      deliveryKey: "security:password-reset-completed:" + token.userId + ":" + token.id,
+      emailKind: "security_password_changed",
+      message: createBrandedEmail({
+        locale: token.user.locale,
+        title: english ? "Your Vivarqo password was changed" : "La password Vivarqo è stata modificata",
+        paragraphs: english
+          ? ["Your account password was successfully reset.", "Date and time: " + occurredAt + " UTC.", "If you did not make this change, contact Vivarqo support immediately and secure your email account."]
+          : ["La password del tuo account è stata reimpostata correttamente.", "Data e ora: " + occurredAt + " UTC.", "Se non hai richiesto questa modifica, contatta subito l'assistenza Vivarqo e proteggi anche il tuo account email."],
+        actionPath: "/settings",
+      }),
+    });
   });
   return token.user.locale === "en" ? "en" : "it";
 }
@@ -346,8 +357,8 @@ export async function resetPassword(input: ResetPasswordInput): Promise<Locale> 
 export async function patchAccount(
   userId: string,
   input: AccountPatchInput,
-  sender: EmailSender,
-  requestId: string,
+  _sender: EmailSender,
+  _requestId: string,
 ): Promise<{ user: { id: string; email: string; displayName: string; locale: string; timezone: string }; emailChanged: boolean; passwordChanged: boolean }> {
   const current = await prisma.user.findFirst({ where: { id: userId, deletedAt: null } });
   if (!current || current.accountStatus !== "active") {
@@ -424,6 +435,49 @@ export async function patchAccount(
           data: { consumedAt: now },
         });
       }
+      if (emailChanged && rawVerificationToken) {
+        await queueEmailMessage(tx, {
+          userId,
+          to: updated.email,
+          deliveryKey: "auth:verify-email-change:" + userId + ":" + hashOpaqueToken(rawVerificationToken),
+          emailKind: "auth_email_verification",
+          message: changedEmailVerification(updated.locale, makeLink("/verify-email", rawVerificationToken)),
+        });
+        const english = current.locale === "en";
+        const occurredAt = formatEmailDate(now, current.locale, current.timezone);
+        await queueEmailMessage(tx, {
+          userId,
+          to: current.email,
+          deliveryKey: "security:email-changed:" + userId + ":" + hashOpaqueToken(rawVerificationToken),
+          emailKind: "security_email_changed",
+          message: createBrandedEmail({
+            locale: current.locale,
+            title: english ? "Your Vivarqo email address was changed" : "L'indirizzo email Vivarqo è stato modificato",
+            paragraphs: english
+              ? ["A request was made to change the email address on your Vivarqo account.", "Date and time: " + occurredAt + ".", "The new address must be verified before it can be used to sign in. If you did not request this change, contact support immediately."]
+              : ["È stata richiesta la modifica dell'indirizzo email associato al tuo account Vivarqo.", "Data e ora: " + occurredAt + ".", "Il nuovo indirizzo deve essere verificato prima di poter essere usato per accedere. Se non hai richiesto la modifica, contatta subito l'assistenza."],
+            actionPath: "/help",
+          }),
+        });
+      }
+      if (passwordChanged) {
+        const english = current.locale === "en";
+        const occurredAt = formatEmailDate(now, current.locale, current.timezone);
+        await queueEmailMessage(tx, {
+          userId,
+          to: current.email,
+          deliveryKey: "security:password-changed:" + userId + ":" + now.getTime(),
+          emailKind: "security_password_changed",
+          message: createBrandedEmail({
+            locale: current.locale,
+            title: english ? "Your Vivarqo password was changed" : "La password Vivarqo è stata modificata",
+            paragraphs: english
+              ? ["The password on your Vivarqo account was successfully changed.", "Date and time: " + occurredAt + ".", "If you did not make this change, contact support immediately and secure your email account."]
+              : ["La password del tuo account Vivarqo è stata modificata correttamente.", "Data e ora: " + occurredAt + ".", "Se non hai richiesto questa modifica, contatta subito l'assistenza e proteggi anche il tuo account email."],
+            actionPath: "/settings",
+          }),
+        });
+      }
       return updated;
     });
   } catch (error) {
@@ -431,13 +485,6 @@ export async function patchAccount(
       throw new AppError(409, "EMAIL_IN_USE", "An account with this email already exists");
     }
     throw error;
-  }
-
-  if (emailChanged && rawVerificationToken) {
-    await sendWithoutLeakingDetails(sender, {
-      to: updatedUser.email,
-      ...changedEmailVerification(updatedUser.locale, makeLink("/verify-email", rawVerificationToken)),
-    }, requestId);
   }
 
   return { user: updatedUser, emailChanged, passwordChanged };
