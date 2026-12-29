@@ -895,7 +895,23 @@ function ImportPage({ locale }: { locale: Locale }) {
       </form>
     </Panel>}
 
-    {activeStep === 2 && preview && <Panel className="import-step-panel">
+    {activeStep === 2 && preview && entity === "snakebee" && <Panel className="import-step-panel">
+      <PanelHeader title={copy.snakeBeeSheetsTitle} description={copy.snakeBeeSheetsHint} />
+      <div className="import-snakebee-sheets">
+        {sheetSummary.map((sheet) => <div className="import-snakebee-sheet" key={getString(sheet, "sheet")}>
+          <div><strong>{getString(sheet, "sheet")}</strong><small>{Number(sheet.total ?? 0)} {locale === "it" ? "righe" : "rows"}</small></div>
+          <div className="import-snakebee-sheet-counts">
+            <Badge tone="success">{Number(sheet.valid ?? 0)} {copy.sheetValid}</Badge>
+            {Number(sheet.errors ?? 0) > 0 && <Badge tone="warning">{Number(sheet.errors)} {copy.sheetErrors}</Badge>}
+          </div>
+        </div>)}
+      </div>
+      <Alert tone="info">{locale === "it"
+        ? "Tutti i fogli vengono elaborati insieme. Non è necessario selezionarli né caricarli separatamente."
+        : "All worksheets are processed together. You do not need to select or upload them separately."}</Alert>
+    </Panel>}
+
+    {activeStep === 2 && preview && entity !== "snakebee" && <Panel className="import-step-panel">
       <PanelHeader title={copy.chooseSheet} description={copy.chooseSheetHint} />
       <Field label={t("selectWorksheet")} hint={t("worksheetHint")}>
         <Select value={selectedSheet} onChange={(event) => {
@@ -913,7 +929,28 @@ function ImportPage({ locale }: { locale: Locale }) {
       </div>
     </Panel>}
 
-    {activeStep === 3 && preview && <Panel className="import-step-panel">
+    {activeStep === 3 && preview && entity === "snakebee" && <Panel className="import-step-panel">
+      <PanelHeader title={copy.snakeBeeMappingTitle} description={copy.snakeBeeMappingHint} />
+      <div className="import-snakebee-mapping-summary">
+        <p><strong>{locale === "it" ? "Formato date selezionato:" : "Selected date format:"}</strong> {dateFormat === "DMY" ? copy.dateFormatDmy : copy.dateFormatMdy}</p>
+        <p>{locale === "it"
+          ? "Le schede animali vengono riconciliate per nome, specie, morph e sesso. Le schede già presenti non vengono sovrascritte; gli altri registri possono essere collegati a quelle esistenti."
+          : "Animal profiles are matched by name, species, morph and sex. Existing profiles are not overwritten; linked registers can still reference them."}</p>
+      </div>
+      {importWarnings.length > 0 && <section className="import-snakebee-notices">
+        <h3>{copy.warningsTitle}</h3>
+        <ul>{importWarnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul>
+      </section>}
+      {unsupportedFields.length > 0 && <section className="import-snakebee-notices">
+        <h3>{copy.unsupportedFieldsTitle}</h3>
+        <ul>{unsupportedFields.map((item, index) => <li key={index}>
+          <strong>{getString(item, "sheet")} · {getString(item, "field")}</strong>
+          <span>{getString(item, "reason")}</span>
+        </li>)}</ul>
+      </section>}
+    </Panel>}
+
+    {activeStep === 3 && preview && entity !== "snakebee" && <Panel className="import-step-panel">
       <PanelHeader title={copy.mappingStep} description={copy.mappingHint} />
       <div className="metric-grid import-metrics">
         <MiniMetric label={t("validRows")} value={validRowCount} />
@@ -957,6 +994,18 @@ function ImportPage({ locale }: { locale: Locale }) {
         <MiniMetric label={t("duplicates")} value={duplicates.length} />
       </div>
 
+      {entity === "snakebee" && <section className="import-snakebee-capacity">
+        <h3>{copy.capacityTitle}</h3>
+        <div className="import-snakebee-capacity-grid">
+          <div><span>{copy.currentAnimals}</span><strong>{Number(capacity.current ?? 0)}</strong></div>
+          <div><span>{copy.newAnimals}</span><strong>{Number(capacity.requested ?? preview?.newAnimals ?? 0)}</strong></div>
+          <div><span>{copy.animalLimit}</span><strong>{capacity.limit == null ? "∞" : Number(capacity.limit)}</strong></div>
+        </div>
+        {capacityExceeded
+          ? <Alert tone="danger">{copy.capacityExceeded}</Alert>
+          : <Alert tone="success">{copy.capacityAvailable}</Alert>}
+      </section>}
+
       {errors.length > 0 ? <section className="import-errors" aria-labelledby="import-errors-title">
         <div className="subsection-heading">
           <h3 id="import-errors-title">{t("invalidRows")}</h3>
@@ -969,7 +1018,7 @@ function ImportPage({ locale }: { locale: Locale }) {
             return <article className="import-error-row" key={String(item.row ?? index) + "-" + field + "-" + index}>
               <Icon name="alert" size={18} />
               <div>
-                <strong>{copy.rowLabel} {String(item.row ?? "—")} · {copy.columnLabel}: “{fileColumn}”</strong>
+                <strong>{getString(item, "sheet") ? getString(item, "sheet") + " · " : ""}{copy.rowLabel} {String(item.row ?? "—")} · {copy.columnLabel}: “{fileColumn}”</strong>
                 <small>{copy.sourceField}: {fieldLabel(field)}</small>
                 <p>{localizeReason(getString(item, "reason"))}</p>
               </div>
@@ -1047,15 +1096,24 @@ function ImportPage({ locale }: { locale: Locale }) {
         <div><span>{copy.rowsExcluded}</span><strong>{invalidRowCount}</strong></div>
         <div><span>{copy.duplicatesIncluded}</span><strong>{allowDuplicates ? duplicates.length : 0}</strong></div>
       </div>
-      <Alert tone="info">{copy.confirmSummary} {copy.noUpdates}</Alert>
+      <Alert tone="info">{entity === "snakebee"
+        ? (locale === "it"
+          ? "La migrazione crea i record compatibili negli otto moduli. Le schede animali già esistenti non vengono sovrascritte; identificativi, tag e registri collegati mancanti possono essere aggiunti."
+          : "The migration creates compatible records across the eight modules. Existing animal profiles are not overwritten; missing identifiers, tags and linked registers can be added.")
+        : <>{copy.confirmSummary} {copy.noUpdates}</>}</Alert>
       <div className="import-final-summary">
-        <div><Icon name="checkCircle" size={18} /><span>{copy.newRecords}</span><strong>{validRowCount}</strong></div>
-        <p>{locale === "it"
-          ? "Il job creerà i record corrispondenti alle righe valide nel modulo " + labels[entity] + ". Le righe non valide non verranno inviate al worker."
-          : "The job will create records for valid rows in " + labels[entity] + ". Invalid rows will not be sent to the worker."}</p>
+        <div><Icon name="checkCircle" size={18} /><span>{copy.newRecords}</span><strong>{entity === "snakebee" ? Number(preview?.newAnimals ?? 0) : validRowCount}</strong></div>
+        <p>{entity === "snakebee"
+          ? (locale === "it"
+            ? "Il job importa i registri validi e crea " + Number(preview?.newAnimals ?? 0) + " nuove schede animali. Le righe con errori di validazione vengono escluse."
+            : "The job imports valid registers and creates " + Number(preview?.newAnimals ?? 0) + " new animal profiles. Rows with validation errors are excluded.")
+          : (locale === "it"
+            ? "Il job creerà i record corrispondenti alle righe valide nel modulo " + labels[entity] + ". Le righe non valide non verranno inviate al worker."
+            : "The job will create records for valid rows in " + labels[entity] + ". Invalid rows will not be sent to the worker.")}</p>
       </div>
       {duplicates.length > 0 && !allowDuplicates && <Alert tone="warning">{copy.duplicateConsent}</Alert>}
       {!validRowCount && <Alert tone="danger">{copy.noValidRows}</Alert>}
+      {entity === "snakebee" && capacityExceeded && <Alert tone="danger">{copy.capacityExceeded}</Alert>}
       <section className="import-undo-scope">
         <h3>{copy.undoScope}</h3>
         <p>{copy.undoPending}</p>
