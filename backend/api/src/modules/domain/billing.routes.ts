@@ -127,7 +127,7 @@ async function queueBillingEmail(
     message: createBrandedEmail({
       locale: account.locale,
       title: english ? titleEn : titleIt,
-      paragraphs: [english ? paragraphsEn.join("\\n") : paragraphsIt.join("\\n"), (english ? "Date and time: " : "Data e ora: ") + date + "."],
+      paragraphs: [english ? paragraphsEn.join("\n") : paragraphsIt.join("\n"), (english ? "Date and time: " : "Data e ora: ") + date + "."],
       actionPath: "/billing",
     }),
   });
