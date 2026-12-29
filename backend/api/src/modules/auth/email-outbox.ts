@@ -17,6 +17,7 @@ export type QueueEmailInput = {
   preferenceCategory?: "inventory" | "collaboration" | "data_jobs";
   emailKind?: string;
   notificationId?: string | null;
+  authTokenId?: string | null;
   scheduledAt?: Date;
 };
 
@@ -61,6 +62,7 @@ export async function queueEmailMessage(
     data: [{
       userId: input.userId,
       notificationId: input.notificationId ?? null,
+      authTokenId: input.authTokenId ?? null,
       deliveryKey: input.deliveryKey.slice(0, 180),
       attemptNumber: 1,
       status: "queued",
