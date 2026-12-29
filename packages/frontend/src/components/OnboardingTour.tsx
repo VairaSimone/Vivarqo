@@ -109,28 +109,34 @@ const setupStep: TourStep = {
   },
 };
 
-export function OnboardingTour({ locale, categories, onNavigate, onClose }: {
+export function OnboardingTour({ locale, categories, initialStep = 0, onNavigate, onStepChange, onComplete, onSkip, onInterrupt }: {
   locale: Locale;
   categories: string[];
+  initialStep?: number;
   onNavigate: (path: string) => void;
-  onClose: () => void;
+  onStepChange: (step: number) => void;
+  onComplete: (step: number) => void;
+  onSkip: (step: number) => void;
+  onInterrupt: (step: number) => void;
 }) {
-  const [step, setStep] = useState(0);
   const english = locale === "en";
   const selected = categories.filter((category): category is AnimalCategory => category in categorySteps);
   const steps = [...(selected.length ? selected.map((category) => categorySteps[category]) : [setupStep]), finalStep];
+  const [step, setStep] = useState(() => Math.max(0, Math.min(initialStep, steps.length - 1)));
   const current = steps[step] ?? finalStep;
   const category = current.key in categoryLabels ? categoryLabels[current.key as AnimalCategory] : null;
-  const finish = () => {
-    try { window.localStorage.setItem("vivarqo:onboarding:v2", "completed"); } catch { /* The tour remains dismissible if storage is unavailable. */ }
-    onClose();
-  };
+
+  function changeStep(next: number) {
+    const bounded = Math.max(0, Math.min(next, steps.length - 1));
+    setStep(bounded);
+    onStepChange(bounded);
+  }
 
   return <div className="onboarding-backdrop" role="presentation">
     <section className="onboarding-dialog" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
       <header className="onboarding-header">
         <span className="onboarding-brand"><span className="brand-mark"><Icon name="brand" /></span><span><strong>Vivarqo</strong><small>{english ? "Your animal management workspace" : "Il tuo spazio di gestione"}</small></span></span>
-        <button type="button" className="onboarding-close" onClick={finish} aria-label={english ? "Close tutorial" : "Chiudi tutorial"}><Icon name="close" /></button>
+        <button type="button" className="onboarding-close" onClick={() => onInterrupt(step)} aria-label={english ? "Close tutorial and resume later" : "Chiudi il tutorial e riprendi più tardi"}><Icon name="close" /></button>
       </header>
       <div className="onboarding-progress" aria-label={english ? "Step " + (step + 1) + " of " + steps.length : "Passaggio " + (step + 1) + " di " + steps.length}>
         {steps.map((item, index) => <span key={item.key} className={index <= step ? "done" : ""} />)}
@@ -141,16 +147,16 @@ export function OnboardingTour({ locale, categories, onNavigate, onClose }: {
         {category && <div className="onboarding-step-count">{english ? "CATEGORY · " : "CATEGORIA · "}{english ? category.en : category.it}</div>}
         <h2 id="onboarding-title">{english ? current.title.en : current.title.it}</h2>
         <p className="onboarding-description">{english ? current.description.en : current.description.it}</p>
-        <button type="button" className="onboarding-open-section" onClick={() => { finish(); onNavigate(current.path); }}>{english ? "Open this section" : "Apri questa sezione"} <Icon name="arrow" size={14} /></button>
+        <button type="button" className="onboarding-open-section" onClick={() => { onInterrupt(step); onNavigate(current.path); }}>{english ? "Open this section" : "Apri questa sezione"} <Icon name="arrow" size={14} /></button>
         <div className="onboarding-tip"><Icon name="info" /><span>{english ? current.tip.en : current.tip.it}</span></div>
       </div>
       <footer className="onboarding-footer">
-        <button type="button" className="onboarding-skip" onClick={finish}>{english ? "Skip tutorial" : "Salta il tutorial"}</button>
+        <button type="button" className="onboarding-skip" onClick={() => onSkip(step)}>{english ? "Skip tutorial" : "Salta il tutorial"}</button>
         <div className="onboarding-actions">
-          {step > 0 && <Button variant="secondary" onClick={() => setStep((value) => value - 1)}>{english ? "Back" : "Indietro"}</Button>}
+          {step > 0 && <Button variant="secondary" onClick={() => changeStep(step - 1)}>{english ? "Back" : "Indietro"}</Button>}
           {step < steps.length - 1
-            ? <Button onClick={() => setStep((value) => value + 1)}>{english ? "Continue" : "Continua"} <Icon name="arrow" size={15} /></Button>
-            : <Button onClick={() => { finish(); onNavigate("/today"); }}>{english ? "Let's get started" : "Iniziamo"} <Icon name="arrow" size={15} /></Button>}
+            ? <Button onClick={() => changeStep(step + 1)}>{english ? "Continue" : "Continua"} <Icon name="arrow" size={15} /></Button>
+            : <Button onClick={() => onComplete(step)}>{english ? "Let's get started" : "Iniziamo"} <Icon name="arrow" size={15} /></Button>}
         </div>
       </footer>
     </section>
