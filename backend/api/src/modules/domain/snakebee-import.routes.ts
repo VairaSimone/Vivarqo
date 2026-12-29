@@ -44,10 +44,10 @@ const columnAliases: Record<string, string[]> = {
   totalEggs: ["uovapiccolitotali", "uovaepiccolitotali"], fertileEggs: ["uovafertili"],
   hatched: ["schiusi", "nati"], reproductiveOutcome: ["esito"], reproductiveEvents: ["eventiriproduttivi"],
   offspringName: ["nome"], offspringMorph: ["morph"], offspringSex: ["sesso"],
-  offspringBirthDate: ["datadinascita"], movementType: ["tipomovimento", "tipomovimentoentratauscita"], amount: ["importo"],
+  offspringBirthDate: ["datadinascita"], amount: ["importo"],
   currency: ["valuta"], category: ["categoria"], date: ["data"], description: ["descrizione"], origin: ["origine"],
   movementType: ["tipomovimentoentratauscita", "tipoentratauscita"],
-  itemType: ["tipoalimento"], itemWeight: ["pesoperunita"], unitCost: ["costounitario"],
+  itemType: ["tipoalimento"], itemWeight: ["pesoperunita", "pesoperunitag"], unitCost: ["costounitario"],
   totalValue: ["valoretotalescorta"], createdAt: ["creatoil"], updatedAt: ["aggiornatoil"],
 };
 
