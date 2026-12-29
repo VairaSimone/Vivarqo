@@ -575,6 +575,7 @@ model NotificationPreferences {
   pushEnabled     Boolean  @default(false) @map("push_enabled")
   emailEnabled    Boolean  @default(false) @map("email_enabled")
   emailEnabledAt  DateTime? @map("email_enabled_at") @db.Timestamptz(6)
+  reminderMode    String   @default("digest") @map("reminder_mode") @db.VarChar(20)
   categories      Json     @default("{}") @db.JsonB
   quietHoursStart DateTime? @map("quiet_hours_start") @db.Time(6)
   quietHoursEnd   DateTime? @map("quiet_hours_end") @db.Time(6)
@@ -606,6 +607,7 @@ model Notification {
   title      String    @db.VarChar(160)
   body       String
   targetPath String?   @map("target_path")
+  metadata   Json?     @db.JsonB
   readAt     DateTime? @map("read_at") @db.Timestamptz(6)
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
