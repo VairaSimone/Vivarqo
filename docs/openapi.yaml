@@ -4036,6 +4036,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/NotificationPreferencesResponse'
+        '409':
+          $ref: '#/components/responses/Error'
   /api/v1/push-delivery-attempts:
     get:
       operationId: getPushDeliveryAttempts
@@ -11689,6 +11691,10 @@ components:
           },
           "emailEnabled": {
             "type": "boolean"
+          },
+          "emailEnabledAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
           },
           "categories": {
             "type": "object",
