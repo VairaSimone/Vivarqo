@@ -154,7 +154,7 @@ export async function dispatchImportJob(jobId?: string): Promise<boolean> {
   const heartbeat = startLeaseHeartbeat("import", job);
   try {
     if (job.entityType === "snakebee") await processQueuedSnakeBeeImport(job.id, job.userId, job.leaseToken);
-    if (job.entityType === "animals") await processQueuedAnimalImport(job.id, job.userId, job.leaseToken);
+    else if (job.entityType === "animals") await processQueuedAnimalImport(job.id, job.userId, job.leaseToken);
     else if (["weights", "sheds", "notes", "feedings"].includes(job.entityType)) {
       await processQueuedCareImport(job.id, job.userId, job.leaseToken);
     } else if (specialistImportEntities.includes(job.entityType as (typeof specialistImportEntities)[number])) {
