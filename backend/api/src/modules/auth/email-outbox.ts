@@ -108,7 +108,7 @@ export function createBrandedEmail(input: {
     ? new URL(input.actionPath.startsWith("/") && !input.actionPath.startsWith("//") ? input.actionPath : "/notifications", env.APP_ORIGIN).toString()
     : null;
   const paragraphs = input.paragraphs.map((paragraph) => (
-    '<p style="margin:0 0 14px;font-size:15px;line-height:1.6">' + escapeHtml(paragraph).replace(/\\r?\\n/g, "<br>") + "</p>"
+    '<p style="margin:0 0 14px;font-size:15px;line-height:1.6">' + escapeHtml(paragraph).replace(/\r?\n/g, "<br>") + "</p>"
   )).join("");
   const action = actionUrl
     ? '<p style="margin:22px 0"><a href="' + escapeHtml(actionUrl) + '" style="display:inline-block;padding:12px 18px;border-radius:8px;background:#315b43;color:#ffffff;text-decoration:none;font-weight:700">' +
