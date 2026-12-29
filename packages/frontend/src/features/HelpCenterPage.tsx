@@ -486,7 +486,7 @@ const faqs: Record<Locale, HelpFaq[]> = {
     {
       id: "push-troubleshooting",
       question: "Perché non vedo una notifica push?",
-      answer: "Controlla che Push sia attivo in Vivarqo, che la categoria sia abilitata e che il browser e il sistema operativo consentano le notifiche. Verifica anche le fasce silenziose e le impostazioni di risparmio energetico del dispositivo. In Impostazioni > Notifiche puoi inviare una prova e consultare i dettagli dei tentativi. Lo stato Accettato dal servizio push indica che il provider ha accettato la richiesta, non che il dispositivo l'abbia ricevuta o mostrata. Il Centro notifiche interno resta disponibile separatamente.",
+      answer: "Controlla che Push sia attivo in Vivarqo, che la categoria sia abilitata e che il browser e il sistema operativo consentano le notifiche. Verifica anche le fasce silenziose e le impostazioni di risparmio energetico del dispositivo. In Impostazioni > Notifiche puoi inviare una prova. Il Centro notifiche interno resta disponibile separatamente.",
       keywords: ["notifica mancante", "non arriva", "push", "permesso", "fascia silenziosa", "diagnostica", "consegna"]
     }
   ],
@@ -554,7 +554,7 @@ const faqs: Record<Locale, HelpFaq[]> = {
     {
       id: "push-troubleshooting",
       question: "Why am I not seeing a push notification?",
-      answer: "Check that Push is enabled in Vivarqo, the relevant category is enabled, and your browser and operating system allow notifications. Also review quiet hours and device battery or background restrictions. In Settings > Notifications you can send a test and inspect delivery attempts. The status Accepted by push service means the provider accepted the request; it does not prove that the device received or displayed it. The in-app notification centre remains available separately.",
+      answer: "Check that Push is enabled in Vivarqo, the relevant category is enabled, and your browser and operating system allow notifications. Also review quiet hours and device battery or background restrictions. In Settings > Notifications you can send a test. The in-app notification centre remains available separately.",
       keywords: ["missing notification", "not received", "push", "permission", "quiet hours", "diagnostics", "delivery"]
     }
   ]
