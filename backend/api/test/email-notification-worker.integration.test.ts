@@ -48,6 +48,7 @@ describe.skipIf(!enabled)("Email notification delivery worker", () => {
       to: user.email,
       deliveryKey: "test:transactional:" + user.id,
       emailKind: "security_password_changed",
+      scheduledAt: new Date(Date.now() - 1_000),
       message: { subject: "Password changed", html: "<p>Security notice</p>" },
     }));
     const attempt = await prisma.emailDeliveryAttempt.findFirstOrThrow({
