@@ -52,7 +52,7 @@ function buildReminderEmail(input: {
   const title = escapeHtml(input.title);
   const body = escapeHtml(input.body).replace(/\r?\n/g, "<br>");
   const link = escapeHtml(actionUrl);
-  const subjectTitle = input.title.replace(/[\\r\\n\\x00-\\x1f\\x7f]+/g, " ").slice(0, 140);
+  const subjectTitle = input.title.replace(/[\r\n\x00-\x1f\x7f]+/g, " ").slice(0, 140);
   return {
     subject: (english ? "Vivarqo reminder: " : "Promemoria Vivarqo: ") + subjectTitle,
     html: [
@@ -215,22 +215,25 @@ async function processOne(now: Date, sender: EmailSender, userId?: string): Prom
     }
 
     const english = attempt.user.locale === "en";
-    const labels: Record<string, [string, string]> = {
-      feeding: ["alimentazioni", "feedings"],
-      weighing: ["pesature", "weigh-ins"],
-      shed_check: ["mute da verificare", "sheds to check"],
-      cleaning: ["pulizie", "cleaning tasks"],
-    };
-    const label = labels[taskCategory]?.[english ? 1 : 0] ?? (english ? "care tasks" : "attività di cura");
     const count = digestTasks.length;
-    emailTitle = english ? "Today: " + count + " " + label : "Oggi: " + count + " " + label;
+    const labels: Record<string, { one: [string, string]; many: [string, string] }> = {
+      feeding: { one: ["alimentazione", "feeding"], many: ["alimentazioni", "feedings"] },
+      weighing: { one: ["pesatura", "weigh-in"], many: ["pesature", "weigh-ins"] },
+      shed_check: { one: ["muta da verificare", "shed to check"], many: ["mute da verificare", "sheds to check"] },
+      cleaning: { one: ["pulizia", "cleaning task"], many: ["pulizie", "cleaning tasks"] },
+    };
+    const entry = labels[taskCategory];
+    const label = entry
+      ? (count === 1 ? entry.one : entry.many)[english ? 1 : 0]
+      : (english ? (count === 1 ? "care task" : "care tasks") : "attività di cura");
+    emailTitle = english ? "Daily summary: " + count + " " + label : "Riepilogo giornaliero: " + count + " " + label;
     const lines = digestTasks.slice(0, 10).map((task) =>
       (task.animal?.name ? task.animal.name + " — " : "") + task.title
     );
     if (count > lines.length) lines.push(english ? "and " + (count - lines.length) + " more…" : "e altre " + (count - lines.length) + "…");
     emailBody = (english
-      ? "You have " + count + " " + label + " to manage today.\n"
-      : "Oggi hai " + count + " " + label + " da gestire.\n") + lines.join("\n");
+      ? count + " " + label + " to manage.\n"
+      : "Hai " + count + " " + label + " da gestire.\n") + lines.join("\n");
   }
 
   const message = buildReminderEmail({

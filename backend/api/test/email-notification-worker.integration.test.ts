@@ -142,7 +142,7 @@ describe.skipIf(!enabled)("Email notification delivery worker", () => {
 
     expect(result).toEqual({ processed: 1, sent: 1, retried: 0, failed: 0 });
     expect(messages).toHaveLength(1);
-    expect(messages[0]?.subject).toContain("1 feedings");
+    expect(messages[0]?.subject).toContain("1 feeding");
     expect(messages[0]?.html).toContain("New feeding task");
     expect(messages[0]?.html).not.toContain("Old feeding task");
     expect((await prisma.emailDeliveryAttempt.findUniqueOrThrow({ where: { id: attempt.id } })).status).toBe("sent");

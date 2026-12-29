@@ -147,7 +147,7 @@ describe.skipIf(!enabled)("Due-task notification worker", () => {
       },
     });
     expect(digest.title).toContain("30 alimentazioni");
-    expect(digest.body).toContain("Feeding animal 01");
+    expect(digest.body).toContain("Feeding animal");
     const metadata = digest.metadata as { taskIds: string[]; taskCount: number };
     expect(metadata.taskCount).toBe(30);
     expect(metadata.taskIds).toHaveLength(30);

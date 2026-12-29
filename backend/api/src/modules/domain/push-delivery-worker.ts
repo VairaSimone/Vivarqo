@@ -75,16 +75,19 @@ function digestPushBody(metadata: unknown, english: boolean): string | null {
   if (value.kind !== "task_digest") return null;
   const count = typeof value.taskCount === "number" ? value.taskCount : 0;
   const category = typeof value.taskCategory === "string" ? value.taskCategory : "care";
-  const labels: Record<string, [string, string]> = {
-    feeding: ["alimentazioni", "feedings"],
-    weighing: ["pesature", "weigh-ins"],
-    shed_check: ["mute da verificare", "sheds to check"],
-    cleaning: ["pulizie", "cleaning tasks"],
+  const labels: Record<string, { one: [string, string]; many: [string, string] }> = {
+    feeding: { one: ["alimentazione", "feeding"], many: ["alimentazioni", "feedings"] },
+    weighing: { one: ["pesatura", "weigh-in"], many: ["pesature", "weigh-ins"] },
+    shed_check: { one: ["muta da verificare", "shed to check"], many: ["mute da verificare", "sheds to check"] },
+    cleaning: { one: ["pulizia", "cleaning task"], many: ["pulizie", "cleaning tasks"] },
   };
-  const label = labels[category]?.[english ? 1 : 0] ?? (english ? "care tasks" : "attività di cura");
+  const entry = labels[category];
+  const label = entry
+    ? (count === 1 ? entry.one : entry.many)[english ? 1 : 0]
+    : (english ? (count === 1 ? "care task" : "care tasks") : "attività di cura");
   return english
-    ? count + " " + label + " to manage today."
-    : "Oggi hai " + count + " " + label + " da gestire.";
+    ? count + " " + label + " to manage."
+    : "Hai " + count + " " + label + " da gestire.";
 }
 
 async function processOne(now: Date): Promise<boolean> {

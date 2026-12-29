@@ -45,14 +45,16 @@ function notificationCategoryForTask(category: string): ReminderNotificationCate
   return "task_due";
 }
 
-function careTaskLabel(category: string, english: boolean): string {
-  const labels: Record<string, [string, string]> = {
-    feeding: ["alimentazioni", "feedings"],
-    weighing: ["pesature", "weigh-ins"],
-    shed_check: ["mute da verificare", "sheds to check"],
-    cleaning: ["pulizie", "cleaning tasks"],
+function careTaskLabel(category: string, english: boolean, count: number): string {
+  const labels: Record<string, { one: [string, string]; many: [string, string] }> = {
+    feeding: { one: ["alimentazione", "feeding"], many: ["alimentazioni", "feedings"] },
+    weighing: { one: ["pesatura", "weigh-in"], many: ["pesature", "weigh-ins"] },
+    shed_check: { one: ["muta da verificare", "shed to check"], many: ["mute da verificare", "sheds to check"] },
+    cleaning: { one: ["pulizia", "cleaning task"], many: ["pulizie", "cleaning tasks"] },
   };
-  return labels[category]?.[english ? 1 : 0] ?? (english ? "care tasks" : "attività di cura");
+  const entry = labels[category];
+  if (!entry) return english ? (count === 1 ? "care task" : "care tasks") : (count === 1 ? "attività di cura" : "attività di cura");
+  return (count === 1 ? entry.one : entry.many)[english ? 1 : 0];
 }
 
 function digestPreview(items: DigestItem[], taskCount: number, english: boolean): string {
@@ -188,13 +190,13 @@ async function createCareDigest(group: CareDigestGroup, now: Date): Promise<{ qu
     if (!inAppEnabled && !pushEnabled && !emailEligible) return null;
 
     const english = group.locale === "en";
-    const label = careTaskLabel(group.taskCategory, english);
+    const label = careTaskLabel(group.taskCategory, english, group.taskCount);
     const title = english
-      ? "Today: " + group.taskCount + " " + label + " to manage"
-      : "Oggi: " + group.taskCount + " " + label + " da gestire";
+      ? "Daily summary: " + group.taskCount + " " + label
+      : "Riepilogo giornaliero: " + group.taskCount + " " + label;
     const body = english
-      ? "You have " + group.taskCount + " " + label + " scheduled for today.\n" + digestPreview(group.items, group.taskCount, true)
-      : "Oggi hai " + group.taskCount + " " + label + " da completare.\n" + digestPreview(group.items, group.taskCount, false);
+      ? group.taskCount + " " + label + " to manage.\n" + digestPreview(group.items, group.taskCount, true)
+      : "Hai " + group.taskCount + " " + label + " da gestire.\n" + digestPreview(group.items, group.taskCount, false);
     const notification = await tx.notification.create({
       data: {
         userId: group.userId,
