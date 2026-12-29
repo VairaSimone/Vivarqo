@@ -252,7 +252,6 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
 
   useEffect(() => {
     if (!categoriesReady || animalCategories.length === 0 || tourDecisionMade.current) return;
-    tourDecisionMade.current = true;
     let active = true;
 
     void (async () => {
@@ -269,9 +268,15 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
           setTutorialState(started);
           setShowTour(true);
         }
+
+        // Mark the decision only after this effect instance has completed its
+        // server round-trip. React StrictMode runs setup -> cleanup -> setup
+        // in development/test: setting the ref before the await would let the
+        // abandoned first setup block the live second setup from opening the tour.
+        tourDecisionMade.current = true;
       } catch {
         // The rest of the application remains usable if onboarding state is
-        // temporarily unavailable. The persistent Tour control can retry.
+        // temporarily unavailable. A later route/context refresh can retry.
       }
     })();
 
