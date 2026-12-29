@@ -5,7 +5,8 @@ ALTER TABLE "email_delivery_attempts"
   ADD COLUMN "recipient_email" CITEXT,
   ADD COLUMN "encrypted_message" TEXT,
   ADD COLUMN "requires_opt_in" BOOLEAN NOT NULL DEFAULT TRUE,
-  ADD COLUMN "preference_category" VARCHAR(40);
+  ADD COLUMN "preference_category" VARCHAR(40),
+  ADD COLUMN "email_kind" VARCHAR(40);
 
 ALTER TABLE "subscriptions"
   ADD COLUMN "premium_access_lost_at" TIMESTAMPTZ(6);
