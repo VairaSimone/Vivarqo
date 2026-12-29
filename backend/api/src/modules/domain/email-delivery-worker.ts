@@ -19,6 +19,12 @@ type AttemptContext = {
   notificationId: string | null;
   deliveryKey: string;
   attemptNumber: number;
+  recipientEmail: string | null;
+  encryptedMessage: string | null;
+  requiresOptIn: boolean;
+  preferenceCategory: string | null;
+  emailKind: string | null;
+  authTokenId: string | null;
 };
 
 export interface EmailDeliverySummary {
@@ -124,6 +130,12 @@ async function scheduleRetry(
         attemptNumber: nextNumber,
         status: "queued",
         scheduledAt: nextAttemptAt,
+        recipientEmail: attempt.recipientEmail,
+        encryptedMessage: attempt.encryptedMessage,
+        requiresOptIn: attempt.requiresOptIn,
+        preferenceCategory: attempt.preferenceCategory,
+        emailKind: attempt.emailKind,
+        authTokenId: attempt.authTokenId,
       }],
       skipDuplicates: true,
     });
