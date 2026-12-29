@@ -819,7 +819,10 @@ test("care, tasks, finance and inventory mutations persist through the live API"
   await expect(page.getByText("Analisi dei movimenti registrati")).toBeVisible();
 
   await page.goto("/inventory");
-  await page.getByRole("button", { name: "Nuovo articolo" }).click();
+  // The page header and the empty-state panel both expose the same action.
+  // Target the primary header action to avoid a strict-mode ambiguity.
+  await page.locator(".page-header .page-actions")
+    .getByRole("button", { name: "Nuovo articolo", exact: true }).click();
   const inventoryDialog = page.getByRole("dialog");
   await inventoryDialog.getByLabel("Nome articolo").fill("E2E Food Stock");
   await inventoryDialog.getByLabel("Categoria").selectOption("food");
