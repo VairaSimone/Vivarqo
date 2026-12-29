@@ -4,6 +4,8 @@ import { afterAll, describe, expect, it } from "vitest";
 import { prisma } from "../src/db/prisma.js";
 import type { EmailSender } from "../src/modules/auth/email-sender.js";
 import { dispatchEmailDeliveryBatch } from "../src/modules/domain/email-delivery-worker.js";
+import { queueEmailMessage } from "../src/modules/auth/email-outbox.js";
+import { createOpaqueToken, hashOpaqueToken } from "../src/modules/auth/token-utils.js";
 
 const enabled = process.env.RUN_DB_INTEGRATION === "true";
 const userIds: string[] = [];
@@ -37,6 +39,93 @@ describe.skipIf(!enabled)("Email notification delivery worker", () => {
     userIds.push(user.id);
     return user;
   }
+
+  it("delivers encrypted transactional outbox messages without requiring reminder opt-in", async () => {
+    const user = await createUser();
+    const now = new Date();
+    await prisma.$transaction((tx) => queueEmailMessage(tx, {
+      userId: user.id,
+      to: user.email,
+      deliveryKey: "test:transactional:" + user.id,
+      emailKind: "security_password_changed",
+      message: { subject: "Password changed", html: "<p>Security notice</p>" },
+    }));
+    const attempt = await prisma.emailDeliveryAttempt.findFirstOrThrow({
+      where: { userId: user.id, emailKind: "security_password_changed" },
+    });
+    expect(attempt.encryptedMessage).toBeTruthy();
+    expect(attempt.encryptedMessage).not.toContain("Password changed");
+    expect(attempt.encryptedMessage).not.toContain("Security notice");
+    expect(attempt.recipientEmail).toBe(user.email);
+
+    const messages: Array<{ to: string; subject: string; html: string }> = [];
+    const sender: EmailSender = { async send(message) { messages.push(message); } };
+    const result = await dispatchEmailDeliveryBatch(now, sender, user.id);
+
+    expect(result).toEqual({ processed: 1, sent: 1, retried: 0, failed: 0 });
+    expect(messages).toEqual([{
+      to: user.email,
+      subject: "Password changed",
+      html: "<p>Security notice</p>",
+    }]);
+    expect((await prisma.emailDeliveryAttempt.findUniqueOrThrow({ where: { id: attempt.id } })).status).toBe("sent");
+  });
+
+  it("suppresses optional service emails after the operational email preference is disabled", async () => {
+    const user = await createUser();
+    await prisma.notificationPreferences.create({
+      data: { userId: user.id, serviceEmailEnabled: false },
+    });
+    await prisma.$transaction((tx) => queueEmailMessage(tx, {
+      userId: user.id,
+      to: user.email,
+      deliveryKey: "test:optional-service:" + user.id,
+      emailKind: "inventory_daily_digest",
+      requiresOptIn: true,
+      preferenceCategory: "inventory",
+      message: { subject: "Inventory", html: "<p>Stock alert</p>" },
+    }));
+    let sent = 0;
+    const result = await dispatchEmailDeliveryBatch(new Date(), { async send() { sent += 1; } }, user.id);
+
+    expect(result).toEqual({ processed: 1, sent: 0, retried: 0, failed: 1 });
+    expect(sent).toBe(0);
+    const attempt = await prisma.emailDeliveryAttempt.findFirstOrThrow({
+      where: { userId: user.id, emailKind: "inventory_daily_digest" },
+    });
+    expect(attempt.errorCode).toBe("service_email_disabled");
+  });
+
+  it("does not deliver one-time auth links after their token has been consumed", async () => {
+    const user = await createUser();
+    const rawToken = createOpaqueToken();
+    const token = await prisma.authToken.create({
+      data: {
+        userId: user.id,
+        tokenHash: hashOpaqueToken(rawToken),
+        tokenType: "reset_password",
+        expiresAt: new Date(Date.now() + 60 * 60_000),
+      },
+    });
+    await prisma.$transaction((tx) => queueEmailMessage(tx, {
+      userId: user.id,
+      to: user.email,
+      deliveryKey: "test:auth-token:" + user.id,
+      authTokenId: token.id,
+      emailKind: "auth_password_reset",
+      message: { subject: "Reset password", html: "<p>One-time link</p>" },
+    }));
+    await prisma.authToken.update({ where: { id: token.id }, data: { consumedAt: new Date() } });
+    let sent = 0;
+    const result = await dispatchEmailDeliveryBatch(new Date(), { async send() { sent += 1; } }, user.id);
+
+    expect(result).toEqual({ processed: 1, sent: 0, retried: 0, failed: 1 });
+    expect(sent).toBe(0);
+    const attempt = await prisma.emailDeliveryAttempt.findFirstOrThrow({
+      where: { userId: user.id, emailKind: "auth_password_reset" },
+    });
+    expect(attempt.errorCode).toBe("auth_token_inactive");
+  });
 
   it("sends a queued reminder email to the verified account address", async () => {
     const user = await createUser();
