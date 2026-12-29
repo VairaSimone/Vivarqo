@@ -20,6 +20,8 @@ type BeforeInstallPromptEvent = Event & {
 type User = { displayName: string; email: string; locale: Locale };
 type TutorialStatus = "not_started" | "in_progress" | "interrupted" | "skipped" | "completed";
 type TutorialAction = "start" | "progress" | "interrupt" | "skip" | "complete";
+
+const CURRENT_TUTORIAL_VERSION = 2;
 type TutorialState = {
   status: TutorialStatus;
   step: number;
@@ -260,9 +262,10 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
         if (!active) return;
         setTutorialState(current);
 
-        // Automatically open only a new or interrupted/in-progress tour.
-        // Skipped and completed tours stay closed until the user asks to review.
-        if (current.status === "not_started" || current.status === "in_progress" || current.status === "interrupted") {
+        // Open new/in-progress tours and automatically show users a newer guide version.
+        // A version upgrade must also reach accounts that previously skipped or completed the tour.
+        if (current.version < CURRENT_TUTORIAL_VERSION ||
+            current.status === "not_started" || current.status === "in_progress" || current.status === "interrupted") {
           const started = await api.post<TutorialState>("/onboarding/tutorial", { action: "start" });
           if (!active) return;
           setTutorialState(started);
