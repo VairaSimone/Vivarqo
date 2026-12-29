@@ -158,7 +158,7 @@ describe.skipIf(!enabled)("Email notification delivery worker", () => {
       },
     };
 
-    const result = await dispatchEmailDeliveryBatch(now, sender);
+    const result = await dispatchEmailDeliveryBatch(now, sender, user.id);
 
     expect(result).toEqual({ processed: 1, sent: 0, retried: 1, failed: 0 });
     const original = await prisma.emailDeliveryAttempt.findUniqueOrThrow({ where: { id: attempt.id } });
