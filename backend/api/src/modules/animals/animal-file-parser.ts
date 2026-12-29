@@ -306,7 +306,13 @@ function readXlsxWorkbook(buffer: Buffer): ParsedAnimalFile[] {
   });
 }
 
-export function parseAnimalWorkbook(buffer: Buffer, mimeType: string): ParsedAnimalFile[] {
+export function parseAnimalWorkbook(input: unknown, mimeType: string): ParsedAnimalFile[] {
+  // Validate the runtime type at the trust boundary before any Buffer-specific access.
+  // Express request bodies are untrusted and may be strings, arrays, or arbitrary objects.
+  if (!Buffer.isBuffer(input)) {
+    throw new AppError(400, "IMPORT_FILE_REQUIRED", "The uploaded XLSX body must be a binary file");
+  }
+  const buffer: Buffer = input;
   if (buffer.length === 0) throw new AppError(400, "IMPORT_EMPTY", "The uploaded file is empty");
   if (buffer.length > MAX_FILE_BYTES) throw new AppError(413, "PAYLOAD_TOO_LARGE", "Import file cannot exceed 25 MB");
   if (mimeType !== XLSX_MIME && buffer.subarray(0, 2).toString("hex") !== "504b") {
