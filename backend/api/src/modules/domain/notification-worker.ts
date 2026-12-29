@@ -25,7 +25,6 @@ type CareDigestGroup = {
 };
 
 const DIGEST_CATEGORIES = ["feeding", "weighing", "shed_check", "cleaning"] as const;
-const DAILY_DIGEST_HOUR = "08:00";
 
 export interface ReminderDispatchSummary {
   scanned: number;
@@ -43,13 +42,6 @@ function notificationCategoryForTask(category: string): ReminderNotificationCate
   if (category === "reproduction" || category === "incubation") return "reproduction";
   if (category === "health") return "health";
   if (["feeding", "weighing", "shed_check", "cleaning"].includes(category)) return "care";
-  return "task_due";
-}
-
-function notificationCategoryForTask(category: string): ReminderNotificationCategory {
-  if (category === "reproduction" || category === "incubation") return "reproduction";
-  if (category === "health") return "health";
-  if (DIGEST_CATEGORIES.includes(category as typeof DIGEST_CATEGORIES[number])) return "care";
   return "task_due";
 }
 
