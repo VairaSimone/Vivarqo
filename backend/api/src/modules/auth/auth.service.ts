@@ -403,6 +403,7 @@ export async function patchAccount(
 
   try {
     updatedUser = await prisma.$transaction(async (tx) => {
+      let verificationTokenId: string | null = null;
       const updated = await tx.user.update({
         where: { id: userId },
         data: {
@@ -431,7 +432,7 @@ export async function patchAccount(
             expiresAt: new Date(now.getTime() + VERIFY_EMAIL_TTL_MS),
           },
         });
-        (updated as typeof updated & { _verificationTokenId?: string })._verificationTokenId = verificationTokenRecord.id;
+        verificationTokenId = verificationTokenRecord.id;
       }
       if (passwordChanged) {
         await tx.authToken.updateMany({
@@ -443,7 +444,7 @@ export async function patchAccount(
         await queueEmailMessage(tx, {
           userId,
           to: updated.email,
-          authTokenId: (updated as typeof updated & { _verificationTokenId?: string })._verificationTokenId,
+          authTokenId: verificationTokenId,
           deliveryKey: "auth:verify-email-change:" + userId + ":" + hashOpaqueToken(rawVerificationToken),
           emailKind: "auth_email_verification",
           message: changedEmailVerification(updated.locale, makeLink("/verify-email", rawVerificationToken)),
