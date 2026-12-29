@@ -248,6 +248,18 @@ async function processOne(now: Date, sender: EmailSender, userId?: string): Prom
       await markFailed(id, "related_record_missing");
       return "failed";
     }
+    if (attempt.emailKind === "auth_verification" || attempt.emailKind === "auth_email_verification" || attempt.emailKind === "auth_password_reset") {
+      const activeToken = attempt.authTokenId
+        ? await prisma.authToken.findFirst({
+            where: { id: attempt.authTokenId, consumedAt: null, expiresAt: { gt: now } },
+            select: { id: true },
+          })
+        : null;
+      if (!activeToken) {
+        await markFailed(id, "auth_token_inactive");
+        return "failed";
+      }
+    }
     if (attempt.requiresOptIn) {
       const preferences = await prisma.notificationPreferences.findUnique({
         where: { userId: attempt.userId },
