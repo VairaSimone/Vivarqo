@@ -278,6 +278,23 @@ async function processOne(now: Date, sender: EmailSender, userId?: string): Prom
         return "failed";
       }
     }
+    if (attempt.emailKind === "billing_premium_access_lost") {
+      const subscriptionId = attempt.deliveryKey.split(":").at(-1);
+      const subscription = subscriptionId
+        ? await prisma.subscription.findUnique({
+            where: { id: subscriptionId },
+            select: { status: true, premiumAccessLostAt: true },
+          })
+        : null;
+      if (
+        !subscription ||
+        subscription.premiumAccessLostAt === null ||
+        ["active", "trialing"].includes(subscription.status)
+      ) {
+        await markFailed(id, "premium_access_restored");
+        return "failed";
+      }
+    }
     if (attempt.requiresOptIn) {
       const preferences = await prisma.notificationPreferences.findUnique({
         where: { userId: attempt.userId },
