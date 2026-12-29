@@ -18,6 +18,17 @@ type BeforeInstallPromptEvent = Event & {
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
 };
 type User = { displayName: string; email: string; locale: Locale };
+type TutorialStatus = "not_started" | "in_progress" | "interrupted" | "skipped" | "completed";
+type TutorialAction = "start" | "progress" | "interrupt" | "skip" | "complete";
+type TutorialState = {
+  status: TutorialStatus;
+  step: number;
+  version: number;
+  startedAt: string | null;
+  completedAt: string | null;
+  skippedAt: string | null;
+  interruptedAt: string | null;
+};
 type NavItem = { path: string; label: string; icon: string; readOnly?: boolean };
 type WorkspaceContext = { isPersonalWorkspace: boolean; ownerName: string; role: string | null; permissions: string[] | null };
 type NavGroup = { title: string; items: NavItem[]; resourceItems?: NavItem[] };
@@ -170,6 +181,8 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
   const [searchFailed, setSearchFailed] = useState(false);
   const [searchRetry, setSearchRetry] = useState(0);
   const [showTour, setShowTour] = useState(false);
+  const [tutorialState, setTutorialState] = useState<TutorialState | null>(null);
+  const tutorialWriteQueue = useRef<Promise<void>>(Promise.resolve());
   const [installHelpOpen, setInstallHelpOpen] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [appInstalled, setAppInstalled] = useState(false);
@@ -177,6 +190,39 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
   const mobileMenuReturnFocusRef = useRef<HTMLElement | null>(null);
   const route = path.split("?")[0] || "/today";
   const t = (key: string) => translate(locale, key);
+
+  function persistTutorialAction(action: TutorialAction, step?: number): Promise<TutorialState> {
+    const operation = tutorialWriteQueue.current.then(async () => {
+      const result = await api.post<TutorialState>("/onboarding/tutorial", {
+        action,
+        ...(step === undefined ? {} : { step }),
+      });
+      setTutorialState(result);
+      return result;
+    });
+    // Serialize writes so a delayed "next" request cannot overwrite a later
+    // "interrupt" or "complete" action.
+    tutorialWriteQueue.current = operation.then(() => undefined, () => undefined);
+    return operation;
+  }
+
+  async function openTutorial() {
+    try {
+      await persistTutorialAction("start");
+    } catch {
+      // Keep the guide available during a temporary API failure. The server
+      // state remains authoritative and will be synchronized on the next visit.
+    }
+    setShowTour(true);
+  }
+
+  function closeTutorial(action: Exclude<TutorialAction, "start" | "progress">, step: number) {
+    setShowTour(false);
+    void persistTutorialAction(action, step).catch(() => {
+      // Closing the guide must never block normal navigation. A later manual
+      // reopen always reads the persisted position from the API.
+    });
+  }
 
   useEffect(() => {
     let active = true;
@@ -207,11 +253,29 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
   useEffect(() => {
     if (!categoriesReady || animalCategories.length === 0 || tourDecisionMade.current) return;
     tourDecisionMade.current = true;
-    try {
-      if (window.localStorage.getItem("vivarqo:onboarding:v2") !== "completed") setShowTour(true);
-    } catch {
-      setShowTour(true);
-    }
+    let active = true;
+
+    void (async () => {
+      try {
+        const current = await api.get<TutorialState>("/onboarding/tutorial");
+        if (!active) return;
+        setTutorialState(current);
+
+        // Automatically open only a new or interrupted/in-progress tour.
+        // Skipped and completed tours stay closed until the user asks to review.
+        if (current.status === "not_started" || current.status === "in_progress") {
+          const started = await persistTutorialAction("start");
+          if (!active) return;
+          setTutorialState(started);
+          setShowTour(true);
+        }
+      } catch {
+        // The rest of the application remains usable if onboarding state is
+        // temporarily unavailable. The persistent Tour control can retry.
+      }
+    })();
+
+    return () => { active = false; };
   }, [categoriesReady, animalCategories]);
 
   useEffect(() => {
@@ -567,7 +631,17 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
           <button type="button" className="pwa-install-trigger" onClick={() => setInstallHelpOpen(true)} aria-haspopup="dialog" aria-label={t("pwaInstallTitle")}>
             <Icon name="download" size={16} /><span>{appInstalled ? t("pwaInstalled") : t("pwaInstallButton")}</span>
           </button>
-          <button type="button" className="tour-trigger" aria-label={locale === "it" ? "Apri il tour introduttivo" : "Open the product tour"} onClick={() => setShowTour(true)}><Icon name="alert" size={16} /><span>Tour</span></button>
+          <button
+            type="button"
+            className="tour-trigger"
+            aria-label={tutorialState?.status === "interrupted"
+              ? (locale === "it" ? "Riprendi il tutorial" : "Resume the tutorial")
+              : (locale === "it" ? "Rivedi il tutorial introduttivo" : "Review the introductory tour")}
+            title={tutorialState?.status === "interrupted"
+              ? (locale === "it" ? "Riprendi dal passaggio salvato" : "Resume from the saved step")
+              : (locale === "it" ? "Rivedi il tutorial" : "Review the tutorial")}
+            onClick={() => void openTutorial()}
+          ><Icon name="book-open" size={16} /><span>{tutorialState?.status === "interrupted" ? (locale === "it" ? "Riprendi" : "Resume") : "Tour"}</span></button>
           <IconButton label={t("notifications")} onClick={() => onNavigate("/notifications")}><Icon name="bell" />{unreadCount > 0 && <i className="notification-dot" />}</IconButton>
           <button className="topbar-avatar" onClick={() => onNavigate("/settings")} aria-label={t("profile")}>{user.displayName.trim().slice(0, 1).toUpperCase() || "S"}</button>
         </div>
@@ -644,7 +718,19 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
         </>}
       </section>
     </div>}
-    {showTour && <OnboardingTour locale={locale} categories={animalCategories} onNavigate={(next) => { onNavigate(next); setShowTour(false); }} onClose={() => setShowTour(false)} />}
+    {showTour && <OnboardingTour
+      locale={locale}
+      categories={animalCategories}
+      initialStep={tutorialState?.step ?? 0}
+      onNavigate={(next) => onNavigate(next)}
+      onStepChange={(step) => {
+        setTutorialState((current) => current ? { ...current, status: "in_progress", step } : current);
+        void persistTutorialAction("progress", step).catch(() => {});
+      }}
+      onComplete={(step) => closeTutorial("complete", step)}
+      onSkip={(step) => closeTutorial("skip", step)}
+      onInterrupt={(step) => closeTutorial("interrupt", step)}
+    />}
     {searchOpen && <Modal title={t("search")} onClose={closeSearch} wide>
       <div className="global-search-panel" aria-busy={searchLoading}>
         <Input autoFocus type="search" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder={t("searchPlaceholder")} aria-label={t("searchPlaceholder")} />
