@@ -1878,3 +1878,31 @@ test("animal hierarchy, bulk moves, QR, printable profile and transfer workflow"
   expect(dimensions.content, JSON.stringify(dimensions)).toBeLessThanOrEqual(dimensions.viewport);
   expect(errors).toEqual([]);
 });
+
+test("PWA install action disappears after the browser confirms installation", async ({ page }) => {
+  await signIn(page, owner);
+  const installAction = page.locator(".pwa-install-trigger");
+  await expect(installAction).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event("appinstalled")));
+  await expect(installAction).toHaveCount(0);
+});
+
+test("PWA install action is hidden when the app starts in standalone mode", async ({ page }) => {
+  await page.addInitScript(() => {
+    const nativeMatchMedia = window.matchMedia.bind(window);
+    window.matchMedia = (query) => query === "(display-mode: standalone)"
+      ? {
+          matches: true,
+          media: query,
+          onchange: null,
+          addListener() {},
+          removeListener() {},
+          addEventListener() {},
+          removeEventListener() {},
+          dispatchEvent() { return false; }
+        }
+      : nativeMatchMedia(query);
+  });
+  await signIn(page, owner);
+  await expect(page.locator(".pwa-install-trigger")).toHaveCount(0);
+});
