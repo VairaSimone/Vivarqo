@@ -37,7 +37,7 @@ import { normalizeThemePreference, type ThemePreference } from "../lib/theme-pre
 import { useResource } from "../hooks/useResource";
 import { Alert, Button, Icon, LoadingState, NotFoundState } from "../components/ui";
 
-type User = { id: string; displayName: string; email: string; locale: Locale; timezone: string; emailVerifiedAt?: string | null };
+type User = { id: string; displayName: string; email: string; locale: Locale; timezone: string; emailVerifiedAt: string | null };
 type AccountPreferences = { preferences: Record<string, unknown> };
 const pendingBillingPlanKey = "vivarqo:pending-billing-plan";
 
