@@ -2,7 +2,7 @@ import { useResource } from "../hooks/useResource";
 import type { Locale } from "../lib/domain";
 import { formatNumber } from "../lib/domain";
 import type { BillingEntitlementsDto } from "@vivarqo/contracts/settings";
-import { Badge, Button, Panel, PanelHeader } from "./ui";
+import { Badge, Button, Icon, Panel, PanelHeader } from "./ui";
 
 type BillingSummary = { entitlements: BillingEntitlementsDto; subscription: { status: string } | null };
 

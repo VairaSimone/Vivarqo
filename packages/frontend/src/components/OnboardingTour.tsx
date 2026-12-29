@@ -4,8 +4,8 @@ import { Button, Icon } from "../components/ui";
 
 type AnimalCategory = "reptiles" | "fish" | "birds" | "dogs_cats";
 type TourHighlight = {
-  title: Record<Locale, string>;
-  description: Record<Locale, string>;
+  title: string;
+  description: string;
 };
 type TourStep = {
   key: string;
