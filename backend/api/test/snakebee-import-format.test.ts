@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatSnakeBeeInventoryName,
   getSnakeBeeCell,
   normalizeSnakeBeeText,
   snakeBeeRequiredSheets,
@@ -31,6 +32,26 @@ describe("SnakeBee XLSX export compatibility", () => {
     const row = { "Tipo di cibo": "Ratto", "Quantità": "8" };
     expect(getSnakeBeeCell(row, "itemType")).toBe("Ratto");
     expect(getSnakeBeeCell(row, "quantity")).toBe("8");
+  });
+
+  it("reads prey weight and unit cost from the actual Italian export headers", () => {
+    const row = {
+      "Tipo di cibo": "Ratto",
+      "Peso per unità (g)": "150",
+      "Costo unitario": "2,50",
+      "Quantità": "8",
+    };
+    expect(getSnakeBeeCell(row, "itemType")).toBe("Ratto");
+    expect(getSnakeBeeCell(row, "itemWeight")).toBe("150");
+    expect(getSnakeBeeCell(row, "unitCost")).toBe("2,50");
+    expect(getSnakeBeeCell(row, "quantity")).toBe("8");
+  });
+
+  it("keeps SnakeBee prey sizes distinguishable in Vivarqo inventory", () => {
+    expect(formatSnakeBeeInventoryName("Ratto", 150)).toBe("Ratto · 150 g");
+    expect(formatSnakeBeeInventoryName("Ratto", 300)).toBe("Ratto · 300 g");
+    expect(formatSnakeBeeInventoryName("Topo", null)).toBe("Topo");
+    expect(formatSnakeBeeInventoryName(" Ratto ", 150.5)).toBe("Ratto · 150.5 g");
   });
 
   it("supports the localized English, German and French event and inventory headers", () => {
