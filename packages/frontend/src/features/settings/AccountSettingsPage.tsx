@@ -293,11 +293,12 @@ export function AccountSettingsPage({ locale, user, onLocaleChange, onUserUpdate
     { value: "danger-zone", label: t("dangerSection") }
   ];
 
-  const emailVerification = user.emailVerifiedAt
+  // The API only creates authenticated sessions after email verification.
+  // A missing field during a rolling frontend/backend deployment must not
+  // produce a misleading "status unavailable" badge for an authenticated user.
+  const emailVerification = user.emailVerifiedAt !== null
     ? <Badge tone="success">{t("emailStatusVerified")}</Badge>
-    : user.emailVerifiedAt === null
-      ? <Badge tone="warning">{t("emailNotVerified")}</Badge>
-      : <Badge>{t("emailStatusUnknown")}</Badge>;
+    : <Badge tone="warning">{t("emailNotVerified")}</Badge>;
 
   return <div className="page-stack account-settings-page">
     <PageHeader
