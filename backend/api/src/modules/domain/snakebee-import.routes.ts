@@ -43,7 +43,7 @@ const columnAliases: Record<string, string[]> = {
   hatched: ["schiusi", "nati"], reproductiveOutcome: ["esito"], reproductiveEvents: ["eventiriproduttivi"],
   offspringName: ["nome"], offspringMorph: ["morph"], offspringSex: ["sesso"],
   offspringBirthDate: ["datadinascita"], movementType: ["tipomovimento"], amount: ["importo"],
-  currency: ["valuta"], date: ["data"], description: ["descrizione"], origin: ["origine"],
+  currency: ["valuta"], category: ["categoria"], date: ["data"], description: ["descrizione"], origin: ["origine"],
   itemType: ["tipoalimento"], itemWeight: ["pesoperunita"], unitCost: ["costounitario"],
   totalValue: ["valoretotalescorta"], createdAt: ["creatoil"], updatedAt: ["aggiornatoil"],
 };
@@ -206,7 +206,7 @@ function readReport(value: unknown): Report {
   return value as Report;
 }
 function slug(value: string): string {
-  return normalize(value).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "snakebee-tag";
+  return value.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLocaleLowerCase("it-IT").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "snakebee-tag";
 }
 function tagColor(value: string): string {
   if (/^#[0-9a-f]{6}$/i.test(value)) return value;
@@ -293,7 +293,7 @@ function buildReport(
     const birthRaw = getCell(row.values, "birthDate"), birthDate = birthRaw ? parse(birthRaw) : null;
     const deathRaw = getCell(row.values, "deathDate"), deathDate = deathRaw ? parse(deathRaw) : null;
     if (birthRaw && !birthDate) { addError(errors, "Rettili", row.rowNumber, "Data di nascita", "Data non valida."); continue; }
-    if (deathRaw && !deathDate) addError(errors, "Rettili", row.rowNumber, "Data decesso", "Data di decesso non valida; lo stato non verrà derivato da questa data.");
+    if (deathRaw && !deathDate) warnings.push("Rettili riga " + row.rowNumber + ": data di decesso non valida, conservata come testo.");
     const days = numberValue(getCell(row.values, "feedingInterval"));
     const diet = getCell(row.values, "feedingType");
     const preyWeight = numberValue(getCell(row.values, "foodUnitWeight"));
@@ -314,7 +314,8 @@ function buildReport(
       ["URL immagini SnakeBee", getCell(row.values, "images")],
       ["URL QR Code SnakeBee", getCell(row.values, "qrUrl")],
       ["Ultimo pasto SnakeBee", getCell(row.values, "lastFeeding")],
-      ["Stato archiviato in SnakeBee", normalize(getCell(row.values, "status")) === "archiviato" ? "Sì" : ""],
+      ["Dati CITES", makeNote([["Ente", getCell(row.values, "citesIssuer")], ["Emissione", getCell(row.values, "citesDate")], ["Carico", getCell(row.values, "citesIn")], ["Scarico", getCell(row.values, "citesOut")], ["Documento", getCell(row.values, "citesUrl")]])],
+      ["Stato archiviato in SnakeBee", ["archiviato", "archived"].includes(normalize(getCell(row.values, "status"))) ? "Sì" : ""],
     ]).slice(0, 10_000);
     const data = {
       name: name.slice(0, 120), species: species.slice(0, 160), sex: sexValue(getCell(row.values, "sex")),
@@ -350,10 +351,10 @@ function buildReport(
     ]).slice(0, 500) || null });
     const recipient = getCell(row.values, "assignee");
     const transferDate = getCell(row.values, "transferDate") ? parse(getCell(row.values, "transferDate")) : null;
-    if (recipient && !transferDate) addError(errors, "Rettili", row.rowNumber, "Data cessione", "Data cessione non valida: il trasferimento non verrà creato.");
+    if (recipient && !transferDate) warnings.push("Rettili riga " + row.rowNumber + ": data cessione non valida, il trasferimento non verrà creato.");
     const transfer = recipient && transferDate ? {
       recipientName: recipient.slice(0, 160), transferredAt: atNoon(transferDate),
-      transferType: booleanValue(getCell(row.values, "sold")) === true ? "sale" : "breeder_transfer",
+      transferType: booleanValue(getCell(row.values, "sold")) === true || ["venduto", "sold", "ceduto"].includes(normalize(getCell(row.values, "status"))) ? "sale" : "breeder_transfer",
       notes: makeNote([["Note cessione", getCell(row.values, "transferNotes")],
         ["Prezzo", getCell(row.values, "price")], ["Valuta", getCell(row.values, "priceCurrency")]]).slice(0, 5_000) || null,
     } : null;
@@ -413,7 +414,7 @@ function buildReport(
     const unitWeight = numberValue(getCell(row.values, "unitWeight"));
     const nextRaw = getCell(row.values, "nextFeeding");
     const nextOn = nextRaw ? parse(nextRaw) : null;
-    if (nextRaw && !nextOn) addError(errors, "Alimentazione", row.rowNumber, "Prossima alimentazione", "Data non valida.");
+    if (nextRaw && !nextOn) warnings.push("Alimentazione riga " + row.rowNumber + ": data del prossimo pasto non valida, promemoria non creato.");
     const notes = makeNote([
       ["Integratori", getCell(row.values, "supplements")], ["Farmaco", getCell(row.values, "medication")],
       ["Dosaggio farmaco", getCell(row.values, "medicationDosage")],
