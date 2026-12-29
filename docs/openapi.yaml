@@ -9626,6 +9626,9 @@ components:
           "pushEnabled": {
             "type": "boolean"
           },
+          "emailEnabled": {
+            "type": "boolean"
+          },
           "categories": {
             "type": "object",
             "additionalProperties": {
@@ -11674,13 +11677,17 @@ components:
         "additionalProperties": false,
         "required": [
           "inAppEnabled",
-          "pushEnabled"
+          "pushEnabled",
+          "emailEnabled"
         ],
         "properties": {
           "inAppEnabled": {
             "type": "boolean"
           },
           "pushEnabled": {
+            "type": "boolean"
+          },
+          "emailEnabled": {
             "type": "boolean"
           },
           "categories": {
@@ -13671,9 +13678,30 @@ components:
         "required": [
           "preferences"
         ],
+        "required": [
+          "preferences",
+          "email"
+        ],
         "properties": {
           "preferences": {
             "$ref": "#/components/schemas/NotificationPreferencesDto"
+          },
+          "email": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "address",
+              "verified"
+            ],
+            "properties": {
+              "address": {
+                "type": "string",
+                "format": "email"
+              },
+              "verified": {
+                "type": "boolean"
+              }
+            }
           }
         }
       }
