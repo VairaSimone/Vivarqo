@@ -443,7 +443,7 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
     inAppEnabled: true,
     pushEnabled: false,
     emailEnabled: false,
-    serviceEmailEnabled: true,
+    serviceEmailEnabled: false,
     reminderMode: "digest",
     quietHoursStart: "",
     quietHoursEnd: "",
