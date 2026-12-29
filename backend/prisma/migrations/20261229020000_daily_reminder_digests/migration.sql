@@ -6,13 +6,8 @@ ALTER TABLE "notification_preferences"
 ALTER TABLE "notifications"
   ADD COLUMN "metadata" JSONB;
 
--- Keep the historical records, but remove their unread badge and suppress
--- any one-task care reminder that has not yet been delivered.
-UPDATE "notifications"
-SET "read_at" = COALESCE("read_at", CURRENT_TIMESTAMP)
-WHERE "category" = 'care'
-  AND "target_path" LIKE '/tasks/%'
-  AND "read_at" IS NULL;
+-- Historical in-app notifications are kept unchanged. Only pending external
+-- deliveries are suppressed because the default delivery mode is now a digest.
 
 UPDATE "push_delivery_attempts"
 SET "status" = 'failed',
