@@ -575,7 +575,7 @@ model NotificationPreferences {
   pushEnabled     Boolean  @default(false) @map("push_enabled")
   emailEnabled    Boolean  @default(false) @map("email_enabled")
   emailEnabledAt  DateTime? @map("email_enabled_at") @db.Timestamptz(6)
-  serviceEmailEnabled Boolean @default(true) @map("service_email_enabled")
+  serviceEmailEnabled Boolean @default(false) @map("service_email_enabled")
   reminderMode    String   @default("digest") @map("reminder_mode") @db.VarChar(20)
   categories      Json     @default("{}") @db.JsonB
   quietHoursStart DateTime? @map("quiet_hours_start") @db.Time(6)
