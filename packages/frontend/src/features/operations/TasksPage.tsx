@@ -87,6 +87,7 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
   const [editing, setEditing] = useState<TaskWithReminder | null>(null);
   const [pendingEditTask, setPendingEditTask] = useState<TaskWithReminder | null>(null);
   const [busy, setBusy] = useState(false);
+  const [cleaningImportedSnakeBeeTasks, setCleaningImportedSnakeBeeTasks] = useState(false);
   const [error, setError] = useState("");
   const [taskDirty, setTaskDirty] = useState(false);
   const [reminderDirty, setReminderDirty] = useState(false);
@@ -127,6 +128,7 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
   const taskUrl = "/tasks" + queryString({ page, pageSize: 25, status, category, animalId, assignedTo, q });
   const tasks = useResource<TaskListResponse>(tab === "tasks" ? taskUrl : null);
   const assignees = useResource<TaskAssigneesResponse>(tab === "tasks" ? "/tasks/assignees" : null);
+  const importedSnakeBeeOverdue = useResource<{ count: number }>(tab === "tasks" ? "/tasks/imports/snakebee/overdue" : null);
   const reminders = useResource<ReminderListResponse>(tab === "reminders" ? "/tasks/reminder-rules" + queryString({ page: reminderPage, pageSize: 25, enabled: "all" }) : null);
   const detail = useResource<{ task: TaskWithReminder }>(taskId ? `/tasks/${encodeURIComponent(taskId)}` : null);
 
@@ -240,6 +242,34 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
       if (taskId && taskId === id) navigate("/tasks");
     } catch (reason) {
       show(reason instanceof ApiError ? reason.message : t("operationFailed"), "error");
+    }
+  }
+
+  async function cleanupImportedSnakeBeeTasks() {
+    const count = importedSnakeBeeOverdue.data?.count ?? 0;
+    if (count < 1 || cleaningImportedSnakeBeeTasks) return;
+    const confirmed = await requestConfirmation({
+      title: locale === "it" ? "Rimuovi promemoria SnakeBee scaduti" : "Remove overdue SnakeBee reminders",
+      description: locale === "it"
+        ? <>Verranno eliminate definitivamente <strong>{count}</strong> attività aperte di alimentazione importate da SnakeBee con scadenza passata. I pasti nello storico, le note e le attività create manualmente non verranno modificati.</>
+        : <>This permanently deletes <strong>{count}</strong> overdue open feeding tasks imported from SnakeBee. Feeding history, notes and manually created tasks will not be changed.</>,
+      confirmLabel: locale === "it" ? "Elimina promemoria scaduti" : "Delete overdue reminders",
+      cancelLabel: t("cancel"),
+      danger: true
+    });
+    if (!confirmed) return;
+    setCleaningImportedSnakeBeeTasks(true);
+    try {
+      const result = await api.delete<{ deletedCount: number }>("/tasks/imports/snakebee/overdue");
+      show(locale === "it"
+        ? `${result.deletedCount} promemoria scaduti rimossi.`
+        : `${result.deletedCount} overdue reminders removed.`);
+      importedSnakeBeeOverdue.reload();
+      tasks.reload();
+    } catch (reason) {
+      show(reason instanceof ApiError ? reason.message : t("operationFailed"), "error");
+    } finally {
+      setCleaningImportedSnakeBeeTasks(false);
     }
   }
 
@@ -388,6 +418,20 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
         <span>{locale === "it" ? "Promemoria" : "Reminders"}</span><small>{locale === "it" ? "Cosa si ripete" : "What repeats"}</small>
       </button>
     </div>
+
+    {tab === "tasks" && (importedSnakeBeeOverdue.data?.count ?? 0) > 0 && <Panel className="tasks-import-cleanup-panel">
+      <PanelHeader
+        title={locale === "it" ? "Promemoria importati già scaduti" : "Imported reminders already overdue"}
+        description={locale === "it"
+          ? `Sono stati trovati ${importedSnakeBeeOverdue.data?.count ?? 0} promemoria di alimentazione creati dall'import SnakeBee con una data passata. Puoi rimuoverli in blocco senza toccare lo storico dei pasti.`
+          : `${importedSnakeBeeOverdue.data?.count ?? 0} past-due feeding reminders from the SnakeBee import were found. Remove them together without changing feeding history.`}
+        action={<Button variant="secondary" disabled={cleaningImportedSnakeBeeTasks} onClick={() => void cleanupImportedSnakeBeeTasks()}>
+          {cleaningImportedSnakeBeeTasks
+            ? (locale === "it" ? "Rimozione…" : "Removing…")
+            : (locale === "it" ? `Elimina ${importedSnakeBeeOverdue.data?.count ?? 0} scadute` : `Delete ${importedSnakeBeeOverdue.data?.count ?? 0} overdue`)}
+        </Button>}
+      />
+    </Panel>}
 
     {tab === "tasks" ? <Panel className="tasks-agenda-panel">
       <ListToolbar

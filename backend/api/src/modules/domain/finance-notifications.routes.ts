@@ -636,15 +636,20 @@ export function createNotificationRouter() {
       data: [{ userId: auth.userId }],
       skipDuplicates: true,
     });
-    const prefs = await prisma.notificationPreferences.findUniqueOrThrow({
-      where: { userId: auth.userId },
-    });
+    const [prefs, user] = await Promise.all([
+      prisma.notificationPreferences.findUniqueOrThrow({ where: { userId: auth.userId } }),
+      prisma.user.findUniqueOrThrow({
+        where: { id: auth.userId },
+        select: { email: true, emailVerifiedAt: true },
+      }),
+    ]);
     res.status(200).json({
       preferences: {
         ...prefs,
         quietHoursStart: timeString(prefs.quietHoursStart),
         quietHoursEnd: timeString(prefs.quietHoursEnd),
       },
+      email: { address: user.email, verified: user.emailVerifiedAt !== null },
     });
   });
 
@@ -653,6 +658,8 @@ export function createNotificationRouter() {
     const input = parseBody(z.object({
       inAppEnabled: z.boolean().optional(),
       pushEnabled: z.boolean().optional(),
+      emailEnabled: z.boolean().optional(),
+      reminderMode: z.enum(["digest", "individual"]).optional(),
       categories: z.record(z.string().min(1).max(30), z.boolean()).optional(),
       quietHoursStart: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().optional(),
       quietHoursEnd: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().optional(),
@@ -661,18 +668,52 @@ export function createNotificationRouter() {
       const pushCount = await prisma.pushSubscription.count({ where: { userId: auth.userId } });
       if (pushCount === 0) throw new AppError(409, "PUSH_SUBSCRIPTION_REQUIRED", "Register a browser push subscription before enabling web push");
     }
+    if (input.emailEnabled === true) {
+      const user = await prisma.user.findUnique({
+        where: { id: auth.userId },
+        select: { emailVerifiedAt: true },
+      });
+      if (!user?.emailVerifiedAt) {
+        throw new AppError(409, "EMAIL_VERIFICATION_REQUIRED", "Verify your account email before enabling email reminders");
+      }
+    }
+    const currentPreferences = input.emailEnabled !== undefined
+      ? await prisma.notificationPreferences.findUnique({
+          where: { userId: auth.userId },
+          select: { emailEnabled: true, emailEnabledAt: true },
+        })
+      : null;
     const data = {
       ...input,
+      ...(input.emailEnabled === true ? {
+        emailEnabledAt: currentPreferences?.emailEnabled
+          ? currentPreferences.emailEnabledAt ?? new Date()
+          : new Date(),
+      } : {}),
+      ...(input.emailEnabled === false ? { emailEnabledAt: null } : {}),
       ...(input.quietHoursStart !== undefined ? { quietHoursStart: parseTime(input.quietHoursStart) } : {}),
       ...(input.quietHoursEnd !== undefined ? { quietHoursEnd: parseTime(input.quietHoursEnd) } : {}),
       ...(input.categories ? { categories: input.categories as never } : {}),
     };
-    const prefs = await prisma.notificationPreferences.upsert({
-      where: { userId: auth.userId },
-      create: { userId: auth.userId, ...data } as never,
-      update: data as never,
+    const [prefs, user] = await Promise.all([
+      prisma.notificationPreferences.upsert({
+        where: { userId: auth.userId },
+        create: { userId: auth.userId, ...data } as never,
+        update: data as never,
+      }),
+      prisma.user.findUniqueOrThrow({
+        where: { id: auth.userId },
+        select: { email: true, emailVerifiedAt: true },
+      }),
+    ]);
+    res.status(200).json({
+      preferences: {
+        ...prefs,
+        quietHoursStart: timeString(prefs.quietHoursStart),
+        quietHoursEnd: timeString(prefs.quietHoursEnd),
+      },
+      email: { address: user.email, verified: user.emailVerifiedAt !== null },
     });
-    res.status(200).json({ preferences: { ...prefs, quietHoursStart: timeString(prefs.quietHoursStart), quietHoursEnd: timeString(prefs.quietHoursEnd) } });
   });
 
 

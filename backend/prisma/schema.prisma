@@ -48,6 +48,7 @@ model User {
   companionPolicies       CompanionPolicy[]
   pushSubscriptions       PushSubscription[]
   pushDeliveryAttempts    PushDeliveryAttempt[]
+  emailDeliveryAttempts   EmailDeliveryAttempt[]
   notifications           Notification[]
   reproductionCycles      ReproductionCycle[]
   incubators              Incubator[]
@@ -572,6 +573,9 @@ model NotificationPreferences {
   userId          String   @unique @map("user_id") @db.Uuid
   inAppEnabled    Boolean  @default(true) @map("in_app_enabled")
   pushEnabled     Boolean  @default(false) @map("push_enabled")
+  emailEnabled    Boolean  @default(false) @map("email_enabled")
+  emailEnabledAt  DateTime? @map("email_enabled_at") @db.Timestamptz(6)
+  reminderMode    String   @default("digest") @map("reminder_mode") @db.VarChar(20)
   categories      Json     @default("{}") @db.JsonB
   quietHoursStart DateTime? @map("quiet_hours_start") @db.Time(6)
   quietHoursEnd   DateTime? @map("quiet_hours_end") @db.Time(6)
@@ -603,10 +607,12 @@ model Notification {
   title      String    @db.VarChar(160)
   body       String
   targetPath String?   @map("target_path")
+  metadata   Json?     @db.JsonB
   readAt     DateTime? @map("read_at") @db.Timestamptz(6)
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   pushDeliveryAttempts PushDeliveryAttempt[]
+  emailDeliveryAttempts EmailDeliveryAttempt[]
   @@index([userId, createdAt(sort: Desc)], map: "notifications_user_created_idx")
   @@index([userId, createdAt(sort: Desc)], where: { readAt: null }, map: "notifications_user_unread_idx")
   @@map("notifications")
@@ -1659,6 +1665,30 @@ model PushDeliveryAttempt {
   @@index([userId, createdAt(sort: Desc)], map: "push_delivery_attempts_user_created_idx")
   @@index([notificationId], map: "push_delivery_attempts_notification_idx")
   @@map("push_delivery_attempts")
+}
+
+model EmailDeliveryAttempt {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String        @map("user_id") @db.Uuid
+  notificationId String?       @map("notification_id") @db.Uuid
+  deliveryKey    String        @map("delivery_key") @db.VarChar(180)
+  attemptNumber  Int           @map("attempt_number")
+  status         String        @default("queued") @db.VarChar(24)
+  scheduledAt    DateTime      @default(now()) @map("scheduled_at") @db.Timestamptz(6)
+  attemptedAt    DateTime?     @map("attempted_at") @db.Timestamptz(6)
+  sentAt         DateTime?     @map("sent_at") @db.Timestamptz(6)
+  nextAttemptAt  DateTime?     @map("next_attempt_at") @db.Timestamptz(6)
+  errorCode      String?       @map("error_code") @db.VarChar(80)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  notification   Notification? @relation(fields: [notificationId], references: [id], onDelete: SetNull)
+
+  @@unique([deliveryKey, attemptNumber], map: "email_delivery_attempts_delivery_attempt_unique")
+  @@index([status, scheduledAt], map: "email_delivery_attempts_status_scheduled_idx")
+  @@index([userId, createdAt(sort: Desc)], map: "email_delivery_attempts_user_created_idx")
+  @@index([notificationId], map: "email_delivery_attempts_notification_idx")
+  @@map("email_delivery_attempts")
 }
 
 

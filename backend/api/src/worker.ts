@@ -7,6 +7,7 @@ import { getVapidCredentials } from "./modules/domain/web-push.js";
 import { startNotificationWorker } from "./modules/domain/notification-worker.js";
 import { startRetentionWorker } from "./modules/domain/retention-worker.js";
 import { startPushDeliveryWorker } from "./modules/domain/push-delivery-worker.js";
+import { startEmailDeliveryWorker } from "./modules/domain/email-delivery-worker.js";
 import { startDataJobsWorker } from "./modules/domain/data-jobs-worker.js";
 import { startPrivateObjectDeletionWorker } from "./modules/domain/private-object-deletion-worker.js";
 
@@ -18,6 +19,7 @@ let heartbeatTimer: NodeJS.Timeout | undefined;
 let stopNotificationWorker: () => void = () => undefined;
 let stopRetentionWorker: () => void = () => undefined;
 let stopPushDeliveryWorker: () => void = () => undefined;
+let stopEmailDeliveryWorker: () => void = () => undefined;
 let stopDataJobsWorker: () => void = () => undefined;
 let stopPrivateObjectDeletionWorker: () => void = () => undefined;
 let shuttingDown = false;
@@ -41,6 +43,7 @@ async function start(): Promise<void> {
   stopNotificationWorker = startNotificationWorker();
   stopRetentionWorker = startRetentionWorker();
   stopPushDeliveryWorker = startPushDeliveryWorker();
+  stopEmailDeliveryWorker = startEmailDeliveryWorker();
   stopDataJobsWorker = startDataJobsWorker();
   stopPrivateObjectDeletionWorker = startPrivateObjectDeletionWorker();
   heartbeatTimer = setInterval(() => {
@@ -60,6 +63,7 @@ async function shutdown(signal: string): Promise<void> {
   stopNotificationWorker();
   stopRetentionWorker();
   stopPushDeliveryWorker();
+  stopEmailDeliveryWorker();
   stopDataJobsWorker();
   stopPrivateObjectDeletionWorker();
 

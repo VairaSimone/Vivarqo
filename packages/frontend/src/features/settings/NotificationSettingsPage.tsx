@@ -33,9 +33,16 @@ type PushAttemptsResponse = {
 type NotificationSettingsValues = {
   inAppEnabled: boolean;
   pushEnabled: boolean;
+  emailEnabled: boolean;
+  reminderMode: "digest" | "individual";
   quietHoursStart: string;
   quietHoursEnd: string;
   categories: Record<string, boolean>;
+};
+
+type NotificationPreferencesResponse = {
+  preferences: NotificationPreferencesDto;
+  email: { address: string; verified: boolean };
 };
 
 type BrowserPermission = NotificationPermission | "unsupported";
@@ -49,6 +56,13 @@ type Copy = {
   inAppDescription: string;
   push: string;
   pushDescription: string;
+  email: string;
+  emailDescription: string;
+  emailVerificationRequired: string;
+  reminderMode: string;
+  reminderModeDescription: string;
+  digestMode: string;
+  individualMode: string;
   pushDeliveryTitle: string;
   pushDeliveryNotice: string;
   enabled: string;
@@ -112,20 +126,27 @@ type Copy = {
 const copy: Record<Locale, Copy> = {
   it: {
     title: "Preferenze notifiche",
-    description: "Gestisci separatamente il Centro notifiche interno e Web Push. Le notifiche interne restano disponibili nell'app; Web Push invia avvisi al browser o al dispositivo anche quando Vivarqo non è aperto.",
+    description: "Gestisci separatamente il Centro notifiche interno, Web Push ed email. I promemoria via email vengono inviati all'indirizzo verificato del tuo account.",
     preferences: "Preferenze",
     preferencesDescription: "Decidi cosa viene registrato nell'app e quali categorie possono generare avvisi.",
     inApp: "Centro notifiche",
     inAppDescription: "Salva gli avvisi nella inbox interna di Vivarqo, consultabile dall'app.",
     push: "Notifiche push",
     pushDescription: "Ricevi avvisi sul browser o sul dispositivo anche quando Vivarqo non è aperto. La ricezione dipende dal servizio push, dal browser e dalle impostazioni del dispositivo.",
+    email: "Promemoria via email",
+    emailDescription: "Invia all'indirizzo verificato del tuo account i promemoria delle attività che raggiungono la scadenza da quando attivi l'opzione. Le attività già scadute non vengono inviate retroattivamente.",
+    emailVerificationRequired: "Per attivare i promemoria email devi prima verificare l'indirizzo del tuo account.",
+    reminderMode: "Modalità promemoria",
+    reminderModeDescription: "Il riepilogo giornaliero viene inviato una volta al giorno dopo le 08:00 nel fuso orario dell’account. Salute e riproduzione restano immediate. La modalità singola invia un avviso per ogni attività.",
+    digestMode: "Riepilogo giornaliero",
+    individualMode: "Notifiche singole",
     pushDeliveryTitle: "Nota sulla consegna",
     pushDeliveryNotice: "Il server invia richieste cifrate al servizio push, ma l'accettazione da parte del provider non conferma che il browser o il dispositivo abbia ricevuto o mostrato la notifica. Per gli avvisi importanti, consulta anche il Centro notifiche interno.",
     enabled: "Attive",
     disabled: "Disattive",
     unsupported: "Non supportato",
     categories: "Categorie di notifica",
-    categoriesDescription: "Le categorie disattivate non generano avvisi. Riproduzione e incubazione, salute, alimentazione e cura avvisano quando le relative attività raggiungono la scadenza; non inviano una push per ogni modifica a un registro. Le fasce silenziose riguardano Web Push, non il Centro notifiche interno.",
+    categoriesDescription: "Le categorie disattivate non generano avvisi. Riproduzione e incubazione, salute, alimentazione e cura avvisano quando le relative attività raggiungono la scadenza; non inviano un avviso per ogni modifica a un registro. Le fasce silenziose riguardano solo Web Push.",
     quietHours: "Fascia silenziosa Web Push",
     quietHoursDescription: "Durante questa fascia le notifiche push vengono rinviate. Lascia entrambi i campi vuoti per non impostare una fascia silenziosa.",
     quietHoursPairError: "Per impostare una fascia silenziosa, compila sia l'ora iniziale sia quella finale.",
@@ -184,20 +205,27 @@ const copy: Record<Locale, Copy> = {
   },
   en: {
     title: "Notification preferences",
-    description: "Manage the in-app notification centre and Web Push separately. In-app notifications remain available, while Web Push can send alerts to your browser or device when Vivarqo is closed.",
+    description: "Manage the in-app notification centre, Web Push and email separately. Email reminders are sent to your verified account address.",
     preferences: "Preferences",
     preferencesDescription: "Choose what is saved in the app and which categories can generate alerts.",
     inApp: "Notification centre",
     inAppDescription: "Save alerts in Vivarqo's in-app inbox, available from the application.",
     push: "Push notifications",
     pushDescription: "Receive alerts in your browser or on your device while Vivarqo is closed. Receipt depends on the push service, browser and device settings.",
+    email: "Email reminders",
+    emailDescription: "Send reminders to your verified account email address for tasks that become due after you enable this option. Already overdue tasks are not sent retroactively.",
+    emailVerificationRequired: "Verify your account email address before enabling email reminders.",
+    reminderMode: "Reminder mode",
+    reminderModeDescription: "The daily digest is sent once a day after 08:00 in your account timezone. Health and breeding reminders remain immediate. Individual mode sends one alert for each task.",
+    digestMode: "Daily digest",
+    individualMode: "Individual notifications",
     pushDeliveryTitle: "Delivery information",
     pushDeliveryNotice: "The server sends encrypted requests to the push service, but provider acceptance does not confirm that the browser or device received or displayed the notification. For important alerts, also check the in-app notification centre.",
     enabled: "Enabled",
     disabled: "Disabled",
     unsupported: "Not supported",
     categories: "Notification categories",
-    categoriesDescription: "Disabled categories do not generate alerts. Breeding/incubation, health, feeding and care alerts are generated when their related tasks become due; they are not sent for every register edit. Quiet hours apply to Web Push, not the in-app inbox.",
+    categoriesDescription: "Disabled categories do not generate alerts. Breeding/incubation, health, feeding and care alerts are generated when their related tasks become due; they are not sent for every register edit. Quiet hours apply only to Web Push.",
     quietHours: "Web Push quiet hours",
     quietHoursDescription: "Push notifications are deferred during this period. Leave both fields empty to avoid setting quiet hours.",
     quietHoursPairError: "Enter both a start time and an end time to set quiet hours.",
@@ -374,7 +402,7 @@ function decodeVapidKey(value: string): Uint8Array {
 export function NotificationSettingsPage({ locale }: { locale: Locale }) {
   const t = (key: string) => translate(locale, key);
   const text = copy[locale];
-  const prefs = useResource<{ preferences: NotificationPreferencesDto }>("/notification-preferences");
+  const prefs = useResource<NotificationPreferencesResponse>("/notification-preferences");
   const subscriptions = useResource<{ subscriptions: PushSubscriptionDto[] }>("/push-subscriptions");
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
   const [attemptPage, setAttemptPage] = useState(1);
@@ -385,6 +413,8 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
   const [values, setValues] = useState<NotificationSettingsValues>({
     inAppEnabled: true,
     pushEnabled: false,
+    emailEnabled: false,
+    reminderMode: "digest",
     quietHoursStart: "",
     quietHoursEnd: "",
     categories: Object.fromEntries(defaultCategories.map((category) => [category, true]))
@@ -406,6 +436,8 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
     setValues({
       inAppEnabled: Boolean(value.inAppEnabled),
       pushEnabled: Boolean(value.pushEnabled),
+      emailEnabled: Boolean(value.emailEnabled),
+      reminderMode: value.reminderMode === "individual" ? "individual" : "digest",
       quietHoursStart: getString(value, "quietHoursStart"),
       quietHoursEnd: getString(value, "quietHoursEnd"),
       categories: Object.fromEntries(allCategories.map((category) => [
@@ -440,6 +472,8 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
     try {
       await api.patch("/notification-preferences", {
         inAppEnabled: values.inAppEnabled,
+        emailEnabled: values.emailEnabled,
+        reminderMode: values.reminderMode,
         categories: values.categories,
         quietHoursStart: values.quietHoursStart || null,
         quietHoursEnd: values.quietHoursEnd || null
@@ -672,7 +706,47 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
                   />
                 </span>
               </label>
+
+              <label className="notification-switch-row">
+                <span className="notification-switch-copy">
+                  <strong>{text.email}</strong>
+                  <small>{text.emailDescription}</small>
+                  {prefs.data?.email?.verified
+                    ? <small>{prefs.data.email.address}</small>
+                    : <small>{text.emailVerificationRequired}</small>}
+                </span>
+                <span className="notification-switch-control">
+                  <span className={"notification-switch-state " + (values.emailEnabled ? "is-on" : "")}>{values.emailEnabled ? text.on : text.off}</span>
+                  <input
+                    className="notification-switch"
+                    type="checkbox"
+                    checked={values.emailEnabled}
+                    onChange={(event) => setValues((current) => ({ ...current, emailEnabled: event.target.checked }))}
+                    disabled={(!prefs.data?.email?.verified && !values.emailEnabled) || saving}
+                    aria-label={text.email}
+                  />
+                </span>
+              </label>
             </div>
+
+            <section className="notification-preference-group">
+              <div className="notification-preference-heading">
+                <h3>{text.reminderMode}</h3>
+                <p>{text.reminderModeDescription}</p>
+              </div>
+              <Field label={text.reminderMode}>
+                <Select
+                  value={values.reminderMode}
+                  onChange={(event) => setValues((current) => ({
+                    ...current,
+                    reminderMode: event.target.value === "individual" ? "individual" : "digest"
+                  }))}
+                >
+                  <option value="digest">{text.digestMode}</option>
+                  <option value="individual">{text.individualMode}</option>
+                </Select>
+              </Field>
+            </section>
 
             {permissionUnsupported && (
               <Alert tone="warning">{text.browserUnsupported}</Alert>

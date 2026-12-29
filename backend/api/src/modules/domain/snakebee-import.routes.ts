@@ -10,7 +10,9 @@ import { assertAnimalCapacity, getUserEntitlements } from "./billing-entitlement
 import {
   formatSnakeBeeInventoryName,
   getSnakeBeeCell as getCell,
+  isFutureSnakeBeeReminder,
   normalizeSnakeBeeText as normalize,
+  snakeBeeImportTaskDescription,
   snakeBeeRequiredSheets,
   snakeBeeSheetAliases as sheetAliases,
 } from "./snakebee-import-format.js";
@@ -588,6 +590,12 @@ function buildReport(
   if (dateFormat === "DMY") warnings.push("Le date testuali ambigue sono interpretate come giorno/mese/anno. Il formato può essere cambiato prima del caricamento.");
   if (refs.some((ref) => ref.existingId)) warnings.push("Le schede Vivarqo già corrispondenti non vengono sovrascritte; gli altri registri possono comunque collegarsi a esse.");
   warnings.push("La migrazione non aggiorna o deduplica i registri storici già presenti. Evita di confermare più volte lo stesso Excel: pasti, eventi, PCR, finanze, riproduzioni e giacenze possono essere creati di nuovo.");
+  const previewNow = new Date();
+  const hasPastSnakeBeeReminder = [
+    ...metadata.map((item) => item.nextFeedingAt ?? null),
+    ...feedings.map((item) => item.nextFeedingAt == null ? null : String(item.nextFeedingAt)),
+  ].some((value) => value !== null && new Date(value).getTime() <= previewNow.getTime());
+  if (hasPastSnakeBeeReminder) warnings.push("I promemoria di alimentazione con scadenza già trascorsa vengono omessi; i pasti e gli eventi storici restano importati nei rispettivi registri.");
   return {
     version: 1, sheetSummary: summary, totalRows, validRows: totalRows - invalidRows, invalidRows,
     errors, warnings: [...new Set(warnings)], unsupportedFields: unsupportedFields(),
@@ -604,6 +612,7 @@ export async function processQueuedSnakeBeeImport(jobId: string, userId: string,
   if (!job) return;
   const report = readReport(job.report);
   await prisma.$transaction(async (tx) => {
+    const importNow = new Date();
     // All imported animal profiles and linked registers are atomic; quota is rechecked under the account lock.
     await assertAnimalCapacity(tx, userId, report.capacity.requested);
     const created: Record<string, string[]> = {};
@@ -785,16 +794,19 @@ export async function processQueuedSnakeBeeImport(jobId: string, userId: string,
         }
       }
       if (meta.nextFeedingAt) {
-        const exists = await tx.task.findFirst({
-          where: { userId, animalId, category: "feeding", status: "open", dueAt: new Date(meta.nextFeedingAt) },
-          select: { id: true },
-        });
-        if (!exists) {
-          const task = await tx.task.create({ data: {
-            userId, animalId, title: "Prossima alimentazione", category: "feeding",
-            dueAt: new Date(meta.nextFeedingAt), status: "open", description: "Promemoria importato da SnakeBee.",
-          }, select: { id: true } });
-          add("tasks", task.id);
+        const dueAt = new Date(meta.nextFeedingAt);
+        if (isFutureSnakeBeeReminder(dueAt, importNow)) {
+          const exists = await tx.task.findFirst({
+            where: { userId, animalId, category: "feeding", status: "open", dueAt },
+            select: { id: true },
+          });
+          if (!exists) {
+            const task = await tx.task.create({ data: {
+              userId, animalId, title: "Prossima alimentazione", category: "feeding",
+              dueAt, status: "open", description: snakeBeeImportTaskDescription,
+            }, select: { id: true } });
+            add("tasks", task.id);
+          }
         }
       }
     }
@@ -833,15 +845,17 @@ export async function processQueuedSnakeBeeImport(jobId: string, userId: string,
         add("feedingEntries", saved.id);
         if (item.nextFeedingAt) {
           const dueAt = new Date(String(item.nextFeedingAt));
-          const exists = await tx.task.findFirst({
-            where: { userId, animalId, category: "feeding", status: "open", dueAt }, select: { id: true },
-          });
-          if (!exists) {
-            const task = await tx.task.create({ data: {
-              userId, animalId, title: "Prossima alimentazione", category: "feeding",
-              dueAt, status: "open", description: "Promemoria importato da SnakeBee.",
-            }, select: { id: true } });
-            add("tasks", task.id);
+          if (isFutureSnakeBeeReminder(dueAt, importNow)) {
+            const exists = await tx.task.findFirst({
+              where: { userId, animalId, category: "feeding", status: "open", dueAt }, select: { id: true },
+            });
+            if (!exists) {
+              const task = await tx.task.create({ data: {
+                userId, animalId, title: "Prossima alimentazione", category: "feeding",
+                dueAt, status: "open", description: snakeBeeImportTaskDescription,
+              }, select: { id: true } });
+              add("tasks", task.id);
+            }
           }
         }
       }

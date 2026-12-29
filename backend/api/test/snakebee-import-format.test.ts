@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatSnakeBeeInventoryName,
   getSnakeBeeCell,
+  isFutureSnakeBeeReminder,
   normalizeSnakeBeeText,
   snakeBeeRequiredSheets,
   snakeBeeSheetAliases,
@@ -52,6 +53,14 @@ describe("SnakeBee XLSX export compatibility", () => {
     expect(formatSnakeBeeInventoryName("Ratto", 300)).toBe("Ratto · 300 g");
     expect(formatSnakeBeeInventoryName("Topo", null)).toBe("Topo");
     expect(formatSnakeBeeInventoryName(" Ratto ", 150.5)).toBe("Ratto · 150.5 g");
+  });
+
+  it("creates imported reminders only when their due timestamp is still in the future", () => {
+    const now = new Date("2026-12-29T10:00:00.000Z");
+    expect(isFutureSnakeBeeReminder(new Date("2026-12-29T10:00:01.000Z"), now)).toBe(true);
+    expect(isFutureSnakeBeeReminder(new Date("2026-12-29T10:00:00.000Z"), now)).toBe(false);
+    expect(isFutureSnakeBeeReminder(new Date("2025-08-22T14:00:00.000Z"), now)).toBe(false);
+    expect(isFutureSnakeBeeReminder(new Date("invalid"), now)).toBe(false);
   });
 
   it("supports the localized English, German and French event and inventory headers", () => {
