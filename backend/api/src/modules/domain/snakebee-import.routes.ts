@@ -401,12 +401,12 @@ function buildReport(
   }
   for (const item of metadata) {
     if (item.motherName) {
-      const matches = refs.filter((ref) => normalize(ref.name) === normalize(item.motherName!));
+      const matches = refs.filter((ref) => ref.key !== item.animalKey && normalize(ref.name) === normalize(item.motherName!));
       item.motherKey = matches.length === 1 ? matches[0]!.key : null;
       if (matches.length > 1) warnings.push("Madre non collegata: nome non univoco per " + item.motherName + ".");
     }
     if (item.fatherName) {
-      const matches = refs.filter((ref) => normalize(ref.name) === normalize(item.fatherName!));
+      const matches = refs.filter((ref) => ref.key !== item.animalKey && normalize(ref.name) === normalize(item.fatherName!));
       item.fatherKey = matches.length === 1 ? matches[0]!.key : null;
       if (matches.length > 1) warnings.push("Padre non collegato: nome non univoco per " + item.fatherName + ".");
     }
@@ -550,7 +550,7 @@ function buildReport(
     const cycle = adult.cycleKey ? reproductions.find((entry) => entry.cycleKey === adult.cycleKey) : undefined;
     const findParent = (name: string | undefined) => {
       if (!name) return null;
-      const matches = refs.filter((ref) => normalize(ref.name) === normalize(name));
+      const matches = refs.filter((ref) => ref.key !== adult.key && normalize(ref.name) === normalize(name));
       return matches.length === 1 ? matches[0]!.key : null;
     };
     adult.motherKey = meta?.motherKey ?? findParent(meta?.motherName) ?? cycle?.motherKey ?? null;
