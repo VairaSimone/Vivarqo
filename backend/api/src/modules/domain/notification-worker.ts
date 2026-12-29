@@ -588,7 +588,7 @@ export async function dispatchInventoryNotifications(now = new Date()): Promise<
           title: english ? "Daily inventory summary" : "Riepilogo giornaliero inventario",
           paragraphs: [
             english ? "New inventory alerts were recorded in Vivarqo:" : "In Vivarqo sono stati registrati nuovi avvisi di inventario:",
-            lines.join("\\n"),
+            lines.join("\n"),
           ],
           actionPath: "/inventory",
         }),
