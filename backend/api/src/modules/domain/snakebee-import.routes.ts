@@ -189,8 +189,11 @@ function sheetName(file: ParsedAnimalFile): string {
 }
 function unsupportedFields() {
   return [
-    { sheet: "Rettili", field: "Profilo pubblico", reason: "Non viene pubblicata automaticamente una scheda: la condivisione pubblica è una scelta privacy separata." },
+    { sheet: "Rettili", field: "Profilo pubblico", reason: "Non viene pubblicata automaticamente una scheda: la condivisione pubblica è una scelta privacy separata. Il valore di origine resta nelle note." },
     { sheet: "Rettili", field: "Immagini (URL)", reason: "Gli URL non sono immagini caricate. Vengono conservati nelle note, ma non diventano foto private Vivarqo." },
+    { sheet: "Rettili", field: "Peso generale dell'animale", reason: "Questa colonna non è presente nell'Excel SnakeBee. Vengono importati soltanto i pesi registrati nel foglio Eventi e il peso alla nascita nel foglio Cuccioli." },
+    { sheet: "Rettili", field: "Data decesso", reason: "Vivarqo usa lo stato deceduto ma non ha un campo data decesso dedicato. La data e le note di decesso vengono conservate nelle note dell'animale." },
+    { sheet: "Rettili", field: "Stato archiviato", reason: "Il flusso di creazione non può creare direttamente un animale archiviato. Lo stato originale viene conservato nelle note e la scheda viene importata come attiva." },
     { sheet: "Rettili", field: "URL QR Code", reason: "Vivarqo genera un proprio QR; il vecchio URL esterno non è importato." },
     { sheet: "Rettili", field: "Riproduttore, numero riproduzioni, successi e discendenti", reason: "Non esiste un flag/contatore equivalente. I valori originali vengono conservati nelle note." },
     { sheet: "Rettili", field: "Prezzo, prezzo acquisto e valute", reason: "Non generano movimenti autonomi: il foglio Finanze è la fonte unica per evitare doppioni. Sono conservati nelle note." },
@@ -200,7 +203,7 @@ function unsupportedFields() {
     { sheet: "Riproduzione", field: "Eventi riproduttivi multilinea", reason: "Sono conservati nelle note del ciclo; senza una struttura certa tipo/data/note non vengono suddivisi in eventi separati." },
     { sheet: "Riproduzione", field: "Uova/piccoli totali, uova fertili e schiusi/nati", reason: "Sono conservati nelle note del ciclo. Non viene creata una covata o un conteggio di uova strutturato perché il foglio non fornisce una data di deposizione né i singoli stati delle uova." },
     { sheet: "Riproduzione", field: "Anno senza data esatta", reason: "Il ciclo richiede una data: viene usato il 1° gennaio dell'anno come riferimento tecnico, dichiarato nelle note." },
-    { sheet: "Inventario cibo", field: "Peso unitario, valore totale e valuta", reason: "Il peso e il valore calcolato restano nelle note. Il costo unitario è trasferito al movimento iniziale quando valido." },
+    { sheet: "Inventario cibo", field: "Peso unitario, valore totale e valuta", reason: "Il peso e il valore calcolato restano nelle note. Il costo unitario è trasferito al movimento iniziale solo quando la valuta è EUR; le altre valute restano nelle note." },
     { sheet: "Inventario cibo", field: "Data aggiornamento", reason: "Non viene ricostruita come cronologia originale del database; la data di creazione è usata per il movimento di apertura se valida." },
   ];
 }
@@ -618,6 +621,7 @@ function buildReport(
   const invalidRows = summary.reduce((sum, item) => sum + item.errors, 0);
   if (dateFormat === "DMY") warnings.push("Le date testuali ambigue sono interpretate come giorno/mese/anno. Il formato può essere cambiato prima del caricamento.");
   if (refs.some((ref) => ref.existingId)) warnings.push("Le schede Vivarqo già corrispondenti non vengono sovrascritte; gli altri registri possono comunque collegarsi a esse.");
+  warnings.push("La migrazione non aggiorna o deduplica i registri storici già presenti. Evita di confermare più volte lo stesso Excel: pasti, eventi, PCR, finanze, riproduzioni e giacenze possono essere creati di nuovo.");
   return {
     version: 1, sheetSummary: summary, totalRows, validRows: totalRows - invalidRows, invalidRows,
     errors, warnings: [...new Set(warnings)], unsupportedFields: unsupportedFields(),
