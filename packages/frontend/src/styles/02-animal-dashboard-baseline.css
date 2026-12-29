@@ -390,7 +390,7 @@
 .tour-trigger { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:40px; padding:0 12px; border:1px solid var(--border); border-radius:var(--radius-md); background:var(--surface); color:var(--text); font-size:13px; font-weight:650; cursor:pointer; }
 .tour-trigger:hover { background:var(--surface-soft); }
 .onboarding-backdrop { position:fixed; inset:0; z-index:1200; display:grid; place-items:center; padding:20px; background:rgba(15,25,19,.62); backdrop-filter:blur(5px); }
-.onboarding-dialog { width:min(100%,640px); max-height:min(92vh,780px); overflow:auto; background:var(--surface); color:var(--text); border:1px solid var(--border); border-radius:22px; box-shadow:0 28px 90px rgba(0,0,0,.28); }
+.onboarding-dialog { display:flex; flex-direction:column; width:min(100%,760px); max-height:min(92vh,860px); max-height:min(92dvh,860px); overflow:hidden; background:var(--surface); color:var(--text); border:1px solid var(--border); border-radius:22px; box-shadow:0 28px 90px rgba(0,0,0,.28); }
 .onboarding-header { display:flex; align-items:center; justify-content:space-between; padding:20px 26px; border-bottom:1px solid var(--border); }
 .onboarding-brand { display:flex; align-items:center; gap:11px; }
 .onboarding-brand > span:last-child { display:flex; flex-direction:column; gap:2px; }
@@ -400,7 +400,7 @@
 .onboarding-progress { display:flex; gap:5px; padding:16px 26px 0; }
 .onboarding-progress span { height:4px; flex:1; border-radius:9px; background:var(--border); }
 .onboarding-progress span.done { background:var(--accent,var(--primary)); }
-.onboarding-body { padding:28px 34px 26px; }
+.onboarding-body { min-height:0; flex:1 1 auto; overflow-y:auto; overscroll-behavior:contain; padding:28px 34px 26px; -webkit-overflow-scrolling:touch; }
 .onboarding-step-count { color:var(--muted); font-size:11px; font-weight:750; letter-spacing:.1em; }
 .onboarding-icon { display:grid; place-items:center; width:54px; height:54px; margin:24px 0 18px; border-radius:16px; background:var(--surface-soft); color:var(--primary); }
 .onboarding-body h2 { margin:0 0 12px; font-size:clamp(24px,4vw,32px); letter-spacing:-.035em; }
