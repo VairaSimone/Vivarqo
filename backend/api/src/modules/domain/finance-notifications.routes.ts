@@ -659,6 +659,7 @@ export function createNotificationRouter() {
       inAppEnabled: z.boolean().optional(),
       pushEnabled: z.boolean().optional(),
       emailEnabled: z.boolean().optional(),
+      serviceEmailEnabled: z.boolean().optional(),
       reminderMode: z.enum(["digest", "individual"]).optional(),
       categories: z.record(z.string().min(1).max(30), z.boolean()).optional(),
       quietHoursStart: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().optional(),
