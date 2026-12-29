@@ -850,6 +850,20 @@ function ImportPage({ locale }: { locale: Locale }) {
 
     {activeStep === 1 && <Panel className="import-step-panel">
       <PanelHeader title={copy.chooseData} description={copy.chooseDataHint} />
+      {entity === "snakebee" && <div className="animal-import-intro">
+        <div className="animal-import-icon"><Icon name="file" size={22} /></div>
+        <div>
+          <h3>{locale === "it" ? "Migrazione completa da SnakeBee" : "Complete migration from SnakeBee"}</h3>
+          <p>{locale === "it"
+            ? "Importa in un'unica operazione rettili, test PCR, alimentazioni, eventi, riproduzioni, nuovi nati, finanze e inventario cibo. Prima della conferma vedrai quota animali e campi non trasferibili."
+            : "Import reptiles, PCR tests, feedings, events, breeding, offspring, finance and food inventory in one operation. Before confirmation you will see the animal quota and unsupported fields."}</p>
+          <div className="animal-import-points">
+            <span><Icon name="table" size={14} /> 8 {locale === "it" ? "fogli" : "worksheets"}</span>
+            <span><Icon name="shield" size={14} /> {locale === "it" ? "Controllo quota" : "Quota check"}</span>
+            <span><Icon name="checkCircle" size={14} /> {locale === "it" ? "Anteprima completa" : "Full preview"}</span>
+          </div>
+        </div>
+      </div>}
       {entity === "animals" && <div className="animal-import-intro">
         <div className="animal-import-icon"><Icon name="file" size={22} /></div>
         <div>
@@ -876,7 +890,7 @@ function ImportPage({ locale }: { locale: Locale }) {
             </div>}
           </Field>
           <Field label={t("chooseFile")} hint={entity === "snakebee" ? copy.snakeBeeFileHint : copy.fileHint}>
-            <Input type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            <Input type="file" accept={entity === "snakebee" ? ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : ".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
               required onChange={(event) => selectFile(event.target.files?.[0] ?? null)} disabled={busy} />
           </Field>
           {entity === "snakebee" && <Field label={copy.dateFormatLabel} hint={copy.dateFormatHint}>
@@ -1184,7 +1198,7 @@ function ImportPage({ locale }: { locale: Locale }) {
       <span>{validRowCount} {copy.reviewCount.toLowerCase()} · {invalidRowCount} {copy.invalidCount.toLowerCase()}</span>
       <div className="import-mobile-cta-actions">
         <Button type="button" variant="secondary" onClick={() => advanceTo(1)}>{copy.back}</Button>
-        <Button type="button" onClick={() => sheetDirty ? void uploadPreview(undefined, 3) : advanceTo(3)} disabled={busy || !selectedSheet}>
+        <Button type="button" onClick={() => entity === "snakebee" ? advanceTo(3) : (sheetDirty ? void uploadPreview(undefined, 3) : advanceTo(3))} disabled={busy || (entity !== "snakebee" && !selectedSheet)}>
           {busy ? t("loading") : copy.continue}
         </Button>
       </div>
@@ -1194,8 +1208,8 @@ function ImportPage({ locale }: { locale: Locale }) {
       <span>{validRowCount} {copy.reviewCount.toLowerCase()} · {invalidRowCount} {copy.invalidCount.toLowerCase()}</span>
       <div className="import-mobile-cta-actions">
         <Button type="button" variant="secondary" onClick={() => advanceTo(hasMultipleSheets ? 2 : 1)}>{copy.back}</Button>
-        <Button type="button" onClick={() => mappingDirty ? void uploadPreview(undefined, 3) : advanceTo(4)}
-          disabled={busy || missingFields.length > 0 || sheetDirty}>
+        <Button type="button" onClick={() => entity === "snakebee" ? advanceTo(4) : (mappingDirty ? void uploadPreview(undefined, 3) : advanceTo(4))}
+          disabled={busy || (entity !== "snakebee" && (missingFields.length > 0 || sheetDirty))}>
           {busy ? t("loading") : mappingDirty ? copy.fixMapping : copy.continue}
         </Button>
       </div>
