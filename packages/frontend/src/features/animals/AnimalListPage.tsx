@@ -5,7 +5,6 @@ import { downloadQrSvg, qrMatrix } from "../../lib/qr";
 import { dateForInput, formatDate, formatDateTime, formatWeight, getArray, getString, gramsToWeight, queryString, todayDate, weightToGrams, weightUnitLabel } from "../../lib/domain";
 import type { Locale } from "../../lib/domain";
 import type { AnimalDto } from "@vivarqo/contracts/animals";
-import { AnimalManagementPanel } from "./AnimalManagementPanel";
 import { AnimalListControls, type AnimalFilterDraft } from "./AnimalListControls";
 import { AnimalListCard } from "./AnimalListCard";
 import { calculateAnimalCompleteness } from "../../lib/animal-completeness";
@@ -1256,7 +1255,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
     </Panel>
 
     <details className="animal-collection-tools">
-      <summary>{locale === "it" ? "Guida e strumenti di gestione" : "Guide and management tools"}<Icon name="chevron" size={16} /></summary>
+      <summary>{locale === "it" ? "Guida e strumenti per gli animali" : "Animal guide and tools"}<Icon name="chevron" size={16} /></summary>
       <div className="animal-collection-tools-content">
         <WorkflowGuide
           label={locale === "it" ? "COME FUNZIONA" : "HOW IT WORKS"}
@@ -1264,7 +1263,6 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
           description={locale === "it" ? "La scheda è il punto di partenza: da qui colleghi posizione, documenti e attività senza duplicare le informazioni." : "The profile is the starting point: keep location, documents and care records connected in one place."}
           steps={locale === "it" ? [{ title: "Crea la scheda", description: "Scegli categoria e specie, poi inserisci nome e identificativi." }, { title: "Organizza l’animale", description: "Aggiungi posizione, dati specifici e documenti utili." }, { title: "Registra la routine", description: "Apri la scheda per alimentazioni, peso, mute, salute e storico." }] : [{ title: "Create the profile", description: "Choose a category and species, then add a name and identifiers." }, { title: "Organize the animal", description: "Add its location, specific details and useful documents." }, { title: "Record the routine", description: "Open the profile for feedings, weight, sheds, health and history." }]}
         />
-        <AnimalManagementPanel locale={locale} />
         <AnimalProductivityPanel locale={locale} onChange={() => { void reloadProductivity(); }} />
       </div>
     </details>
