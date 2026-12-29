@@ -34,6 +34,7 @@ type NotificationSettingsValues = {
   inAppEnabled: boolean;
   pushEnabled: boolean;
   emailEnabled: boolean;
+  reminderMode: "digest" | "individual";
   quietHoursStart: string;
   quietHoursEnd: string;
   categories: Record<string, boolean>;
@@ -58,6 +59,10 @@ type Copy = {
   email: string;
   emailDescription: string;
   emailVerificationRequired: string;
+  reminderMode: string;
+  reminderModeDescription: string;
+  digestMode: string;
+  individualMode: string;
   pushDeliveryTitle: string;
   pushDeliveryNotice: string;
   enabled: string;
@@ -131,6 +136,10 @@ const copy: Record<Locale, Copy> = {
     email: "Promemoria via email",
     emailDescription: "Invia all'indirizzo verificato del tuo account i promemoria delle attività che raggiungono la scadenza da quando attivi l'opzione. Le attività già scadute non vengono inviate retroattivamente.",
     emailVerificationRequired: "Per attivare i promemoria email devi prima verificare l'indirizzo del tuo account.",
+    reminderMode: "Modalità promemoria",
+    reminderModeDescription: "Il riepilogo giornaliero viene inviato una volta al giorno dopo le 08:00 nel fuso orario dell’account. Salute e riproduzione restano immediate. La modalità singola invia un avviso per ogni attività.",
+    digestMode: "Riepilogo giornaliero",
+    individualMode: "Notifiche singole",
     pushDeliveryTitle: "Nota sulla consegna",
     pushDeliveryNotice: "Il server invia richieste cifrate al servizio push, ma l'accettazione da parte del provider non conferma che il browser o il dispositivo abbia ricevuto o mostrato la notifica. Per gli avvisi importanti, consulta anche il Centro notifiche interno.",
     enabled: "Attive",
@@ -206,6 +215,10 @@ const copy: Record<Locale, Copy> = {
     email: "Email reminders",
     emailDescription: "Send reminders to your verified account email address for tasks that become due after you enable this option. Already overdue tasks are not sent retroactively.",
     emailVerificationRequired: "Verify your account email address before enabling email reminders.",
+    reminderMode: "Reminder mode",
+    reminderModeDescription: "The daily digest is sent once a day after 08:00 in your account timezone. Health and breeding reminders remain immediate. Individual mode sends one alert for each task.",
+    digestMode: "Daily digest",
+    individualMode: "Individual notifications",
     pushDeliveryTitle: "Delivery information",
     pushDeliveryNotice: "The server sends encrypted requests to the push service, but provider acceptance does not confirm that the browser or device received or displayed the notification. For important alerts, also check the in-app notification centre.",
     enabled: "Enabled",
@@ -401,6 +414,7 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
     inAppEnabled: true,
     pushEnabled: false,
     emailEnabled: false,
+    reminderMode: "digest",
     quietHoursStart: "",
     quietHoursEnd: "",
     categories: Object.fromEntries(defaultCategories.map((category) => [category, true]))
@@ -423,6 +437,7 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
       inAppEnabled: Boolean(value.inAppEnabled),
       pushEnabled: Boolean(value.pushEnabled),
       emailEnabled: Boolean(value.emailEnabled),
+      reminderMode: value.reminderMode === "individual" ? "individual" : "digest",
       quietHoursStart: getString(value, "quietHoursStart"),
       quietHoursEnd: getString(value, "quietHoursEnd"),
       categories: Object.fromEntries(allCategories.map((category) => [
@@ -458,6 +473,7 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
       await api.patch("/notification-preferences", {
         inAppEnabled: values.inAppEnabled,
         emailEnabled: values.emailEnabled,
+        reminderMode: values.reminderMode,
         categories: values.categories,
         quietHoursStart: values.quietHoursStart || null,
         quietHoursEnd: values.quietHoursEnd || null
@@ -712,6 +728,25 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
                 </span>
               </label>
             </div>
+
+            <section className="notification-preference-group">
+              <div className="notification-preference-heading">
+                <h3>{text.reminderMode}</h3>
+                <p>{text.reminderModeDescription}</p>
+              </div>
+              <Field label={text.reminderMode}>
+                <Select
+                  value={values.reminderMode}
+                  onChange={(event) => setValues((current) => ({
+                    ...current,
+                    reminderMode: event.target.value === "individual" ? "individual" : "digest"
+                  }))}
+                >
+                  <option value="digest">{text.digestMode}</option>
+                  <option value="individual">{text.individualMode}</option>
+                </Select>
+              </Field>
+            </section>
 
             {permissionUnsupported && (
               <Alert tone="warning">{text.browserUnsupported}</Alert>
