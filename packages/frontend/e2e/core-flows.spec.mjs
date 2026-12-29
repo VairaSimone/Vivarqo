@@ -92,9 +92,9 @@ test("account shows verified email status and personal workspace exposes Finance
   await expect(emailStatus).toContainText("Email verificata");
   await expect(emailStatus).not.toContainText("Stato non disponibile");
 
-  await expect(page.getByRole("button", { name: "Finanza", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Finanza", exact: true }).click();
-  await expect(page).toHaveURL(/\\/finance(?:\\?.*)?$/);
+  await expect(page.getByRole("button", { name: "Registro economico", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Registro economico", exact: true }).click();
+  await expect(page).toHaveURL(/\/finance(?:\?.*)?$/);
   await expect(page.locator("#main-content")).toBeVisible();
 });
 
