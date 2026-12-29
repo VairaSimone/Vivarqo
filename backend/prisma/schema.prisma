@@ -1685,6 +1685,7 @@ model EmailDeliveryAttempt {
   encryptedMessage String?     @map("encrypted_message") @db.Text
   requiresOptIn Boolean        @default(true) @map("requires_opt_in")
   preferenceCategory String?   @map("preference_category") @db.VarChar(40)
+  emailKind      String?       @map("email_kind") @db.VarChar(40)
   createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
