@@ -706,7 +706,7 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
                     type="checkbox"
                     checked={values.emailEnabled}
                     onChange={(event) => setValues((current) => ({ ...current, emailEnabled: event.target.checked }))}
-                    disabled={!prefs.data?.email?.verified || saving}
+                    disabled={(!prefs.data?.email?.verified && !values.emailEnabled) || saving}
                     aria-label={text.email}
                   />
                 </span>
