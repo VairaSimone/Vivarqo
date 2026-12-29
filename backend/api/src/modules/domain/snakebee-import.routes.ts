@@ -452,7 +452,7 @@ function buildReport(
     if (animalKey && occurredOn) feedings.push({
       animalKey, performedAt: atNoon(occurredOn), outcome: ate === true ? "ate" : ate === false ? "refused" : "unknown",
       foodType: getCell(row.values, "foodType").slice(0, 120) || null,
-      foodWeightG: unitWeight !== null && unitWeight > 0 ? unitWeight * (quantity !== null && quantity > 0 ? quantity : 1) : null,
+      foodWeightG: unitWeight !== null && unitWeight > 0 ? unitWeight : null,
       notes: [getCell(row.values, "notes"), notes].filter(Boolean).join("\n\n").slice(0, 5_000) || null,
       nextFeedingAt: nextOn ? atNoon(nextOn) : null,
     });
@@ -894,29 +894,32 @@ export async function processQueuedSnakeBeeImport(jobId: string, userId: string,
         ["Descrizione costo", String(event.costDescription ?? "")],
       ]) || null;
       if (event.weightG != null && Number(event.weightG) > 0) {
-        const saved = await tx.weightMeasurement.create({ data: {
+        const weight = await tx.weightMeasurement.create({ data: {
           animalId, measuredAt: new Date(String(event.occurredAt)), weightG: Number(event.weightG),
           notes: eventNotes ?? "Pesata importata da SnakeBee.",
         }, select: { id: true } });
-        add("weightMeasurements", saved.id);
-      } else if (kind.includes("muta") || kind.includes("shed")) {
-        const saved = await tx.shedRecord.create({ data: {
-          animalId, occurredAt: new Date(String(event.occurredAt)), outcome: kind.includes("parzial") || kind.includes("incomplet") ? "partial" : "complete", notes: eventNotes,
+        add("weightMeasurements", weight.id);
+      }
+      if (kind.includes("muta") || kind.includes("shed")) {
+        const shed = await tx.shedRecord.create({ data: {
+          animalId, occurredAt: new Date(String(event.occurredAt)),
+          outcome: kind.includes("parzial") || kind.includes("incomplet") ? "partial" : "complete", notes: eventNotes,
         }, select: { id: true } });
-        add("shedRecords", saved.id);
+        add("shedRecords", shed.id);
       } else if (kind.includes("visita") || kind.includes("veterin")) {
-        const saved = await tx.healthRecord.create({ data: {
+        const visit = await tx.healthRecord.create({ data: {
           animalId, recordType: "visit", status: "resolved", occurredAt: new Date(String(event.occurredAt)),
           title: String(event.eventType).slice(0, 160), notes: eventNotes,
         }, select: { id: true } });
-        add("healthRecords", saved.id);
-      } else {
-        const saved = await tx.animalNote.create({ data: {
+        add("healthRecords", visit.id);
+      } else if (!kind.includes("muta") && !kind.includes("shed")
+        && event.weightG == null && !kind.includes("pesat") && !kind.includes("weight")) {
+        const note = await tx.animalNote.create({ data: {
           animalId, occurredAt: new Date(String(event.occurredAt)),
           title: String(event.eventType).slice(0, 160), category: kind.includes("fec") ? "feces" : "event",
           body: (eventNotes || String(event.eventType)).slice(0, 20_000),
         }, select: { id: true } });
-        add("animalNotes", saved.id);
+        add("animalNotes", note.id);
       }
     }
 
