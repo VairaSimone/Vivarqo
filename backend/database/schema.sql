@@ -963,6 +963,7 @@ CREATE TABLE email_delivery_attempts (
     encrypted_message TEXT,
     requires_opt_in BOOLEAN NOT NULL DEFAULT TRUE,
     preference_category VARCHAR(40),
+    email_kind VARCHAR(40),
     created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
