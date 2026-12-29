@@ -338,6 +338,11 @@ describe.skipIf(!enabled)("Domain CSV/XLSX import integration", () => {
 
   it("downloads Excel-compatible templates, detects exact duplicates and requires explicit confirmation", async () => {
     const owner = await account();
+    const animalTemplate = await owner.agent.get("/api/v1/imports/templates/animals").expect(200);
+    expect(animalTemplate.headers["content-type"]).toContain("text/csv");
+    expect(animalTemplate.headers["content-disposition"]).toContain('filename="vivarqo-animals-template.csv"');
+    expect(animalTemplate.text).toContain('"Nome","Identificativo","Specie","Categoria"');
+
     const template = await owner.agent.get("/api/v1/imports/templates/inventory").expect(200);
     expect(template.headers["content-type"]).toContain("text/csv");
     expect(template.text).toContain('"name","category","unit"');
