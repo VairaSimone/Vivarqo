@@ -684,12 +684,25 @@ export function createNotificationRouter() {
       ...(input.quietHoursEnd !== undefined ? { quietHoursEnd: parseTime(input.quietHoursEnd) } : {}),
       ...(input.categories ? { categories: input.categories as never } : {}),
     };
-    const prefs = await prisma.notificationPreferences.upsert({
-      where: { userId: auth.userId },
-      create: { userId: auth.userId, ...data } as never,
-      update: data as never,
+    const [prefs, user] = await Promise.all([
+      prisma.notificationPreferences.upsert({
+        where: { userId: auth.userId },
+        create: { userId: auth.userId, ...data } as never,
+        update: data as never,
+      }),
+      prisma.user.findUniqueOrThrow({
+        where: { id: auth.userId },
+        select: { email: true, emailVerifiedAt: true },
+      }),
+    ]);
+    res.status(200).json({
+      preferences: {
+        ...prefs,
+        quietHoursStart: timeString(prefs.quietHoursStart),
+        quietHoursEnd: timeString(prefs.quietHoursEnd),
+      },
+      email: { address: user.email, verified: user.emailVerifiedAt !== null },
     });
-    res.status(200).json({ preferences: { ...prefs, quietHoursStart: timeString(prefs.quietHoursStart), quietHoursEnd: timeString(prefs.quietHoursEnd) } });
   });
 
 
