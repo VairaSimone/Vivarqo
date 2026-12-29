@@ -7,48 +7,19 @@ import { requireSession, type AuthContext } from "../auth/session.js";
 import { persistentRateLimit } from "../../middleware/persistent-rate-limit.js";
 import { parseAnimalWorkbook, type ParsedAnimalFile } from "../animals/animal-file-parser.js";
 import { assertAnimalCapacity, getUserEntitlements } from "./billing-entitlements.js";
+import {
+  formatSnakeBeeInventoryName,
+  getSnakeBeeCell as getCell,
+  normalizeSnakeBeeText as normalize,
+  snakeBeeRequiredSheets,
+  snakeBeeSheetAliases as sheetAliases,
+} from "./snakebee-import-format.js";
 
 const uploadBody = raw({
   type: ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream"],
   limit: "25mb",
 });
-const sheetAliases: Record<string, string> = {
-  rettili: "animals", testpcr: "pcr", alimentazione: "feedings", eventi: "events",
-  riproduzione: "reproductions", cuccioli: "offspring", finanze: "finance", inventariocibo: "inventory",
-};
-const columnAliases: Record<string, string[]> = {
-  name: ["nome", "nomerettile"], species: ["specie"], morph: ["morph", "morphrettile"],
-  sex: ["sesso"], status: ["stato"], birthDate: ["datadinascita"],
-  breeder: ["riproduttore"], publicProfile: ["profilopubblico"], sold: ["venduto"],
-  price: ["prezzo"], purchasePrice: ["prezzoacquisto"], priceCurrency: ["valutaprezzo"],
-  purchaseCurrency: ["valutaacquisto"], previousOwner: ["precedenteproprietario"],
-  assignee: ["nomeecognomecessionario"], transferDate: ["datacessione"], transferNotes: ["notecessione"],
-  deathDate: ["datadecesso"], deathNotes: ["notedecesso"], father: ["padre"], mother: ["madre"],
-  reproductionCount: ["numeroriproduzioni"], successes: ["successi"], descendants: ["discendenti"],
-  citesNumber: ["numerocites"], citesIssuer: ["enteemittente"], citesDate: ["dataemissionecites"],
-  citesIn: ["carico"], citesOut: ["scarico"], citesUrl: ["urldocumentocites"],
-  microchip: ["codicemicrochip"], microchipDate: ["dataimpiantomicrochip", "datadiimpiantomicrochip"],
-  feedingType: ["tipoalimentazione"], foodUnitWeight: ["pesoperunita"], feedingInterval: ["giornitraipasti"],
-  lastFeeding: ["ultimopasto"], nextFeeding: ["prossimopasto", "prossimaalimentazione"], images: ["immaginiurl", "immagini"],
-  qrUrl: ["urlqrcode", "urlqr"], label: ["etichetta"], labelColor: ["coloreetichetta"], notes: ["note"],
-  animalName: ["nomerettile"], animalMorph: ["morphrettile"],
-  pathogen: ["patogenomalattia", "patogeno", "malattia"], testDate: ["datatest"], result: ["risultato"],
-  eventType: ["tipoevento"], eventDate: ["dataevento"], weight: ["pesog"], cost: ["costo", "costopasto"],
-  costCurrency: ["valutacosto"], costDescription: ["descrizionecosto"], foodType: ["tipoalimento"],
-  quantity: ["quantita"], unitWeight: ["pesoperunita", "pesoperunitag"], nextTryDays: ["giorniprimariprovare", "giorniprimadiriprovare"],
-  ate: ["hamangiato"], supplements: ["integratori"], medication: ["nomefarmaco"],
-  medicationDosage: ["dosaggiofarmaco"], medicationAdministered: ["farmacosomministrato"],
-  reproductionYear: ["annoriproduzione", "anno"], morphCombination: ["combinazionemorph"],
-  maleMorph: ["morphmaschio"], femaleMorph: ["morphfemmina"], liveBirth: ["nascitavivipara"],
-  totalEggs: ["uovapiccolitotali", "uovaepiccolitotali"], fertileEggs: ["uovafertili"],
-  hatched: ["schiusi", "nati"], reproductiveOutcome: ["esito"], reproductiveEvents: ["eventiriproduttivi"],
-  offspringName: ["nome"], offspringMorph: ["morph"], offspringSex: ["sesso"],
-  offspringBirthDate: ["datadinascita"], amount: ["importo"],
-  currency: ["valuta"], category: ["categoria"], date: ["data"], description: ["descrizione"], origin: ["origine"],
-  movementType: ["tipomovimentoentratauscita", "tipoentratauscita"],
-  itemType: ["tipoalimento"], itemWeight: ["pesoperunita", "pesoperunitag"], unitCost: ["costounitario"],
-  totalValue: ["valoretotalescorta"], createdAt: ["creatoil"], updatedAt: ["aggiornatoil"],
-};
+
 
 type RowError = { sheet: string; row: number; column: string; reason: string };
 type Identifier = { type: string; value: string; note: string | null };
@@ -83,18 +54,8 @@ type Report = {
   importedAnimalCount?: number;
 };
 
-const normalize = (value: string) => value.toLocaleLowerCase("it-IT").normalize("NFD")
-  .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
-const clean = (value: string | undefined) => value?.trim() || "";
 const identity = (name: string, species: string, morph: string, sex: string) =>
   [name, species, morph, sex].map(normalize).join("|");
-function getCell(row: Record<string, string>, field: string, extra: string[] = []): string {
-  const keys = [field, ...(columnAliases[field] ?? []), ...extra].map(normalize);
-  for (const [header, rawValue] of Object.entries(row)) {
-    if (keys.includes(normalize(header)) && clean(rawValue)) return clean(rawValue);
-  }
-  return "";
-}
 function numberValue(rawValue: string): number | null {
   if (!rawValue) return null;
   let value = rawValue.replace(/[^\d,.\-]/g, "");
@@ -202,7 +163,7 @@ function unsupportedFields() {
     { sheet: "Riproduzione", field: "Eventi riproduttivi multilinea", reason: "Sono conservati nelle note del ciclo; senza una struttura certa tipo/data/note non vengono suddivisi in eventi separati." },
     { sheet: "Riproduzione", field: "Uova/piccoli totali, uova fertili e schiusi/nati", reason: "Sono conservati nelle note del ciclo. Non viene creata una covata o un conteggio di uova strutturato perché il foglio non fornisce una data di deposizione né i singoli stati delle uova." },
     { sheet: "Riproduzione", field: "Anno senza data esatta", reason: "Il ciclo richiede una data: viene usato il 1° gennaio dell'anno come riferimento tecnico, dichiarato nelle note." },
-    { sheet: "Inventario cibo", field: "Peso unitario, valore totale e valuta", reason: "Il peso e il valore calcolato restano nelle note. Il costo unitario è trasferito al movimento iniziale solo quando la valuta è EUR; le altre valute restano nelle note." },
+    { sheet: "Inventario cibo", field: "Peso unitario, valore totale e valuta", reason: "Il peso unitario viene aggiunto al nome dell'articolo e conservato nelle note per distinguere le pezzature; il valore totale resta nelle note. Il costo unitario diventa il costo del movimento iniziale solo quando la valuta è EUR; le altre valute restano nelle note." },
     { sheet: "Inventario cibo", field: "Data aggiornamento", reason: "Non viene ricostruita come cronologia originale del database; la data di creazione è usata per il movimento di apertura se valida." },
   ];
 }
@@ -237,7 +198,9 @@ function buildReport(
     const type = sheetAliases[sheetName(file)];
     if (type) byType.set(type, file);
   }
-  const missing = Object.entries(sheetAliases).filter((entry) => !byType.has(entry[1])).map((entry) => entry[0]);
+  const missing = snakeBeeRequiredSheets
+    .filter(({ type }) => !byType.has(type))
+    .map(({ name }) => name);
   if (missing.length) {
     throw new AppError(400, "SNAKEBEE_SHEETS_MISSING", "Il file deve contenere tutti gli otto fogli SnakeBee.", {
       missingSheets: missing, receivedSheets: files.map((file) => file.selectedSheet),
@@ -936,7 +899,7 @@ export async function processQueuedSnakeBeeImport(jobId: string, userId: string,
     for (const item of report.inventory) {
       const createdAt = item.createdAt ? new Date(String(item.createdAt) + "T12:00:00.000Z") : new Date();
       const saved = await tx.inventoryItem.create({ data: {
-        userId, name: String(item.name), category: "food", unit: "unità",
+        userId, name: formatSnakeBeeInventoryName(String(item.name), item.unitWeight == null ? null : Number(item.unitWeight)), category: "food", unit: "unità",
         quantityOnHand: Number(item.quantity), notes: (item.notes as string | null) ?? null,
         createdAt, updatedAt: createdAt,
       }, select: { id: true } });

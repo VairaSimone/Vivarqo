@@ -105,6 +105,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     fixMapping: "Applica mappatura e ricalcola",
     reviewCount: "Valide",
     invalidCount: "Con errori",
+    validationIssues: "Problemi di validazione",
     duplicateCount: "Duplicati",
     firstRows: "Prime",
     rowsWord: "righe valide mostrate",
@@ -236,6 +237,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     fixMapping: "Apply mapping and recalculate",
     reviewCount: "Valid",
     invalidCount: "With errors",
+    validationIssues: "Validation issues",
     duplicateCount: "Duplicates",
     firstRows: "First",
     rowsWord: "valid rows shown",
@@ -1024,7 +1026,7 @@ function ImportPage({ locale }: { locale: Locale }) {
 
       {errors.length > 0 ? <section className="import-errors" aria-labelledby="import-errors-title">
         <div className="subsection-heading">
-          <h3 id="import-errors-title">{t("invalidRows")}</h3>
+          <h3 id="import-errors-title">{copy.validationIssues}</h3>
           <span>{errors.length}</span>
         </div>
         <div className="import-error-list">
