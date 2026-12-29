@@ -208,7 +208,7 @@ function readReport(value: unknown): Report {
   return value as Report;
 }
 function slug(value: string): string {
-  return value.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLocaleLowerCase("it-IT").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "snakebee-tag";
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("it-IT").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "snakebee-tag";
 }
 function tagColor(value: string): string {
   if (/^#[0-9a-f]{6}$/i.test(value)) return value;
@@ -251,7 +251,9 @@ function buildReport(
     list.push(animal);
     byIdentity.set(key, list);
   }
-  const seen = new Set<string>();
+  const seenBySource: Record<"Rettili" | "Cuccioli", Set<string>> = {
+    Rettili: new Set<string>(), Cuccioli: new Set<string>(),
+  };
   const addAnimal = (input: {
     source: "Rettili" | "Cuccioli"; row: number; name: string; species: string; morph: string; sex: string;
     data: Record<string, unknown>; motherName?: string; fatherName?: string; transfer?: AnimalMetadata["transfer"];
@@ -259,13 +261,26 @@ function buildReport(
     birthWeight?: number | null; cycleKey?: string | null;
   }): string | null => {
     const key = identity(input.name, input.species, input.morph, input.sex);
-    const prior = refs.find((ref) => ref.key === key);
-    if (prior) return key; // Rettili and Cuccioli can describe the same individual.
-    if (seen.has(key)) {
-      addError(errors, input.source, input.row, "Nome", "Riga duplicata nel file: stesso nome, specie, morph e sesso.");
+    const sourceSeen = seenBySource[input.source];
+    if (sourceSeen.has(key)) {
+      addError(errors, input.source, input.row, "Nome", "Riga duplicata nello stesso foglio: stesso nome, specie, morph e sesso.");
       return null;
     }
-    seen.add(key);
+    sourceSeen.add(key);
+    const prior = refs.find((ref) => ref.key === key);
+    if (prior) {
+      // SnakeBee repeats newborn profiles in Rettili and Cuccioli. Reuse the
+      // reptile row but retain the birth batch and birth-weight information.
+      if (input.source === "Cuccioli") {
+        const existingNewborn = newAnimals.find((animal) => animal.key === key);
+        if (existingNewborn) {
+          existingNewborn.cycleKey = input.cycleKey ?? existingNewborn.cycleKey;
+          existingNewborn.birthWeight = input.birthWeight ?? existingNewborn.birthWeight;
+          if (!existingNewborn.data.birthDate && input.data.birthDate) existingNewborn.data.birthDate = input.data.birthDate;
+        }
+      }
+      return key;
+    }
     const matches = byIdentity.get(key) ?? [];
     if (matches.length > 1) {
       addError(errors, input.source, input.row, "Nome", "Più schede Vivarqo corrispondono a questo rettile; risolvere il duplicato prima dell'importazione.");
@@ -527,14 +542,14 @@ function buildReport(
   }
   for (const adult of newAnimals.filter((item) => item.source === "Rettili")) {
     const meta = metadata.find((entry) => entry.animalKey === adult.key);
-    if (!meta) continue;
+    const cycle = adult.cycleKey ? reproductions.find((entry) => entry.cycleKey === adult.cycleKey) : undefined;
     const findParent = (name: string | undefined) => {
       if (!name) return null;
       const matches = refs.filter((ref) => normalize(ref.name) === normalize(name));
       return matches.length === 1 ? matches[0]!.key : null;
     };
-    adult.motherKey = meta.motherKey ?? findParent(meta.motherName);
-    adult.fatherKey = meta.fatherKey ?? findParent(meta.fatherName);
+    adult.motherKey = meta?.motherKey ?? findParent(meta?.motherName) ?? cycle?.motherKey ?? null;
+    adult.fatherKey = meta?.fatherKey ?? findParent(meta?.fatherName) ?? cycle?.fatherKey ?? null;
   }
 
   const finance: Report["finance"] = [];
@@ -696,6 +711,26 @@ export async function processQueuedSnakeBeeImport(jobId: string, userId: string,
       add("offspringBatches", batch.id);
     }
 
+    // Newborns may also appear in Rettili. Link those already created profiles
+    // to the birth batch without creating a second animal row.
+    for (const animal of report.newAnimals.filter((item) => item.source === "Rettili" && item.cycleKey)) {
+      const animalId = animalIds.get(animal.key);
+      const batchId = animal.cycleKey ? batchIds.get(animal.cycleKey) : null;
+      if (!animalId || !batchId) continue;
+      await tx.animal.update({ where: { id: animalId }, data: {
+        originOffspringBatchId: batchId,
+        motherAnimalId: resolveId(animal.motherKey),
+        fatherAnimalId: resolveId(animal.fatherKey),
+      } });
+      if (animal.birthWeight && animal.birthWeight > 0 && animal.data.birthDate) {
+        const weight = await tx.weightMeasurement.create({ data: {
+          animalId, measuredAt: new Date(String(animal.data.birthDate) + "T12:00:00.000Z"),
+          weightG: animal.birthWeight, notes: "Peso alla nascita importato da SnakeBee.",
+        }, select: { id: true } });
+        add("weightMeasurements", weight.id);
+      }
+    }
+
     for (const animal of report.newAnimals.filter((item) => item.source === "Cuccioli")) {
       const id = await tx.animal.create({ data: {
         userId, name: String(animal.data.name), species: String(animal.data.species), category: "reptiles",
@@ -744,11 +779,18 @@ export async function processQueuedSnakeBeeImport(jobId: string, userId: string,
         }
       }
       if (meta.transfer) {
-        const saved = await tx.animalTransfer.create({ data: {
-          userId, animalId, transferType: meta.transfer.transferType, recipientName: meta.transfer.recipientName,
-          transferredAt: new Date(meta.transfer.transferredAt), priceCents: null, notes: meta.transfer.notes,
-        }, select: { id: true } });
-        add("animalTransfers", saved.id);
+        const transferredAt = new Date(meta.transfer.transferredAt);
+        const duplicate = await tx.animalTransfer.findFirst({
+          where: { userId, animalId, transferredAt, recipientName: meta.transfer.recipientName, transferType: meta.transfer.transferType },
+          select: { id: true },
+        });
+        if (!duplicate) {
+          const saved = await tx.animalTransfer.create({ data: {
+            userId, animalId, transferType: meta.transfer.transferType, recipientName: meta.transfer.recipientName,
+            transferredAt, priceCents: null, notes: meta.transfer.notes,
+          }, select: { id: true } });
+          add("animalTransfers", saved.id);
+        }
       }
       if (meta.tagName) {
         const tagSlug = slug(meta.tagName);
