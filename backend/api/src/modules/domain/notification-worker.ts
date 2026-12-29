@@ -545,14 +545,16 @@ export async function dispatchInventoryNotifications(now = new Date()): Promise<
           queued = batch.count;
         }
       }
-      return queued;
+      return { queued, emailEnabled };
     });
     if (result !== null) {
       created += 1;
-      pushQueued += result;
-      const group = emailGroups.get(alert.userId) ?? [];
-      group.push(alert);
-      emailGroups.set(alert.userId, group);
+      pushQueued += result.queued;
+      if (result.emailEnabled) {
+        const group = emailGroups.get(alert.userId) ?? [];
+        group.push(alert);
+        emailGroups.set(alert.userId, group);
+      }
     }
   }
 
@@ -560,16 +562,24 @@ export async function dispatchInventoryNotifications(now = new Date()): Promise<
     await prisma.$transaction(async (tx) => {
       const account = await tx.user.findFirst({
         where: { id: userId, deletedAt: null, accountStatus: "active", emailVerifiedAt: { not: null } },
-        select: { email: true, locale: true },
+        select: { email: true, locale: true, timezone: true },
       });
       if (!account) return;
       const english = account.locale === "en";
+      const dateParts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: account.timezone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).formatToParts(now);
+      const datePart = (type: string) => dateParts.find((part) => part.type === type)?.value ?? "00";
+      const localDayKey = datePart("year") + "-" + datePart("month") + "-" + datePart("day");
       const lines = userAlerts.slice(0, 20).map((alert) => "• " + alert.title + " — " + alert.body);
       if (userAlerts.length > lines.length) lines.push(english ? "and " + (userAlerts.length - lines.length) + " more…" : "e altri " + (userAlerts.length - lines.length) + "…");
       await queueEmailMessage(tx, {
         userId,
         to: account.email,
-        deliveryKey: "inventory:digest:" + userId + ":" + dayKey,
+        deliveryKey: "inventory:digest:" + userId + ":" + localDayKey,
         emailKind: "inventory_daily_digest",
         requiresOptIn: true,
         preferenceCategory: "inventory",
