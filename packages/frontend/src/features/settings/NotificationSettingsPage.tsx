@@ -30,6 +30,25 @@ type PushAttemptsResponse = {
   pagination: { page: number; totalPages: number; total: number };
 };
 
+type EmailAttempt = {
+  id: string;
+  emailKind: string | null;
+  preferenceCategory: string | null;
+  attemptNumber: number;
+  status: string;
+  scheduledAt: string;
+  attemptedAt: string | null;
+  sentAt: string | null;
+  nextAttemptAt: string | null;
+  errorCode: string | null;
+  createdAt: string;
+};
+
+type EmailAttemptsResponse = {
+  attempts: EmailAttempt[];
+  pagination: { page: number; totalPages: number; total: number };
+};
+
 type NotificationSettingsValues = {
   inAppEnabled: boolean;
   pushEnabled: boolean;
@@ -416,6 +435,9 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
   const [attemptStatus, setAttemptStatus] = useState("");
   const attempts = useResource<PushAttemptsResponse>(
     diagnosticsOpen ? "/push-delivery-attempts" + queryString({ page: attemptPage, pageSize: 25, status: attemptStatus }) : null
+  );
+  const emailAttempts = useResource<EmailAttemptsResponse>(
+    diagnosticsOpen ? "/email-delivery-attempts?page=1&pageSize=25" : null
   );
   const [values, setValues] = useState<NotificationSettingsValues>({
     inAppEnabled: true,
@@ -961,6 +983,69 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
                   label={text.page}
                 />
               )}
+
+              <div className="notification-preference-group">
+                <div className="notification-preference-heading">
+                  <h3>{locale === "it" ? "Consegna email" : "Email delivery"}</h3>
+                  <p>{locale === "it"
+                    ? "Ultimi tentativi email. I contenuti e gli indirizzi destinatari non vengono mostrati in questa diagnostica."
+                    : "Latest email attempts. Message contents and recipient addresses are not shown in these diagnostics."}</p>
+                </div>
+                <div className="notification-preferences-actions">
+                  <Button size="sm" variant="secondary" onClick={emailAttempts.reload} disabled={emailAttempts.loading}>
+                    <Icon name="refresh" size={14} />{locale === "it" ? "Aggiorna email" : "Refresh email"}
+                  </Button>
+                </div>
+                {emailAttempts.loading && !emailAttempts.data ? <LoadingState /> : emailAttempts.error ? (
+                  <ErrorState message={emailAttempts.error.message} retry={emailAttempts.reload} />
+                ) : emailAttempts.data?.attempts.length ? (
+                  <div className="notification-attempt-list">
+                    {emailAttempts.data.attempts.map((item) => {
+                      const sent = item.status === "sent";
+                      const failed = item.status === "failed";
+                      const retry = item.status === "retry_scheduled";
+                      const stateLabel = sent
+                        ? (locale === "it" ? "Inviata" : "Sent")
+                        : failed
+                          ? (locale === "it" ? "Fallita" : "Failed")
+                          : retry
+                            ? (locale === "it" ? "Nuovo tentativo" : "Retry scheduled")
+                            : item.status === "processing"
+                              ? (locale === "it" ? "In invio" : "Sending")
+                              : (locale === "it" ? "In coda" : "Queued");
+                      const tone = sent ? "success" as const : failed ? "danger" as const : retry ? "warning" as const : "info" as const;
+                      return (
+                        <article className="notification-attempt-card" key={item.id}>
+                          <div className="notification-attempt-top">
+                            <time dateTime={item.createdAt}>{text.created}: {formatDateTime(item.createdAt, locale)}</time>
+                            <Badge tone={tone}>{stateLabel}</Badge>
+                          </div>
+                          <p><strong>{item.emailKind ?? (locale === "it" ? "Promemoria attività" : "Task reminder")}</strong></p>
+                          <div className="notification-attempt-meta">
+                            <span>{text.attempt}: <strong>{item.attemptNumber}</strong></span>
+                            {item.nextAttemptAt && <span>{text.nextAttempt}: <strong>{formatDateTime(item.nextAttemptAt, locale)}</strong></span>}
+                          </div>
+                          <details className="notification-attempt-technical">
+                            <summary>{text.technicalCodes}</summary>
+                            <dl>
+                              <div><dt>{locale === "it" ? "Categoria" : "Category"}</dt><dd>{item.preferenceCategory ?? "—"}</dd></div>
+                              <div><dt>{locale === "it" ? "Codice interno" : "Internal code"}</dt><dd><code>{item.errorCode ?? "—"}</code></dd></div>
+                              <div><dt>{locale === "it" ? "Programmato" : "Scheduled"}</dt><dd>{formatDateTime(item.scheduledAt, locale)}</dd></div>
+                              <div><dt>{locale === "it" ? "Elaborato" : "Processed"}</dt><dd>{item.attemptedAt ? formatDateTime(item.attemptedAt, locale) : "—"}</dd></div>
+                              <div><dt>{locale === "it" ? "Inviata" : "Sent"}</dt><dd>{item.sentAt ? formatDateTime(item.sentAt, locale) : "—"}</dd></div>
+                            </dl>
+                          </details>
+                        </article>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <EmptyState
+                    title={locale === "it" ? "Nessun tentativo email" : "No email attempts"}
+                    description={locale === "it" ? "I tentativi compariranno qui quando Vivarqo accoderà un messaggio." : "Attempts will appear here when Vivarqo queues an email."}
+                  />
+                )}
+              </div>
             </div>
           )}
         </details>
