@@ -522,7 +522,7 @@ export async function dispatchInventoryNotifications(now = new Date()): Promise<
       });
       const categories = prefs?.categories as Record<string, unknown> | null;
       const inApp = prefs?.inAppEnabled ?? true, push = prefs?.pushEnabled ?? false;
-      const emailEnabled = prefs?.serviceEmailEnabled ?? true;
+      const emailEnabled = prefs?.serviceEmailEnabled ?? false;
       if ((!inApp && !push && !emailEnabled) || categories?.inventory === false) return null;
       const existing = await tx.notification.findFirst({
         where: { userId: alert.userId, category: "inventory", targetPath: alert.targetPath }, select: { id: true },
