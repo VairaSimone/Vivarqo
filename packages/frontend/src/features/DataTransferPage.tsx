@@ -11,7 +11,7 @@ import "./DataTransferPage.css";
 type Item = Record<string, unknown>;
 
 const importEntities = [
-  "animals", "weights", "sheds", "notes", "feedings", "finance", "inventory",
+  "snakebee", "animals", "weights", "sheds", "notes", "feedings", "finance", "inventory",
   "reproductionCycles", "reproductiveEvents", "clutches", "eggs", "incubationLogs", "offspringBatches",
   "aquariums", "aquariumReadings", "aquariumParameterRanges", "aquariumCompatibilityRules", "aquariumWaterChanges",
   "aquariumFilterMaintenances", "aquariumProductDosages", "aquariumPopulations", "aquariumPopulationMovements",
@@ -39,6 +39,24 @@ function ImportPage({ locale }: { locale: Locale }) {
     chooseData: "1. Scegli i dati e il file",
     chooseDataHint: "Seleziona il modulo Vivarqo e carica il file sorgente.",
     fileHint: "Formati: CSV e XLSX. Massimo 25 MB per file; una sola tipologia di registro per importazione.",
+    snakeBeeFileHint: "Carica l'Excel completo esportato da SnakeBee (8 fogli). Non scegliere un singolo foglio: Vivarqo li leggerà tutti insieme.",
+    dateFormatLabel: "Formato delle date testuali",
+    dateFormatHint: "SnakeBee esporta le date come testo. Scegli il formato usato dal browser quando ha creato l'Excel.",
+    dateFormatDmy: "Giorno / mese / anno (31/12/2026)",
+    dateFormatMdy: "Mese / giorno / anno (12/31/2026)",
+    snakeBeeSheetsTitle: "Gli otto fogli della migrazione",
+    snakeBeeSheetsHint: "Vivarqo riconosce automaticamente i fogli e importa i dati collegati in un unico job.",
+    snakeBeeMappingTitle: "Mappatura automatica SnakeBee → Vivarqo",
+    snakeBeeMappingHint: "I campi compatibili vengono convertiti automaticamente. I dati senza un equivalente diretto sono indicati qui e conservati nelle note quando possibile.",
+    unsupportedFieldsTitle: "Dati senza un campo Vivarqo equivalente",
+    warningsTitle: "Avvisi da controllare",
+    capacityTitle: "Limite animali del tuo piano",
+    capacityExceeded: "Questa importazione supererebbe il limite del piano. Non verrà avviata: riduci il numero di nuovi animali o aumenta il limite del piano.",
+    capacityAvailable: "La quota è sufficiente per importare i nuovi animali. Il backend la ricontrollerà al momento della conferma e durante l'elaborazione.",
+    currentAnimals: "Animali già presenti",
+    newAnimals: "Nuovi animali da creare",
+    animalLimit: "Limite del piano",
+    sheetValid: "valide", sheetErrors: "con errori",
     selectedFile: "File selezionato",
     chooseSheet: "2. Seleziona il foglio",
     chooseSheetHint: "Il file contiene più fogli. Scegli quello da cui leggere intestazioni e righe.",
@@ -138,7 +156,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     ],
     scopeRulesTitle: "Vincoli da conoscere prima di iniziare",
     scopeRules: [
-      "Sono accettati CSV e XLSX fino a 25 MB e 10.000 righe per file. Ogni importazione riguarda una tipologia di registro; nei file XLSX si seleziona un foglio alla volta.",
+      "Sono accettati CSV e XLSX fino a 25 MB e 10.000 righe per foglio. Per SnakeBee è disponibile una migrazione dedicata che legge insieme tutti gli otto fogli.",
       "L'importazione crea nuovi record e non aggiorna quelli esistenti. Usa il backup ZIP dello stesso account per unire un'esportazione Vivarqo completa.",
       "Le relazioni devono riferirsi a record già presenti nello stesso account. Crea prima animali, acquari e voliere; importa poi registri e movimenti collegati. Per i movimenti delle popolazioni, importa prima le giacenze iniziali e poi i movimenti in ordine cronologico: ogni movimento aggiorna le quantità nelle vasche. Per le cucciolate e i registri dei piccoli importa prima accoppiamenti e cucciolate.",
       "Gli identificativi e i nomi di acquari/voliere possono essere usati per collegare i record. Se un nome non è univoco, usa l'ID. File di altri gestionali devono essere adattati ai campi e ai valori ammessi nei modelli scaricabili.",
@@ -151,6 +169,24 @@ function ImportPage({ locale }: { locale: Locale }) {
     chooseData: "1. Choose data and file",
     chooseDataHint: "Select the Vivarqo module and upload the source file.",
     fileHint: "CSV and XLSX; maximum 25 MB per file and one record type per import.",
+    snakeBeeFileHint: "Upload the complete SnakeBee XLSX export (8 worksheets). Do not select a single worksheet: Vivarqo reads all of them together.",
+    dateFormatLabel: "Text date format",
+    dateFormatHint: "SnakeBee exports dates as text. Choose the date format used by the browser that generated the workbook.",
+    dateFormatDmy: "Day / month / year (31/12/2026)",
+    dateFormatMdy: "Month / day / year (12/31/2026)",
+    snakeBeeSheetsTitle: "The eight migration worksheets",
+    snakeBeeSheetsHint: "Vivarqo detects every worksheet and imports linked data in one job.",
+    snakeBeeMappingTitle: "Automatic SnakeBee → Vivarqo mapping",
+    snakeBeeMappingHint: "Compatible fields are converted automatically. Fields without a direct equivalent are listed here and preserved in notes where possible.",
+    unsupportedFieldsTitle: "Data without an equivalent Vivarqo field",
+    warningsTitle: "Warnings to review",
+    capacityTitle: "Your plan's animal limit",
+    capacityExceeded: "This import would exceed your plan's animal limit. It will not start: reduce the number of new animals or increase the plan limit.",
+    capacityAvailable: "Your current quota can accommodate these new animals. The backend checks it again at confirmation and during processing.",
+    currentAnimals: "Animals already in your account",
+    newAnimals: "New animals to create",
+    animalLimit: "Plan limit",
+    sheetValid: "valid", sheetErrors: "with errors",
     selectedFile: "Selected file",
     chooseSheet: "2. Select worksheet",
     chooseSheetHint: "The workbook contains multiple sheets. Choose the one to read.",
@@ -250,7 +286,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     ],
     scopeRulesTitle: "Important constraints",
     scopeRules: [
-      "CSV and XLSX files up to 25 MB and 10,000 rows are accepted. Each import handles one record type; XLSX imports read one selected worksheet at a time.",
+      "CSV and XLSX files up to 25 MB and 10,000 rows per worksheet are accepted. SnakeBee has a dedicated migration that reads all eight worksheets together.",
       "Imports create new records and do not update existing ones. Use a ZIP backup from the same account to merge a complete Vivarqo export.",
       "Relationships must point to records already in the same account. Create animals, aquariums and aviaries first, then import linked registers and movements. For population movements, import opening balances first and then movements in chronological order; each movement updates aquarium counts. For litters and puppy records, import matings and litters first.",
       "Aquarium and aviary names or IDs can link records. Use IDs when names are not unique. Files from other management systems must be adapted to the fields and allowed values in the downloadable templates.",
@@ -260,6 +296,7 @@ function ImportPage({ locale }: { locale: Locale }) {
   };
 
   const [entity, setEntity] = useState("animals");
+  const [dateFormat, setDateFormat] = useState<"DMY" | "MDY">("DMY");
   const [file, setFile] = useState<File | null>(null);
   const [jobId, setJobId] = useState("");
   const [jobStatus, setJobStatus] = useState("preview");
@@ -296,7 +333,7 @@ function ImportPage({ locale }: { locale: Locale }) {
   }, [activeStep, status, jobResource.reload]);
 
   const labels: Record<string, string> = locale === "it" ? {
-    animals: "Animali", weights: "Pesate", sheds: "Mute", notes: "Note", feedings: "Alimentazioni",
+    snakebee: "Migrazione SnakeBee", animals: "Animali", weights: "Pesate", sheds: "Mute", notes: "Note", feedings: "Alimentazioni",
     finance: "Registro economico", inventory: "Inventario", reproductionCycles: "Cicli riproduttivi",
     reproductiveEvents: "Eventi riproduttivi", clutches: "Covate", eggs: "Uova",
     incubationLogs: "Registri incubazione", offspringBatches: "Gruppi di nascita",
@@ -321,7 +358,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     animalTagAssignments: "Associazione tag agli animali", speciesTemplates: "Modelli di specie",
     customFieldDefinitions: "Definizioni campi personalizzati", animalCustomFieldValues: "Valori campi personalizzati"
   } : {
-    animals: "Animals", weights: "Weights", sheds: "Sheds", notes: "Notes", feedings: "Feedings",
+    snakebee: "SnakeBee migration", animals: "Animals", weights: "Weights", sheds: "Sheds", notes: "Notes", feedings: "Feedings",
     finance: "Financial entries", inventory: "Inventory", reproductionCycles: "Reproduction cycles",
     reproductiveEvents: "Reproductive events", clutches: "Clutches", eggs: "Eggs",
     incubationLogs: "Incubation logs", offspringBatches: "Offspring batches",
@@ -533,6 +570,7 @@ function ImportPage({ locale }: { locale: Locale }) {
         .filter(([, field]) => !field)
         .map(([header]) => header);
       const params = new URLSearchParams({ entity });
+      if (entity === "snakebee") params.set("dateFormat", dateFormat);
       if (selectedSheet) params.set("sheet", selectedSheet);
       if (Object.keys(selectedMapping).length || ignoredHeaders.length) {
         params.set("mapping", JSON.stringify({ fields: selectedMapping, ignoredHeaders }));
@@ -615,9 +653,14 @@ function ImportPage({ locale }: { locale: Locale }) {
   const invalidRowCount = Number(preview?.invalidRows ?? errors.length);
   const totalRowCount = Number(preview?.totalRows ?? validRowCount + invalidRowCount);
   const missingLabels = missingFields.map((group) => group.map(fieldLabel).join(" / "));
+  const sheetSummary = getArray<Item>(preview, "sheetSummary");
+  const importWarnings = getArray<string>(preview, "warnings");
+  const unsupportedFields = getArray<Item>(preview, "unsupportedFields");
+  const capacity = (preview?.capacity && typeof preview.capacity === "object" ? preview.capacity : {}) as Item;
+  const capacityExceeded = Boolean(capacity.exceeded);
   const hasMultipleSheets = sheets.length > 1;
   const canConfirm = Boolean(jobId) && status === "preview" && !busy && !mappingDirty && !sheetDirty
-    && missingFields.length === 0 && validRowCount > 0 && !(duplicates.length > 0 && !allowDuplicates);
+    && missingFields.length === 0 && validRowCount > 0 && !capacityExceeded && !(duplicates.length > 0 && !allowDuplicates);
   const stepLabels = copy.steps;
   const terminalStatuses = ["completed", "failed", "cancelled", "rolled_back", "expired"];
   const statusLabels: Record<string, string> = {
@@ -825,17 +868,23 @@ function ImportPage({ locale }: { locale: Locale }) {
             <Select value={entity} onChange={(event) => changeEntity(event.target.value)} disabled={busy}>
               {importEntities.map((value) => <option value={value} key={value}>{labels[value]}</option>)}
             </Select>
-            <div className="row-actions">
+            {entity !== "snakebee" && <div className="row-actions">
               <Button type="button" variant="secondary" size="sm"
                 onClick={() => void downloadTemplate()}>
                 <Icon name="download" size={15} />{locale === "it" ? "Scarica modello CSV" : "Download CSV template"}
               </Button>
-            </div>
+            </div>}
           </Field>
-          <Field label={t("chooseFile")} hint={copy.fileHint}>
+          <Field label={t("chooseFile")} hint={entity === "snakebee" ? copy.snakeBeeFileHint : copy.fileHint}>
             <Input type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               required onChange={(event) => selectFile(event.target.files?.[0] ?? null)} disabled={busy} />
           </Field>
+          {entity === "snakebee" && <Field label={copy.dateFormatLabel} hint={copy.dateFormatHint}>
+            <Select value={dateFormat} onChange={(event) => setDateFormat(event.target.value as "DMY" | "MDY")} disabled={busy}>
+              <option value="DMY">{copy.dateFormatDmy}</option>
+              <option value="MDY">{copy.dateFormatMdy}</option>
+            </Select>
+          </Field>}
         </div>
         {file && <div className="import-selected-file"><Icon name="file" size={17} /><span><small>{copy.selectedFile}</small><strong>{file.name}</strong></span><span>{(file.size / 1024 / 1024).toFixed(2)} MB</span></div>}
         <div className="import-step-actions">
