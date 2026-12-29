@@ -517,11 +517,13 @@ export async function dispatchInventoryNotifications(now = new Date()): Promise<
       `;
       if (!lock[0]?.locked) return null;
       const prefs = await tx.notificationPreferences.findUnique({
-        where: { userId: alert.userId }, select: { inAppEnabled: true, pushEnabled: true, categories: true },
+        where: { userId: alert.userId },
+        select: { inAppEnabled: true, pushEnabled: true, serviceEmailEnabled: true, categories: true },
       });
       const categories = prefs?.categories as Record<string, unknown> | null;
       const inApp = prefs?.inAppEnabled ?? true, push = prefs?.pushEnabled ?? false;
-      if ((!inApp && !push) || categories?.inventory === false) return null;
+      const emailEnabled = prefs?.serviceEmailEnabled ?? true;
+      if ((!inApp && !push && !emailEnabled) || categories?.inventory === false) return null;
       const existing = await tx.notification.findFirst({
         where: { userId: alert.userId, category: "inventory", targetPath: alert.targetPath }, select: { id: true },
       });
