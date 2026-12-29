@@ -8,6 +8,7 @@ import { persistentRateLimit } from "../../middleware/persistent-rate-limit.js";
 import { parseAnimalWorkbook, type ParsedAnimalFile } from "../animals/animal-file-parser.js";
 import { assertAnimalCapacity, getUserEntitlements } from "./billing-entitlements.js";
 import {
+  formatSnakeBeeInventoryName,
   getSnakeBeeCell as getCell,
   normalizeSnakeBeeText as normalize,
   snakeBeeRequiredSheets,
@@ -162,7 +163,7 @@ function unsupportedFields() {
     { sheet: "Riproduzione", field: "Eventi riproduttivi multilinea", reason: "Sono conservati nelle note del ciclo; senza una struttura certa tipo/data/note non vengono suddivisi in eventi separati." },
     { sheet: "Riproduzione", field: "Uova/piccoli totali, uova fertili e schiusi/nati", reason: "Sono conservati nelle note del ciclo. Non viene creata una covata o un conteggio di uova strutturato perché il foglio non fornisce una data di deposizione né i singoli stati delle uova." },
     { sheet: "Riproduzione", field: "Anno senza data esatta", reason: "Il ciclo richiede una data: viene usato il 1° gennaio dell'anno come riferimento tecnico, dichiarato nelle note." },
-    { sheet: "Inventario cibo", field: "Peso unitario, valore totale e valuta", reason: "Il peso e il valore calcolato restano nelle note. Il costo unitario è trasferito al movimento iniziale solo quando la valuta è EUR; le altre valute restano nelle note." },
+    { sheet: "Inventario cibo", field: "Peso unitario, valore totale e valuta", reason: "Il peso unitario viene aggiunto al nome dell'articolo e conservato nelle note per distinguere le pezzature; il valore totale resta nelle note. Il costo unitario diventa il costo del movimento iniziale solo quando la valuta è EUR; le altre valute restano nelle note." },
     { sheet: "Inventario cibo", field: "Data aggiornamento", reason: "Non viene ricostruita come cronologia originale del database; la data di creazione è usata per il movimento di apertura se valida." },
   ];
 }
@@ -898,7 +899,7 @@ export async function processQueuedSnakeBeeImport(jobId: string, userId: string,
     for (const item of report.inventory) {
       const createdAt = item.createdAt ? new Date(String(item.createdAt) + "T12:00:00.000Z") : new Date();
       const saved = await tx.inventoryItem.create({ data: {
-        userId, name: String(item.name), category: "food", unit: "unità",
+        userId, name: formatSnakeBeeInventoryName(String(item.name), item.unitWeight == null ? null : Number(item.unitWeight)), category: "food", unit: "unità",
         quantityOnHand: Number(item.quantity), notes: (item.notes as string | null) ?? null,
         createdAt, updatedAt: createdAt,
       }, select: { id: true } });
