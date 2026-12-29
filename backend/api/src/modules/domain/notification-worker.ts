@@ -509,6 +509,7 @@ export async function dispatchInventoryNotifications(now = new Date()): Promise<
     }),
   ];
   let created = 0, pushQueued = 0;
+  const emailGroups = new Map<string, InventoryAlert[]>();
   for (const alert of alerts) {
     const result = await prisma.$transaction(async (tx) => {
       const lock = await tx.$queryRaw<Array<{ locked: boolean }>>`
@@ -544,7 +545,44 @@ export async function dispatchInventoryNotifications(now = new Date()): Promise<
       }
       return queued;
     });
-    if (result !== null) { created += 1; pushQueued += result; }
+    if (result !== null) {
+      created += 1;
+      pushQueued += result;
+      const group = emailGroups.get(alert.userId) ?? [];
+      group.push(alert);
+      emailGroups.set(alert.userId, group);
+    }
+  }
+
+  for (const [userId, userAlerts] of emailGroups) {
+    await prisma.$transaction(async (tx) => {
+      const account = await tx.user.findFirst({
+        where: { id: userId, deletedAt: null, accountStatus: "active", emailVerifiedAt: { not: null } },
+        select: { email: true, locale: true },
+      });
+      if (!account) return;
+      const english = account.locale === "en";
+      const lines = userAlerts.slice(0, 20).map((alert) => "• " + alert.title + " — " + alert.body);
+      if (userAlerts.length > lines.length) lines.push(english ? "and " + (userAlerts.length - lines.length) + " more…" : "e altri " + (userAlerts.length - lines.length) + "…");
+      await queueEmailMessage(tx, {
+        userId,
+        to: account.email,
+        deliveryKey: "inventory:digest:" + userId + ":" + dayKey,
+        emailKind: "inventory_daily_digest",
+        requiresOptIn: true,
+        preferenceCategory: "inventory",
+        message: createBrandedEmail({
+          locale: account.locale,
+          title: english ? "Daily inventory summary" : "Riepilogo giornaliero inventario",
+          paragraphs: [
+            english ? "New inventory alerts were recorded in Vivarqo:" : "In Vivarqo sono stati registrati nuovi avvisi di inventario:",
+            lines.join("\\n"),
+          ],
+          actionPath: "/inventory",
+        }),
+        scheduledAt: now,
+      });
+    });
   }
   return { scanned: alerts.length, created, pushQueued };
 }
