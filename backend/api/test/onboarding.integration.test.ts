@@ -95,27 +95,28 @@ describe.skipIf(!enabled)("Onboarding progress PostgreSQL integration", () => {
   });
 
   it("persists tutorial lifecycle and resumes the last saved step", async () => {
-    const { agent, csrf } = await account("onboarding-tutorial-state", ["reptiles"]);
+    const { agent, csrf, id } = await account("onboarding-tutorial-state", ["reptiles", "fish", "birds", "dogs_cats"]);
 
     const initial = await agent.get("/api/v1/onboarding/tutorial").expect(200);
     expect(initial.body).toMatchObject({ status: "not_started", step: 0, version: 1 });
 
     const started = await post(agent, csrf, { action: "start" }).expect(200);
-    expect(started.body).toMatchObject({ status: "in_progress", step: 0 });
+    expect(started.body).toMatchObject({ status: "in_progress", step: 0, version: 2 });
 
-    const progressed = await post(agent, csrf, { action: "progress", step: 1 }).expect(200);
-    expect(progressed.body).toMatchObject({ status: "in_progress", step: 1 });
+    const progressed = await post(agent, csrf, { action: "progress", step: 13 }).expect(200);
+    expect(progressed.body).toMatchObject({ status: "in_progress", step: 13, version: 2 });
+    await post(agent, csrf, { action: "progress", step: 14 }).expect(400);
 
-    const interrupted = await post(agent, csrf, { action: "interrupt", step: 1 }).expect(200);
-    expect(interrupted.body).toMatchObject({ status: "interrupted", step: 1 });
+    const interrupted = await post(agent, csrf, { action: "interrupt", step: 13 }).expect(200);
+    expect(interrupted.body).toMatchObject({ status: "interrupted", step: 13 });
     expect(interrupted.body.interruptedAt).toEqual(expect.any(String));
 
     const resumed = await post(agent, csrf, { action: "start" }).expect(200);
-    expect(resumed.body).toMatchObject({ status: "in_progress", step: 1 });
+    expect(resumed.body).toMatchObject({ status: "in_progress", step: 13, version: 2 });
     expect(resumed.body.interruptedAt).toBeNull();
 
-    const skipped = await post(agent, csrf, { action: "skip", step: 1 }).expect(200);
-    expect(skipped.body).toMatchObject({ status: "skipped", step: 1 });
+    const skipped = await post(agent, csrf, { action: "skip", step: 13 }).expect(200);
+    expect(skipped.body).toMatchObject({ status: "skipped", step: 13 });
     expect(skipped.body.skippedAt).toEqual(expect.any(String));
 
     // A deliberate review after skipping starts from the beginning.
@@ -123,14 +124,28 @@ describe.skipIf(!enabled)("Onboarding progress PostgreSQL integration", () => {
     expect(restarted.body).toMatchObject({ status: "in_progress", step: 0 });
     expect(restarted.body.skippedAt).toBeNull();
 
-    const completed = await post(agent, csrf, { action: "complete", step: 1 }).expect(200);
-    expect(completed.body).toMatchObject({ status: "completed", step: 1 });
+    const completed = await post(agent, csrf, { action: "complete", step: 13 }).expect(200);
+    expect(completed.body).toMatchObject({ status: "completed", step: 13, version: 2 });
     expect(completed.body.completedAt).toEqual(expect.any(String));
 
     // The persistent Tour button can open a fresh review after completion.
     const reviewed = await post(agent, csrf, { action: "start" }).expect(200);
-    expect(reviewed.body).toMatchObject({ status: "in_progress", step: 0 });
+    expect(reviewed.body).toMatchObject({ status: "in_progress", step: 0, version: 2 });
     expect(reviewed.body.completedAt).toBeNull();
+
+    // A user who completed the previous guide version must be restarted on the new version.
+    await prisma.accountConfiguration.update({
+      where: { userId: id },
+      data: {
+        tutorialStatus: "completed",
+        tutorialStep: 9,
+        tutorialVersion: 1,
+        tutorialCompletedAt: new Date(),
+      },
+    });
+    const restartedAfterUpgrade = await post(agent, csrf, { action: "start" }).expect(200);
+    expect(restartedAfterUpgrade.body).toMatchObject({ status: "in_progress", step: 0, version: 2 });
+    expect(restartedAfterUpgrade.body.completedAt).toBeNull();
   });
 
   it("does not allow starting the tutorial before initial workspace setup", async () => {
