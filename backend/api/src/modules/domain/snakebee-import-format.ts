@@ -14,6 +14,17 @@ export const snakeBeeSheetAliases: Record<string, string> = {
   inventariocibo: "inventory",
 };
 
+export const snakeBeeRequiredSheets = [
+  { type: "animals", name: "Rettili" },
+  { type: "pcr", name: "Test PCR" },
+  { type: "feedings", name: "Alimentazione" },
+  { type: "events", name: "Eventi" },
+  { type: "reproductions", name: "Riproduzione" },
+  { type: "offspring", name: "Cuccioli" },
+  { type: "finance", name: "Finanze" },
+  { type: "inventory", name: "Inventario cibo" },
+] as const;
+
 export const snakeBeeColumnAliases: Record<string, readonly string[]> = {
   name: ["nome", "nomerettile"],
   species: ["specie", "species", "art", "espece"],
