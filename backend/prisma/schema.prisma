@@ -179,6 +179,7 @@ model AuthToken {
   consumedAt DateTime? @map("consumed_at") @db.Timestamptz(6)
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  emailDeliveryAttempts EmailDeliveryAttempt[] @relation("EmailAttemptAuthToken")
   @@index([userId, tokenType, expiresAt], map: "auth_tokens_user_type_expires_idx")
   @@index([expiresAt], map: "auth_tokens_expires_idx")
   @@map("auth_tokens")
@@ -1691,6 +1692,7 @@ model EmailDeliveryAttempt {
   updatedAt      DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   notification   Notification? @relation(fields: [notificationId], references: [id], onDelete: SetNull)
+  authToken      AuthToken?    @relation("EmailAttemptAuthToken", fields: [authTokenId], references: [id], onDelete: SetNull)
 
   @@unique([deliveryKey, attemptNumber], map: "email_delivery_attempts_delivery_attempt_unique")
   @@index([status, scheduledAt], map: "email_delivery_attempts_status_scheduled_idx")
