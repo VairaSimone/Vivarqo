@@ -732,7 +732,10 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
         setTutorialState((current) => current ? { ...current, status: "in_progress", step } : current);
         void persistTutorialAction("progress", step).catch(() => {});
       }}
-      onComplete={(step) => closeTutorial("complete", step)}
+      onComplete={(step) => {
+        closeTutorial("complete", step);
+        onNavigate("/today");
+      }}
       onSkip={(step) => closeTutorial("skip", step)}
       onInterrupt={(step) => closeTutorial("interrupt", step)}
     />}
