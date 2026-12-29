@@ -34,6 +34,7 @@ type NotificationSettingsValues = {
   inAppEnabled: boolean;
   pushEnabled: boolean;
   emailEnabled: boolean;
+  serviceEmailEnabled: boolean;
   reminderMode: "digest" | "individual";
   quietHoursStart: string;
   quietHoursEnd: string;
@@ -59,6 +60,8 @@ type Copy = {
   email: string;
   emailDescription: string;
   emailVerificationRequired: string;
+  serviceEmail: string;
+  serviceEmailDescription: string;
   reminderMode: string;
   reminderModeDescription: string;
   digestMode: string;
@@ -136,6 +139,8 @@ const copy: Record<Locale, Copy> = {
     email: "Promemoria via email",
     emailDescription: "Invia all'indirizzo verificato del tuo account i promemoria delle attività che raggiungono la scadenza da quando attivi l'opzione. Le attività già scadute non vengono inviate retroattivamente.",
     emailVerificationRequired: "Per attivare i promemoria email devi prima verificare l'indirizzo del tuo account.",
+    serviceEmail: "Email operative",
+    serviceEmailDescription: "Ricevi aggiornamenti su inventario, collaboratori e importazioni/esportazioni. Le comunicazioni essenziali di sicurezza, pagamenti e privacy restano attive.",
     reminderMode: "Modalità promemoria",
     reminderModeDescription: "Il riepilogo giornaliero viene inviato una volta al giorno dopo le 08:00 nel fuso orario dell’account. Salute e riproduzione restano immediate. La modalità singola invia un avviso per ogni attività.",
     digestMode: "Riepilogo giornaliero",
@@ -215,6 +220,8 @@ const copy: Record<Locale, Copy> = {
     email: "Email reminders",
     emailDescription: "Send reminders to your verified account email address for tasks that become due after you enable this option. Already overdue tasks are not sent retroactively.",
     emailVerificationRequired: "Verify your account email address before enabling email reminders.",
+    serviceEmail: "Service notifications by email",
+    serviceEmailDescription: "Receive updates about inventory, collaborators and imports/exports. Essential security, billing and privacy messages remain enabled.",
     reminderMode: "Reminder mode",
     reminderModeDescription: "The daily digest is sent once a day after 08:00 in your account timezone. Health and breeding reminders remain immediate. Individual mode sends one alert for each task.",
     digestMode: "Daily digest",
@@ -414,6 +421,7 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
     inAppEnabled: true,
     pushEnabled: false,
     emailEnabled: false,
+    serviceEmailEnabled: true,
     reminderMode: "digest",
     quietHoursStart: "",
     quietHoursEnd: "",
@@ -437,6 +445,7 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
       inAppEnabled: Boolean(value.inAppEnabled),
       pushEnabled: Boolean(value.pushEnabled),
       emailEnabled: Boolean(value.emailEnabled),
+      serviceEmailEnabled: value.serviceEmailEnabled !== false,
       reminderMode: value.reminderMode === "individual" ? "individual" : "digest",
       quietHoursStart: getString(value, "quietHoursStart"),
       quietHoursEnd: getString(value, "quietHoursEnd"),
@@ -473,6 +482,7 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
       await api.patch("/notification-preferences", {
         inAppEnabled: values.inAppEnabled,
         emailEnabled: values.emailEnabled,
+        serviceEmailEnabled: values.serviceEmailEnabled,
         reminderMode: values.reminderMode,
         categories: values.categories,
         quietHoursStart: values.quietHoursStart || null,
@@ -724,6 +734,24 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
                     onChange={(event) => setValues((current) => ({ ...current, emailEnabled: event.target.checked }))}
                     disabled={(!prefs.data?.email?.verified && !values.emailEnabled) || saving}
                     aria-label={text.email}
+                  />
+                </span>
+              </label>
+
+              <label className="notification-switch-row">
+                <span className="notification-switch-copy">
+                  <strong>{text.serviceEmail}</strong>
+                  <small>{text.serviceEmailDescription}</small>
+                </span>
+                <span className="notification-switch-control">
+                  <span className={"notification-switch-state " + (values.serviceEmailEnabled ? "is-on" : "")}>{values.serviceEmailEnabled ? text.on : text.off}</span>
+                  <input
+                    className="notification-switch"
+                    type="checkbox"
+                    checked={values.serviceEmailEnabled}
+                    onChange={(event) => setValues((current) => ({ ...current, serviceEmailEnabled: event.target.checked }))}
+                    aria-label={text.serviceEmail}
+                    disabled={saving}
                   />
                 </span>
               </label>
