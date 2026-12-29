@@ -54,7 +54,7 @@ export function decryptEmailMessage(value: string): EmailMessage {
 }
 
 export async function queueEmailMessage(
-  tx: Prisma.TransactionClient,
+  tx: Pick<Prisma.TransactionClient, "emailDeliveryAttempt">,
   input: QueueEmailInput,
 ): Promise<boolean> {
   const result = await tx.emailDeliveryAttempt.createMany({
