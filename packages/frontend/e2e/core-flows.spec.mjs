@@ -84,6 +84,20 @@ async function expectNoA11yViolations(page, context) {
   expect(violations, `WCAG 2.2 AA axe scan failed on ${context}: ${JSON.stringify(violations)}`).toEqual([]);
 }
 
+test("account shows verified email status and personal workspace exposes Finance navigation", async ({ page }) => {
+  await signIn(page, owner);
+
+  await page.goto("/settings");
+  const emailStatus = page.locator(".account-email-status");
+  await expect(emailStatus).toContainText("Email verificata");
+  await expect(emailStatus).not.toContainText("Stato non disponibile");
+
+  await expect(page.getByRole("button", { name: "Finanza", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Finanza", exact: true }).click();
+  await expect(page).toHaveURL(/\\/finance(?:\\?.*)?$/);
+  await expect(page.locator("#main-content")).toBeVisible();
+});
+
 test("daily dashboard exposes actionable metrics and the seven-day activity chart", async ({ page }) => {
   await signIn(page, owner);
   await expect(page.locator(".dashboard-operations-metric")).toHaveCount(4);
