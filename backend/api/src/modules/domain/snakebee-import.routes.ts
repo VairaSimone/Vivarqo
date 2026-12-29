@@ -2,6 +2,7 @@ import { Router, raw } from "express";
 import { z } from "zod";
 import { AppError } from "../../errors/app-error.js";
 import { prisma } from "../../db/prisma.js";
+import { Prisma } from "../../generated/prisma/client.js";
 import { requireSession, type AuthContext } from "../auth/session.js";
 import { persistentRateLimit } from "../../middleware/persistent-rate-limit.js";
 import { parseAnimalWorkbook, type ParsedAnimalFile } from "../animals/animal-file-parser.js";
@@ -195,6 +196,7 @@ function unsupportedFields() {
     { sheet: "Alimentazione", field: "Integratori e farmaci", reason: "Non esiste un registro farmaci collegato al pasto: nomi, dosaggi e somministrazione sono conservati nelle note." },
     { sheet: "Alimentazione / Eventi", field: "Costi", reason: "I costi non vengono duplicati qui: vanno importati dal foglio Finanze." },
     { sheet: "Riproduzione", field: "Eventi riproduttivi multilinea", reason: "Sono conservati nelle note del ciclo; senza una struttura certa tipo/data/note non vengono suddivisi in eventi separati." },
+    { sheet: "Riproduzione", field: "Uova/piccoli totali, uova fertili e schiusi/nati", reason: "Sono conservati nelle note del ciclo. Non viene creata una covata o un conteggio di uova strutturato perché il foglio non fornisce una data di deposizione né i singoli stati delle uova." },
     { sheet: "Riproduzione", field: "Anno senza data esatta", reason: "Il ciclo richiede una data: viene usato il 1° gennaio dell'anno come riferimento tecnico, dichiarato nelle note." },
     { sheet: "Inventario cibo", field: "Peso unitario, valore totale e valuta", reason: "Il peso e il valore calcolato restano nelle note. Il costo unitario è trasferito al movimento iniziale quando valido." },
     { sheet: "Inventario cibo", field: "Data aggiornamento", reason: "Non viene ricostruita come cronologia originale del database; la data di creazione è usata per il movimento di apertura se valida." },
@@ -360,7 +362,7 @@ function buildReport(
     } : null;
     const nextFeedingRaw = getCell(row.values, "nextFeeding");
     const nextFeedingAt = nextFeedingRaw ? parse(nextFeedingRaw) : null;
-    if (nextFeedingRaw && !nextFeedingAt) addError(errors, "Rettili", row.rowNumber, "Prossimo pasto", "Data del prossimo pasto non valida.");
+    if (nextFeedingRaw && !nextFeedingAt) warnings.push("Rettili riga " + row.rowNumber + ": data del prossimo pasto non valida, promemoria non creato.");
     const label = getCell(row.values, "label");
     addAnimal({
       source: "Rettili", row: row.rowNumber, name, species, morph: getCell(row.values, "morph"),
@@ -463,10 +465,10 @@ function buildReport(
     if (cycleKeys.has(cycleKey)) { addError(errors, "Riproduzione", row.rowNumber, "Combinazione Morph", "Riga duplicata per anno, specie e combinazione."); continue; }
     cycleKeys.add(cycleKey);
     const maleMorph = getCell(row.values, "maleMorph"), femaleMorph = getCell(row.values, "femaleMorph");
-    const males = refs.filter((ref) => ref.sex === "male" && normalize(ref.morph) === normalize(maleMorph)
-      && normalize(ref.species) === normalize(species));
-    const females = refs.filter((ref) => ref.sex === "female" && normalize(ref.morph) === normalize(femaleMorph)
-      && normalize(ref.species) === normalize(species));
+    const males = maleMorph ? refs.filter((ref) => ref.sex === "male" && normalize(ref.morph) === normalize(maleMorph)
+      && normalize(ref.species) === normalize(species)) : [];
+    const females = femaleMorph ? refs.filter((ref) => ref.sex === "female" && normalize(ref.morph) === normalize(femaleMorph)
+      && normalize(ref.species) === normalize(species)) : [];
     reproductions.push({
       cycleKey, year, species, combination, maleMorph, femaleMorph,
       liveBirth: booleanValue(getCell(row.values, "liveBirth")),
@@ -543,16 +545,19 @@ function buildReport(
     const entryType = ["entrata", "income", "incasso"].includes(movement) ? "income"
       : ["uscita", "expense", "spesa"].includes(movement) ? "expense" : null;
     const currency = (getCell(row.values, "currency") || "EUR").toUpperCase();
-    if (!occurredOn || !entryType || amount === null || amount <= 0 || !/^[A-Z]{3}$/.test(currency)) {
+    const amountCents = amount === null ? null : Math.round(amount * 100);
+    if (!occurredOn || !entryType || amount === null || amount <= 0 || amountCents === null
+      || !Number.isSafeInteger(amountCents) || !/^[A-Z]{3}$/.test(currency)) {
       addError(errors, "Finanze", row.rowNumber,
-        !occurredOn ? "Data" : !entryType ? "Tipo movimento" : amount === null || amount <= 0 ? "Importo" : "Valuta",
+        !occurredOn ? "Data" : !entryType ? "Tipo movimento"
+          : amount === null || amount <= 0 || amountCents === null || !Number.isSafeInteger(amountCents) ? "Importo" : "Valuta",
         "Servono data valida, tipo entrata/uscita, importo positivo e valuta ISO di tre lettere.");
       continue;
     }
     const description = [getCell(row.values, "description"),
       getCell(row.values, "origin") ? "Origine SnakeBee: " + getCell(row.values, "origin") : ""].filter(Boolean).join(" · ");
     finance.push({
-      entryType, occurredOn, amountCents: Math.round(amount * 100), currency,
+      entryType, occurredOn, amountCents, currency,
       category: (getCell(row.values, "category") || "Altro").slice(0, 80),
       description: (description || "Movimento importato da SnakeBee").slice(0, 240),
     });
@@ -631,10 +636,14 @@ export async function processQueuedSnakeBeeImport(jobId: string, userId: string,
         birthDate: animal.data.birthDate ? new Date(String(animal.data.birthDate) + "T00:00:00.000Z") : null,
         previousOwner: (animal.data.previousOwner as string | null) ?? null,
         feedingIntervalDays: (animal.data.feedingIntervalDays as number | null) ?? null,
-        status: String(animal.data.status), domainProfile: animal.data.domainProfile as object,
+        status: String(animal.data.status), domainProfile: animal.data.domainProfile as Prisma.InputJsonValue,
         motherDescription: (animal.data.motherDescription as string | null) ?? null,
         fatherDescription: (animal.data.fatherDescription as string | null) ?? null,
-        notes: (animal.data.notes as string | null) ?? null,
+        notes: [
+          (animal.data.notes as string | null) ?? null,
+          animal.birthWeight && animal.birthWeight > 0 && !animal.data.birthDate
+            ? "Peso alla nascita: " + animal.birthWeight + " g (data non disponibile, quindi non creato come pesata datata)." : null,
+        ].filter(Boolean).join("\n\n").slice(0, 10_000) || null,
       }, select: { id: true } });
       animalIds.set(animal.key, id.id);
       add("adultAnimals", id.id);
@@ -878,8 +887,11 @@ export async function processQueuedSnakeBeeImport(jobId: string, userId: string,
       if (Number(item.quantity) > 0) {
         const movement = await tx.stockMovement.create({ data: {
           itemId: saved.id, movementType: "in", quantity: Number(item.quantity),
-          unitCostCents: String(item.currency ?? "EUR").toUpperCase() !== "EUR" || item.unitCost == null
-            ? null : Math.max(0, Math.min(2_147_483_647, Math.round(Number(item.unitCost) * 100))),
+          unitCostCents: String(item.currency ?? "EUR").toUpperCase() !== "EUR"
+            || item.unitCost == null || Number(item.unitCost) < 0
+            || !Number.isSafeInteger(Math.round(Number(item.unitCost) * 100))
+            || Math.round(Number(item.unitCost) * 100) > 2_147_483_647
+            ? null : Math.round(Number(item.unitCost) * 100),
           occurredAt: createdAt, reference: "Import SnakeBee", notes: "Giacenza iniziale importata da SnakeBee.",
         }, select: { id: true } });
         add("stockMovements", movement.id);
