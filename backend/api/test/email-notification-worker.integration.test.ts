@@ -71,7 +71,7 @@ describe.skipIf(!enabled)("Email notification delivery worker", () => {
       },
     };
 
-    const result = await dispatchEmailDeliveryBatch(now, sender);
+    const result = await dispatchEmailDeliveryBatch(now, sender, user.id);
 
     expect(result).toEqual({ processed: 1, sent: 1, retried: 0, failed: 0 });
     expect(messages).toHaveLength(1);
@@ -116,7 +116,7 @@ describe.skipIf(!enabled)("Email notification delivery worker", () => {
       },
     };
 
-    const result = await dispatchEmailDeliveryBatch(new Date(), sender);
+    const result = await dispatchEmailDeliveryBatch(new Date(), sender, user.id);
 
     expect(result).toEqual({ processed: 1, sent: 0, retried: 0, failed: 1 });
     expect(sent).toBe(0);
