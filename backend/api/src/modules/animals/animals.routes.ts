@@ -530,7 +530,7 @@ export function createAnimalRouter() {
         speciesTemplate: { select: { id: true, name: true, species: true } },
         tags: { include: { tag: { select: { id: true, name: true, color: true } } } },
         customFieldValues: { include: { field: { select: { id: true, key: true, label: true, fieldType: true, unit: true } } } },
-        _count: { select: { weightMeasurements: true, feedingEntries: true, documents: true, geneticTraits: true } },
+        _count: { select: { weightMeasurements: true, feedingEntries: true, documents: { where: { deletedAt: null } }, geneticTraits: true } },
         },
       }),
     ]);
@@ -846,6 +846,7 @@ export function createAnimalRouter() {
         speciesTemplate: { select: { id: true, name: true, species: true } },
         tags: { include: { tag: { select: { id: true, name: true, color: true } } } },
         customFieldValues: { include: { field: { select: { id: true, key: true, label: true, fieldType: true, unit: true } } } },
+        _count: { select: { weightMeasurements: true, feedingEntries: true, documents: { where: { deletedAt: null } }, geneticTraits: true } },
       },
     });
     if (!animal) throw new AppError(404, "ANIMAL_NOT_FOUND", "Animal not found");
