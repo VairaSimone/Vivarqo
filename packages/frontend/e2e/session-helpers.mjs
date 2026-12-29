@@ -18,7 +18,7 @@ export async function dismissFirstVisitOverlays(page) {
     }
   });
 
-  if (tutorialState && ["not_started", "in_progress"].includes(tutorialState.status)) {
+  if (tutorialState && ["not_started", "in_progress", "interrupted"].includes(tutorialState.status)) {
     // The account-scoped API is now authoritative; browser localStorage must
     // not decide whether a tutorial appears for another user on this device.
     await onboardingBackdrop.waitFor({
