@@ -380,6 +380,7 @@ describe.skipIf(!enabled)("Remaining domain modules PostgreSQL integration", () 
       owner.agent.get("/api/v1/notification-preferences").expect(200),
     ]);
     expect(concurrentPreferences.every((response) => response.body.preferences.userId === owner.userId)).toBe(true);
+    expect(concurrentPreferences[0]!.body.email).toEqual({ address: expect.stringMatching(/@example\\.com$/), verified: true });
 
     const notification = await prisma.notification.create({
       data: { userId: owner.userId, category: "billing", title: "Subscription update", body: "Subscription status updated" },
@@ -433,10 +434,20 @@ describe.skipIf(!enabled)("Remaining domain modules PostgreSQL integration", () 
 
     const prefs = await owner.agent.patch("/api/v1/notification-preferences")
       .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
-      .send({ pushEnabled: true, inAppEnabled: true, quietHoursStart: "22:00", quietHoursEnd: "07:00", categories: { billing: true } })
+      .send({ pushEnabled: true, emailEnabled: true, inAppEnabled: true, quietHoursStart: "22:00", quietHoursEnd: "07:00", categories: { billing: true } })
       .expect(200);
     expect(prefs.body.preferences.pushEnabled).toBe(true);
+    expect(prefs.body.preferences.emailEnabled).toBe(true);
+    expect(prefs.body.preferences.emailEnabledAt).toBeTruthy();
+    expect(prefs.body.email.verified).toBe(true);
     expect(prefs.body.preferences.quietHoursStart).toBe("22:00");
+
+    const emailDisabled = await owner.agent.patch("/api/v1/notification-preferences")
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+      .send({ emailEnabled: false })
+      .expect(200);
+    expect(emailDisabled.body.preferences.emailEnabled).toBe(false);
+    expect(emailDisabled.body.preferences.emailEnabledAt).toBeNull();
   });
 
 
