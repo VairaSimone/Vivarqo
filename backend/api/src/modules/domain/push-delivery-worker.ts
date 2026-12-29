@@ -69,6 +69,24 @@ async function scheduleRetry(
   });
 }
 
+function digestPushBody(metadata: unknown, english: boolean): string | null {
+  if (!metadata || typeof metadata !== "object") return null;
+  const value = metadata as Record<string, unknown>;
+  if (value.kind !== "task_digest") return null;
+  const count = typeof value.taskCount === "number" ? value.taskCount : 0;
+  const category = typeof value.taskCategory === "string" ? value.taskCategory : "care";
+  const labels: Record<string, [string, string]> = {
+    feeding: ["alimentazioni", "feedings"],
+    weighing: ["pesature", "weigh-ins"],
+    shed_check: ["mute da verificare", "sheds to check"],
+    cleaning: ["pulizie", "cleaning tasks"],
+  };
+  const label = labels[category]?.[english ? 1 : 0] ?? (english ? "care tasks" : "attività di cura");
+  return english
+    ? count + " " + label + " to manage today."
+    : "Oggi hai " + count + " " + label + " da gestire.";
+}
+
 async function processOne(now: Date): Promise<boolean> {
   const id = await claimAttempt(now);
   if (!id) return false;
@@ -149,7 +167,9 @@ async function processOne(now: Date): Promise<boolean> {
           : attempt.notification.category === "health"
             ? (english ? "Health reminder" : "Promemoria sanitario")
             : attempt.notification.category === "care"
-              ? (english ? "Care reminder" : "Promemoria cura")
+              ? (attempt.notification.metadata && (attempt.notification.metadata as Record<string, unknown>).kind === "task_digest"
+                  ? (english ? "Daily care summary" : "Riepilogo cura")
+                  : (english ? "Care reminder" : "Promemoria cura"))
               : attempt.notification.category === "inventory"
                 ? (english ? "Inventory alert" : "Avviso inventario")
                 : "Vivarqo",
@@ -161,7 +181,8 @@ async function processOne(now: Date): Promise<boolean> {
           : attempt.notification.category === "health"
             ? (english ? "Check your animal healthcare tasks." : "Controlla le attività sanitarie dei tuoi animali.")
             : attempt.notification.category === "care"
-              ? (english ? "Check your feeding and care tasks." : "Controlla le attività di alimentazione e cura.")
+              ? (digestPushBody(attempt.notification.metadata, english)
+                  ?? (english ? "Check your feeding and care tasks." : "Controlla le attività di alimentazione e cura."))
               : attempt.notification.category === "task_due"
                 ? (english ? "You have a task that needs attention." : "Hai un'attività che richiede attenzione.")
                 : attempt.notification.body,
