@@ -104,7 +104,7 @@ function canWriteWorkspaceArea(area: string, context: WorkspaceContext | null): 
 function filterNavigationItem(item: NavItem, context: WorkspaceContext | null): NavItem | null {
   const sharedWorkspace = !context || !context.isPersonalWorkspace;
   const required = requiredWorkspaceAreas(item.path);
-  if (required === "owner-only") return null;
+  if (required === "owner-only") return context?.isPersonalWorkspace ? item : null;
   if (!context && required) return null;
   if (!sharedWorkspace) return item;
   if (!required) return item;
