@@ -61,9 +61,13 @@ export async function queueEmailMessage(
   if (input.requiresOptIn) {
     const preferences = await tx.notificationPreferences.findUnique({
       where: { userId: input.userId },
-      select: { serviceEmailEnabled: true },
+      select: { serviceEmailEnabled: true, categories: true },
     });
-    if (preferences?.serviceEmailEnabled !== true) return false;
+    const categories = preferences?.categories as Record<string, unknown> | null;
+    if (
+      preferences?.serviceEmailEnabled !== true ||
+      (input.preferenceCategory !== undefined && categories?.[input.preferenceCategory] === false)
+    ) return false;
   }
   const result = await tx.emailDeliveryAttempt.createMany({
     data: [{
