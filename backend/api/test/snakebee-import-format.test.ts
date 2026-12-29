@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   getSnakeBeeCell,
   normalizeSnakeBeeText,
+  snakeBeeRequiredSheets,
   snakeBeeSheetAliases,
 } from "../src/modules/domain/snakebee-import-format.js";
 
@@ -38,6 +39,12 @@ describe("SnakeBee XLSX export compatibility", () => {
     expect(getSnakeBeeCell({ Type: "Mue", Date: "31/12/2025" }, "eventType")).toBe("Mue");
     expect(getSnakeBeeCell({ "Futtertyp": "Maus", Menge: "3" }, "itemType")).toBe("Maus");
     expect(getSnakeBeeCell({ "Type de nourriture": "Rat", "Quantité": "4" }, "itemType")).toBe("Rat");
+  });
+
+  it("requires exactly one canonical entry for each of the eight exported worksheets", () => {
+    expect(snakeBeeRequiredSheets.map(({ type }) => type)).toEqual([
+      "animals", "pcr", "feedings", "events", "reproductions", "offspring", "finance", "inventory",
+    ]);
   });
 
   it("recognizes the localized SnakeBee worksheet names", () => {
