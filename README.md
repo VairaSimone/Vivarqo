@@ -66,7 +66,11 @@ Al primo accesso autenticato, i nuovi account completano la configurazione di Vi
 
 - `GET /api/v1/onboarding/configuration`: restituisce le categorie e `configuredAt`; il valore nullo indica che la configurazione iniziale non è stata completata.
 - `POST /api/v1/onboarding/configuration`: salva almeno una categoria valida. Richiede sessione e protezione CSRF.
+- `GET /api/v1/onboarding/tutorial`: restituisce stato, passaggio corrente, versione e timestamp del tour persistito per account.
+- `POST /api/v1/onboarding/tutorial`: accetta `start`, `progress`, `interrupt`, `skip` e `complete`; il passaggio corrente viene salvato nel database e sincronizzato tra browser e dispositivi. Richiede sessione e protezione CSRF.
+- `GET /api/v1/onboarding/progress`: restituisce milestone indipendenti per categoria, coerenti con la checklist frontend.
 - La migrazione `20261126183000_account_animal_categories` assegna `reptiles` agli account già esistenti, preservando il comportamento precedente.
+- Lo stato del tour distingue completamento, salto e interruzione. Il pulsante Tour nella barra superiore consente di riprenderlo o rivederlo; la chiusura conserva il passaggio e non viene interpretata come completamento.
 - La selezione non modifica né converte gli animali o i registri esistenti. Il configuratore costituisce la base per attivare progressivamente i moduli specifici; la selezione di una categoria non implica che tutti i relativi flussi di dominio siano già implementati.
 
 ## Account e autenticazione
