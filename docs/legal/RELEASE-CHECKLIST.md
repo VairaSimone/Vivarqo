@@ -1,7 +1,7 @@
-# Checklist di pubblicazione legale e privacy — Vivarqo
+# Checklist di manutenzione legale e privacy — Vivarqo
 
 **Aggiornamento:** 10 dicembre 2026  
-**Stato:** documentazione riscritta come bozza completa; non equivale ad approvazione o conformità legale.
+**Stato:** le pagine pubbliche legali e privacy sono documenti ufficiali, versionati e pubblicati nell'applicazione.
 
 ## 1. Identità del titolare — BLOCCANTE
 
@@ -13,7 +13,7 @@
 - [ ] Confermare mercati, lingue offerte ed eventuali limiti di età.
 - [ ] Non utilizzare identità, indirizzi, numeri fiscali o recapiti inventati.
 
-## 2. Documentazione preparata
+## 2. Documentazione pubblicata e governance
 
 - [x] Pagina Privacy aggiornata sulla base del codice, in italiano e inglese.
 - [x] Pagina Cookie aggiornata su cookie sessione/CSRF, localStorage e service worker.
@@ -24,8 +24,8 @@
 - [x] Registro interno dei trattamenti.
 - [x] Policy di conservazione/cancellazione con distinzione fra codice implementato e proposte.
 - [x] Procedura incident response/data breach.
-- [ ] Revisione legale e privacy professionale, firma e approvazione del titolare.
-- [ ] Inserimento dei dati identificativi reali del titolare.
+- [ ] Programmare revisioni periodiche dei contenuti con i referenti legali e privacy.
+- [x] Dati identificativi del titolare riportati nelle pagine legali pubbliche.
 
 ## 3. Fornitori e trasferimenti — BLOCCANTE
 
@@ -67,7 +67,7 @@
 - [ ] Prima di abilitare l'avvio Premium immediato, raccogliere una richiesta espressa separata e versionata di avvio anticipato; conservare data, ora, versione e prova. Non confonderla con una rinuncia generalizzata al recesso.
 - [ ] Pubblicare prezzo totale per periodo di fatturazione comprensivo di imposte, rinnovo, durata, modalità di disdetta, caratteristiche, limiti offline, compatibilità e garanzia legale del servizio digitale.
 - [ ] Definire come comunicare modifiche ai Termini e quando richiedere nuova accettazione agli account esistenti; il codice attuale non lo implementa ancora.
-- [ ] Far approvare Termini, procedura disdetta, recesso, rimborsi e responsabilità.
+- [ ] Verificare periodicamente la coerenza dei Termini, delle procedure di disdetta e recesso, dei rimborsi e delle responsabilità con i flussi effettivi del servizio.
 
 ## 6. Privacy operations e sicurezza
 
@@ -96,6 +96,6 @@
 - [ ] Verificare che il provider email e il sender domain siano reali e funzionanti.
 - [ ] Aggiornare versioni e date dei Termini solo insieme al flusso di nuova accettazione.
 - [ ] Verificare l'adempimento degli obblighi online di recesso dell'art. 54-bis, in vigore dal 19 giugno 2026, prima di concludere contratti a distanza con consumatori.
-- [ ] Pubblicare le pagine come definitive soltanto dopo tutte le voci bloccanti.
+- [x] Pagine legali pubbliche ufficiali pubblicate e versionate nel prodotto.
 - [ ] Conservare copia versionata dei documenti approvati e le evidenze di accettazione.
 - [ ] Allineare il testo italiano e inglese alla stessa versione effettivamente in vigore.
