@@ -1853,6 +1853,39 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TaskEnvelopeResponse'
+  /api/v1/tasks/imports/snakebee/overdue:
+    get:
+      operationId: getSnakeBeeImportedOverdueTasks
+      tags: [Operations]
+      summary: Conta i promemoria SnakeBee aperti con scadenza passata
+      responses:
+        '200':
+          description: Numero di promemoria importati che possono essere rimossi in blocco.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [count]
+                properties:
+                  count: { type: integer, minimum: 0 }
+        '403': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteSnakeBeeImportedOverdueTasks
+      tags: [Operations]
+      summary: Elimina i promemoria SnakeBee aperti con scadenza passata
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '200':
+          description: Numero di promemoria rimossi in blocco.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deletedCount]
+                properties:
+                  deletedCount: { type: integer, minimum: 0 }
+        '403': { $ref: '#/components/responses/Error' }
   /api/v1/tasks/{id}:
     parameters:
       - $ref: '#/components/parameters/Id'
