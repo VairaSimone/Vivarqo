@@ -81,6 +81,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     rollbackImport: "Annulla importazione",
     rollbackNotice: "Elimina soltanto i record creati e inclusi nel manifest; non annulla modifiche successive.",
     downloadReportError: "Il report non è disponibile per questo job.",
+    downloadTemplateError: "Non è stato possibile scaricare il modello CSV. Riprova.",
     mappingRequired: "Completa la mappatura dei campi obbligatori prima di procedere.",
     fixMapping: "Applica mappatura e ricalcola",
     reviewCount: "Valide",
@@ -192,6 +193,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     rollbackImport: "Undo import",
     rollbackNotice: "Deletes only records created by this import and included in its manifest; it does not undo later changes.",
     downloadReportError: "The report is not available for this job.",
+    downloadTemplateError: "The CSV template could not be downloaded. Please try again.",
     mappingRequired: "Complete the required field mapping before continuing.",
     fixMapping: "Apply mapping and recalculate",
     reviewCount: "Valid",
@@ -701,6 +703,19 @@ function ImportPage({ locale }: { locale: Locale }) {
     }
   }
 
+  async function downloadTemplate() {
+    setError("");
+    try {
+      await api.downloadFile(
+        "/imports/templates/" + encodeURIComponent(entity),
+        "vivarqo-" + entity + "-template.csv"
+      );
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message
+        : reason instanceof Error ? reason.message : copy.downloadTemplateError);
+    }
+  }
+
   async function downloadReport() {
     if (!jobId) return;
     setBusy(true);
@@ -812,7 +827,7 @@ function ImportPage({ locale }: { locale: Locale }) {
             </Select>
             <div className="row-actions">
               <Button type="button" variant="secondary" size="sm"
-                onClick={() => void api.download("/imports/templates/" + encodeURIComponent(entity), "vivarqo-" + entity + "-template.csv")}>
+                onClick={() => void downloadTemplate()}>
                 <Icon name="download" size={15} />{locale === "it" ? "Scarica modello CSV" : "Download CSV template"}
               </Button>
             </div>
