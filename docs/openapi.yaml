@@ -4927,28 +4927,163 @@ paths:
           $ref: '#/components/responses/Error'
         '401':
           $ref: '#/components/responses/Error'
-  /api/v1/onboarding/progress:
+  /api/v1/onboarding/tutorial:
     get:
-      operationId: getOnboardingProgress
+      operationId: getOnboardingTutorial
       tags: [Onboarding]
-      summary: Recupera lo stato del percorso iniziale dell'account
+      summary: Legge lo stato persistente del tutorial introduttivo
       responses:
         '200':
-          description: Stato corrente e storico dei traguardi e dei suggerimenti.
+          description: Stato del tutorial associato all'account autenticato.
           content:
             application/json:
               schema:
                 type: object
-                required: [current, completed, dismissedSuggestions]
+                required: [status, step, version, startedAt, completedAt, skippedAt, interruptedAt]
                 properties:
-                  current:
-                    type: object
-                    additionalProperties:
-                      type: boolean
+                  status:
+                    type: string
+                    enum: [not_started, in_progress, interrupted, skipped, completed]
+                  step:
+                    type: integer
+                    minimum: 0
+                  version:
+                    type: integer
+                    minimum: 1
+                  startedAt:
+                    type: [string, "null"]
+                    format: date-time
+                  completedAt:
+                    type: [string, "null"]
+                    format: date-time
+                  skippedAt:
+                    type: [string, "null"]
+                    format: date-time
+                  interruptedAt:
+                    type: [string, "null"]
+                    format: date-time
+        '401':
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: updateOnboardingTutorial
+      tags: [Onboarding]
+      summary: Aggiorna lo stato e il passaggio corrente del tutorial
+      security:
+        - csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/onboarding/onboarding.routes.ts
+          symbol: tutorialActionSchema
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [action]
+              properties:
+                action:
+                  type: string
+                  enum: [start, progress, interrupt, skip, complete]
+                step:
+                  type: integer
+                  minimum: 0
+                  maximum: 10
+      responses:
+        '200':
+          description: Stato del tutorial aggiornato.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, step, version, startedAt, completedAt, skippedAt, interruptedAt]
+                properties:
+                  status:
+                    type: string
+                    enum: [not_started, in_progress, interrupted, skipped, completed]
+                  step:
+                    type: integer
+                    minimum: 0
+                  version:
+                    type: integer
+                    minimum: 1
+                  startedAt:
+                    type: [string, "null"]
+                    format: date-time
+                  completedAt:
+                    type: [string, "null"]
+                    format: date-time
+                  skippedAt:
+                    type: [string, "null"]
+                    format: date-time
+                  interruptedAt:
+                    type: [string, "null"]
+                    format: date-time
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /api/v1/onboarding/progress:
+    get:
+      operationId: getOnboardingProgress
+      tags: [Onboarding]
+      summary: Recupera i progressi iniziali suddivisi per categoria animale
+      responses:
+        '200':
+          description: Milestone completate e suggerimenti nascosti per ciascuna categoria.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [categories, completed, dismissedSuggestions]
+                properties:
+                  categories:
+                    type: array
+                    uniqueItems: true
+                    items:
+                      type: string
+                      enum: [reptiles, fish, birds, dogs_cats]
                   completed:
                     type: object
-                    additionalProperties:
-                      type: boolean
+                    required: [reptiles, fish, birds, dogs_cats]
+                    properties:
+                      reptiles:
+                        type: object
+                        required: [animal, feeding, weight, shed, reminder, clutch, egg]
+                        properties:
+                          animal: { type: boolean }
+                          feeding: { type: boolean }
+                          weight: { type: boolean }
+                          shed: { type: boolean }
+                          reminder: { type: boolean }
+                          clutch: { type: boolean }
+                          egg: { type: boolean }
+                      fish:
+                        type: object
+                        required: [aquarium, reading, population]
+                        properties:
+                          aquarium: { type: boolean }
+                          reading: { type: boolean }
+                          population: { type: boolean }
+                      birds:
+                        type: object
+                        required: [aviary, bird, assignment, pair]
+                        properties:
+                          aviary: { type: boolean }
+                          bird: { type: boolean }
+                          assignment: { type: boolean }
+                          pair: { type: boolean }
+                      dogs_cats:
+                        type: object
+                        required: [animal, care, reproduction]
+                        properties:
+                          animal: { type: boolean }
+                          care: { type: boolean }
+                          reproduction: { type: boolean }
                   dismissedSuggestions:
                     type: array
                     items:
