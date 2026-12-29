@@ -11,7 +11,6 @@ type CategoryCopy = {
   title: Record<Locale, string>;
   description: Record<Locale, string>;
   modules: Record<Locale, string[]>;
-  scopeNote?: Record<Locale, string>;
 };
 
 const categories: CategoryCopy[] = [
@@ -38,10 +37,6 @@ const categories: CategoryCopy[] = [
         "Visual organisation of rooms, racks, shelves, enclosures and animal locations"
       ]
     },
-    scopeNote: {
-      it: "Non sono ancora disponibili letture automatiche di temperatura e umidità tramite sensori collegati.",
-      en: "Automatic temperature and humidity readings from connected sensors are not available yet."
-    }
   },
   {
     id: "fish",
@@ -66,10 +61,6 @@ const categories: CategoryCopy[] = [
         "Breeding, fry batches, growth, losses and conversion into individual profiles"
       ]
     },
-    scopeNote: {
-      it: "Le misurazioni e le soglie sono gestite tramite dati inseriti nell'app: non è previsto il collegamento automatico a centraline o sensori.",
-      en: "Measurements and thresholds use data entered in the app; automatic connections to controllers or sensors are not included."
-    }
   },
   {
     id: "birds",
@@ -263,12 +254,6 @@ export function AccountCategoriesPage({ locale, mode = "settings", onComplete }:
                       </li>
                     ))}
                   </ul>
-                  {category.scopeNote && (
-                    <p className="category-scope-note">
-                      <strong>{english ? "Not included in this version: " : "Non incluso in questa versione: "}</strong>
-                      {category.scopeNote[locale]}
-                    </p>
-                  )}
                 </div>
               </details>
             ))}
