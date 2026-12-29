@@ -97,3 +97,12 @@ export function formatSnakeBeeInventoryName(name: string, unitWeightG: number | 
   const weight = Number.isInteger(unitWeightG) ? String(unitWeightG) : String(Number(unitWeightG.toFixed(3)));
   return (cleanName + " · " + weight + " g").slice(0, 160);
 }
+
+/** Exact provenance marker used only for one-off reminders created by the SnakeBee migration. */
+export const snakeBeeImportTaskDescription = "Promemoria importato da SnakeBee.";
+
+/** Import a reminder as an open task only while its due timestamp is still in the future. */
+export function isFutureSnakeBeeReminder(dueAt: Date, now: Date): boolean {
+  const dueTime = dueAt.getTime();
+  return Number.isFinite(dueTime) && dueTime > now.getTime();
+}
