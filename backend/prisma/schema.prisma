@@ -575,6 +575,7 @@ model NotificationPreferences {
   pushEnabled     Boolean  @default(false) @map("push_enabled")
   emailEnabled    Boolean  @default(false) @map("email_enabled")
   emailEnabledAt  DateTime? @map("email_enabled_at") @db.Timestamptz(6)
+  serviceEmailEnabled Boolean @default(true) @map("service_email_enabled")
   reminderMode    String   @default("digest") @map("reminder_mode") @db.VarChar(20)
   categories      Json     @default("{}") @db.JsonB
   quietHoursStart DateTime? @map("quiet_hours_start") @db.Time(6)
@@ -1277,6 +1278,7 @@ model Subscription {
   currentPeriodStart   DateTime? @map("current_period_start") @db.Timestamptz(6)
   currentPeriodEnd     DateTime? @map("current_period_end") @db.Timestamptz(6)
   cancelAtPeriodEnd    Boolean   @default(false) @map("cancel_at_period_end")
+  premiumAccessLostAt  DateTime? @map("premium_access_lost_at") @db.Timestamptz(6)
   lastStripeEventCreatedAt DateTime? @map("last_stripe_event_created_at") @db.Timestamptz(6)
   createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt            DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -1679,6 +1681,10 @@ model EmailDeliveryAttempt {
   sentAt         DateTime?     @map("sent_at") @db.Timestamptz(6)
   nextAttemptAt  DateTime?     @map("next_attempt_at") @db.Timestamptz(6)
   errorCode      String?       @map("error_code") @db.VarChar(80)
+  recipientEmail String?       @map("recipient_email") @db.Citext
+  encryptedMessage String?     @map("encrypted_message") @db.Text
+  requiresOptIn Boolean        @default(true) @map("requires_opt_in")
+  preferenceCategory String?   @map("preference_category") @db.VarChar(40)
   createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1688,6 +1694,7 @@ model EmailDeliveryAttempt {
   @@index([status, scheduledAt], map: "email_delivery_attempts_status_scheduled_idx")
   @@index([userId, createdAt(sort: Desc)], map: "email_delivery_attempts_user_created_idx")
   @@index([notificationId], map: "email_delivery_attempts_notification_idx")
+  @@index([userId, status, createdAt(sort: Desc)], map: "email_delivery_attempts_user_status_created_idx")
   @@map("email_delivery_attempts")
 }
 
