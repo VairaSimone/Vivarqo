@@ -979,7 +979,6 @@ export function createSnakeBeeImportRouter() {
   router.post("/", requireSession, persistentRateLimit(5, "snakebee-import-preview"), uploadBody, async (req, res, next) => {
     if (req.query.entity !== "snakebee") { next(); return; }
     const auth = res.locals.auth as AuthContext;
-    if (!Buffer.isBuffer(req.body)) throw new AppError(400, "IMPORT_FILE_REQUIRED", "Carica l'XLSX esportato da SnakeBee.");
     const mime = (req.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
     const files = parseAnimalWorkbook(req.body, mime);
     const existing = await prisma.animal.findMany({
