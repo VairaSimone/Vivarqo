@@ -10,6 +10,7 @@ type DueTask = {
   category: string;
   dueAt: Date;
   locale: string;
+  emailVerifiedAt: Date | null;
 };
 
 export interface ReminderDispatchSummary {
@@ -17,6 +18,7 @@ export interface ReminderDispatchSummary {
   created: number;
   pushAttempted: number;
   pushQueued: number;
+  emailQueued: number;
   pushSent: number;
   pushFailed: number;
 }
@@ -30,7 +32,7 @@ function notificationCategoryForTask(category: string): ReminderNotificationCate
   return "task_due";
 }
 
-async function createDueNotification(task: DueTask, now: Date): Promise<{ id: string; queuedCount: number } | null> {
+async function createDueNotification(task: DueTask, now: Date): Promise<{ id: string; queuedCount: number; emailQueued: number } | null> {
   return prisma.$transaction(async (tx) => {
     // Lock per task across replicas; notification and push outbox entries commit atomically.
     const locks = await tx.$queryRaw<Array<{ locked: boolean }>>`
@@ -48,12 +50,19 @@ async function createDueNotification(task: DueTask, now: Date): Promise<{ id: st
 
     const preferences = await tx.notificationPreferences.findUnique({
       where: { userId: task.userId },
-      select: { inAppEnabled: true, pushEnabled: true, categories: true },
+      select: { inAppEnabled: true, pushEnabled: true, emailEnabled: true, emailEnabledAt: true, categories: true },
     });
     const inAppEnabled = preferences?.inAppEnabled ?? true;
     const pushEnabled = preferences?.pushEnabled ?? false;
+    const emailEnabled = preferences?.emailEnabled ?? false;
+    const emailEligible = Boolean(
+      emailEnabled &&
+      task.emailVerifiedAt &&
+      preferences?.emailEnabledAt &&
+      task.dueAt.getTime() >= preferences.emailEnabledAt.getTime()
+    );
     const categories = preferences?.categories as Record<string, unknown> | null;
-    if ((!inAppEnabled && !pushEnabled) || categories?.[notificationCategory] === false) return null;
+    if ((!inAppEnabled && !pushEnabled && !emailEligible) || categories?.[notificationCategory] === false) return null;
 
     const english = task.locale === "en";
     const lateness = Math.max(0, now.getTime() - task.dueAt.getTime());
@@ -72,6 +81,7 @@ async function createDueNotification(task: DueTask, now: Date): Promise<{ id: st
     });
 
     let queuedCount = 0;
+    let emailQueued = 0;
     if (pushEnabled && env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY && env.VAPID_SUBJECT) {
       const subscriptions = await tx.pushSubscription.findMany({ where: { userId: task.userId }, select: { id: true } });
       if (subscriptions.length) {
@@ -90,7 +100,21 @@ async function createDueNotification(task: DueTask, now: Date): Promise<{ id: st
         queuedCount = queued.count;
       }
     }
-    return { id: notification.id, queuedCount };
+    if (emailEligible) {
+      const queued = await tx.emailDeliveryAttempt.createMany({
+        data: [{
+          userId: task.userId,
+          notificationId: notification.id,
+          deliveryKey: notification.id,
+          attemptNumber: 1,
+          status: "queued",
+          scheduledAt: now,
+        }],
+        skipDuplicates: true,
+      });
+      emailQueued = queued.count;
+    }
+    return { id: notification.id, queuedCount, emailQueued };
   });
 }
 
@@ -101,7 +125,7 @@ async function createDueNotification(task: DueTask, now: Date): Promise<{ id: st
 export async function dispatchDueTaskNotifications(now = new Date()): Promise<ReminderDispatchSummary> {
   const tasks = await prisma.$queryRaw<DueTask[]>`
     SELECT t.id::text AS "id", t.user_id::text AS "userId", t.title, t.category, t.due_at AS "dueAt",
-      u.locale AS "locale"
+      u.locale AS "locale", u.email_verified_at AS "emailVerifiedAt"
     FROM tasks t
     JOIN users u ON u.id = t.user_id
     WHERE t.status = 'open'
@@ -118,7 +142,12 @@ export async function dispatchDueTaskNotifications(now = new Date()): Promise<Re
         SELECT 1 FROM notification_preferences p
         WHERE p.user_id = t.user_id
           AND (
-            (NOT p.in_app_enabled AND NOT p.push_enabled)
+            (NOT p.in_app_enabled AND NOT p.push_enabled AND NOT (
+              p.email_enabled
+              AND p.email_enabled_at IS NOT NULL
+              AND t.due_at >= p.email_enabled_at
+              AND u.email_verified_at IS NOT NULL
+            ))
             OR COALESCE(
               p.categories -> CASE
                 WHEN t.category IN ('reproduction', 'incubation') THEN 'reproduction'
@@ -134,13 +163,14 @@ export async function dispatchDueTaskNotifications(now = new Date()): Promise<Re
     LIMIT 100
   `;
 
-  const summary: ReminderDispatchSummary = { scanned: tasks.length, created: 0, pushAttempted: 0, pushQueued: 0, pushSent: 0, pushFailed: 0 };
+  const summary: ReminderDispatchSummary = { scanned: tasks.length, created: 0, pushAttempted: 0, pushQueued: 0, emailQueued: 0, pushSent: 0, pushFailed: 0 };
   for (const task of tasks) {
     const created = await createDueNotification(task, now);
     if (!created) continue;
     summary.created += 1;
     summary.pushQueued += created.queuedCount;
     summary.pushAttempted += created.queuedCount;
+    summary.emailQueued += created.emailQueued;
   }
   return summary;
 }
