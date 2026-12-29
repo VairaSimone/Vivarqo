@@ -55,6 +55,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     capacityAvailable: "La quota è sufficiente per importare i nuovi animali. Il backend la ricontrollerà al momento della conferma e durante l'elaborazione.",
     currentAnimals: "Animali già presenti",
     newAnimals: "Nuovi animali da creare",
+    snakeBeeNewRecords: "Nuove schede animali da creare",
     animalLimit: "Limite del piano",
     sheetValid: "valide", sheetErrors: "con errori",
     selectedFile: "File selezionato",
@@ -185,6 +186,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     capacityAvailable: "Your current quota can accommodate these new animals. The backend checks it again at confirmation and during processing.",
     currentAnimals: "Animals already in your account",
     newAnimals: "New animals to create",
+    snakeBeeNewRecords: "New animal profiles to create",
     animalLimit: "Plan limit",
     sheetValid: "valid", sheetErrors: "with errors",
     selectedFile: "Selected file",
@@ -1116,7 +1118,7 @@ function ImportPage({ locale }: { locale: Locale }) {
           : "The migration creates compatible records across the eight modules. Existing animal profiles are not overwritten; missing identifiers, tags and linked registers can be added.")
         : <>{copy.confirmSummary} {copy.noUpdates}</>}</Alert>
       <div className="import-final-summary">
-        <div><Icon name="checkCircle" size={18} /><span>{copy.newRecords}</span><strong>{entity === "snakebee" ? Number(preview?.newAnimals ?? 0) : validRowCount}</strong></div>
+        <div><Icon name="checkCircle" size={18} /><span>{entity === "snakebee" ? copy.snakeBeeNewRecords : copy.newRecords}</span><strong>{entity === "snakebee" ? Number(preview?.newAnimals ?? 0) : validRowCount}</strong></div>
         <p>{entity === "snakebee"
           ? (locale === "it"
             ? "Il job importa i registri validi e crea " + Number(preview?.newAnimals ?? 0) + " nuove schede animali. Le righe con errori di validazione vengono escluse."
