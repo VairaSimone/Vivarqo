@@ -134,6 +134,20 @@ describe("billing entitlement policy", () => {
     });
   });
 
+  it("keeps import templates, previews and confirmations available without a subscription", () => {
+    const importPaths = [
+      "/imports",
+      "/imports/",
+      "/imports/templates/animals",
+      "/imports/00000000-0000-4000-8000-000000000001/confirm",
+      "/imports/00000000-0000-4000-8000-000000000001/undo",
+    ];
+    for (const path of importPaths) {
+      expect(isSubscriptionAccessExempt(path), path).toBe(true);
+    }
+    expect(isSubscriptionAccessExempt("/imports-extra")).toBe(false);
+  });
+
   it("keeps privacy requests available regardless of subscription state", () => {
     expect(isSubscriptionAccessExempt("/privacy-requests")).toBe(true);
   });
