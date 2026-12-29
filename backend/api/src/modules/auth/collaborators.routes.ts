@@ -9,6 +9,7 @@ import { persistentRateLimit } from "../../middleware/persistent-rate-limit.js";
 import { hasPaidSubscriptionEntitlement } from "../domain/billing-entitlements.js";
 import { requireSession, type AuthContext } from "./session.js";
 import { createConfiguredEmailSender, type EmailSender } from "./email-sender.js";
+import { createBrandedEmail, queueEmailMessage } from "./email-outbox.js";
 
 const collaboratorRole = z.enum(["admin", "operator", "breeding", "viewer"]);
 const inviteSchema = z.object({
@@ -307,6 +308,35 @@ export function createCollaboratorRouter(sender?: EmailSender, hasPremium: (owne
     await writeAudit(auth.userId, input.role !== undefined ? "workspace.collaborator.role_changed" : "workspace.collaborator.permissions_changed", id.data, {
       role: updated.role, customPermissions: updated.permissions !== null, permissionsCount: Array.isArray(updated.permissions) ? updated.permissions.length : 0,
     });
+    const permissionsChanged = input.permissions !== undefined &&
+      JSON.stringify(existing.permissions) !== JSON.stringify(updated.permissions);
+    const roleChanged = input.role !== undefined && input.role !== existing.role;
+    if (permissionsChanged || roleChanged) {
+      await prisma.$transaction(async (tx) => {
+        const collaborator = await tx.user.findFirst({
+          where: { id: existing.collaboratorUserId, deletedAt: null, accountStatus: "active" },
+          select: { email: true, locale: true },
+        });
+        if (!collaborator) return;
+        const english = collaborator.locale === "en";
+        await queueEmailMessage(tx, {
+          userId: existing.collaboratorUserId,
+          to: collaborator.email,
+          deliveryKey: "collaboration:permissions-changed:" + id.data + ":" + Date.now(),
+          emailKind: "collaboration_permissions_changed",
+          requiresOptIn: true,
+          preferenceCategory: "collaboration",
+          message: createBrandedEmail({
+            locale: collaborator.locale,
+            title: english ? "Your Vivarqo workspace access changed" : "I tuoi permessi nel workspace Vivarqo sono cambiati",
+            paragraphs: english
+              ? ["The owner changed your role or permissions in a shared Vivarqo workspace.", "Sign in to review the workspace access currently assigned to your account."]
+              : ["Il proprietario ha modificato il tuo ruolo o i tuoi permessi in un workspace Vivarqo condiviso.", "Accedi per verificare gli accessi attualmente assegnati al tuo account."],
+            actionPath: "/settings/collaborators",
+          }),
+        });
+      });
+    }
     res.status(200).json({ id: updated.id, role: updated.role, permissions: Array.isArray(updated.permissions) ? updated.permissions : null });
   });
 
@@ -331,6 +361,30 @@ export function createCollaboratorRouter(sender?: EmailSender, hasPremium: (owne
         data: { userId: auth.userId, action: "workspace.collaborator.revoked", entityType: "workspace_collaboration", entityId: id.data },
       }),
     ]);
+    await prisma.$transaction(async (tx) => {
+      const collaborator = await tx.user.findFirst({
+        where: { id: membership.collaboratorUserId, deletedAt: null, accountStatus: "active" },
+        select: { email: true, locale: true },
+      });
+      if (!collaborator) return;
+      const english = collaborator.locale === "en";
+      await queueEmailMessage(tx, {
+        userId: membership.collaboratorUserId,
+        to: collaborator.email,
+        deliveryKey: "collaboration:revoked:" + id.data,
+        emailKind: "collaboration_access_revoked",
+        requiresOptIn: true,
+        preferenceCategory: "collaboration",
+        message: createBrandedEmail({
+          locale: collaborator.locale,
+          title: english ? "Your Vivarqo workspace access was removed" : "Il tuo accesso al workspace Vivarqo è stato revocato",
+          paragraphs: english
+            ? ["The workspace owner removed your collaborator access. You can no longer view or manage that workspace."]
+            : ["Il proprietario del workspace ha revocato il tuo accesso come collaboratore. Non puoi più visualizzare o gestire quel workspace."],
+          actionPath: "/settings/collaborators",
+        }),
+      });
+    });
     res.status(204).send();
   });
 
@@ -385,6 +439,30 @@ export function createCollaboratorRouter(sender?: EmailSender, hasPremium: (owne
       await tx.auditEvent.create({
         data: { userId: auth.userId, action: "workspace.invitation.accepted", entityType: "workspace_collaboration", entityId: invitation.id,
           metadata: { ownerUserId: invitation.ownerUserId, role: invitation.role } },
+      });
+    });
+    await prisma.$transaction(async (tx) => {
+      const owner = await tx.user.findFirst({
+        where: { id: invitation.ownerUserId, deletedAt: null, accountStatus: "active" },
+        select: { email: true, locale: true },
+      });
+      if (!owner) return;
+      const english = owner.locale === "en";
+      await queueEmailMessage(tx, {
+        userId: invitation.ownerUserId,
+        to: owner.email,
+        deliveryKey: "collaboration:invitation-accepted:" + invitation.id,
+        emailKind: "collaboration_invitation_accepted",
+        requiresOptIn: true,
+        preferenceCategory: "collaboration",
+        message: createBrandedEmail({
+          locale: owner.locale,
+          title: english ? "Your Vivarqo invitation was accepted" : "Il tuo invito Vivarqo è stato accettato",
+          paragraphs: english
+            ? ["A collaborator accepted your workspace invitation.", "You can review collaborators and their permissions in workspace settings."]
+            : ["Un collaboratore ha accettato il tuo invito al workspace.", "Puoi consultare i collaboratori e i relativi permessi nelle impostazioni del workspace."],
+          actionPath: "/settings/collaborators",
+        }),
       });
     });
     res.status(200).json({ ownerUserId: invitation.ownerUserId, role: invitation.role });
