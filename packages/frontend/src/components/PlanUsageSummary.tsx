@@ -2,7 +2,7 @@ import { useResource } from "../hooks/useResource";
 import type { Locale } from "../lib/domain";
 import { formatNumber } from "../lib/domain";
 import type { BillingEntitlementsDto } from "@vivarqo/contracts/settings";
-import { Badge, Button, Icon, Panel, PanelHeader } from "./ui";
+import { Badge, Button, Panel, PanelHeader } from "./ui";
 
 type BillingSummary = { entitlements: BillingEntitlementsDto; subscription: { status: string } | null };
 
@@ -20,12 +20,6 @@ function storage(value: string | number | null, locale: Locale): string {
 function usage(used: number, max: number | null): number | null {
   if (max === null || max <= 0) return null;
   return Math.min(100, Math.max(0, used / max * 100));
-}
-function FeatureName({ locale, maxStorageBytes }: { locale: Locale; maxStorageBytes: number | null }) {
-  const allowedStorage = storage(maxStorageBytes, locale);
-  return <>{locale === "it"
-    ? `Animali e documenti senza limiti di numero; spazio privato fino a ${allowedStorage}`
-    : `Unlimited animal and document counts; up to ${allowedStorage} of private storage`}</>;
 }
 
 export function PlanUsageSummary({ locale, compact = false, onNavigate }: { locale: Locale; compact?: boolean; onNavigate?: (path: string) => void }) {
@@ -51,13 +45,6 @@ export function PlanUsageSummary({ locale, compact = false, onNavigate }: { loca
         {storagePct !== null && <div className="plan-usage-track" role="progressbar" aria-label={it ? "Spazio occupato" : "Storage used"} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(storagePct)}><span style={{ width: `${storagePct}%` }} /></div>}
       </div>
     </div>
-    <div className="plan-usage-features">
-      <strong>{it ? "Funzioni incluse nel tuo piano" : "Features included in your plan"}</strong>
-      {e.paidSubscription ? <div className="plan-feature-list"><span><Icon name="check" size={13} /><FeatureName locale={locale} maxStorageBytes={e.maxStorageBytes} /></span></div>
-        : e.accessMode === "subscription_required" ? <p>{it ? "Le funzioni soggette ad abbonamento richiedono un piano attivo. Puoi continuare a usare le funzioni gratuite entro i limiti indicati." : "Features requiring a subscription need an active plan. You can keep using free features within the limits shown above."}</p>
-        : <p>{it ? "Il tuo account usa la modalità ad accesso libero; i limiti mostrati sopra si applicano comunque." : "Your account uses unrestricted access mode; the limits above still apply."}</p>}
-    </div>
-    {!compact && <p className="muted-note">{it ? "I limiti e le funzioni vengono letti dal tuo account. Lo spazio indica i file effettivamente archiviati." : "Limits and features are read from your account. Storage reflects the files currently stored."}</p>}
     {compact && <div className="plan-usage-footer"><span>{it ? "Vuoi vedere tutti i dettagli?" : "Need the full details?"}</span><Button size="sm" variant="secondary" onClick={() => onNavigate?.("/billing")}>{it ? "Dettagli piano" : "Plan details"}<Icon name="arrow" size={13} /></Button></div>}
   </Panel>;
 }
