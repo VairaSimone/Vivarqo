@@ -181,6 +181,26 @@ describe.skipIf(!integrationEnabled)("Operations, reminders, Today and calendar 
       dueAt: pastDueAt,
     }).expect(201);
 
+    const staleNotification = await prisma.notification.create({
+      data: {
+        userId: owner.userId,
+        category: "care",
+        title: "Attività da completare: Prossima alimentazione",
+        body: "È scaduta.",
+        targetPath: `/tasks/${importedPast.body.task.id}`,
+      },
+    });
+    const queuedPush = await prisma.pushDeliveryAttempt.create({
+      data: {
+        userId: owner.userId,
+        notificationId: staleNotification.id,
+        deliveryKey: `snakebee-cleanup:${staleNotification.id}`,
+        attemptNumber: 1,
+        status: "queued",
+        scheduledAt: new Date(),
+      },
+    });
+
     const summary = await owner.agent.get("/api/v1/tasks/imports/snakebee/overdue").expect(200);
     expect(summary.body.count).toBe(1);
 
@@ -195,6 +215,9 @@ describe.skipIf(!integrationEnabled)("Operations, reminders, Today and calendar 
     expect(await prisma.task.findUnique({ where: { id: importedFuture.body.task.id } })).not.toBeNull();
     expect(await prisma.task.findUnique({ where: { id: manualPast.body.task.id } })).not.toBeNull();
     expect(await prisma.task.findUnique({ where: { id: otherImportedPast.body.task.id } })).not.toBeNull();
+    expect(await prisma.notification.findUnique({ where: { id: staleNotification.id } })).toBeNull();
+    const cancelledPush = await prisma.pushDeliveryAttempt.findUniqueOrThrow({ where: { id: queuedPush.id } });
+    expect(cancelledPush.notificationId).toBeNull();
   });
 
   it("creates recurring rules, materializes occurrences, and preserves completed history", async () => {
