@@ -11,7 +11,7 @@ import "./DataTransferPage.css";
 type Item = Record<string, unknown>;
 
 const importEntities = [
-  "animals", "weights", "sheds", "notes", "feedings", "finance", "inventory",
+  "snakebee", "animals", "weights", "sheds", "notes", "feedings", "finance", "inventory",
   "reproductionCycles", "reproductiveEvents", "clutches", "eggs", "incubationLogs", "offspringBatches",
   "aquariums", "aquariumReadings", "aquariumParameterRanges", "aquariumCompatibilityRules", "aquariumWaterChanges",
   "aquariumFilterMaintenances", "aquariumProductDosages", "aquariumPopulations", "aquariumPopulationMovements",
@@ -39,6 +39,25 @@ function ImportPage({ locale }: { locale: Locale }) {
     chooseData: "1. Scegli i dati e il file",
     chooseDataHint: "Seleziona il modulo Vivarqo e carica il file sorgente.",
     fileHint: "Formati: CSV e XLSX. Massimo 25 MB per file; una sola tipologia di registro per importazione.",
+    snakeBeeFileHint: "Carica l'Excel completo esportato da SnakeBee (8 fogli). Non scegliere un singolo foglio: Vivarqo li leggerà tutti insieme.",
+    dateFormatLabel: "Formato delle date testuali",
+    dateFormatHint: "SnakeBee esporta le date come testo. Scegli il formato usato dal browser quando ha creato l'Excel.",
+    dateFormatDmy: "Giorno / mese / anno (31/12/2026)",
+    dateFormatMdy: "Mese / giorno / anno (12/31/2026)",
+    snakeBeeSheetsTitle: "Gli otto fogli della migrazione",
+    snakeBeeSheetsHint: "Vivarqo riconosce automaticamente i fogli e importa i dati collegati in un unico job.",
+    snakeBeeMappingTitle: "Mappatura automatica SnakeBee → Vivarqo",
+    snakeBeeMappingHint: "I campi compatibili vengono convertiti automaticamente. I dati senza un equivalente diretto sono indicati qui e conservati nelle note quando possibile.",
+    unsupportedFieldsTitle: "Dati senza un campo Vivarqo equivalente",
+    warningsTitle: "Avvisi da controllare",
+    capacityTitle: "Limite animali del tuo piano",
+    capacityExceeded: "Questa importazione supererebbe il limite del piano. Non verrà avviata: riduci il numero di nuovi animali o aumenta il limite del piano.",
+    capacityAvailable: "La quota è sufficiente per importare i nuovi animali. Il backend la ricontrollerà al momento della conferma e durante l'elaborazione.",
+    currentAnimals: "Animali già presenti",
+    newAnimals: "Nuovi animali da creare",
+    snakeBeeNewRecords: "Nuove schede animali da creare",
+    animalLimit: "Limite del piano",
+    sheetValid: "valide", sheetErrors: "con errori",
     selectedFile: "File selezionato",
     chooseSheet: "2. Seleziona il foglio",
     chooseSheetHint: "Il file contiene più fogli. Scegli quello da cui leggere intestazioni e righe.",
@@ -138,7 +157,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     ],
     scopeRulesTitle: "Vincoli da conoscere prima di iniziare",
     scopeRules: [
-      "Sono accettati CSV e XLSX fino a 25 MB e 10.000 righe per file. Ogni importazione riguarda una tipologia di registro; nei file XLSX si seleziona un foglio alla volta.",
+      "Sono accettati CSV e XLSX fino a 25 MB e 10.000 righe per foglio. Per SnakeBee è disponibile una migrazione dedicata che legge insieme tutti gli otto fogli.",
       "L'importazione crea nuovi record e non aggiorna quelli esistenti. Usa il backup ZIP dello stesso account per unire un'esportazione Vivarqo completa.",
       "Le relazioni devono riferirsi a record già presenti nello stesso account. Crea prima animali, acquari e voliere; importa poi registri e movimenti collegati. Per i movimenti delle popolazioni, importa prima le giacenze iniziali e poi i movimenti in ordine cronologico: ogni movimento aggiorna le quantità nelle vasche. Per le cucciolate e i registri dei piccoli importa prima accoppiamenti e cucciolate.",
       "Gli identificativi e i nomi di acquari/voliere possono essere usati per collegare i record. Se un nome non è univoco, usa l'ID. File di altri gestionali devono essere adattati ai campi e ai valori ammessi nei modelli scaricabili.",
@@ -151,6 +170,25 @@ function ImportPage({ locale }: { locale: Locale }) {
     chooseData: "1. Choose data and file",
     chooseDataHint: "Select the Vivarqo module and upload the source file.",
     fileHint: "CSV and XLSX; maximum 25 MB per file and one record type per import.",
+    snakeBeeFileHint: "Upload the complete SnakeBee XLSX export (8 worksheets). Do not select a single worksheet: Vivarqo reads all of them together.",
+    dateFormatLabel: "Text date format",
+    dateFormatHint: "SnakeBee exports dates as text. Choose the date format used by the browser that generated the workbook.",
+    dateFormatDmy: "Day / month / year (31/12/2026)",
+    dateFormatMdy: "Month / day / year (12/31/2026)",
+    snakeBeeSheetsTitle: "The eight migration worksheets",
+    snakeBeeSheetsHint: "Vivarqo detects every worksheet and imports linked data in one job.",
+    snakeBeeMappingTitle: "Automatic SnakeBee → Vivarqo mapping",
+    snakeBeeMappingHint: "Compatible fields are converted automatically. Fields without a direct equivalent are listed here and preserved in notes where possible.",
+    unsupportedFieldsTitle: "Data without an equivalent Vivarqo field",
+    warningsTitle: "Warnings to review",
+    capacityTitle: "Your plan's animal limit",
+    capacityExceeded: "This import would exceed your plan's animal limit. It will not start: reduce the number of new animals or increase the plan limit.",
+    capacityAvailable: "Your current quota can accommodate these new animals. The backend checks it again at confirmation and during processing.",
+    currentAnimals: "Animals already in your account",
+    newAnimals: "New animals to create",
+    snakeBeeNewRecords: "New animal profiles to create",
+    animalLimit: "Plan limit",
+    sheetValid: "valid", sheetErrors: "with errors",
     selectedFile: "Selected file",
     chooseSheet: "2. Select worksheet",
     chooseSheetHint: "The workbook contains multiple sheets. Choose the one to read.",
@@ -250,7 +288,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     ],
     scopeRulesTitle: "Important constraints",
     scopeRules: [
-      "CSV and XLSX files up to 25 MB and 10,000 rows are accepted. Each import handles one record type; XLSX imports read one selected worksheet at a time.",
+      "CSV and XLSX files up to 25 MB and 10,000 rows per worksheet are accepted. SnakeBee has a dedicated migration that reads all eight worksheets together.",
       "Imports create new records and do not update existing ones. Use a ZIP backup from the same account to merge a complete Vivarqo export.",
       "Relationships must point to records already in the same account. Create animals, aquariums and aviaries first, then import linked registers and movements. For population movements, import opening balances first and then movements in chronological order; each movement updates aquarium counts. For litters and puppy records, import matings and litters first.",
       "Aquarium and aviary names or IDs can link records. Use IDs when names are not unique. Files from other management systems must be adapted to the fields and allowed values in the downloadable templates.",
@@ -260,6 +298,7 @@ function ImportPage({ locale }: { locale: Locale }) {
   };
 
   const [entity, setEntity] = useState("animals");
+  const [dateFormat, setDateFormat] = useState<"DMY" | "MDY">("DMY");
   const [file, setFile] = useState<File | null>(null);
   const [jobId, setJobId] = useState("");
   const [jobStatus, setJobStatus] = useState("preview");
@@ -296,7 +335,7 @@ function ImportPage({ locale }: { locale: Locale }) {
   }, [activeStep, status, jobResource.reload]);
 
   const labels: Record<string, string> = locale === "it" ? {
-    animals: "Animali", weights: "Pesate", sheds: "Mute", notes: "Note", feedings: "Alimentazioni",
+    snakebee: "Migrazione SnakeBee", animals: "Animali", weights: "Pesate", sheds: "Mute", notes: "Note", feedings: "Alimentazioni",
     finance: "Registro economico", inventory: "Inventario", reproductionCycles: "Cicli riproduttivi",
     reproductiveEvents: "Eventi riproduttivi", clutches: "Covate", eggs: "Uova",
     incubationLogs: "Registri incubazione", offspringBatches: "Gruppi di nascita",
@@ -321,7 +360,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     animalTagAssignments: "Associazione tag agli animali", speciesTemplates: "Modelli di specie",
     customFieldDefinitions: "Definizioni campi personalizzati", animalCustomFieldValues: "Valori campi personalizzati"
   } : {
-    animals: "Animals", weights: "Weights", sheds: "Sheds", notes: "Notes", feedings: "Feedings",
+    snakebee: "SnakeBee migration", animals: "Animals", weights: "Weights", sheds: "Sheds", notes: "Notes", feedings: "Feedings",
     finance: "Financial entries", inventory: "Inventory", reproductionCycles: "Reproduction cycles",
     reproductiveEvents: "Reproductive events", clutches: "Clutches", eggs: "Eggs",
     incubationLogs: "Incubation logs", offspringBatches: "Offspring batches",
@@ -533,6 +572,7 @@ function ImportPage({ locale }: { locale: Locale }) {
         .filter(([, field]) => !field)
         .map(([header]) => header);
       const params = new URLSearchParams({ entity });
+      if (entity === "snakebee") params.set("dateFormat", dateFormat);
       if (selectedSheet) params.set("sheet", selectedSheet);
       if (Object.keys(selectedMapping).length || ignoredHeaders.length) {
         params.set("mapping", JSON.stringify({ fields: selectedMapping, ignoredHeaders }));
@@ -615,9 +655,14 @@ function ImportPage({ locale }: { locale: Locale }) {
   const invalidRowCount = Number(preview?.invalidRows ?? errors.length);
   const totalRowCount = Number(preview?.totalRows ?? validRowCount + invalidRowCount);
   const missingLabels = missingFields.map((group) => group.map(fieldLabel).join(" / "));
+  const sheetSummary = getArray<Item>(preview, "sheetSummary");
+  const importWarnings = getArray<string>(preview, "warnings");
+  const unsupportedFields = getArray<Item>(preview, "unsupportedFields");
+  const capacity = (preview?.capacity && typeof preview.capacity === "object" ? preview.capacity : {}) as Item;
+  const capacityExceeded = Boolean(capacity.exceeded);
   const hasMultipleSheets = sheets.length > 1;
   const canConfirm = Boolean(jobId) && status === "preview" && !busy && !mappingDirty && !sheetDirty
-    && missingFields.length === 0 && validRowCount > 0 && !(duplicates.length > 0 && !allowDuplicates);
+    && missingFields.length === 0 && validRowCount > 0 && !capacityExceeded && !(duplicates.length > 0 && !allowDuplicates);
   const stepLabels = copy.steps;
   const terminalStatuses = ["completed", "failed", "cancelled", "rolled_back", "expired"];
   const statusLabels: Record<string, string> = {
@@ -807,6 +852,20 @@ function ImportPage({ locale }: { locale: Locale }) {
 
     {activeStep === 1 && <Panel className="import-step-panel">
       <PanelHeader title={copy.chooseData} description={copy.chooseDataHint} />
+      {entity === "snakebee" && <div className="animal-import-intro">
+        <div className="animal-import-icon"><Icon name="file" size={22} /></div>
+        <div>
+          <h3>{locale === "it" ? "Migrazione completa da SnakeBee" : "Complete migration from SnakeBee"}</h3>
+          <p>{locale === "it"
+            ? "Importa in un'unica operazione rettili, test PCR, alimentazioni, eventi, riproduzioni, nuovi nati, finanze e inventario cibo. Prima della conferma vedrai quota animali e campi non trasferibili."
+            : "Import reptiles, PCR tests, feedings, events, breeding, offspring, finance and food inventory in one operation. Before confirmation you will see the animal quota and unsupported fields."}</p>
+          <div className="animal-import-points">
+            <span><Icon name="table" size={14} /> 8 {locale === "it" ? "fogli" : "worksheets"}</span>
+            <span><Icon name="shield" size={14} /> {locale === "it" ? "Controllo quota" : "Quota check"}</span>
+            <span><Icon name="checkCircle" size={14} /> {locale === "it" ? "Anteprima completa" : "Full preview"}</span>
+          </div>
+        </div>
+      </div>}
       {entity === "animals" && <div className="animal-import-intro">
         <div className="animal-import-icon"><Icon name="file" size={22} /></div>
         <div>
@@ -825,17 +884,23 @@ function ImportPage({ locale }: { locale: Locale }) {
             <Select value={entity} onChange={(event) => changeEntity(event.target.value)} disabled={busy}>
               {importEntities.map((value) => <option value={value} key={value}>{labels[value]}</option>)}
             </Select>
-            <div className="row-actions">
+            {entity !== "snakebee" && <div className="row-actions">
               <Button type="button" variant="secondary" size="sm"
                 onClick={() => void downloadTemplate()}>
                 <Icon name="download" size={15} />{locale === "it" ? "Scarica modello CSV" : "Download CSV template"}
               </Button>
-            </div>
+            </div>}
           </Field>
-          <Field label={t("chooseFile")} hint={copy.fileHint}>
-            <Input type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          <Field label={t("chooseFile")} hint={entity === "snakebee" ? copy.snakeBeeFileHint : copy.fileHint}>
+            <Input type="file" accept={entity === "snakebee" ? ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : ".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
               required onChange={(event) => selectFile(event.target.files?.[0] ?? null)} disabled={busy} />
           </Field>
+          {entity === "snakebee" && <Field label={copy.dateFormatLabel} hint={copy.dateFormatHint}>
+            <Select value={dateFormat} onChange={(event) => setDateFormat(event.target.value as "DMY" | "MDY")} disabled={busy}>
+              <option value="DMY">{copy.dateFormatDmy}</option>
+              <option value="MDY">{copy.dateFormatMdy}</option>
+            </Select>
+          </Field>}
         </div>
         {file && <div className="import-selected-file"><Icon name="file" size={17} /><span><small>{copy.selectedFile}</small><strong>{file.name}</strong></span><span>{(file.size / 1024 / 1024).toFixed(2)} MB</span></div>}
         <div className="import-step-actions">
@@ -846,7 +911,23 @@ function ImportPage({ locale }: { locale: Locale }) {
       </form>
     </Panel>}
 
-    {activeStep === 2 && preview && <Panel className="import-step-panel">
+    {activeStep === 2 && preview && entity === "snakebee" && <Panel className="import-step-panel">
+      <PanelHeader title={copy.snakeBeeSheetsTitle} description={copy.snakeBeeSheetsHint} />
+      <div className="import-snakebee-sheets">
+        {sheetSummary.map((sheet) => <div className="import-snakebee-sheet" key={getString(sheet, "sheet")}>
+          <div><strong>{getString(sheet, "sheet")}</strong><small>{Number(sheet.total ?? 0)} {locale === "it" ? "righe" : "rows"}</small></div>
+          <div className="import-snakebee-sheet-counts">
+            <Badge tone="success">{Number(sheet.valid ?? 0)} {copy.sheetValid}</Badge>
+            {Number(sheet.errors ?? 0) > 0 && <Badge tone="warning">{Number(sheet.errors)} {copy.sheetErrors}</Badge>}
+          </div>
+        </div>)}
+      </div>
+      <Alert tone="info">{locale === "it"
+        ? "Tutti i fogli vengono elaborati insieme. Non è necessario selezionarli né caricarli separatamente."
+        : "All worksheets are processed together. You do not need to select or upload them separately."}</Alert>
+    </Panel>}
+
+    {activeStep === 2 && preview && entity !== "snakebee" && <Panel className="import-step-panel">
       <PanelHeader title={copy.chooseSheet} description={copy.chooseSheetHint} />
       <Field label={t("selectWorksheet")} hint={t("worksheetHint")}>
         <Select value={selectedSheet} onChange={(event) => {
@@ -864,7 +945,28 @@ function ImportPage({ locale }: { locale: Locale }) {
       </div>
     </Panel>}
 
-    {activeStep === 3 && preview && <Panel className="import-step-panel">
+    {activeStep === 3 && preview && entity === "snakebee" && <Panel className="import-step-panel">
+      <PanelHeader title={copy.snakeBeeMappingTitle} description={copy.snakeBeeMappingHint} />
+      <div className="import-snakebee-mapping-summary">
+        <p><strong>{locale === "it" ? "Formato date selezionato:" : "Selected date format:"}</strong> {dateFormat === "DMY" ? copy.dateFormatDmy : copy.dateFormatMdy}</p>
+        <p>{locale === "it"
+          ? "Le schede animali vengono riconciliate per nome, specie, morph e sesso. Le schede già presenti non vengono sovrascritte; gli altri registri possono essere collegati a quelle esistenti."
+          : "Animal profiles are matched by name, species, morph and sex. Existing profiles are not overwritten; linked registers can still reference them."}</p>
+      </div>
+      {importWarnings.length > 0 && <section className="import-snakebee-notices">
+        <h3>{copy.warningsTitle}</h3>
+        <ul>{importWarnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul>
+      </section>}
+      {unsupportedFields.length > 0 && <section className="import-snakebee-notices">
+        <h3>{copy.unsupportedFieldsTitle}</h3>
+        <ul>{unsupportedFields.map((item, index) => <li key={index}>
+          <strong>{getString(item, "sheet")} · {getString(item, "field")}</strong>
+          <span>{getString(item, "reason")}</span>
+        </li>)}</ul>
+      </section>}
+    </Panel>}
+
+    {activeStep === 3 && preview && entity !== "snakebee" && <Panel className="import-step-panel">
       <PanelHeader title={copy.mappingStep} description={copy.mappingHint} />
       <div className="metric-grid import-metrics">
         <MiniMetric label={t("validRows")} value={validRowCount} />
@@ -908,6 +1010,18 @@ function ImportPage({ locale }: { locale: Locale }) {
         <MiniMetric label={t("duplicates")} value={duplicates.length} />
       </div>
 
+      {entity === "snakebee" && <section className="import-snakebee-capacity">
+        <h3>{copy.capacityTitle}</h3>
+        <div className="import-snakebee-capacity-grid">
+          <div><span>{copy.currentAnimals}</span><strong>{Number(capacity.current ?? 0)}</strong></div>
+          <div><span>{copy.newAnimals}</span><strong>{Number(capacity.requested ?? preview?.newAnimals ?? 0)}</strong></div>
+          <div><span>{copy.animalLimit}</span><strong>{capacity.limit == null ? "∞" : Number(capacity.limit)}</strong></div>
+        </div>
+        {capacityExceeded
+          ? <Alert tone="danger">{copy.capacityExceeded}</Alert>
+          : <Alert tone="success">{copy.capacityAvailable}</Alert>}
+      </section>}
+
       {errors.length > 0 ? <section className="import-errors" aria-labelledby="import-errors-title">
         <div className="subsection-heading">
           <h3 id="import-errors-title">{t("invalidRows")}</h3>
@@ -920,7 +1034,7 @@ function ImportPage({ locale }: { locale: Locale }) {
             return <article className="import-error-row" key={String(item.row ?? index) + "-" + field + "-" + index}>
               <Icon name="alert" size={18} />
               <div>
-                <strong>{copy.rowLabel} {String(item.row ?? "—")} · {copy.columnLabel}: “{fileColumn}”</strong>
+                <strong>{getString(item, "sheet") ? getString(item, "sheet") + " · " : ""}{copy.rowLabel} {String(item.row ?? "—")} · {copy.columnLabel}: “{fileColumn}”</strong>
                 <small>{copy.sourceField}: {fieldLabel(field)}</small>
                 <p>{localizeReason(getString(item, "reason"))}</p>
               </div>
@@ -998,15 +1112,24 @@ function ImportPage({ locale }: { locale: Locale }) {
         <div><span>{copy.rowsExcluded}</span><strong>{invalidRowCount}</strong></div>
         <div><span>{copy.duplicatesIncluded}</span><strong>{allowDuplicates ? duplicates.length : 0}</strong></div>
       </div>
-      <Alert tone="info">{copy.confirmSummary} {copy.noUpdates}</Alert>
+      <Alert tone="info">{entity === "snakebee"
+        ? (locale === "it"
+          ? "La migrazione crea i record compatibili negli otto moduli. Le schede animali già esistenti non vengono sovrascritte; identificativi, tag e registri collegati mancanti possono essere aggiunti."
+          : "The migration creates compatible records across the eight modules. Existing animal profiles are not overwritten; missing identifiers, tags and linked registers can be added.")
+        : <>{copy.confirmSummary} {copy.noUpdates}</>}</Alert>
       <div className="import-final-summary">
-        <div><Icon name="checkCircle" size={18} /><span>{copy.newRecords}</span><strong>{validRowCount}</strong></div>
-        <p>{locale === "it"
-          ? "Il job creerà i record corrispondenti alle righe valide nel modulo " + labels[entity] + ". Le righe non valide non verranno inviate al worker."
-          : "The job will create records for valid rows in " + labels[entity] + ". Invalid rows will not be sent to the worker."}</p>
+        <div><Icon name="checkCircle" size={18} /><span>{entity === "snakebee" ? copy.snakeBeeNewRecords : copy.newRecords}</span><strong>{entity === "snakebee" ? Number(preview?.newAnimals ?? 0) : validRowCount}</strong></div>
+        <p>{entity === "snakebee"
+          ? (locale === "it"
+            ? "Il job importa i registri validi e crea " + Number(preview?.newAnimals ?? 0) + " nuove schede animali. Le righe con errori di validazione vengono escluse."
+            : "The job imports valid registers and creates " + Number(preview?.newAnimals ?? 0) + " new animal profiles. Rows with validation errors are excluded.")
+          : (locale === "it"
+            ? "Il job creerà i record corrispondenti alle righe valide nel modulo " + labels[entity] + ". Le righe non valide non verranno inviate al worker."
+            : "The job will create records for valid rows in " + labels[entity] + ". Invalid rows will not be sent to the worker.")}</p>
       </div>
       {duplicates.length > 0 && !allowDuplicates && <Alert tone="warning">{copy.duplicateConsent}</Alert>}
       {!validRowCount && <Alert tone="danger">{copy.noValidRows}</Alert>}
+      {entity === "snakebee" && capacityExceeded && <Alert tone="danger">{copy.capacityExceeded}</Alert>}
       <section className="import-undo-scope">
         <h3>{copy.undoScope}</h3>
         <p>{copy.undoPending}</p>
@@ -1077,7 +1200,7 @@ function ImportPage({ locale }: { locale: Locale }) {
       <span>{validRowCount} {copy.reviewCount.toLowerCase()} · {invalidRowCount} {copy.invalidCount.toLowerCase()}</span>
       <div className="import-mobile-cta-actions">
         <Button type="button" variant="secondary" onClick={() => advanceTo(1)}>{copy.back}</Button>
-        <Button type="button" onClick={() => sheetDirty ? void uploadPreview(undefined, 3) : advanceTo(3)} disabled={busy || !selectedSheet}>
+        <Button type="button" onClick={() => entity === "snakebee" ? advanceTo(3) : (sheetDirty ? void uploadPreview(undefined, 3) : advanceTo(3))} disabled={busy || (entity !== "snakebee" && !selectedSheet)}>
           {busy ? t("loading") : copy.continue}
         </Button>
       </div>
@@ -1087,8 +1210,8 @@ function ImportPage({ locale }: { locale: Locale }) {
       <span>{validRowCount} {copy.reviewCount.toLowerCase()} · {invalidRowCount} {copy.invalidCount.toLowerCase()}</span>
       <div className="import-mobile-cta-actions">
         <Button type="button" variant="secondary" onClick={() => advanceTo(hasMultipleSheets ? 2 : 1)}>{copy.back}</Button>
-        <Button type="button" onClick={() => mappingDirty ? void uploadPreview(undefined, 3) : advanceTo(4)}
-          disabled={busy || missingFields.length > 0 || sheetDirty}>
+        <Button type="button" onClick={() => entity === "snakebee" ? advanceTo(4) : (mappingDirty ? void uploadPreview(undefined, 3) : advanceTo(4))}
+          disabled={busy || (entity !== "snakebee" && (missingFields.length > 0 || sheetDirty))}>
           {busy ? t("loading") : mappingDirty ? copy.fixMapping : copy.continue}
         </Button>
       </div>

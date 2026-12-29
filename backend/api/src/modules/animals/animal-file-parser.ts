@@ -222,9 +222,16 @@ function gridToRows(
   fileType: "csv" | "xlsx",
   sheets: string[],
   selectedSheet: string | null,
+  allowEmptyData = false,
 ): ParsedAnimalFile {
   const nonEmpty = grid.filter((row) => row.cells.some((cell) => (cell ?? "").trim() !== ""));
-  if (nonEmpty.length < 2) throw new AppError(400, "IMPORT_EMPTY", "The file must contain a header and at least one data row");
+  if (nonEmpty.length === 0 && allowEmptyData) return { fileType, headers: [], rows: [], sheets, selectedSheet };
+  if (nonEmpty.length < 2 && !allowEmptyData) throw new AppError(400, "IMPORT_EMPTY", "The file must contain a header and at least one data row");
+  if (nonEmpty.length === 1 && allowEmptyData) {
+    const headers = nonEmpty[0]!.cells.map((cell) => (cell ?? "").trim());
+    if (headers.some((header) => !header)) throw new AppError(400, "IMPORT_HEADER_INVALID", "Header names cannot be empty");
+    return { fileType, headers, rows: [], sheets, selectedSheet };
+  }
   const headerRow = nonEmpty[0]!;
   const headers = headerRow.cells.map((cell) => (cell ?? "").trim());
   if (headers.some((header) => !header)) {
@@ -239,6 +246,79 @@ function gridToRows(
     values: Object.fromEntries(headers.map((header, index) => [header, (row.cells[index] ?? "").trim()])),
   }));
   return { fileType, headers, rows, sheets, selectedSheet };
+}
+
+
+/** Parse every worksheet once; unlike the single-sheet importer, empty registers are valid. */
+function readXlsxWorkbook(buffer: Buffer): ParsedAnimalFile[] {
+  let entries: Map<string, Buffer>;
+  try {
+    entries = findZipEntries(buffer);
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    throw new AppError(400, "IMPORT_FILE_INVALID", "Unable to read XLSX file");
+  }
+  const workbook = entries.get("xl/workbook.xml")?.toString("utf8");
+  const rels = entries.get("xl/_rels/workbook.xml.rels")?.toString("utf8");
+  if (!workbook || !rels) throw new AppError(400, "IMPORT_FILE_INVALID", "XLSX workbook metadata is missing");
+  const sheetDefs = [...workbook.matchAll(/<sheet\b([^>]*)\/?\s*>/g)].map((match) => {
+    const attrs = match[1]!;
+    const name = attrs.match(/\bname="([^"]+)"/)?.[1];
+    return { name: name ? decodeXml(name) : "", id: attrs.match(/\br:id="([^"]+)"/)?.[1] ?? "" };
+  });
+  if (!sheetDefs.length) throw new AppError(400, "IMPORT_FILE_INVALID", "No worksheets found in XLSX file");
+  const sheets = sheetDefs.map((sheet) => sheet.name);
+  const targets = new Map([...rels.matchAll(/<Relationship\b([^>]*)\/?\s*>/g)].map((match) => {
+    const attrs = match[1]!;
+    return [attrs.match(/\bId="([^"]+)"/)?.[1] ?? "", attrs.match(/\bTarget="([^"]+)"/)?.[1] ?? ""];
+  }));
+  const sharedStringsXml = entries.get("xl/sharedStrings.xml")?.toString("utf8") ?? "";
+  const sharedStrings = [...sharedStringsXml.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)].map((match) =>
+    [...match[1]!.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map((part) => decodeXml(part[1]!)).join(""),
+  );
+  return sheetDefs.map((sheet) => {
+    const target = targets.get(sheet.id);
+    if (!target) throw new AppError(400, "IMPORT_FILE_INVALID", "Worksheet relationship is missing", { sheet: sheet.name });
+    const path = target.startsWith("/") ? target.slice(1) : "xl/" + target.replace(/^\.\//, "");
+    const worksheet = entries.get(path);
+    if (!worksheet) throw new AppError(400, "IMPORT_FILE_INVALID", "Worksheet is missing", { sheet: sheet.name });
+    const grid: Array<{ rowNumber: number; cells: string[] }> = [];
+    for (const match of worksheet.toString("utf8").matchAll(/<row\b([^>]*)>([\s\S]*?)<\/row>/g)) {
+      const rowNumber = Number(match[1]!.match(/\br="(\d+)"/)?.[1] ?? grid.length + 1);
+      const cells: string[] = [];
+      for (const cellMatch of match[2]!.matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+        const attrs = cellMatch[1]!;
+        const reference = attrs.match(/\br="([^"]+)"/)?.[1] ?? "A1";
+        const type = attrs.match(/\bt="([^"]+)"/)?.[1] ?? "";
+        const column = cellColumn(reference);
+        const body = cellMatch[2] ?? "";
+        const raw = body.match(/<v>([\s\S]*?)<\/v>/)?.[1] ?? "";
+        let value = raw;
+        if (type === "s") value = sharedStrings[Number(raw)] ?? "";
+        else if (type === "inlineStr") value = [...body.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map((part) => decodeXml(part[1]!)).join("");
+        else value = decodeXml(raw);
+        cells[column] = value;
+      }
+      grid.push({ rowNumber, cells });
+      if (grid.length > MAX_ROWS + 1) throw new AppError(413, "IMPORT_TOO_MANY_ROWS", "XLSX may contain at most 10,000 rows per worksheet");
+    }
+    return gridToRows(grid, "xlsx", sheets, sheet.name, true);
+  });
+}
+
+export function parseAnimalWorkbook(input: unknown, mimeType: string): ParsedAnimalFile[] {
+  // Validate the runtime type at the trust boundary before any Buffer-specific access.
+  // Express request bodies are untrusted and may be strings, arrays, or arbitrary objects.
+  if (!Buffer.isBuffer(input)) {
+    throw new AppError(400, "IMPORT_FILE_REQUIRED", "The uploaded XLSX body must be a binary file");
+  }
+  const buffer: Buffer = input;
+  if (buffer.length === 0) throw new AppError(400, "IMPORT_EMPTY", "The uploaded file is empty");
+  if (buffer.length > MAX_FILE_BYTES) throw new AppError(413, "PAYLOAD_TOO_LARGE", "Import file cannot exceed 25 MB");
+  if (mimeType !== XLSX_MIME && buffer.subarray(0, 2).toString("hex") !== "504b") {
+    throw new AppError(400, "SNAKEBEE_XLSX_REQUIRED", "Upload the eight-sheet SnakeBee XLSX workbook");
+  }
+  return readXlsxWorkbook(buffer);
 }
 
 export function parseAnimalFile(buffer: Buffer, mimeType: string, requestedSheet?: string): ParsedAnimalFile {

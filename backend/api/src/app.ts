@@ -44,6 +44,7 @@ import { createBackupRestoreRouter } from "./modules/domain/backup-restore.route
 import { createCareImportRouter } from "./modules/domain/care-import.routes.js";
 import { createDomainImportRouter } from "./modules/domain/domain-import.routes.js";
 import { createSpecialistImportRouter } from "./modules/domain/specialist-import.routes.js";
+import { createSnakeBeeImportRouter } from "./modules/domain/snakebee-import.routes.js";
 import { createExtendedImportRouter } from "./modules/domain/extended-import.routes.js";
 import { createGeneticTraitsRouter } from "./modules/domain/genetic-traits.routes.js";
 import { createEcosystemRouter } from "./modules/domain/ecosystems.routes.js";
@@ -156,6 +157,7 @@ export function createApp(dependencies: AppDependencies = {}): Express {
   app.use("/api/v1", createReptileCareRouter());
   // Extended imports must run first so their undo handler can claim its entity types.
   // Unsupported types call next() and continue through the existing import routers.
+  app.use("/api/v1/imports", createSnakeBeeImportRouter());
   app.use("/api/v1/imports", createExtendedImportRouter());
   app.use("/api/v1/imports", createImportRouter());
   app.use("/api/v1/imports", createDomainImportRouter());
