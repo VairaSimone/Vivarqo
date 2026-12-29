@@ -264,7 +264,7 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
         // Automatically open only a new or interrupted/in-progress tour.
         // Skipped and completed tours stay closed until the user asks to review.
         if (current.status === "not_started" || current.status === "in_progress") {
-          const started = await persistTutorialAction("start");
+          const started = await api.post<TutorialState>("/onboarding/tutorial", { action: "start" });
           if (!active) return;
           setTutorialState(started);
           setShowTour(true);
