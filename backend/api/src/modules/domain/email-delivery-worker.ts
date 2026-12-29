@@ -298,10 +298,15 @@ async function processOne(now: Date, sender: EmailSender, userId?: string): Prom
     if (attempt.requiresOptIn) {
       const preferences = await prisma.notificationPreferences.findUnique({
         where: { userId: attempt.userId },
-        select: { serviceEmailEnabled: true },
+        select: { serviceEmailEnabled: true, categories: true },
       });
-      if (!attempt.user.emailVerifiedAt || preferences?.serviceEmailEnabled === false) {
+      const categories = preferences?.categories as Record<string, unknown> | null;
+      if (!attempt.user.emailVerifiedAt || preferences?.serviceEmailEnabled !== true) {
         await markFailed(id, "service_email_disabled");
+        return "failed";
+      }
+      if (attempt.preferenceCategory && categories?.[attempt.preferenceCategory] === false) {
+        await markFailed(id, "notification_category_disabled");
         return "failed";
       }
     }
