@@ -652,6 +652,9 @@ CREATE UNIQUE INDEX tasks_one_open_per_reminder_rule_idx ON tasks (reminder_rule
 CREATE INDEX push_subscriptions_user_idx ON push_subscriptions (user_id);
 CREATE INDEX notifications_user_created_idx ON notifications (user_id, created_at DESC);
 CREATE INDEX stripe_webhook_events_pending_idx ON stripe_webhook_events (result, event_type, stripe_customer_id, stripe_subscription_id, stripe_event_created_at) WHERE result = 'pending';
+CREATE UNIQUE INDEX qr_template_purchases_user_template_unique
+  ON qr_template_purchases(user_id, template_id)
+  WHERE status IN ('creating', 'pending', 'paid', 'disputed', 'dispute_lost');
 CREATE INDEX qr_template_purchases_user_template_created_idx
   ON qr_template_purchases(user_id, template_id, created_at DESC);
 CREATE UNIQUE INDEX qr_template_purchases_stripe_checkout_session_id_key

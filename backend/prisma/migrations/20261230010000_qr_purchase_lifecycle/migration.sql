@@ -10,5 +10,11 @@ ALTER TABLE qr_template_purchases
 
 DROP INDEX IF EXISTS qr_template_purchases_user_template_unique;
 
+-- Keep one active purchase per account/template while allowing a new purchase
+-- after a full refund. Disputed purchases remain reserved until their outcome.
+CREATE UNIQUE INDEX qr_template_purchases_user_template_unique
+  ON qr_template_purchases(user_id, template_id)
+  WHERE status IN ('creating', 'pending', 'paid', 'disputed', 'dispute_lost');
+
 CREATE INDEX qr_template_purchases_user_template_created_idx
   ON qr_template_purchases(user_id, template_id, created_at DESC);
