@@ -211,8 +211,8 @@ export function renderQrTemplateSvg(
   const scale = 7;
   const qrWidth = (matrix.length + quiet * 2) * scale;
   const qrX = (700 - qrWidth) / 2;
-  const qrY = 330;
-  const entries = qrLabelEntries(details, fields, locale);
+  const qrY = 370;
+  const entries = qrLabelEntries(details, fields.filter((field) => field !== "name"), locale);
   const brandColor = templateId === "breeder" ? "#e5eee7" : "#527166";
   const taglineColor = templateId === "breeder" ? "#e5eee7" : "#6b8176";
   const brand = `<text x="350" y="875" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="24" letter-spacing="1.5" fill="${brandColor}">By Vivarqo.it</text>`;
