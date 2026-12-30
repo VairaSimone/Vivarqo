@@ -36,6 +36,20 @@ const aliases: Record<string, string> = {
   category: "category", categoria: "category",
   body: "body", testo: "body", osservazione: "body", nota: "body",
 };
+
+/** Detection metadata mirrors the fields accepted by the existing care import validators. */
+export const careImportDetectionCatalog = supportedEntities.map((entity) => ({
+  entity,
+  fields: entity === "weights" ? ["animalId", "animalIdentifier", "measuredAt", "weightG", "notes"]
+    : entity === "sheds" ? ["animalId", "animalIdentifier", "occurredAt", "outcome", "notes"]
+    : entity === "notes" ? ["animalId", "animalIdentifier", "occurredAt", "title", "category", "body"]
+    : ["animalId", "animalIdentifier", "performedAt", "outcome", "foodType", "foodSize", "foodWeightG", "notes"],
+  required: entity === "weights" ? [["animalId", "animalIdentifier"], ["measuredAt"], ["weightG"]]
+    : entity === "sheds" ? [["animalId", "animalIdentifier"], ["occurredAt"], ["outcome"]]
+    : entity === "notes" ? [["animalId", "animalIdentifier"], ["occurredAt"], ["category"], ["body"]]
+    : [["animalId", "animalIdentifier"], ["performedAt"], ["outcome"]],
+  aliases,
+}));
 function normalize(value: string): string {
   return value.toLocaleLowerCase("it-IT").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
 }
