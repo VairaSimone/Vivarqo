@@ -73,7 +73,7 @@ function zipStored(entries: ZipEntry[]): ArrayBuffer {
     localView.setUint16(6, 0, true);
     localView.setUint16(8, 0, true);
     localView.setUint16(10, 0, true);
-    localView.setUint16(12, 0, true);
+    localView.setUint16(12, 0x21, true);
     localView.setUint32(14, checksum, true);
     localView.setUint32(18, data.length, true);
     localView.setUint32(22, data.length, true);
@@ -91,7 +91,7 @@ function zipStored(entries: ZipEntry[]): ArrayBuffer {
     centralView.setUint16(8, 0, true);
     centralView.setUint16(10, 0, true);
     centralView.setUint16(12, 0, true);
-    centralView.setUint16(14, 0, true);
+    centralView.setUint16(14, 0x21, true);
     centralView.setUint32(16, checksum, true);
     centralView.setUint32(20, data.length, true);
     centralView.setUint32(24, data.length, true);
@@ -146,6 +146,7 @@ export function createImportTemplateWorkbook(): Blob {
 
   const workbook = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <bookViews><workbookView/></bookViews>
   <sheets>${sheets.map((sheet, index) => `<sheet name="${xmlEscape(sheet.name)}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`).join("")}</sheets>
 </workbook>`;
 
