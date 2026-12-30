@@ -29,6 +29,7 @@ describe("Vivarqo Excel import template", () => {
     expect(entries.has("[Content_Types].xml")).toBe(true);
     expect(entries.has("_rels/.rels")).toBe(true);
     expect(entries.has("xl/_rels/workbook.xml.rels")).toBe(true);
+    expect(entries.has("xl/styles.xml")).toBe(true);
     for (const name of ["Animali", "Pesate", "Mute", "Alimentazioni", "Note", "Finanze", "Inventario", "Cicli riproduttivi"]) {
       expect(document).toContain(`name="${name}"`);
     }
@@ -45,6 +46,7 @@ describe("Vivarqo Excel import template", () => {
     expect(weights).toContain("Identificativo animale");
     expect(weights).toContain("Data pesata");
     expect(finance).toContain("Importo EUR");
+    expect(animals).toContain('<col min="1" max="16" width="22" style="1" customWidth="1"/>');
     expect(animals.match(/<row\b/g)).toHaveLength(1);
     expect(weights.match(/<row\b/g)).toHaveLength(1);
   });
