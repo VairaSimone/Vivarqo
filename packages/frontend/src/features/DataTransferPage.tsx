@@ -302,6 +302,7 @@ function ImportPage({ locale }: { locale: Locale }) {
   const [entity, setEntity] = useState("auto");
   const [dateFormat, setDateFormat] = useState<"DMY" | "MDY">("DMY");
   const [file, setFile] = useState<File | null>(null);
+  const [fileInputVersion, setFileInputVersion] = useState(0);
   const [jobId, setJobId] = useState("");
   const [jobStatus, setJobStatus] = useState("preview");
   const [preview, setPreview] = useState<Item | null>(null);
@@ -643,6 +644,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     }
   }
   function selectFile(nextFile: File | null) {
+    if (!nextFile) setFileInputVersion((version) => version + 1);
     setFile(nextFile);
     setEntity((current) => current === "snakebee" ? "snakebee" : "auto");
     setAnalysis(null);
@@ -662,6 +664,7 @@ function ImportPage({ locale }: { locale: Locale }) {
 
   function changeEntity(nextEntity: string) {
     setEntity(nextEntity);
+    setFileInputVersion((version) => version + 1);
     setFile(null);
     setAnalysis(null);
     setPreview(null);
@@ -919,7 +922,7 @@ function ImportPage({ locale }: { locale: Locale }) {
       <form className="form-stack" onSubmit={(event) => void uploadPreview(event)}>
         <div className="form-grid">
           <Field label={t("chooseFile")} hint={entity === "snakebee" ? copy.snakeBeeFileHint : copy.fileHint}>
-            <Input key={entity === "snakebee" ? "snakebee-file" : "generic-file"} type="file" accept={entity === "snakebee" ? ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : ".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
+            <Input key={entity + "-file-" + fileInputVersion} type="file" accept={entity === "snakebee" ? ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : ".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
               required onChange={(event) => selectFile(event.target.files?.[0] ?? null)} disabled={busy} />
           </Field>
           {entity === "snakebee" && <Field label={copy.dateFormatLabel} hint={copy.dateFormatHint}>
