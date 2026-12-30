@@ -47,6 +47,14 @@ const aliases: Record<string, string> = {
   notes: "notes", note: "notes", notedellanimale: "notes",
 };
 
+/** Header metadata consumed by the intelligent importer; the normal import route remains the validator. */
+export const animalImportDetectionCatalog = [{
+  entity: "animals",
+  fields: ["name", "identifier", "species", "category", "animalType", "domainProfile", "sex", "morph", "geneticsNotes", "birthDate", "birthDateEstimated", "acquiredDate", "originDescription", "previousBreeder", "locationLabel", "status", "notes"],
+  required: [["name"], ["category"]],
+  aliases,
+}];
+
 type PreviewAnimal = z.output<typeof createAnimalSchema>;
 interface RowError {
   row: number;
