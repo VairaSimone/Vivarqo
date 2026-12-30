@@ -32,7 +32,7 @@ describe("Vivarqo Excel import template", () => {
     for (const name of ["Animali", "Pesate", "Mute", "Alimentazioni", "Note", "Finanze", "Inventario", "Cicli riproduttivi"]) {
       expect(document).toContain(`name="${name}"`);
     }
-    expect([...entries.keys()].filter((path) => path.startsWith("xl/worksheets/sheet")).toHaveLength(8);
+    expect([...entries.keys()].filter((path) => path.startsWith("xl/worksheets/sheet"))).toHaveLength(8);
   });
   it("uses recognised Italian headers and contains no demo records", async () => {
     const entries = await readStoredZipEntries(createImportTemplateWorkbook());
