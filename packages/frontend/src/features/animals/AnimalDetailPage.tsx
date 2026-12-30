@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { parseFeedingSessionsResponse } from "@vivarqo/contracts/care";
 import type { FeedingEntryDto, FeedingSessionDto, FeedingSessionsResponseDto } from "@vivarqo/contracts/care";
 import { api, ApiError } from "../../lib/api";
@@ -76,6 +76,8 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
     performedAt: "", outcome: "ate", foodType: "", foodSize: "", foodWeightG: "", preyState: "unknown", inventoryItemId: "", inventoryQuantity: "", notes: "",
   });
   const { toast, show } = useToast();
+  const showToastRef = useRef(show);
+  showToastRef.current = show;
   const animal = animalResource.data?.animal;
   const summaryWeights = useResource<{ weights: WeightDto[]; pagination?: { total: number } }>(animal ? `/animals/${id}/weights?page=1&pageSize=1` : null);
   const summaryFeedings = useResource<FeedingSessionsResponseDto>(animal ? "/feeding-sessions" + queryString({ animalId: id, page: 1, pageSize: 1 }) : null, parseFeedingSessionsResponse);
@@ -140,12 +142,12 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
       })
       .catch((reason) => {
         if (!active) return;
-        show(reason instanceof ApiError ? reason.message : (locale === "it" ? "Impossibile riaprire il selettore QR dopo il pagamento." : "Could not reopen the QR selector after payment."));
+        showToastRef.current(reason instanceof ApiError ? reason.message : (locale === "it" ? "Impossibile riaprire il selettore QR dopo il pagamento." : "Could not reopen the QR selector after payment."));
         setQrCheckoutReturn(null);
       })
       .finally(() => { if (active) setInternalQrBusy(false); });
     return () => { active = false; };
-  }, [qrCheckoutReturn, animal?.id, id, locale, show]);
+  }, [qrCheckoutReturn, animal?.id, id, locale]);
 
   useEffect(() => {
     const totalPages = feedings.data?.pagination.totalPages;
