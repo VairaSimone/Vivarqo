@@ -82,4 +82,16 @@ describe("local QR encoder", () => {
     expect(botanical).not.toBe(registry);
     expect(registry).toContain("ANIMAL REGISTRY");
   });
+
+  it("does not expose fields hidden from a public QR label", () => {
+    const svg = renderQrTemplateSvg(
+      "https://vivarqo.it/public/animals/0123456789abcdefghijklmnopqrstuv",
+      "classic",
+      { name: "Private specimen name", species: "Boa constrictor" },
+      ["species"],
+      "it",
+    );
+    expect(svg).toContain("Boa constrictor");
+    expect(svg).not.toContain("Private specimen name");
+  });
 });

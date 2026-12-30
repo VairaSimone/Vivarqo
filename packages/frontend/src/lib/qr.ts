@@ -221,7 +221,7 @@ export function renderQrTemplateSvg(
     `<path d="${qrDataPath(matrix, quiet, scale)}" transform="translate(${qrX} ${qrY})" fill="#183a34" shape-rendering="crispEdges"/>`;
   const heading = (color: string, eyebrow: string) =>
     `<text x="350" y="76" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="20" font-weight="700" letter-spacing="4" fill="${color}">${eyebrow}</text>`;
-  const title = details.name ? fitLabel(details.name, 32) : (locale === "it" ? "Scheda animale" : "Animal profile");
+  const title = fields.includes("name") && details.name ? fitLabel(details.name, 32) : (locale === "it" ? "Scheda animale" : "Animal profile");
   const titleMarkup = `<text x="350" y="126" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="34" font-weight="700" fill="#183a34">${escapeXml(title)}</text>`;
   const infoMarkup = entries.map((entry, index) => {
     const column = index % 2;
