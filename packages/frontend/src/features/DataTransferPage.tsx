@@ -780,7 +780,9 @@ function ImportPage({ locale }: { locale: Locale }) {
       const nextStatus = getString(result, "status");
       setJobStatus(nextStatus || (wasCompleted ? "rolled_back" : "cancelled"));
       if (wasPreview && nextStatus === "cancelled") {
+        setEntity((current) => current === "snakebee" ? "snakebee" : "auto");
         setPreview(null);
+        setAnalysis(null);
         setJobId("");
         setSelectedSheet("");
         setAssignments({});
@@ -921,7 +923,7 @@ function ImportPage({ locale }: { locale: Locale }) {
         </div>
       </div>}
       <div className="import-source-mode" role="group" aria-label={locale === "it" ? "Tipo di importazione" : "Import type"}>
-        <Button type="button" variant={entity === "auto" ? "primary" : "secondary"} onClick={() => changeEntity("auto")} disabled={busy}>
+        <Button type="button" variant={entity !== "snakebee" ? "primary" : "secondary"} onClick={() => changeEntity("auto")} disabled={busy}>
           <Icon name="file-spreadsheet" size={16} />{locale === "it" ? "Excel / CSV intelligente" : "Smart Excel / CSV"}
         </Button>
         <Button type="button" variant={entity === "snakebee" ? "primary" : "secondary"} onClick={() => changeEntity("snakebee")} disabled={busy}>
