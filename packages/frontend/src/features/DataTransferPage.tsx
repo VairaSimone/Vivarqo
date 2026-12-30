@@ -696,7 +696,6 @@ function ImportPage({ locale }: { locale: Locale }) {
   const sheets = getArray<string>(preview, "sheets");
   const analysisSheets = getArray<Item>(analysis, "sheets");
   const nonEmptyAnalysisSheets = analysisSheets.filter((sheet) => Number(sheet.rowCount ?? 0) > 0);
-  const detectedAnalysisSheets = nonEmptyAnalysisSheets.filter((sheet) => getArray<Item>(sheet, "candidates").length > 0);
   const selectedAnalysisSheet = analysisSheets.find((sheet) => getString(sheet, "sheet") === selectedSheet) ?? nonEmptyAnalysisSheets[0] ?? null;
   const selectedAnalysisCandidates = getArray<Item>(selectedAnalysisSheet, "candidates");
   const availableFields = getArray<string>(preview, "availableFields");
@@ -972,10 +971,10 @@ function ImportPage({ locale }: { locale: Locale }) {
           ? "Vivarqo ha analizzato le intestazioni. Se il file contiene più registri, scegli quale importare adesso."
           : "Vivarqo analysed the headers. If the workbook contains multiple registers, choose which one to import now."}
       />
-      {detectedAnalysisSheets.length > 1 && <Alert tone="info">
+      {nonEmptyAnalysisSheets.length > 1 && <Alert tone="info">
         {locale === "it"
-          ? "Sono stati riconosciuti più fogli. Ogni registro viene importato con la propria anteprima e conferma; puoi ripetere la procedura per gli altri fogli."
-          : "Several worksheets were recognised. Each register is imported with its own preview and confirmation; repeat the process for the other worksheets."}
+          ? "Il file contiene più fogli. Vivarqo li ha analizzati tutti; importa un registro alla volta, ciascuno con la propria anteprima e conferma. Puoi ripetere la procedura per gli altri fogli."
+          : "The workbook contains several worksheets. Vivarqo analysed them all; import one register at a time, each with its own preview and confirmation. Repeat the process for the other worksheets."}
       </Alert>}
       {nonEmptyAnalysisSheets.length > 1 && <Field label={locale === "it" ? "Foglio Excel" : "Excel worksheet"}>
         <Select value={selectedSheet} onChange={(event) => {
