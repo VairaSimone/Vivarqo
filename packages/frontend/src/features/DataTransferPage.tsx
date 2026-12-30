@@ -1318,7 +1318,9 @@ function ImportPage({ locale }: { locale: Locale }) {
               <Icon name="download" size={15} />{busy ? t("loading") : copy.reportDownload}
             </Button>}
             <Button size="sm" onClick={() => {
-              setPreview(null); setFile(null); setJobId(""); setJobStatus("preview");
+              setEntity((current) => current === "snakebee" ? "snakebee" : "auto");
+              setFileInputVersion((version) => version + 1);
+              setFile(null); setAnalysis(null); setPreview(null); setJobId(""); setJobStatus("preview");
               setSelectedSheet(""); setSheetDirty(false); setAssignments({}); setMappingDirty(false);
               setAllowDuplicates(false); setActiveStep(1); setMaxStep(1); setLastCheckedAt(""); setError("");
             }}>
