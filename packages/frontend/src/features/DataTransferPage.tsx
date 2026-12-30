@@ -6,6 +6,8 @@ import { translate } from "../lib/i18n";
 import { useResource } from "../hooks/useResource";
 import { Alert, Badge, Button, Field, Icon, Input, LoadingState, PageHeader, Panel, PanelHeader, Select, useToast } from "../components/ui";
 import { requestConfirmation } from "../components/GlobalDialogHost";
+import { createImportTemplateWorkbook } from "./import-template-workbook";
+import { presentImportIssue } from "./import-issue-feedback";
 import "./DataTransferPage.css";
 
 type Item = Record<string, unknown>;
@@ -100,7 +102,19 @@ function ImportPage({ locale }: { locale: Locale }) {
     rollbackImport: "Annulla importazione",
     rollbackNotice: "Elimina soltanto i record creati e inclusi nel manifest; non annulla modifiche successive.",
     downloadReportError: "Il report non è disponibile per questo job.",
-    downloadTemplateError: "Non è stato possibile scaricare il modello CSV. Riprova.",
+    downloadTemplateError: "Non è stato possibile generare il modello Excel. Riprova.",
+    templateTitle: "Non hai ancora un file da importare?",
+    templateHint: "Scarica il modello Excel Vivarqo: contiene otto fogli con intestazioni già riconosciute. Compila solo quelli che ti servono; non ci sono righe demo.",
+    templateButton: "Scarica modello Excel",
+    templateInstructionsTitle: "Come compilare il modello",
+    issueSuggestionTitle: "Come correggere",
+    templateRules: [
+      "Non rinominare i fogli o la prima riga delle colonne. Inserisci i dati dalla seconda riga e lascia vuoti i campi facoltativi. I fogli senza dati vengono ignorati.",
+      "Campi minimi: Animali (Nome, Specie, Categoria); Pesate (Identificativo animale, Data pesata, Peso); Mute (Identificativo animale, Data muta, Esito); Alimentazioni (Identificativo animale, Data alimentazione, Esito); Note (Identificativo animale, Data, Categoria, Testo).",
+      "Finanze richiede Tipo, Data operazione, Importo EUR, Categoria e Descrizione. Inventario richiede Nome, Categoria, Unità e Giacenza. Cicli riproduttivi richiede Data inizio.",
+      "Importa prima il foglio Animali. Poi importa i registri collegati: in Identificativo animale usa il codice già presente nella scheda Vivarqo; non il nome dell'animale.",
+      "Date senza orario: AAAA-MM-GG. Date e orari di pesate, mute, alimentazioni e note: formato ISO 8601 con fuso orario, ad esempio 2026-12-30T14:30:00+01:00."
+    ],
     mappingRequired: "Completa la mappatura dei campi obbligatori prima di procedere.",
     fixMapping: "Applica mappatura e ricalcola",
     reviewCount: "Valide",
@@ -111,7 +125,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     rowsWord: "righe valide mostrate",
     rowLabel: "Riga file",
     columnLabel: "Colonna file",
-    sourceField: "Campo atteso",
+    sourceField: "Campo Vivarqo",
     moreErrors: "Altri errori non mostrati:",
     noPreviewRows: "Nessuna riga valida da mostrare.",
     importStarted: "Importazione accodata.",
@@ -141,7 +155,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     fileUploadFailed: "Impossibile caricare il file.",
     tooLarge: "Il file supera il limite di 25 MB.",
     scopeTitle: "Scegli il percorso di importazione adatto",
-    scopeIntro: "Carica un CSV o XLSX senza preparare un modello: Vivarqo prova a riconoscere automaticamente registri e intestazioni e ti lascia correggere la mappatura. Per trasferire l’intero workspace, cronologie e allegati usa il ripristino backup ZIP.",
+    scopeIntro: "Carica il tuo CSV/XLSX oppure scarica il modello Excel multi-foglio. Vivarqo riconosce registri e intestazioni e ti lascia correggere la mappatura. Per trasferire l’intero workspace, cronologie e allegati usa il ripristino backup ZIP.",
     scopeBadge: "CSV / XLSX",
     scopeAvailableTitle: "Registri importabili con CSV / XLSX",
     scopeAvailable: [
@@ -232,7 +246,19 @@ function ImportPage({ locale }: { locale: Locale }) {
     rollbackImport: "Undo import",
     rollbackNotice: "Deletes only records created by this import and included in its manifest; it does not undo later changes.",
     downloadReportError: "The report is not available for this job.",
-    downloadTemplateError: "The CSV template could not be downloaded. Please try again.",
+    downloadTemplateError: "The Excel template could not be generated. Please try again.",
+    templateTitle: "Do you need a starter file?",
+    templateHint: "Download the Vivarqo Excel template: it contains eight worksheets with recognised headers. Fill in only the worksheets you need; there are no demo rows.",
+    templateButton: "Download Excel template",
+    templateInstructionsTitle: "How to fill in the template",
+    issueSuggestionTitle: "How to fix",
+    templateRules: [
+      "Do not rename worksheets or the first header row. Enter data from row 2 and leave optional fields blank. Empty worksheets are ignored.",
+      "Minimum fields: Animals (Name, Species, Category); Weights (Animal identifier, Weigh-in date, Weight); Sheds (Animal identifier, Shed date, Outcome); Feedings (Animal identifier, Feeding date, Outcome); Notes (Animal identifier, Date, Category, Text).",
+      "Finance requires Type, Operation date, Amount EUR, Category and Description. Inventory requires Name, Category, Unit and Quantity on hand. Reproduction cycles require Start date.",
+      "Import Animals first. Then import linked registers: use the identifier already stored in the Vivarqo animal profile; do not use the animal's display name.",
+      "Date-only fields: YYYY-MM-DD. Dates with times in weights, sheds, feedings and notes: ISO 8601 with timezone offset, for example 2026-12-30T14:30:00+01:00."
+    ],
     mappingRequired: "Complete the required field mapping before continuing.",
     fixMapping: "Apply mapping and recalculate",
     reviewCount: "Valid",
@@ -243,7 +269,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     rowsWord: "valid rows shown",
     rowLabel: "File row",
     columnLabel: "File column",
-    sourceField: "Expected field",
+    sourceField: "Vivarqo field",
     moreErrors: "More errors not shown:",
     noPreviewRows: "No valid rows to display.",
     importStarted: "Import queued.",
@@ -273,7 +299,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     fileUploadFailed: "The file could not be uploaded.",
     tooLarge: "The file exceeds the 25 MB limit.",
     scopeTitle: "Choose the right import method",
-    scopeIntro: "Upload a CSV or XLSX without preparing a template: Vivarqo attempts to identify registers and headers, and lets you correct the mapping. To transfer the full workspace, histories and attachments, use the ZIP backup restore.",
+    scopeIntro: "Upload your CSV/XLSX or download the multi-worksheet Excel template. Vivarqo identifies registers and headers and lets you correct the mapping. To transfer the full workspace, histories and attachments, use the ZIP backup restore.",
     scopeBadge: "CSV / XLSX",
     scopeAvailableTitle: "Registers importable with CSV / XLSX",
     scopeAvailable: [
@@ -541,22 +567,21 @@ function ImportPage({ locale }: { locale: Locale }) {
     return fieldLabels[field] || field.replace(/([a-z])([A-Z])/g, "$1 $2");
   }
 
-  function resolveFileColumn(field: string) {
-    const mappedHeader = Object.entries(assignments).find((entry) => entry[1] === field)?.[0];
-    return mappedHeader || fieldLabel(field);
-  }
-
-  function localizeReason(reason: string) {
-    const known: Record<string, string> = {
-      Required: copy.invalidReasonRequired,
-      "Invalid input": copy.invalidReasonInput,
-      "Animal not found in this account": copy.invalidReasonAnimal,
-      "Use a date and time including a timezone offset": copy.invalidReasonDate,
-      "This identifier already exists in your account": locale === "it" ? "Questo identificativo è già presente nel tuo account" : reason,
-      "Duplicate identifier in this file": locale === "it" ? "Identificativo duplicato nel file" : reason,
-      "This identifier already exists in your account at confirmation time": locale === "it" ? "Questo identificativo è stato inserito nel frattempo" : reason
-    };
-    return known[reason] || reason;
+  function downloadTemplate() {
+    try {
+      const workbook = createImportTemplateWorkbook();
+      const url = URL.createObjectURL(workbook);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "vivarqo-modello-importazione.xlsx";
+      anchor.rel = "noopener";
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+    } catch {
+      setError(copy.downloadTemplateError);
+    }
   }
 
   async function uploadPreview(event?: FormEvent, nextStep?: number) {
@@ -930,6 +955,19 @@ function ImportPage({ locale }: { locale: Locale }) {
           <Icon name="repeat" size={16} />{locale === "it" ? "Migrazione SnakeBee" : "SnakeBee migration"}
         </Button>
       </div>
+      {entity === "auto" && <section className="import-template-card" aria-labelledby="import-template-title">
+        <div className="import-template-copy">
+          <h3 id="import-template-title">{copy.templateTitle}</h3>
+          <p>{copy.templateHint}</p>
+          <details className="import-template-help">
+            <summary>{copy.templateInstructionsTitle}</summary>
+            <ul>{copy.templateRules.map((rule) => <li key={rule}>{rule}</li>)}</ul>
+          </details>
+        </div>
+        <Button type="button" variant="secondary" onClick={downloadTemplate} disabled={busy}>
+          <Icon name="download" size={16} />{copy.templateButton}
+        </Button>
+      </section>}
       {entity === "auto" && <div className="animal-import-intro">
         <div className="animal-import-icon"><Icon name="scan-search" size={22} /></div>
         <div>
@@ -1163,14 +1201,21 @@ function ImportPage({ locale }: { locale: Locale }) {
         </div>
         <div className="import-error-list">
           {errors.slice(0, 50).map((item, index) => {
-            const field = getString(item, "column");
-            const fileColumn = resolveFileColumn(field);
-            return <article className="import-error-row" key={String(item.row ?? index) + "-" + field + "-" + index}>
+            const column = getString(item, "column");
+            const issue = presentImportIssue({
+              column,
+              assignments,
+              fieldLabels,
+              reason: getString(item, "reason"),
+              locale,
+            });
+            return <article className="import-error-row" key={String(item.row ?? index) + "-" + column + "-" + index}>
               <Icon name="alert" size={18} />
               <div>
-                <strong>{getString(item, "sheet") ? getString(item, "sheet") + " · " : ""}{copy.rowLabel} {String(item.row ?? "—")} · {copy.columnLabel}: “{fileColumn}”</strong>
-                <small>{copy.sourceField}: {fieldLabel(field)}</small>
-                <p>{localizeReason(getString(item, "reason"))}</p>
+                <strong>{getString(item, "sheet") ? getString(item, "sheet") + " · " : ""}{copy.rowLabel} {String(item.row ?? "—")} · {copy.columnLabel}: “{issue.fileColumn}”</strong>
+                <small>{copy.sourceField}: {issue.targetField}</small>
+                <p>{issue.reason}</p>
+                <small className="import-error-suggestion"><strong>{copy.issueSuggestionTitle}:</strong> {issue.suggestion}</small>
               </div>
             </article>;
           })}

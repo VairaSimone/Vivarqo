@@ -645,3 +645,25 @@
   .import-source-mode { display: grid; grid-template-columns: 1fr; }
   .import-source-mode > button { width: 100%; }
 }
+
+.import-template-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+}
+.import-template-copy { min-width: 0; }
+.import-template-copy h3 { margin: 0 0 5px; font-size: 15px; }
+.import-template-copy > p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.import-template-help { margin-top: 9px; color: var(--muted); font-size: 12px; }
+.import-template-help summary { width: fit-content; color: var(--forest); cursor: pointer; font-weight: 650; }
+.import-template-help ul { display: grid; gap: 6px; margin: 8px 0 0; padding-left: 18px; line-height: 1.5; }
+.import-error-suggestion { display: block; margin-top: 6px; color: var(--muted); line-height: 1.45; }
+@media (max-width: 760px) {
+  .import-template-card { grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: 12px; padding: 13px; }
+  .import-template-card > button { width: 100%; }
+}
