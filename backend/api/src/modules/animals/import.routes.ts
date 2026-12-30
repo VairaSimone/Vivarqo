@@ -36,16 +36,24 @@ const aliases: Record<string, string> = {
   domainprofile: "domainProfile", profilocategoria: "domainProfile", profilocategoriajson: "domainProfile", categoryprofile: "domainProfile",
   sex: "sex", sesso: "sex", gender: "sex",
   morph: "morph", morfo: "morph", morphologia: "morph", variante: "morph",
-  geneticsnotes: "geneticsNotes", annotazionigenetiche: "geneticsNotes", genetica: "geneticsNotes", geneticnotes: "geneticsNotes",
+  geneticsnotes: "geneticsNotes", notegenetiche: "geneticsNotes", annotazionigenetiche: "geneticsNotes", genetica: "geneticsNotes", geneticnotes: "geneticsNotes",
   birthdate: "birthDate", datadinascita: "birthDate", nascita: "birthDate", datanascita: "birthDate", dob: "birthDate",
   birthdateestimated: "birthDateEstimated", datastimata: "birthDateEstimated", nascitastimata: "birthDateEstimated",
   acquireddate: "acquiredDate", dataacquisizione: "acquiredDate", acquisizione: "acquiredDate",
   origindescription: "originDescription", provenienza: "originDescription", origine: "originDescription",
   previousbreeder: "previousBreeder", allevatoreprecedente: "previousBreeder",
-  location: "locationLabel", locationlabel: "locationLabel", posizione: "locationLabel", alloggiamento: "locationLabel", rack: "locationLabel", rackposizione: "locationLabel", racknumero: "locationLabel", stabulazione: "locationLabel", scaffale: "locationLabel", contenitore: "locationLabel", box: "locationLabel",
+  location: "locationLabel", locationlabel: "locationLabel", ubicazione: "locationLabel", posizione: "locationLabel", alloggiamento: "locationLabel", rack: "locationLabel", rackposizione: "locationLabel", racknumero: "locationLabel", stabulazione: "locationLabel", scaffale: "locationLabel", contenitore: "locationLabel", box: "locationLabel",
   status: "status", stato: "status",
   notes: "notes", note: "notes", notedellanimale: "notes",
 };
+
+/** Header metadata consumed by the intelligent importer; the normal import route remains the validator. */
+export const animalImportDetectionCatalog = [{
+  entity: "animals",
+  fields: ["name", "identifier", "species", "category", "animalType", "domainProfile", "sex", "morph", "geneticsNotes", "birthDate", "birthDateEstimated", "acquiredDate", "originDescription", "previousBreeder", "locationLabel", "status", "notes"],
+  required: [["name"], ["category"]],
+  aliases,
+}];
 
 type PreviewAnimal = z.output<typeof createAnimalSchema>;
 interface RowError {

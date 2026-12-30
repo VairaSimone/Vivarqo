@@ -122,7 +122,8 @@ describe("support and legal publication readiness", () => {
     expect(landing).toContain("Related animals, aquariums and aviaries must already exist in the same account");
     expect(landing).toContain("Imports create new records rather than updating existing ones");
     expect(landing).toContain("photos, binary documents and full-workspace migration are handled through a Vivarqo ZIP backup");
-    expect(landing).toContain("fields in the downloadable templates");
+    expect(landing).toContain("Vivarqo detects common column headers automatically; unmatched columns can be mapped manually");
+    expect(landing).toContain("each register is imported separately with its own preview and confirmation");
     expect(landing).not.toContain("Aquarium-specific registers are not included");
     expect(landing).not.toContain("dog- and cat-specific clinical and reproductive records are not included");
   });

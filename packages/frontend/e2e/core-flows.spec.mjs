@@ -497,33 +497,63 @@ test("animal CSV import preview, confirmation and persisted result", async ({ pa
   await signIn(page, owner);
   await enableAllAnimalCategories(page);
   await page.goto("/imports");
-  await page.getByLabel("Tipo di dati").selectOption("animals");
 
-  const templateResponsePromise = page.waitForResponse((response) =>
-    response.url().includes("/api/v1/imports/templates/animals") && response.request().method() === "GET"
-  );
+  // The starter workbook is generated in the browser and must be readable by the real XLSX parser.
   const templateDownloadPromise = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Scarica modello CSV", exact: true }).click();
-  const templateResponse = await templateResponsePromise;
-  expect(templateResponse.status()).toBe(200);
+  await page.getByRole("button", { name: "Scarica modello Excel", exact: true }).click();
   const templateDownload = await templateDownloadPromise;
-  expect(templateDownload.suggestedFilename()).toBe("vivarqo-animals-template.csv");
+  expect(templateDownload.suggestedFilename()).toBe("vivarqo-modello-importazione.xlsx");
   const templatePath = path.join("test-results", "exports", templateDownload.suggestedFilename());
   await mkdir(path.dirname(templatePath), { recursive: true });
   await templateDownload.saveAs(templatePath);
-  const templateContent = await readFile(templatePath, "utf8");
-  expect(templateContent).toContain('"Nome","Identificativo","Specie","Categoria"');
+  const templateBytes = await readFile(templatePath);
+  expect(templateBytes.subarray(0, 4).toString("hex")).toBe("504b0304");
 
+  // Capture this large workbook-analysis response through Playwright's API request
+  // layer instead of Chromium's DevTools response cache, which can evict it during
+  // the full browser suite.
+  let templateAnalysis;
+  const captureTemplateAnalysis = async (route) => {
+    const response = await route.fetch();
+    expect(response.status()).toBe(200);
+    templateAnalysis = await response.json();
+    await route.fulfill({ response });
+  };
+  await page.route("**/api/v1/imports/analyze", captureTemplateAnalysis);
+  await page.getByLabel("Scegli CSV o XLSX").setInputFiles(templatePath);
+  await page.getByRole("button", { name: "Anteprima", exact: true }).click();
+  await expect.poll(() => templateAnalysis?.sheets?.length ?? 0).toBe(8);
+  await page.unroute("**/api/v1/imports/analyze", captureTemplateAnalysis);
+  expect(templateAnalysis.sheets.map((sheet) => sheet.sheet)).toEqual([
+    "Animali", "Pesate", "Mute", "Alimentazioni", "Note", "Finanze", "Inventario", "Cicli riproduttivi"
+  ]);
+  expect(templateAnalysis.sheets.every((sheet) => sheet.rowCount === 0)).toBe(true);
+  const animalTemplate = templateAnalysis.sheets.find((sheet) => sheet.sheet === "Animali");
+  const animalTemplateCandidate = animalTemplate.candidates.find((candidate) => candidate.entityType === "animals");
+  expect(animalTemplateCandidate.mappedHeaders.geneticsNotes).toBe("Note genetiche");
+  expect(animalTemplateCandidate.mappedHeaders.locationLabel).toBe("Ubicazione");
+
+  // Analysing the empty starter workbook correctly advances the UI to the
+  // recognition step. Return to the upload step before selecting the CSV fixture.
+  await page.getByRole("button", { name: "Cambia file", exact: true }).click();
+  await expect(page.getByLabel("Scegli CSV o XLSX")).toBeVisible();
   await page.getByLabel("Scegli CSV o XLSX").setInputFiles({
     name: "vivarqo-e2e-animals.csv",
     mimeType: "text/csv",
     buffer: Buffer.from("name,species,category,animalType,sex,morph\nE2E Imported Python,Python regius,reptiles,,unknown,Normal\nE2E Imported Cat,,dogs_cats,cat,female,\n", "utf8")
   });
 
+  const detectionResponsePromise = page.waitForResponse((response) =>
+    response.url().includes("/api/v1/imports/analyze") && response.request().method() === "POST"
+  );
   const previewResponsePromise = page.waitForResponse((response) =>
     response.url().includes("/api/v1/imports?entity=animals") && response.request().method() === "POST"
   );
-  await page.getByRole("button", { name: "Anteprima" }).click();
+  await page.getByRole("button", { name: "Anteprima", exact: true }).click();
+  const detectionResponse = await detectionResponsePromise;
+  expect(detectionResponse.status()).toBe(200);
+  const detected = await detectionResponse.json();
+  expect(detected.sheets[0].candidates[0].entityType).toBe("animals");
   const previewResponse = await previewResponsePromise;
   expect(previewResponse.status()).toBe(201);
   const preview = await previewResponse.json();
@@ -560,16 +590,6 @@ test("domain CSV imports preview and persist inventory and finance records", asy
   await signIn(page, owner);
   await page.goto("/imports");
 
-  const entitySelect = page.getByLabel("Tipo di dati");
-  // Exercise the actual native/custom select interaction instead of assuming
-  // its option elements are exposed as ordinary descendants in the DOM.
-  for (const entity of [
-    "animals", "weights", "sheds", "notes", "feedings", "finance", "inventory",
-    "reproductionCycles", "reproductiveEvents", "clutches", "eggs", "incubationLogs", "offspringBatches",
-  ]) {
-    await entitySelect.selectOption(entity);
-  }
-
   const imports = [
     {
       entity: "inventory",
@@ -587,19 +607,24 @@ test("domain CSV imports preview and persist inventory and finance records", asy
 
   for (const item of imports) {
     await page.goto("/imports");
-    const currentEntitySelect = page.getByLabel("Tipo di dati");
-    await currentEntitySelect.selectOption(item.entity);
     await page.getByLabel("Scegli CSV o XLSX").setInputFiles({
       name: item.filename,
       mimeType: "text/csv",
       buffer: Buffer.from(item.csv, "utf8"),
     });
 
+    const detectionPromise = page.waitForResponse((response) =>
+      response.url().includes("/api/v1/imports/analyze") && response.request().method() === "POST"
+    );
     const previewPromise = page.waitForResponse((response) =>
       response.url().includes("/api/v1/imports?entity=" + item.entity) &&
       response.request().method() === "POST"
     );
-    await page.getByRole("button", { name: "Anteprima" }).click();
+    await page.getByRole("button", { name: "Anteprima", exact: true }).click();
+    const detectionResponse = await detectionPromise;
+    expect(detectionResponse.status()).toBe(200);
+    const detection = await detectionResponse.json();
+    expect(detection.sheets[0].candidates[0].entityType).toBe(item.entity);
     const previewResponse = await previewPromise;
     expect(previewResponse.status()).toBe(201);
     const preview = await previewResponse.json();
@@ -1563,7 +1588,8 @@ for (const viewport of responsiveViewports) {
         if (route === "inventory") {
           const itemCards = page.locator(".inventory-item-card");
           if (await itemCards.count() === 0) {
-            await page.getByRole("button", { name: "Nuovo articolo" }).click();
+            await page.locator("header").filter({ hasText: "Risorse /" })
+              .getByRole("button", { name: "Nuovo articolo", exact: true }).click();
             const createInventoryDialog = page.getByRole("dialog");
             await createInventoryDialog.getByLabel("Nome articolo").fill("E2E Responsive Inventory " + viewport.name);
             await createInventoryDialog.getByLabel("Categoria").selectOption("food");

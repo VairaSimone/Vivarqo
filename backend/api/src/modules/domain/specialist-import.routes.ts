@@ -415,6 +415,14 @@ const aliasDefinitions: Array<[string, ...string[]]> = [
 ];
 for (const [field, ...names] of aliasDefinitions) addAlias(field, ...names);
 
+/** Metadata for the intelligent file classifier; validation stays in this module. */
+export const specialistImportDetectionCatalog = Object.entries(definitions).map(([entity, definition]) => ({
+  entity,
+  fields: definition.fields,
+  required: definition.required,
+  aliases,
+}));
+
 const numericFields = new Set((Object.values(definitions) as Definition[]).flatMap((item) => item.numbers ?? []));
 const booleanFields = new Set((Object.values(definitions) as Definition[]).flatMap((item) => item.booleans ?? []));
 const relationFields = new Set(["aquariumName", "aviaryName", "animalIdentifier", "femaleAnimalIdentifier", "maleAnimalIdentifier",

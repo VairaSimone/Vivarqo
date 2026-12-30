@@ -155,6 +155,15 @@ const availableFields: Record<Entity, string[]> = {
   incubationLogs: ["clutchId", "recordedAt", "temperatureC", "humidityPct", "eventType", "notes"],
   offspringBatches: ["cycleId", "clutchId", "bornOn", "count", "notes"],
 };
+
+/** Import metadata used only to suggest the right register from a source worksheet. */
+export const domainImportDetectionCatalog = entities.map((entity) => ({
+  entity,
+  fields: availableFields[entity],
+  required: required[entity],
+  aliases,
+}));
+
 function sourceRecord(entity: Entity, values: Record<string, string>, map: Record<string, string>): Record<string, unknown> {
   const get = (key: string) => values[map[key] ?? ""]?.trim() ?? "";
   const record: Record<string, unknown> = {};

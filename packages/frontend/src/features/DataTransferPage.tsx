@@ -6,6 +6,8 @@ import { translate } from "../lib/i18n";
 import { useResource } from "../hooks/useResource";
 import { Alert, Badge, Button, Field, Icon, Input, LoadingState, PageHeader, Panel, PanelHeader, Select, useToast } from "../components/ui";
 import { requestConfirmation } from "../components/GlobalDialogHost";
+import { createImportTemplateWorkbook } from "./import-template-workbook";
+import { presentImportIssue } from "./import-issue-feedback";
 import "./DataTransferPage.css";
 
 type Item = Record<string, unknown>;
@@ -36,9 +38,9 @@ function ImportPage({ locale }: { locale: Locale }) {
   const copy = locale === "it" ? {
     stepsLabel: "Passaggi di importazione",
     steps: ["File", "Foglio", "Mappatura", "Controllo", "Conferma", "Esito"],
-    chooseData: "1. Scegli i dati e il file",
-    chooseDataHint: "Seleziona il modulo Vivarqo e carica il file sorgente.",
-    fileHint: "Formati: CSV e XLSX. Massimo 25 MB per file; una sola tipologia di registro per importazione.",
+    chooseData: "1. Carica un file Excel o CSV",
+    chooseDataHint: "Vivarqo riconosce automaticamente il foglio, il registro e le colonne. Controlla sempre l’anteprima prima di confermare.",
+    fileHint: "Formati: CSV e XLSX. Massimo 25 MB per file. Ogni foglio viene importato come un registro, con anteprima e conferma separate.",
     snakeBeeFileHint: "Carica l'Excel completo esportato da SnakeBee (8 fogli). Non scegliere un singolo foglio: Vivarqo li leggerà tutti insieme.",
     dateFormatLabel: "Formato delle date testuali",
     dateFormatHint: "SnakeBee esporta le date come testo. Scegli il formato usato dal browser quando ha creato l'Excel.",
@@ -100,7 +102,21 @@ function ImportPage({ locale }: { locale: Locale }) {
     rollbackImport: "Annulla importazione",
     rollbackNotice: "Elimina soltanto i record creati e inclusi nel manifest; non annulla modifiche successive.",
     downloadReportError: "Il report non è disponibile per questo job.",
-    downloadTemplateError: "Non è stato possibile scaricare il modello CSV. Riprova.",
+    downloadTemplateError: "Non è stato possibile generare il modello Excel. Riprova.",
+    templateTitle: "Non hai ancora un file da importare?",
+    templateHint: "Scarica il modello Excel Vivarqo: contiene otto fogli con intestazioni già riconosciute. Compila solo quelli che ti servono; non ci sono righe demo.",
+    templateButton: "Scarica modello Excel",
+    templateInstructionsTitle: "Come compilare il modello",
+    issueSuggestionTitle: "Come correggere",
+    templateRules: [
+      "Non rinominare i fogli o la prima riga delle colonne. Inserisci i dati dalla seconda riga e lascia vuoti i campi facoltativi. I fogli senza dati vengono ignorati.",
+      "Le colonne sono già formattate come testo per evitare conversioni automatiche di Excel su date, numeri e identificativi. Non cambiare il formato delle celle: compila i valori nei formati indicati.",
+      "Campi minimi: Animali (Nome, Specie, Categoria); Pesate (Identificativo animale, Data pesata, Peso); Mute (Identificativo animale, Data muta, Esito); Alimentazioni (Identificativo animale, Data alimentazione, Esito); Note (Identificativo animale, Data, Categoria, Testo).",
+      "Finanze richiede Tipo, Data operazione, Importo EUR, Categoria e Descrizione. Inventario richiede Nome, Categoria, Unità e Giacenza. Cicli riproduttivi richiede Data inizio.",
+      "Importa prima il foglio Animali. Poi importa i registri collegati: in Identificativo animale usa il codice già presente nella scheda Vivarqo; non il nome dell'animale.",
+      "Date senza orario: AAAA-MM-GG. Date e orari di pesate, mute, alimentazioni e note: formato ISO 8601 con fuso orario, ad esempio 2026-12-30T14:30:00+01:00.",
+      "Valori ammessi: Categoria animale rettili/pesci/uccelli/caniegatti; Tipo animale dog/cat; Sesso male/female/unknown; Stato animale active/sold/transferred/deceased/archived; Esito muta complete/partial/unknown; Esito alimentazione ate/refused/not_offered/unknown; Tipo finanza income/expense; Categoria inventario food/substrate/material/equipment/other; Stato ciclo planned/active/completed/cancelled."
+    ],
     mappingRequired: "Completa la mappatura dei campi obbligatori prima di procedere.",
     fixMapping: "Applica mappatura e ricalcola",
     reviewCount: "Valide",
@@ -111,7 +127,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     rowsWord: "righe valide mostrate",
     rowLabel: "Riga file",
     columnLabel: "Colonna file",
-    sourceField: "Campo atteso",
+    sourceField: "Campo Vivarqo",
     moreErrors: "Altri errori non mostrati:",
     noPreviewRows: "Nessuna riga valida da mostrare.",
     importStarted: "Importazione accodata.",
@@ -141,7 +157,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     fileUploadFailed: "Impossibile caricare il file.",
     tooLarge: "Il file supera il limite di 25 MB.",
     scopeTitle: "Scegli il percorso di importazione adatto",
-    scopeIntro: "Questa procedura guidata importa registri singoli da CSV o XLSX. Per trasferire in una sola operazione l’intero workspace Vivarqo, inclusi moduli specialistici, cronologie e allegati, usa la migrazione da backup ZIP qui sopra.",
+    scopeIntro: "Carica il tuo CSV/XLSX oppure scarica il modello Excel multi-foglio. Vivarqo riconosce registri e intestazioni e ti lascia correggere la mappatura. Per trasferire l’intero workspace, cronologie e allegati usa il ripristino backup ZIP.",
     scopeBadge: "CSV / XLSX",
     scopeAvailableTitle: "Registri importabili con CSV / XLSX",
     scopeAvailable: [
@@ -161,16 +177,16 @@ function ImportPage({ locale }: { locale: Locale }) {
       "Sono accettati CSV e XLSX fino a 25 MB e 10.000 righe per foglio. Per SnakeBee è disponibile una migrazione dedicata che legge insieme tutti gli otto fogli.",
       "L'importazione crea nuovi record e non aggiorna quelli esistenti. Usa il backup ZIP dello stesso account per unire un'esportazione Vivarqo completa.",
       "Le relazioni devono riferirsi a record già presenti nello stesso account. Crea prima animali, acquari e voliere; importa poi registri e movimenti collegati. Per i movimenti delle popolazioni, importa prima le giacenze iniziali e poi i movimenti in ordine cronologico: ogni movimento aggiorna le quantità nelle vasche. Per le cucciolate e i registri dei piccoli importa prima accoppiamenti e cucciolate.",
-      "Gli identificativi e i nomi di acquari/voliere possono essere usati per collegare i record. Se un nome non è univoco, usa l'ID. File di altri gestionali devono essere adattati ai campi e ai valori ammessi nei modelli scaricabili.",
+      "Gli identificativi e i nomi di acquari/voliere possono essere usati per collegare i record. Se un nome non è univoco, usa l'ID. Le intestazioni non riconosciute possono essere associate manualmente ai campi Vivarqo. Valori specifici e relazioni restano soggetti alla validazione del registro.",
       "Per i nuovi registri importa nell'ordine: geni → loci → alleli → caratteri genetici; tag → assegnazioni tag; modelli di specie → definizioni dei campi → valori dei campi. Le cartelle sanitarie, le attività e i promemoria richiedono prima la scheda dell'animale. Gli animali collegati possono essere identificati con ID Vivarqo o identificativo univoco."
     ],
     startOver: "Nuova importazione"
   } : {
     stepsLabel: "Import steps",
     steps: ["File", "Sheet", "Mapping", "Review", "Confirm", "Status"],
-    chooseData: "1. Choose data and file",
-    chooseDataHint: "Select the Vivarqo module and upload the source file.",
-    fileHint: "CSV and XLSX; maximum 25 MB per file and one record type per import.",
+    chooseData: "1. Upload an Excel or CSV file",
+    chooseDataHint: "Vivarqo automatically detects the worksheet, register and columns. Review the preview before confirming.",
+    fileHint: "CSV and XLSX; maximum 25 MB per file. Each worksheet is imported as a separate register with its own preview and confirmation.",
     snakeBeeFileHint: "Upload the complete SnakeBee XLSX export (8 worksheets). Do not select a single worksheet: Vivarqo reads all of them together.",
     dateFormatLabel: "Text date format",
     dateFormatHint: "SnakeBee exports dates as text. Choose the date format used by the browser that generated the workbook.",
@@ -232,7 +248,21 @@ function ImportPage({ locale }: { locale: Locale }) {
     rollbackImport: "Undo import",
     rollbackNotice: "Deletes only records created by this import and included in its manifest; it does not undo later changes.",
     downloadReportError: "The report is not available for this job.",
-    downloadTemplateError: "The CSV template could not be downloaded. Please try again.",
+    downloadTemplateError: "The Excel template could not be generated. Please try again.",
+    templateTitle: "Do you need a starter file?",
+    templateHint: "Download the Vivarqo Excel template: it contains eight worksheets with recognised headers. Fill in only the worksheets you need; there are no demo rows.",
+    templateButton: "Download Excel template",
+    templateInstructionsTitle: "How to fill in the template",
+    issueSuggestionTitle: "How to fix",
+    templateRules: [
+      "Do not rename worksheets or the first header row. Enter data from row 2 and leave optional fields blank. Empty worksheets are ignored.",
+      "Columns are preformatted as text to prevent Excel from automatically converting dates, numbers and identifiers. Keep the cell format unchanged and enter values using the formats below.",
+      "Minimum fields: Animals (Name, Species, Category); Weights (Animal identifier, Weigh-in date, Weight); Sheds (Animal identifier, Shed date, Outcome); Feedings (Animal identifier, Feeding date, Outcome); Notes (Animal identifier, Date, Category, Text).",
+      "Finance requires Type, Operation date, Amount EUR, Category and Description. Inventory requires Name, Category, Unit and Quantity on hand. Reproduction cycles require Start date.",
+      "Import Animals first. Then import linked registers: use the identifier already stored in the Vivarqo animal profile; do not use the animal's display name.",
+      "Date-only fields: YYYY-MM-DD. Dates with times in weights, sheds, feedings and notes: ISO 8601 with timezone offset, for example 2026-12-30T14:30:00+01:00.",
+      "Allowed values: Animal category reptiles/fish/birds/dogs_cats; Animal type dog/cat; Sex male/female/unknown; Animal status active/sold/transferred/deceased/archived; Shed outcome complete/partial/unknown; Feeding outcome ate/refused/not_offered/unknown; Finance type income/expense; Inventory category food/substrate/material/equipment/other; Cycle status planned/active/completed/cancelled."
+    ],
     mappingRequired: "Complete the required field mapping before continuing.",
     fixMapping: "Apply mapping and recalculate",
     reviewCount: "Valid",
@@ -243,7 +273,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     rowsWord: "valid rows shown",
     rowLabel: "File row",
     columnLabel: "File column",
-    sourceField: "Expected field",
+    sourceField: "Vivarqo field",
     moreErrors: "More errors not shown:",
     noPreviewRows: "No valid rows to display.",
     importStarted: "Import queued.",
@@ -273,7 +303,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     fileUploadFailed: "The file could not be uploaded.",
     tooLarge: "The file exceeds the 25 MB limit.",
     scopeTitle: "Choose the right import method",
-    scopeIntro: "This guided workflow imports individual registers from CSV or XLSX. To transfer an entire Vivarqo workspace in one operation, including specialist modules, histories and attachments, use the ZIP backup migration above.",
+    scopeIntro: "Upload your CSV/XLSX or download the multi-worksheet Excel template. Vivarqo identifies registers and headers and lets you correct the mapping. To transfer the full workspace, histories and attachments, use the ZIP backup restore.",
     scopeBadge: "CSV / XLSX",
     scopeAvailableTitle: "Registers importable with CSV / XLSX",
     scopeAvailable: [
@@ -293,18 +323,20 @@ function ImportPage({ locale }: { locale: Locale }) {
       "CSV and XLSX files up to 25 MB and 10,000 rows per worksheet are accepted. SnakeBee has a dedicated migration that reads all eight worksheets together.",
       "Imports create new records and do not update existing ones. Use a ZIP backup from the same account to merge a complete Vivarqo export.",
       "Relationships must point to records already in the same account. Create animals, aquariums and aviaries first, then import linked registers and movements. For population movements, import opening balances first and then movements in chronological order; each movement updates aquarium counts. For litters and puppy records, import matings and litters first.",
-      "Aquarium and aviary names or IDs can link records. Use IDs when names are not unique. Files from other management systems must be adapted to the fields and allowed values in the downloadable templates.",
+      "Aquarium and aviary names or IDs can link records. Use IDs when names are not unique. Unrecognised headers can be mapped manually to Vivarqo fields. Specific values and relationships are still validated by the selected register.",
       "Import new dependent registers in this order: genes → loci → alleles → animal genetic traits; tags → tag assignments; species templates → custom-field definitions → field values. Health records, tasks and reminders require the animal profile first. Linked animals can be identified by Vivarqo ID or unique identifier."
     ],
     startOver: "Start a new import"
   };
 
-  const [entity, setEntity] = useState("animals");
+  const [entity, setEntity] = useState("auto");
   const [dateFormat, setDateFormat] = useState<"DMY" | "MDY">("DMY");
   const [file, setFile] = useState<File | null>(null);
+  const [fileInputVersion, setFileInputVersion] = useState(0);
   const [jobId, setJobId] = useState("");
   const [jobStatus, setJobStatus] = useState("preview");
   const [preview, setPreview] = useState<Item | null>(null);
+  const [analysis, setAnalysis] = useState<Item | null>(null);
   const [allowDuplicates, setAllowDuplicates] = useState(false);
   const [selectedSheet, setSelectedSheet] = useState("");
   const [sheetDirty, setSheetDirty] = useState(false);
@@ -539,22 +571,21 @@ function ImportPage({ locale }: { locale: Locale }) {
     return fieldLabels[field] || field.replace(/([a-z])([A-Z])/g, "$1 $2");
   }
 
-  function resolveFileColumn(field: string) {
-    const mappedHeader = Object.entries(assignments).find((entry) => entry[1] === field)?.[0];
-    return mappedHeader || fieldLabel(field);
-  }
-
-  function localizeReason(reason: string) {
-    const known: Record<string, string> = {
-      Required: copy.invalidReasonRequired,
-      "Invalid input": copy.invalidReasonInput,
-      "Animal not found in this account": copy.invalidReasonAnimal,
-      "Use a date and time including a timezone offset": copy.invalidReasonDate,
-      "This identifier already exists in your account": locale === "it" ? "Questo identificativo è già presente nel tuo account" : reason,
-      "Duplicate identifier in this file": locale === "it" ? "Identificativo duplicato nel file" : reason,
-      "This identifier already exists in your account at confirmation time": locale === "it" ? "Questo identificativo è stato inserito nel frattempo" : reason
-    };
-    return known[reason] || reason;
+  function downloadTemplate() {
+    try {
+      const workbook = createImportTemplateWorkbook();
+      const url = URL.createObjectURL(workbook);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "vivarqo-modello-importazione.xlsx";
+      anchor.rel = "noopener";
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+    } catch {
+      setError(copy.downloadTemplateError);
+    }
   }
 
   async function uploadPreview(event?: FormEvent, nextStep?: number) {
@@ -567,26 +598,67 @@ function ImportPage({ locale }: { locale: Locale }) {
     setBusy(true);
     setError("");
     try {
+      let targetEntity = entity;
+      let targetSheet = selectedSheet;
+
+      if (entity === "auto") {
+        const detected = await api.upload<Item>("/imports/analyze", file);
+        setAnalysis(detected);
+        const analysedSheets = getArray<Item>(detected, "sheets");
+        const nonEmptySheets = analysedSheets.filter((sheet) => Number(sheet.rowCount ?? 0) > 0);
+        const recognisedSheets = nonEmptySheets.filter((sheet) => getArray<Item>(sheet, "candidates").length > 0);
+
+        if (recognisedSheets.length === 0) {
+          const firstSheet = nonEmptySheets[0];
+          setSelectedSheet(getString(firstSheet, "sheet"));
+          setEntity("animals");
+          setActiveStep(2);
+          setMaxStep((current) => Math.max(current, 2));
+          return;
+        }
+
+        const firstSheet = recognisedSheets[0]!;
+        const firstCandidate = getArray<Item>(firstSheet, "candidates")[0];
+        if (!firstCandidate) throw new Error(copy.fileUploadFailed);
+        targetEntity = getString(firstCandidate, "entityType");
+        targetSheet = getString(firstSheet, "sheet");
+
+        // Let the user choose when the workbook has several recognised registers
+        // or the classifier cannot distinguish a register with high confidence.
+        if (nonEmptySheets.length > 1 || getString(firstCandidate, "confidence") !== "high") {
+          setEntity(targetEntity);
+          setSelectedSheet(targetSheet);
+          setActiveStep(2);
+          setMaxStep((current) => Math.max(current, 2));
+          return;
+        }
+      }
+
+      if (!targetEntity || targetEntity === "auto") throw new Error(copy.fileUploadFailed);
+
       const selectedMapping = Object.fromEntries(Object.entries(assignments)
         .filter(([, field]) => Boolean(field))
         .map(([header, field]) => [field, header]));
       const ignoredHeaders = Object.entries(assignments)
         .filter(([, field]) => !field)
         .map(([header]) => header);
-      const params = new URLSearchParams({ entity });
-      if (entity === "snakebee") params.set("dateFormat", dateFormat);
-      if (selectedSheet) params.set("sheet", selectedSheet);
+      const params = new URLSearchParams({ entity: targetEntity });
+      if (targetEntity === "snakebee") params.set("dateFormat", dateFormat);
+      if (targetSheet) params.set("sheet", targetSheet);
       if (Object.keys(selectedMapping).length || ignoredHeaders.length) {
         params.set("mapping", JSON.stringify({ fields: selectedMapping, ignoredHeaders }));
       }
+
       const result = await api.upload<Item>("/imports?" + params.toString(), file);
       const nextId = getString(result, "importId");
       const nextSheets = getArray<string>(result, "sheets");
-      const step = nextStep ?? (nextSheets.length > 1 ? 2 : 3);
+      const step = nextStep ?? (targetEntity === "snakebee" && nextSheets.length > 1 ? 2 : 3);
+      setEntity(targetEntity);
       setPreview(result);
+      setAnalysis(null);
       setJobId(nextId);
       setJobStatus(getString(result, "status", "preview"));
-      setSelectedSheet(getString(result, "selectedSheet"));
+      setSelectedSheet(getString(result, "selectedSheet", targetSheet));
       setSheetDirty(false);
       setAssignments(mapAssignments(result));
       setMappingDirty(false);
@@ -595,14 +667,16 @@ function ImportPage({ locale }: { locale: Locale }) {
       setMaxStep((current) => Math.max(current, step));
       show(t("previewReady"));
     } catch (reason) {
-      setError(reason instanceof ApiError ? reason.message : copy.fileUploadFailed);
+      setError(reason instanceof ApiError ? reason.message : reason instanceof Error ? reason.message : copy.fileUploadFailed);
     } finally {
       setBusy(false);
     }
   }
-
   function selectFile(nextFile: File | null) {
+    if (!nextFile) setFileInputVersion((version) => version + 1);
     setFile(nextFile);
+    setEntity((current) => current === "snakebee" ? "snakebee" : "auto");
+    setAnalysis(null);
     setPreview(null);
     setJobId("");
     setJobStatus("preview");
@@ -619,6 +693,9 @@ function ImportPage({ locale }: { locale: Locale }) {
 
   function changeEntity(nextEntity: string) {
     setEntity(nextEntity);
+    setFileInputVersion((version) => version + 1);
+    setFile(null);
+    setAnalysis(null);
     setPreview(null);
     setJobId("");
     setJobStatus("preview");
@@ -646,6 +723,10 @@ function ImportPage({ locale }: { locale: Locale }) {
 
   const headers = getArray<string>(preview, "headers");
   const sheets = getArray<string>(preview, "sheets");
+  const analysisSheets = getArray<Item>(analysis, "sheets");
+  const nonEmptyAnalysisSheets = analysisSheets.filter((sheet) => Number(sheet.rowCount ?? 0) > 0);
+  const selectedAnalysisSheet = analysisSheets.find((sheet) => getString(sheet, "sheet") === selectedSheet) ?? nonEmptyAnalysisSheets[0] ?? null;
+  const selectedAnalysisCandidates = getArray<Item>(selectedAnalysisSheet, "candidates");
   const availableFields = getArray<string>(preview, "availableFields");
   const requiredFields = getArray<string[]>(preview, "requiredFields");
   const missingFields = getArray<string[]>(preview, "missingFields");
@@ -728,7 +809,9 @@ function ImportPage({ locale }: { locale: Locale }) {
       const nextStatus = getString(result, "status");
       setJobStatus(nextStatus || (wasCompleted ? "rolled_back" : "cancelled"));
       if (wasPreview && nextStatus === "cancelled") {
+        setEntity((current) => current === "snakebee" ? "snakebee" : "auto");
         setPreview(null);
+        setAnalysis(null);
         setJobId("");
         setSelectedSheet("");
         setAssignments({});
@@ -750,18 +833,6 @@ function ImportPage({ locale }: { locale: Locale }) {
     }
   }
 
-  async function downloadTemplate() {
-    setError("");
-    try {
-      await api.downloadFile(
-        "/imports/templates/" + encodeURIComponent(entity),
-        "vivarqo-" + entity + "-template.csv"
-      );
-    } catch (reason) {
-      setError(reason instanceof ApiError ? reason.message
-        : reason instanceof Error ? reason.message : copy.downloadTemplateError);
-    }
-  }
 
   async function downloadReport() {
     if (!jobId) return;
@@ -880,21 +951,45 @@ function ImportPage({ locale }: { locale: Locale }) {
           </div>
         </div>
       </div>}
+      <div className="import-source-mode" role="group" aria-label={locale === "it" ? "Tipo di importazione" : "Import type"}>
+        <Button type="button" variant={entity !== "snakebee" ? "primary" : "secondary"} onClick={() => changeEntity("auto")} disabled={busy}>
+          <Icon name="file-spreadsheet" size={16} />{locale === "it" ? "Excel / CSV intelligente" : "Smart Excel / CSV"}
+        </Button>
+        <Button type="button" variant={entity === "snakebee" ? "primary" : "secondary"} onClick={() => changeEntity("snakebee")} disabled={busy}>
+          <Icon name="repeat" size={16} />{locale === "it" ? "Migrazione SnakeBee" : "SnakeBee migration"}
+        </Button>
+      </div>
+      {entity === "auto" && <section className="import-template-card" aria-labelledby="import-template-title">
+        <div className="import-template-copy">
+          <h3 id="import-template-title">{copy.templateTitle}</h3>
+          <p>{copy.templateHint}</p>
+          <details className="import-template-help">
+            <summary>{copy.templateInstructionsTitle}</summary>
+            <ul>{copy.templateRules.map((rule) => <li key={rule}>{rule}</li>)}</ul>
+          </details>
+        </div>
+        <Button type="button" variant="secondary" onClick={downloadTemplate} disabled={busy}>
+          <Icon name="download" size={16} />{copy.templateButton}
+        </Button>
+      </section>}
+      {entity === "auto" && <div className="animal-import-intro">
+        <div className="animal-import-icon"><Icon name="scan-search" size={22} /></div>
+        <div>
+          <h3>{locale === "it" ? "Carica il tuo Excel: al riconoscimento pensa Vivarqo" : "Upload your spreadsheet: Vivarqo detects its structure"}</h3>
+          <p>{locale === "it"
+            ? "Il programma analizza i fogli, riconosce il registro e abbina le colonne ai campi disponibili. Ti mostra sempre un'anteprima prima di importare."
+            : "Vivarqo analyses worksheets, identifies the register and matches columns to available fields. You always review a preview before importing."}</p>
+          <div className="animal-import-points">
+            <span><Icon name="file-spreadsheet" size={14} /> XLSX / CSV</span>
+            <span><Icon name="scan-search" size={14} /> {locale === "it" ? "Riconoscimento automatico" : "Automatic detection"}</span>
+            <span><Icon name="shield" size={14} /> {locale === "it" ? "Conferma prima dell'importazione" : "Review before import"}</span>
+          </div>
+        </div>
+      </div>}
       <form className="form-stack" onSubmit={(event) => void uploadPreview(event)}>
         <div className="form-grid">
-          <Field label={t("entityType")}>
-            <Select value={entity} onChange={(event) => changeEntity(event.target.value)} disabled={busy}>
-              {importEntities.map((value) => <option value={value} key={value}>{labels[value]}</option>)}
-            </Select>
-            {entity !== "snakebee" && <div className="row-actions">
-              <Button type="button" variant="secondary" size="sm"
-                onClick={() => void downloadTemplate()}>
-                <Icon name="download" size={15} />{locale === "it" ? "Scarica modello CSV" : "Download CSV template"}
-              </Button>
-            </div>}
-          </Field>
           <Field label={t("chooseFile")} hint={entity === "snakebee" ? copy.snakeBeeFileHint : copy.fileHint}>
-            <Input type="file" accept={entity === "snakebee" ? ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : ".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
+            <Input key={entity + "-file-" + fileInputVersion} type="file" accept={entity === "snakebee" ? ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : ".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
               required onChange={(event) => selectFile(event.target.files?.[0] ?? null)} disabled={busy} />
           </Field>
           {entity === "snakebee" && <Field label={copy.dateFormatLabel} hint={copy.dateFormatHint}>
@@ -911,6 +1006,85 @@ function ImportPage({ locale }: { locale: Locale }) {
           </Button>
         </div>
       </form>
+    </Panel>}
+
+    {activeStep === 2 && analysis && !preview && entity !== "snakebee" && <Panel className="import-step-panel import-detection-panel">
+      <PanelHeader
+        title={locale === "it" ? "Riconoscimento del foglio" : "Worksheet recognition"}
+        description={locale === "it"
+          ? "Vivarqo ha analizzato le intestazioni. Se il file contiene più registri, scegli quale importare adesso."
+          : "Vivarqo analysed the headers. If the workbook contains multiple registers, choose which one to import now."}
+      />
+      {nonEmptyAnalysisSheets.length > 1 && <Alert tone="info">
+        {locale === "it"
+          ? "Il file contiene più fogli. Vivarqo li ha analizzati tutti; importa un registro alla volta, ciascuno con la propria anteprima e conferma. Puoi ripetere la procedura per gli altri fogli."
+          : "The workbook contains several worksheets. Vivarqo analysed them all; import one register at a time, each with its own preview and confirmation. Repeat the process for the other worksheets."}
+      </Alert>}
+      {nonEmptyAnalysisSheets.length > 1 && <Field label={locale === "it" ? "Foglio Excel" : "Excel worksheet"}>
+        <Select value={selectedSheet} onChange={(event) => {
+          const nextSheet = event.target.value;
+          const selected = analysisSheets.find((sheet) => getString(sheet, "sheet") === nextSheet);
+          const candidates = getArray<Item>(selected, "candidates");
+          setSelectedSheet(nextSheet);
+          setEntity(getString(candidates[0], "entityType", "animals"));
+        }} disabled={busy}>
+          {nonEmptyAnalysisSheets.map((sheet, index) => {
+            const name = getString(sheet, "sheet", locale === "it" ? "Foglio " + (index + 1) : "Sheet " + (index + 1));
+            const candidate = getArray<Item>(sheet, "candidates")[0];
+            return <option key={name} value={name}>{name} · {candidate ? labels[getString(candidate, "entityType")] || getString(candidate, "entityType") : (locale === "it" ? "Da riconoscere" : "Not recognised")}</option>;
+          })}
+        </Select>
+      </Field>}
+      {selectedAnalysisCandidates.length > 0 ? <>
+        <Field label={locale === "it" ? "Registro riconosciuto" : "Detected register"}>
+          <Select value={entity} onChange={(event) => setEntity(event.target.value)} disabled={busy}>
+            {selectedAnalysisCandidates.map((candidate) => {
+              const value = getString(candidate, "entityType");
+              const confidence = getString(candidate, "confidence");
+              return <option value={value} key={value}>
+                {(labels[value] || value) + (confidence === "high" ? (locale === "it" ? " · corrispondenza alta" : " · high match") : (locale === "it" ? " · da verificare" : " · review"))}
+              </option>;
+            })}
+          </Select>
+        </Field>
+        <div className="import-detection-fields">
+          <strong>{locale === "it" ? "Colonne riconosciute" : "Recognised columns"}</strong>
+          <div>{getArray<string>(selectedAnalysisCandidates.find((candidate) => getString(candidate, "entityType") === entity) ?? selectedAnalysisCandidates[0], "matchedFields")
+            .map((field) => <Badge key={field} tone="success">{fieldLabel(field)}</Badge>)}</div>
+          <p className="muted-note">{locale === "it"
+            ? "La mappatura proposta verrà comunque controllata nella schermata successiva."
+            : "The proposed mapping will still be reviewed on the next screen."}</p>
+        </div>
+        <details className="import-detection-manual">
+          <summary>{locale === "it" ? "Il tipo di registro è diverso?" : "Is this a different register?"}</summary>
+          <Field label={locale === "it" ? "Seleziona manualmente il registro" : "Choose the register manually"}>
+            <Select value={entity} onChange={(event) => setEntity(event.target.value)} disabled={busy}>
+              {importEntities.filter((value) => value !== "snakebee").map((value) => <option value={value} key={value}>{labels[value] || value}</option>)}
+            </Select>
+          </Field>
+        </details>
+      </> : <>
+        <Alert tone="warning">{locale === "it"
+          ? "Non è stato possibile riconoscere automaticamente le intestazioni. Puoi indicare il tipo di registro e correggere la mappatura manualmente."
+          : "The headers could not be recognised automatically. Choose the register type and adjust the mapping manually."}</Alert>
+        <Field label={locale === "it" ? "Tipo di registro" : "Register type"}>
+          <Select value={entity === "auto" ? "animals" : entity} onChange={(event) => setEntity(event.target.value)} disabled={busy}>
+            {importEntities.filter((value) => value !== "snakebee").map((value) => <option value={value} key={value}>{labels[value] || value}</option>)}
+          </Select>
+        </Field>
+      </>}
+      <div className="import-sheet-details">
+        <span><Icon name="file" size={17} />{file?.name || (locale === "it" ? "File caricato" : "Uploaded file")}</span>
+        <span><strong>{Number(selectedAnalysisSheet?.rowCount ?? 0)}</strong> {locale === "it" ? "righe dati" : "data rows"}</span>
+      </div>
+      <div className="import-step-actions">
+        <Button type="button" variant="secondary" onClick={() => selectFile(null)} disabled={busy}>
+          {locale === "it" ? "Cambia file" : "Change file"}
+        </Button>
+        <Button type="button" onClick={() => void uploadPreview(undefined, 3)} disabled={busy || !file || !entity || entity === "auto"}>
+          <Icon name="arrow-right" />{locale === "it" ? "Continua con l'anteprima" : "Continue to preview"}
+        </Button>
+      </div>
     </Panel>}
 
     {activeStep === 2 && preview && entity === "snakebee" && <Panel className="import-step-panel">
@@ -1031,14 +1205,21 @@ function ImportPage({ locale }: { locale: Locale }) {
         </div>
         <div className="import-error-list">
           {errors.slice(0, 50).map((item, index) => {
-            const field = getString(item, "column");
-            const fileColumn = resolveFileColumn(field);
-            return <article className="import-error-row" key={String(item.row ?? index) + "-" + field + "-" + index}>
+            const column = getString(item, "column");
+            const issue = presentImportIssue({
+              column,
+              assignments,
+              fieldLabels,
+              reason: getString(item, "reason"),
+              locale,
+            });
+            return <article className="import-error-row" key={String(item.row ?? index) + "-" + column + "-" + index}>
               <Icon name="alert" size={18} />
               <div>
-                <strong>{getString(item, "sheet") ? getString(item, "sheet") + " · " : ""}{copy.rowLabel} {String(item.row ?? "—")} · {copy.columnLabel}: “{fileColumn}”</strong>
-                <small>{copy.sourceField}: {fieldLabel(field)}</small>
-                <p>{localizeReason(getString(item, "reason"))}</p>
+                <strong>{getString(item, "sheet") ? getString(item, "sheet") + " · " : ""}{copy.rowLabel} {String(item.row ?? "—")} · {copy.columnLabel}: “{issue.fileColumn}”</strong>
+                <small>{copy.sourceField}: {issue.targetField}</small>
+                <p>{issue.reason}</p>
+                <small className="import-error-suggestion"><strong>{copy.issueSuggestionTitle}:</strong> {issue.suggestion}</small>
               </div>
             </article>;
           })}
@@ -1187,7 +1368,9 @@ function ImportPage({ locale }: { locale: Locale }) {
               <Icon name="download" size={15} />{busy ? t("loading") : copy.reportDownload}
             </Button>}
             <Button size="sm" onClick={() => {
-              setPreview(null); setFile(null); setJobId(""); setJobStatus("preview");
+              setEntity((current) => current === "snakebee" ? "snakebee" : "auto");
+              setFileInputVersion((version) => version + 1);
+              setFile(null); setAnalysis(null); setPreview(null); setJobId(""); setJobStatus("preview");
               setSelectedSheet(""); setSheetDirty(false); setAssignments({}); setMappingDirty(false);
               setAllowDuplicates(false); setActiveStep(1); setMaxStep(1); setLastCheckedAt(""); setError("");
             }}>
