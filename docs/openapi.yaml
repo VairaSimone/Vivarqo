@@ -4180,6 +4180,80 @@ paths:
                     format: uuid
                   delivery:
                     type: object
+  /api/v1/imports/analyze:
+    post:
+      operationId: analyzeImportWorkbook
+      tags: [Imports]
+      summary: Analizza un file CSV/XLSX e suggerisce i registri e le colonne
+      description: >
+        Analizza tutte le schede di un workbook XLSX oppure il singolo registro CSV.
+        Non crea import job e non modifica dati. I suggerimenti vanno verificati prima
+        di usare il normale endpoint di anteprima e conferma.
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          text/csv:
+            schema: { type: string, format: binary }
+          application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+            schema: { type: string, format: binary }
+      responses:
+        '200':
+          description: Risultati del riconoscimento per foglio.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [fileType, sheets, detectedSheets, totalSheets]
+                properties:
+                  fileType:
+                    type: string
+                    enum: [csv, xlsx]
+                  detectedSheets:
+                    type: integer
+                    minimum: 0
+                  totalSheets:
+                    type: integer
+                    minimum: 1
+                  sheets:
+                    type: array
+                    items:
+                      type: object
+                      required: [rowCount, headers, candidates]
+                      properties:
+                        sheet:
+                          type: [string, 'null']
+                        rowCount:
+                          type: integer
+                          minimum: 0
+                        headers:
+                          type: array
+                          items: { type: string }
+                        candidates:
+                          type: array
+                          items:
+                            type: object
+                            required: [entityType, score, confidence, matchedFields, mappedHeaders, missingFields]
+                            properties:
+                              entityType: { type: string }
+                              score: { type: integer }
+                              confidence: { type: string, enum: [high, medium] }
+                              matchedFields:
+                                type: array
+                                items: { type: string }
+                              mappedHeaders:
+                                type: object
+                                additionalProperties: { type: string }
+                              missingFields:
+                                type: array
+                                items:
+                                  type: array
+                                  items: { type: string }
+        '400':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
   /api/v1/imports:
     post:
       operationId: createImports
