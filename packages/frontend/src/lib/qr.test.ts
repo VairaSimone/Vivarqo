@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { qrMatrix } from "./qr";
 
@@ -24,6 +25,25 @@ describe("local QR encoder", () => {
     expect(matrix.length).toBeGreaterThanOrEqual(21);
     expect(matrix.length).toBeLessThanOrEqual(37);
     expect(matrix.every((row) => row.length === matrix.length)).toBe(true);
+  });
+
+  it("matches standards-compliant QR matrices for public and internal animal links", () => {
+    const fixtures = [
+      {
+        value: "https://vivarqo.it/public/animals/0123456789abcdefghijklmnopqrstuv",
+        sha256: "8978a6ff30a78f4961439e7c702615ade438ccbb95c9df5a228f4529d401d63a"
+      },
+      {
+        value: "https://vivarqo.it/animals/qr/" + "A".repeat(32),
+        sha256: "1e14ed5f7ea38ad30d39d0836cc13d7f7d5c84502abe95d446757c5ac726a5fe"
+      }
+    ];
+
+    for (const fixture of fixtures) {
+      const matrix = qrMatrix(fixture.value);
+      const encoded = matrix.map((row) => row.map((dark) => dark ? "1" : "0").join("")).join("\n");
+      expect(createHash("sha256").update(encoded).digest("hex")).toBe(fixture.sha256);
+    }
   });
 
   it("rejects values longer than the supported QR versions", () => {
