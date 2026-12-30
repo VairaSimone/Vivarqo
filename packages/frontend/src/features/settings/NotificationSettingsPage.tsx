@@ -1,53 +1,16 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, ApiError } from "../../lib/api";
-import { formatDateTime, getString, queryString } from "../../lib/domain";
+import { formatDateTime, getString } from "../../lib/domain";
 import type { Locale } from "../../lib/domain";
 import type { NotificationPreferencesDto, PushSubscriptionDto } from "@vivarqo/contracts/settings";
 import { translate } from "../../lib/i18n";
 import { useResource } from "../../hooks/useResource";
 import {
-  Alert, Badge, Button, EmptyState, ErrorState, Field, Icon, IconButton,
-  Input, LoadingState, PageHeader, Pagination, Panel, PanelHeader, Select, useToast
+  Alert, Button, EmptyState, ErrorState, Field, Icon, IconButton,
+  Input, LoadingState, PageHeader, Panel, PanelHeader, Select, useToast
 } from "../../components/ui";
 import { requestConfirmation } from "../../components/GlobalDialogHost";
 import "./NotificationSettingsPage.css";
-
-type PushAttempt = {
-  id: string;
-  attemptNumber: number;
-  status: string;
-  scheduledAt: string;
-  attemptedAt: string | null;
-  sentAt: string | null;
-  nextAttemptAt: string | null;
-  httpStatus: number | null;
-  errorCode: string | null;
-  createdAt: string;
-};
-
-type PushAttemptsResponse = {
-  attempts: PushAttempt[];
-  pagination: { page: number; totalPages: number; total: number };
-};
-
-type EmailAttempt = {
-  id: string;
-  emailKind: string | null;
-  preferenceCategory: string | null;
-  attemptNumber: number;
-  status: string;
-  scheduledAt: string;
-  attemptedAt: string | null;
-  sentAt: string | null;
-  nextAttemptAt: string | null;
-  errorCode: string | null;
-  createdAt: string;
-};
-
-type EmailAttemptsResponse = {
-  attempts: EmailAttempt[];
-  pagination: { page: number; totalPages: number; total: number };
-};
 
 type NotificationSettingsValues = {
   inAppEnabled: boolean;
@@ -119,22 +82,6 @@ type Copy = {
   permissionDeniedDescription: string;
   permissionDeniedSteps: string[];
   browserUnsupported: string;
-  diagnostics: string;
-  diagnosticsDescription: string;
-  diagnosticsDisclaimer: string;
-  filters: string;
-  allStatuses: string;
-  httpStatus: string;
-  created: string;
-  status: string;
-  attempt: string;
-  nextAttempt: string;
-  details: string;
-  technicalCodes: string;
-  noAttempts: string;
-  noAttemptsDescription: string;
-  page: string;
-  retry: string;
   on: string;
   off: string;
   saveSuccess: string;
@@ -202,22 +149,6 @@ const copy: Record<Locale, Copy> = {
       "Ricarica Vivarqo e attiva di nuovo le notifiche push."
     ],
     browserUnsupported: "Questo browser non offre le API necessarie per Web Push. Su iPhone e iPad installa prima Vivarqo sulla schermata Home e aprilo dalla relativa icona. Puoi comunque usare il Centro notifiche interno.",
-    diagnostics: "Dettagli tecnici",
-    diagnosticsDescription: "Informazioni per verificare i tentativi di consegna e condividere un codice con il supporto.",
-    diagnosticsDisclaimer: "“Accettato dal servizio push” indica una risposta positiva del provider. Non equivale alla conferma di visualizzazione sul dispositivo.",
-    filters: "Filtra tentativi",
-    allStatuses: "Tutti gli stati",
-    httpStatus: "Risposta HTTP",
-    created: "Creato",
-    status: "Stato",
-    attempt: "Tentativo",
-    nextAttempt: "Prossimo tentativo",
-    details: "Dettagli",
-    technicalCodes: "Codici tecnici",
-    noAttempts: "Nessun tentativo registrato",
-    noAttemptsDescription: "I tentativi compariranno qui quando il server accoderà notifiche Web Push.",
-    page: "Pagina",
-    retry: "Riprova",
     on: "ON",
     off: "OFF",
     saveSuccess: "Preferenze salvate.",
@@ -283,22 +214,6 @@ const copy: Record<Locale, Copy> = {
       "Reload Vivarqo and enable push notifications again."
     ],
     browserUnsupported: "This browser does not provide the APIs required for Web Push. On iPhone and iPad, first add Vivarqo to the Home Screen and open it from its icon. You can still use the in-app notification centre.",
-    diagnostics: "Technical details",
-    diagnosticsDescription: "Information for checking delivery attempts and sharing a code with support.",
-    diagnosticsDisclaimer: "“Accepted by push service” means the provider returned a successful response. It does not confirm that the notification was displayed on the device.",
-    filters: "Filter attempts",
-    allStatuses: "All statuses",
-    httpStatus: "HTTP response",
-    created: "Created",
-    status: "Status",
-    attempt: "Attempt",
-    nextAttempt: "Next attempt",
-    details: "Details",
-    technicalCodes: "Technical codes",
-    noAttempts: "No attempts recorded",
-    noAttemptsDescription: "Attempts will appear here after the server queues Web Push notifications.",
-    page: "Page",
-    retry: "Retry",
     on: "ON",
     off: "OFF",
     saveSuccess: "Preferences saved.",
@@ -320,47 +235,6 @@ const categoryLabels: Record<string, Record<Locale, string>> = {
 };
 
 const defaultCategories = ["task_due", "reproduction", "health", "care", "inventory", "system"];
-
-const statusLabels: Record<string, Record<Locale, { label: string; description: string; tone: "success" | "warning" | "danger" | "info" | "neutral" }>> = {
-  queued: {
-    it: { label: "In attesa", description: "Il tentativo è in coda e non è ancora stato elaborato.", tone: "info" },
-    en: { label: "Queued", description: "The attempt is queued and has not been processed yet.", tone: "info" }
-  },
-  processing: {
-    it: { label: "Invio in corso", description: "Il server sta elaborando il tentativo.", tone: "info" },
-    en: { label: "Sending", description: "The server is processing this attempt.", tone: "info" }
-  },
-  retry_scheduled: {
-    it: { label: "Nuovo tentativo programmato", description: "Il primo invio non è riuscito. Il server riproverà automaticamente.", tone: "warning" },
-    en: { label: "Retry scheduled", description: "The first attempt did not succeed. The server will retry automatically.", tone: "warning" }
-  },
-  sent: {
-    it: { label: "Accettato dal servizio push", description: "Il provider ha accettato la richiesta. Non è una conferma di visualizzazione sul dispositivo.", tone: "success" },
-    en: { label: "Accepted by push service", description: "The provider accepted the request. This does not confirm display on the device.", tone: "success" }
-  },
-  failed: {
-    it: { label: "Invio non riuscito", description: "Il provider o il server non ha completato l'invio.", tone: "danger" },
-    en: { label: "Sending failed", description: "The provider or server could not complete the send.", tone: "danger" }
-  },
-  subscription_gone: {
-    it: { label: "Browser non più raggiungibile", description: "La sottoscrizione è scaduta o non è più valida; il server l'ha rimossa.", tone: "warning" },
-    en: { label: "Browser no longer reachable", description: "The subscription expired or is no longer valid; the server removed it.", tone: "warning" }
-  }
-};
-
-const errorCodeLabels: Record<string, Record<Locale, string>> = {
-  related_record_missing: { it: "Record della notifica non trovato", en: "Related notification record was not found" },
-  account_inactive: { it: "Account non attivo", en: "Account is not active" },
-  notifications_disabled: { it: "Notifiche push disattivate o categoria esclusa", en: "Push notifications are disabled or this category is excluded" },
-  quiet_hours: { it: "Rinviato per fascia silenziosa", en: "Deferred because quiet hours are active" },
-  subscription_expired: { it: "Sottoscrizione del browser scaduta", en: "Browser subscription expired" },
-  push_provider_retryable: { it: "Errore temporaneo del servizio push", en: "Temporary push service error" },
-  push_provider_rejected: { it: "Richiesta rifiutata dal servizio push", en: "Request rejected by push service" },
-  TimeoutError: { it: "Il servizio push non ha risposto in tempo", en: "The push service did not respond in time" },
-  TypeError: { it: "Errore di rete durante la comunicazione con il servizio push", en: "Network error while contacting the push service" },
-  AbortError: { it: "Invio interrotto prima della risposta", en: "The send was interrupted before a response" },
-  network_error: { it: "Errore di rete", en: "Network error" }
-};
 
 function categoryLabel(category: string, locale: Locale): string {
   return categoryLabels[category]?.[locale]
@@ -387,32 +261,6 @@ function browserLabel(userAgent: string | null, locale: Locale): string {
   return platform ? browser + " · " + platform : browser;
 }
 
-function statusInfo(status: string, locale: Locale) {
-  return statusLabels[status]?.[locale] ?? {
-    label: status.replace(/_/g, " "),
-    description: locale === "it" ? "Stato restituito dal sistema." : "Status returned by the system.",
-    tone: "neutral" as const
-  };
-}
-
-function errorCodeDescription(code: string | null, locale: Locale): string {
-  if (!code) return locale === "it" ? "Nessun codice di errore." : "No error code.";
-  return errorCodeLabels[code]?.[locale]
-    ?? (locale === "it" ? "Errore tecnico: " : "Technical error: ") + code;
-}
-
-function httpStatusDescription(status: number, locale: Locale): string {
-  if (status >= 200 && status < 300) return locale === "it" ? "Richiesta accettata dal servizio push" : "Request accepted by push service";
-  if (status === 400) return locale === "it" ? "Richiesta non valida" : "Invalid request";
-  if (status === 401 || status === 403) return locale === "it" ? "Autenticazione o autorizzazione rifiutata" : "Authentication or authorisation rejected";
-  if (status === 404 || status === 410) return locale === "it" ? "Sottoscrizione del browser non più valida" : "Browser subscription is no longer valid";
-  if (status === 408) return locale === "it" ? "Tempo di risposta esaurito" : "Request timed out";
-  if (status === 425) return locale === "it" ? "Richiesta temporaneamente non elaborabile" : "Request temporarily unavailable";
-  if (status === 429) return locale === "it" ? "Troppe richieste: limite temporaneo raggiunto" : "Too many requests: temporary rate limit reached";
-  if (status >= 500) return locale === "it" ? "Errore temporaneo del servizio push" : "Temporary push service error";
-  return locale === "it" ? "Risposta del servizio push" : "Push service response";
-}
-
 function readBrowserPermission(): BrowserPermission {
   if (typeof window === "undefined" || !("Notification" in window)) return "unsupported";
   return Notification.permission;
@@ -430,15 +278,6 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
   const text = copy[locale];
   const prefs = useResource<NotificationPreferencesResponse>("/notification-preferences");
   const subscriptions = useResource<{ subscriptions: PushSubscriptionDto[] }>("/push-subscriptions");
-  const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
-  const [attemptPage, setAttemptPage] = useState(1);
-  const [attemptStatus, setAttemptStatus] = useState("");
-  const attempts = useResource<PushAttemptsResponse>(
-    diagnosticsOpen ? "/push-delivery-attempts" + queryString({ page: attemptPage, pageSize: 25, status: attemptStatus }) : null
-  );
-  const emailAttempts = useResource<EmailAttemptsResponse>(
-    diagnosticsOpen ? "/email-delivery-attempts?page=1&pageSize=25" : null
-  );
   const [values, setValues] = useState<NotificationSettingsValues>({
     inAppEnabled: true,
     pushEnabled: false,
@@ -676,7 +515,6 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
     const priority = [...defaultCategories, ...Object.keys(values.categories)];
     return priority.indexOf(a) - priority.indexOf(b);
   });
-  const attemptsData = attempts.data;
   const permissionDenied = permission === "denied";
   const permissionUnsupported = permission === "unsupported";
   const canTest = values.pushEnabled && (subscriptions.data?.subscriptions.length ?? 0) > 0 && !testBusy;
@@ -904,152 +742,6 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
         </div>
       </Panel>
 
-      <section className="notification-diagnostics">
-        <details
-          className="notification-diagnostics-details"
-          open={diagnosticsOpen}
-          onToggle={(event) => setDiagnosticsOpen(event.currentTarget.open)}
-        >
-          <summary>
-            <span>
-              <strong>{text.diagnostics}</strong>
-              <small>{text.diagnosticsDescription}</small>
-            </span>
-            <Icon name="chevron" size={18} />
-          </summary>
-          {diagnosticsOpen && (
-            <div className="notification-diagnostics-content">
-              <Alert tone="info">{text.diagnosticsDisclaimer}</Alert>
-              <details className="notification-diagnostics-filters">
-                <summary><Icon name="sliders" size={15} />{text.filters}</summary>
-                <div className="notification-diagnostics-filter-control">
-                  <Field label={text.status}>
-                    <Select value={attemptStatus} onChange={(event) => { setAttemptStatus(event.target.value); setAttemptPage(1); }}>
-                      <option value="">{text.allStatuses}</option>
-                      <option value="queued">{locale === "it" ? "In attesa" : "Queued"}</option>
-                      <option value="processing">{locale === "it" ? "Invio in corso" : "Sending"}</option>
-                      <option value="retry_scheduled">{locale === "it" ? "Nuovo tentativo programmato" : "Retry scheduled"}</option>
-                      <option value="sent">{locale === "it" ? "Accettato dal servizio push" : "Accepted by push service"}</option>
-                      <option value="failed">{locale === "it" ? "Invio non riuscito" : "Sending failed"}</option>
-                      <option value="subscription_gone">{locale === "it" ? "Browser non più raggiungibile" : "Browser no longer reachable"}</option>
-                    </Select>
-                  </Field>
-                  <Button size="sm" variant="secondary" onClick={attempts.reload} disabled={attempts.loading}>
-                    <Icon name="refresh" size={14} />{locale === "it" ? "Aggiorna" : "Refresh"}
-                  </Button>
-                </div>
-              </details>
-
-              {attempts.loading && !attemptsData ? <LoadingState /> : attempts.error ? (
-                <ErrorState message={attempts.error.message} retry={attempts.reload} />
-              ) : attemptsData?.attempts.length ? (
-                <div className="notification-attempt-list">
-                  {attemptsData.attempts.map((item) => {
-                    const state = statusInfo(item.status, locale);
-                    return (
-                      <article className="notification-attempt-card" key={item.id}>
-                        <div className="notification-attempt-top">
-                          <time dateTime={item.createdAt}>{text.created}: {formatDateTime(item.createdAt, locale)}</time>
-                          <Badge tone={state.tone}>{state.label}</Badge>
-                        </div>
-                        <p>{state.description}</p>
-                        <div className="notification-attempt-meta">
-                          <span>{text.attempt}: <strong>{item.attemptNumber}</strong></span>
-                          {item.nextAttemptAt && <span>{text.nextAttempt}: <strong>{formatDateTime(item.nextAttemptAt, locale)}</strong></span>}
-                        </div>
-                        <details className="notification-attempt-technical">
-                          <summary>{text.technicalCodes}</summary>
-                          <dl>
-                            <div><dt>{text.httpStatus}</dt><dd>{item.httpStatus === null ? "—" : "HTTP " + item.httpStatus + " · " + httpStatusDescription(item.httpStatus, locale)}</dd></div>
-                            <div><dt>{locale === "it" ? "Codice interno" : "Internal code"}</dt><dd><code>{item.errorCode ?? "—"}</code></dd></div>
-                            <div><dt>{locale === "it" ? "Significato" : "Meaning"}</dt><dd>{errorCodeDescription(item.errorCode, locale)}</dd></div>
-                            <div><dt>{locale === "it" ? "Programmato" : "Scheduled"}</dt><dd>{formatDateTime(item.scheduledAt, locale)}</dd></div>
-                            <div><dt>{locale === "it" ? "Elaborato" : "Processed"}</dt><dd>{item.attemptedAt ? formatDateTime(item.attemptedAt, locale) : "—"}</dd></div>
-                            <div><dt>{locale === "it" ? "Risposta positiva" : "Accepted"}</dt><dd>{item.sentAt ? formatDateTime(item.sentAt, locale) : "—"}</dd></div>
-                          </dl>
-                        </details>
-                      </article>
-                    );
-                  })}
-                </div>
-              ) : (
-                <EmptyState title={text.noAttempts} description={text.noAttemptsDescription} />
-              )}
-              {attemptsData?.pagination && (
-                <Pagination
-                  page={attemptsData.pagination.page}
-                  totalPages={attemptsData.pagination.totalPages}
-                  onChange={setAttemptPage}
-                  label={text.page}
-                />
-              )}
-
-              <div className="notification-preference-group">
-                <div className="notification-preference-heading">
-                  <h3>{locale === "it" ? "Consegna email" : "Email delivery"}</h3>
-                  <p>{locale === "it"
-                    ? "Ultimi tentativi email. I contenuti e gli indirizzi destinatari non vengono mostrati in questa diagnostica."
-                    : "Latest email attempts. Message contents and recipient addresses are not shown in these diagnostics."}</p>
-                </div>
-                <div className="notification-preferences-actions">
-                  <Button size="sm" variant="secondary" onClick={emailAttempts.reload} disabled={emailAttempts.loading}>
-                    <Icon name="refresh" size={14} />{locale === "it" ? "Aggiorna email" : "Refresh email"}
-                  </Button>
-                </div>
-                {emailAttempts.loading && !emailAttempts.data ? <LoadingState /> : emailAttempts.error ? (
-                  <ErrorState message={emailAttempts.error.message} retry={emailAttempts.reload} />
-                ) : emailAttempts.data?.attempts.length ? (
-                  <div className="notification-attempt-list">
-                    {emailAttempts.data.attempts.map((item) => {
-                      const sent = item.status === "sent";
-                      const failed = item.status === "failed";
-                      const retry = item.status === "retry_scheduled";
-                      const stateLabel = sent
-                        ? (locale === "it" ? "Inviata" : "Sent")
-                        : failed
-                          ? (locale === "it" ? "Fallita" : "Failed")
-                          : retry
-                            ? (locale === "it" ? "Nuovo tentativo" : "Retry scheduled")
-                            : item.status === "processing"
-                              ? (locale === "it" ? "In invio" : "Sending")
-                              : (locale === "it" ? "In coda" : "Queued");
-                      const tone = sent ? "success" as const : failed ? "danger" as const : retry ? "warning" as const : "info" as const;
-                      return (
-                        <article className="notification-attempt-card" key={item.id}>
-                          <div className="notification-attempt-top">
-                            <time dateTime={item.createdAt}>{text.created}: {formatDateTime(item.createdAt, locale)}</time>
-                            <Badge tone={tone}>{stateLabel}</Badge>
-                          </div>
-                          <p><strong>{item.emailKind ?? (locale === "it" ? "Promemoria attività" : "Task reminder")}</strong></p>
-                          <div className="notification-attempt-meta">
-                            <span>{text.attempt}: <strong>{item.attemptNumber}</strong></span>
-                            {item.nextAttemptAt && <span>{text.nextAttempt}: <strong>{formatDateTime(item.nextAttemptAt, locale)}</strong></span>}
-                          </div>
-                          <details className="notification-attempt-technical">
-                            <summary>{text.technicalCodes}</summary>
-                            <dl>
-                              <div><dt>{locale === "it" ? "Categoria" : "Category"}</dt><dd>{item.preferenceCategory ?? "—"}</dd></div>
-                              <div><dt>{locale === "it" ? "Codice interno" : "Internal code"}</dt><dd><code>{item.errorCode ?? "—"}</code></dd></div>
-                              <div><dt>{locale === "it" ? "Programmato" : "Scheduled"}</dt><dd>{formatDateTime(item.scheduledAt, locale)}</dd></div>
-                              <div><dt>{locale === "it" ? "Elaborato" : "Processed"}</dt><dd>{item.attemptedAt ? formatDateTime(item.attemptedAt, locale) : "—"}</dd></div>
-                              <div><dt>{locale === "it" ? "Inviata" : "Sent"}</dt><dd>{item.sentAt ? formatDateTime(item.sentAt, locale) : "—"}</dd></div>
-                            </dl>
-                          </details>
-                        </article>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <EmptyState
-                    title={locale === "it" ? "Nessun tentativo email" : "No email attempts"}
-                    description={locale === "it" ? "I tentativi compariranno qui quando Vivarqo accoderà un messaggio." : "Attempts will appear here when Vivarqo queues an email."}
-                  />
-                )}
-              </div>
-            </div>
-          )}
-        </details>
-      </section>
       {toast}
     </div>
   );

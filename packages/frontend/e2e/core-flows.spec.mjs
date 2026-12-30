@@ -84,6 +84,20 @@ async function expectNoA11yViolations(page, context) {
   expect(violations, `WCAG 2.2 AA axe scan failed on ${context}: ${JSON.stringify(violations)}`).toEqual([]);
 }
 
+test("account shows verified email status and personal workspace exposes Finance navigation", async ({ page }) => {
+  await signIn(page, owner);
+
+  await page.goto("/settings");
+  const emailStatus = page.locator(".account-email-status");
+  await expect(emailStatus).toContainText("Email verificata");
+  await expect(emailStatus).not.toContainText("Stato non disponibile");
+
+  await expect(page.getByRole("button", { name: "Registro economico", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Registro economico", exact: true }).click();
+  await expect(page).toHaveURL(/\/finance(?:\?.*)?$/);
+  await expect(page.locator("#main-content")).toBeVisible();
+});
+
 test("daily dashboard exposes actionable metrics and the seven-day activity chart", async ({ page }) => {
   await signIn(page, owner);
   await expect(page.locator(".dashboard-operations-metric")).toHaveCount(4);
@@ -1792,9 +1806,11 @@ test("animal hierarchy, bulk moves, QR, printable profile and transfer workflow"
   await page.goto("/animals");
   await createReptileThroughWizard(page, { name });
 
-  // The management controls are intentionally disclosed to keep the animal list focused.
-  await page.locator("details.animal-collection-tools > summary").click();
-  const management = page.locator(".panel").filter({ hasText: "Posizioni e movimentazione" });
+  // Location creation and bulk moves live only in Spazi, not in the Animali tools.
+  await expect(page.locator("details.animal-collection-tools .panel").filter({ hasText: "Posizioni e movimentazione" })).toHaveCount(0);
+  await page.goto("/spaces");
+  const management = page.locator(".panel").filter({ hasText: "Gestione delle postazioni" }).last();
+  await expect(management).toBeVisible();
   await management.getByLabel("Livello").selectOption("room");
   await management.getByLabel("Nome posizione").fill(room);
   await management.getByRole("button", { name: "Crea posizione" }).click();
@@ -1817,6 +1833,10 @@ test("animal hierarchy, bulk moves, QR, printable profile and transfer workflow"
   await management.getByRole("button", { name: "Sposta 1 selezionati" }).click();
   await moveResponse;
 
+  // The hierarchical overview must reflect locations and moves saved by the management panel.
+  await expect(page.locator(".reptile-space-room")).toContainText(room);
+  await expect(page.locator(".reptile-rack-card")).toContainText(rack);
+  await expect(page.locator(".reptile-space-direct-animals")).toContainText(name);
   await page.getByRole("button", { name: new RegExp(name) }).click();
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
 
@@ -1875,4 +1895,32 @@ test("animal hierarchy, bulk moves, QR, printable profile and transfer workflow"
   }));
   expect(dimensions.content, JSON.stringify(dimensions)).toBeLessThanOrEqual(dimensions.viewport);
   expect(errors).toEqual([]);
+});
+
+test("PWA install action disappears after the browser confirms installation", async ({ page }) => {
+  await signIn(page, owner);
+  const installAction = page.locator(".pwa-install-trigger");
+  await expect(installAction).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event("appinstalled")));
+  await expect(installAction).toHaveCount(0);
+});
+
+test("PWA install action is hidden when the app starts in standalone mode", async ({ page }) => {
+  await page.addInitScript(() => {
+    const nativeMatchMedia = window.matchMedia.bind(window);
+    window.matchMedia = (query) => query === "(display-mode: standalone)"
+      ? {
+          matches: true,
+          media: query,
+          onchange: null,
+          addListener() {},
+          removeListener() {},
+          addEventListener() {},
+          removeEventListener() {},
+          dispatchEvent() { return false; }
+        }
+      : nativeMatchMedia(query);
+  });
+  await signIn(page, owner);
+  await expect(page.locator(".pwa-install-trigger")).toHaveCount(0);
 });

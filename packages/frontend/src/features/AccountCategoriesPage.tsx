@@ -11,7 +11,6 @@ type CategoryCopy = {
   title: Record<Locale, string>;
   description: Record<Locale, string>;
   modules: Record<Locale, string[]>;
-  scopeNote?: Record<Locale, string>;
 };
 
 const categories: CategoryCopy[] = [
@@ -38,10 +37,6 @@ const categories: CategoryCopy[] = [
         "Visual organisation of rooms, racks, shelves, enclosures and animal locations"
       ]
     },
-    scopeNote: {
-      it: "Non sono ancora disponibili letture automatiche di temperatura e umidità tramite sensori collegati.",
-      en: "Automatic temperature and humidity readings from connected sensors are not available yet."
-    }
   },
   {
     id: "fish",
@@ -66,10 +61,6 @@ const categories: CategoryCopy[] = [
         "Breeding, fry batches, growth, losses and conversion into individual profiles"
       ]
     },
-    scopeNote: {
-      it: "Le misurazioni e le soglie sono gestite tramite dati inseriti nell'app: non è previsto il collegamento automatico a centraline o sensori.",
-      en: "Measurements and thresholds use data entered in the app; automatic connections to controllers or sensors are not included."
-    }
   },
   {
     id: "birds",
@@ -121,24 +112,6 @@ const categories: CategoryCopy[] = [
   }
 ];
 
-const sharedModules: Record<Locale, string[]> = {
-  it: [
-    "Dashboard Oggi, calendario, attività e promemoria",
-    "Schede animali, alimentazioni, pesi e registrazioni di cura",
-    "Inventario, scorte e archivio documenti",
-    "Registro economico, entrate, uscite e budget",
-    "Importazione CSV/XLSX ed esportazione dei dati",
-    "Workspace condivisi, inviti, ruoli e permessi"
-  ],
-  en: [
-    "Today dashboard, calendar, tasks and reminders",
-    "Animal profiles, feeding, weights and care records",
-    "Inventory, supplies and document archive",
-    "Financial register, income, expenses and budgets",
-    "CSV/XLSX import and data export",
-    "Shared workspaces, invitations, roles and permissions"
-  ]
-};
 
 export function AccountCategoriesPage({ locale, mode = "settings", onComplete }: {
   locale: Locale;
@@ -218,11 +191,11 @@ export function AccountCategoriesPage({ locale, mode = "settings", onComplete }:
             : (english ? "Manage your categories" : "Gestisci le categorie")}</h1>
           <p>{isSetup
             ? (english
-              ? "Choose the types of animals you manage. The sections listed below are already available in this version and will appear in your workspace according to your selection."
-              : "Scegli le tipologie di animali che gestisci. Le sezioni elencate qui sotto sono già disponibili in questa versione e compariranno nel workspace in base alla tua scelta.")
+              ? "Choose the types of animals you manage. Your selection determines which sections appear in your workspace navigation."
+              : "Scegli le tipologie di animali che gestisci. La selezione determina quali sezioni compaiono nel menu del workspace.")
             : (english
-              ? "Choose which animal categories are relevant to this workspace. The available sections are shown below before you save."
-              : "Scegli quali categorie animali sono pertinenti al workspace. Le sezioni disponibili sono riepilogate qui sotto prima di salvare.")}</p>
+              ? "Choose which animal categories are relevant to this workspace."
+              : "Scegli quali categorie animali sono pertinenti al workspace.")}</p>
         </div>
 
         {error && <div className="category-config-feedback"><Alert tone="danger">{error}</Alert></div>}
@@ -260,69 +233,32 @@ export function AccountCategoriesPage({ locale, mode = "settings", onComplete }:
           </div>
         </section>
 
-        <section className="category-config-section" aria-labelledby="category-availability-title">
-          <div className="category-config-section-heading">
-            <div>
-              <h2 id="category-availability-title">{english ? "What is available in this version" : "Cosa è disponibile in questa versione"}</h2>
-              <p>{english
-                ? "These are existing workflows, not roadmap previews. Only the sections related to your selected categories are enabled in the workspace menu."
-                : "Questi sono flussi già presenti, non anteprime della roadmap. Nel menu del workspace vengono mostrate le sezioni pertinenti alle categorie selezionate."}</p>
-            </div>
+        {selectedDetails.length > 0 && (
+          <div className="category-availability-list">
+            {selectedDetails.map((category) => (
+              <details className="category-menu-summary" key={category.id} open>
+                <summary>
+                  <span>
+                    <strong>{category.emoji} {category.title[locale]}</strong>
+                  </span>
+                  <span className="category-summary-count">
+                    {category.modules[locale].length} {english ? "sections" : "sezioni"}
+                  </span>
+                  <Icon name="chevron" size={18} />
+                </summary>
+                <div className="category-menu-summary-content">
+                  <ul className="category-menu-list">
+                    {category.modules[locale].map((module) => (
+                      <li key={module}>
+                        <strong>{module}</strong>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </details>
+            ))}
           </div>
-
-          {selectedDetails.length > 0 ? (
-            <div className="category-availability-list">
-              {selectedDetails.map((category) => (
-                <details className="category-menu-summary" key={category.id} open>
-                  <summary>
-                    <span>
-                      <strong>{category.emoji} {category.title[locale]}</strong>
-                      <small>{english ? "Available now" : "Disponibile ora"}</small>
-                    </span>
-                    <span className="category-summary-count">
-                      {category.modules[locale].length} {english ? "sections" : "sezioni"}
-                    </span>
-                    <Icon name="chevron" size={18} />
-                  </summary>
-                  <div className="category-menu-summary-content">
-                    <ul className="category-menu-list">
-                      {category.modules[locale].map((module) => (
-                        <li key={module}>
-                          <strong>{module}</strong>
-                          <span>{english ? "Available now" : "Disponibile ora"}</span>
-                        </li>
-                      ))}
-                    </ul>
-                    {category.scopeNote && (
-                      <p className="category-scope-note">
-                        <strong>{english ? "Not included in this version: " : "Non incluso in questa versione: "}</strong>
-                        {category.scopeNote[locale]}
-                      </p>
-                    )}
-                  </div>
-                </details>
-              ))}
-            </div>
-          ) : (
-            <p className="category-minimum-note">
-              {english
-                ? "Select at least one category to see its available specialised sections."
-                : "Seleziona almeno una categoria per vedere le relative sezioni specializzate disponibili."}
-            </p>
-          )}
-
-          <div className="category-menu-shared">
-            <strong>{english ? "Available for every workspace" : "Disponibile per ogni workspace"}</strong>
-            <span>{sharedModules[locale].join(" · ")}</span>
-          </div>
-
-          <p className="category-removal-note">
-            <Icon name="info" size={18} />
-            <span>{english
-              ? "Changing categories updates the specialised navigation. It does not delete or convert existing records. Features not listed above should not be considered available in this version."
-              : "Cambiare categoria aggiorna la navigazione specializzata. Non cancella né converte i dati già registrati. Le funzionalità non elencate qui sopra non vanno considerate disponibili in questa versione."}</span>
-          </p>
-        </section>
+        )}
 
         {!loaded && <div className="category-config-feedback"><Alert tone="warning">{english ? "The current configuration could not be confirmed. Review your selection before saving." : "Non è stato possibile verificare la configurazione attuale. Controlla la selezione prima di salvare."}</Alert></div>}
 

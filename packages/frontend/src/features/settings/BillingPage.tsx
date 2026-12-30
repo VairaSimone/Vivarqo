@@ -256,7 +256,6 @@ export function BillingPage({ locale }: { locale: Locale }) {
           <div>
             <span className="eyebrow">{t("billingAvailablePlans")}</span>
             <h2>{t("billingCompareTitle")}</h2>
-            <p>{t("billingCompareDescription")}</p>
           </div>
         </div>
 

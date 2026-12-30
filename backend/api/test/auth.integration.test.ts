@@ -111,6 +111,7 @@ describe.skipIf(!integrationEnabled)("Authentication and account integration", (
       displayName: "Integration Breeder",
       locale: "it",
       timezone: "Europe/Rome",
+      emailVerifiedAt: verifiedUser!.emailVerifiedAt!.toISOString(),
     });
 
     const accountResponse = await account.agent
@@ -123,6 +124,7 @@ describe.skipIf(!integrationEnabled)("Authentication and account integration", (
       displayName: "Updated Breeder",
       locale: "en",
       timezone: "Europe/London",
+      emailVerifiedAt: meResponse.body.user.emailVerifiedAt,
     });
 
     const logoutResponse = await account.agent

@@ -88,5 +88,5 @@ export interface SettingsUserDto {
   displayName: string;
   locale: "it" | "en";
   timezone: string;
-  emailVerifiedAt?: string | null;
+  emailVerifiedAt: string | null;
 }
