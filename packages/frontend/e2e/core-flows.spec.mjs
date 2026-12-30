@@ -497,22 +497,30 @@ test("animal CSV import preview, confirmation and persisted result", async ({ pa
   await signIn(page, owner);
   await enableAllAnimalCategories(page);
   await page.goto("/imports");
-  await page.getByLabel("Tipo di dati").selectOption("animals");
 
-  const templateResponsePromise = page.waitForResponse((response) =>
-    response.url().includes("/api/v1/imports/templates/animals") && response.request().method() === "GET"
-  );
+  // The starter workbook is generated in the browser and must be readable by the real XLSX parser.
   const templateDownloadPromise = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Scarica modello CSV", exact: true }).click();
-  const templateResponse = await templateResponsePromise;
-  expect(templateResponse.status()).toBe(200);
+  await page.getByRole("button", { name: "Scarica modello Excel", exact: true }).click();
   const templateDownload = await templateDownloadPromise;
-  expect(templateDownload.suggestedFilename()).toBe("vivarqo-animals-template.csv");
+  expect(templateDownload.suggestedFilename()).toBe("vivarqo-modello-importazione.xlsx");
   const templatePath = path.join("test-results", "exports", templateDownload.suggestedFilename());
   await mkdir(path.dirname(templatePath), { recursive: true });
   await templateDownload.saveAs(templatePath);
-  const templateContent = await readFile(templatePath, "utf8");
-  expect(templateContent).toContain('"Nome","Identificativo","Specie","Categoria"');
+  const templateBytes = await readFile(templatePath);
+  expect(templateBytes.subarray(0, 4).toString("hex")).toBe("504b0304");
+
+  await page.getByLabel("Scegli CSV o XLSX").setInputFiles(templatePath);
+  const templateAnalysisPromise = page.waitForResponse((response) =>
+    response.url().includes("/api/v1/imports/analyze") && response.request().method() === "POST"
+  );
+  await page.getByRole("button", { name: "Anteprima" }).click();
+  const templateAnalysisResponse = await templateAnalysisPromise;
+  expect(templateAnalysisResponse.status()).toBe(200);
+  const templateAnalysis = await templateAnalysisResponse.json();
+  expect(templateAnalysis.sheets.map((sheet) => sheet.sheet)).toEqual([
+    "Animali", "Pesate", "Mute", "Alimentazioni", "Note", "Finanze", "Inventario", "Cicli riproduttivi"
+  ]);
+  expect(templateAnalysis.sheets.every((sheet) => sheet.rowCount === 0)).toBe(true);
 
   await page.getByLabel("Scegli CSV o XLSX").setInputFiles({
     name: "vivarqo-e2e-animals.csv",
@@ -520,10 +528,17 @@ test("animal CSV import preview, confirmation and persisted result", async ({ pa
     buffer: Buffer.from("name,species,category,animalType,sex,morph\nE2E Imported Python,Python regius,reptiles,,unknown,Normal\nE2E Imported Cat,,dogs_cats,cat,female,\n", "utf8")
   });
 
+  const detectionResponsePromise = page.waitForResponse((response) =>
+    response.url().includes("/api/v1/imports/analyze") && response.request().method() === "POST"
+  );
   const previewResponsePromise = page.waitForResponse((response) =>
     response.url().includes("/api/v1/imports?entity=animals") && response.request().method() === "POST"
   );
   await page.getByRole("button", { name: "Anteprima" }).click();
+  const detectionResponse = await detectionResponsePromise;
+  expect(detectionResponse.status()).toBe(200);
+  const detected = await detectionResponse.json();
+  expect(detected.sheets[0].candidates[0].entityType).toBe("animals");
   const previewResponse = await previewResponsePromise;
   expect(previewResponse.status()).toBe(201);
   const preview = await previewResponse.json();
