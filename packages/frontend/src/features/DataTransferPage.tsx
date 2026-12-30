@@ -804,6 +804,30 @@ function ImportPage({ locale }: { locale: Locale }) {
   }
 
 
+  async function downloadReport() {
+    if (!jobId) return;
+    setBusy(true);
+    setError("");
+    try {
+      const fullJob = await api.get<Item>("/imports/" + encodeURIComponent(jobId));
+      if (!fullJob.report || typeof fullJob.report !== "object") throw new Error(copy.downloadReportError);
+      const payload = JSON.stringify(fullJob, null, 2);
+      const url = URL.createObjectURL(new Blob([payload], { type: "application/json;charset=utf-8" }));
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "vivarqo-import-report-" + jobId + ".json";
+      anchor.rel = "noopener";
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : reason instanceof Error ? reason.message : copy.downloadReportError);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function previewRecord(row: Item): Item {
     return (row.animal ?? row.record ?? row) as Item;
   }
