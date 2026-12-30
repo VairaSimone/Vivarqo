@@ -21,6 +21,8 @@ const QR_TEMPLATE_CATALOG = [
 function qrTemplateById(value: unknown) {
   return typeof value === "string" ? QR_TEMPLATE_CATALOG.find((item) => item.id === value) ?? null : null;
 }
+const qrTemplateCheckoutSchema = z.object({ returnPath: z.string().max(180).optional() });
+
 function qrTemplateReturnPath(value: unknown): string {
   if (typeof value !== "string" || value.length > 180) return "/animals";
   if (/^\/animals\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) return value;
@@ -464,7 +466,7 @@ export function createBillingRouter(options: BillingRouterOptions = {}) {
     const auth = res.locals.auth as AuthContext;
     const template = qrTemplateById(req.params.templateId);
     if (!template || template.priceAmount <= 0) throw new AppError(404, "QR_TEMPLATE_NOT_PURCHASABLE", "The selected QR template is not available for purchase");
-    const input = z.object({ returnPath: z.string().optional() }).safeParse(req.body ?? {});
+    const input = qrTemplateCheckoutSchema.safeParse(req.body ?? {});
     if (!input.success) throw new AppError(400, "INVALID_QR_TEMPLATE_CHECKOUT", "The checkout request is invalid");
     const returnPath = qrTemplateReturnPath(input.data.returnPath);
     const language = (req.get("accept-language") ?? "").toLowerCase().split(",")[0] ?? "";

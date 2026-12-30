@@ -4777,6 +4777,57 @@ paths:
                 $ref: '#/components/schemas/BillingCheckoutResponse'
         '503':
           $ref: '#/components/responses/Error'
+  /api/v1/billing/qr-templates:
+    get:
+      operationId: listBillingQrTemplates
+      tags: [Billing]
+      summary: Elenca i template QR disponibili e quelli sbloccati dall'account
+      responses:
+        '200':
+          description: Catalogo dei modelli QR con prezzo e stato di sblocco.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingQrTemplateCatalogueResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+  /api/v1/billing/qr-templates/{templateId}/checkout:
+    post:
+      operationId: createBillingQrTemplateCheckout
+      tags: [Billing]
+      summary: Crea un pagamento una tantum per sbloccare un template QR in modo permanente
+      parameters:
+        - name: templateId
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [classic, breeder, botanical, registry]
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/domain/billing.routes.ts
+          symbol: qrTemplateCheckoutSchema
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BillingQrTemplateCheckoutRequest'
+      responses:
+        '200':
+          description: URL Stripe Checkout oppure conferma di template già sbloccato.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingQrTemplateCheckoutResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '502':
+          $ref: '#/components/responses/Error'
   /api/v1/billing/portal:
     post:
       operationId: createBillingPortal
@@ -14330,6 +14381,53 @@ components:
           },
           "ready": {
             "type": "boolean"
+          }
+        }
+      }
+    BillingQrTemplateCheckoutRequest:
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "returnPath": {
+            "type": "string",
+            "maxLength": 180
+          }
+        }
+      }
+    BillingQrTemplateCheckoutResponse:
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["alreadyUnlocked", "url", "sessionId"],
+        "properties": {
+          "alreadyUnlocked": { "type": "boolean" },
+          "url": { "type": ["string", "null"], "format": "uri" },
+          "sessionId": { "type": ["string", "null"] }
+        }
+      }
+    BillingQrTemplateCatalogueResponse:
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["templates"],
+        "properties": {
+          "templates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "name", "description", "priceAmount", "currency", "unlocked", "unlockedAt"],
+              "properties": {
+                "id": { "type": "string", "enum": ["minimal", "classic", "breeder", "botanical", "registry"] },
+                "name": { "type": "string" },
+                "description": { "type": "string" },
+                "priceAmount": { "type": "integer", "minimum": 0 },
+                "currency": { "type": "string", "const": "EUR" },
+                "unlocked": { "type": "boolean" },
+                "unlockedAt": { "type": ["string", "null"], "format": "date-time" }
+              }
+            }
           }
         }
       }
