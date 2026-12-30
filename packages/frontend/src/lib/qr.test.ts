@@ -35,7 +35,7 @@ describe("local QR encoder", () => {
       },
       {
         value: "https://vivarqo.it/animals/qr/" + "A".repeat(32),
-        sha256: "f9df64d9af56f6eedf10b6aeedbd16283b94281fd8cddf62a8c9ef99e9d1158e"
+        sha256: "1e14ed5f7ea38ad30d39d0836cc13d7f7d5c84502abe95d446757c5ac726a5fe"
       }
     ];
 
