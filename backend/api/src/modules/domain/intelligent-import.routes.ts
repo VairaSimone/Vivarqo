@@ -47,7 +47,7 @@ const catalog = [
 export function detectImportCandidates(headers: string[]): Candidate[] {
   if (headers.length === 0) return [];
 
-  const candidates = catalog.flatMap((definition) => {
+  const candidates: Candidate[] = catalog.flatMap((definition) => {
     const mapping = resolveImportColumnMapping(
       headers,
       definition.aliases,
