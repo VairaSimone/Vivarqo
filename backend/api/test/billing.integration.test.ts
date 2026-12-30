@@ -413,7 +413,7 @@ describe.skipIf(!enabled)("Stripe billing lifecycle with deterministic Test Mode
 
     const checkout = await owner.agent.post("/api/v1/billing/qr-templates/classic/checkout")
       .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
-      .send({ returnPath: `/animals/${owner.userId}` }).expect(200);
+      .send({ returnPath: `/animals/${owner.userId}?qr_template_kind=public` }).expect(200);
     expect(checkout.body.url).toContain("checkout.stripe.com");
     expect(checkout.body.sessionId).toBeTruthy();
     const pendingStatus = await owner.agent.get(
@@ -422,9 +422,11 @@ describe.skipIf(!enabled)("Stripe billing lifecycle with deterministic Test Mode
     expect(pendingStatus.body).toMatchObject({ templateId: "classic", status: "pending", unlockedAt: null });
     const retryCheckout = await owner.agent.post("/api/v1/billing/qr-templates/classic/checkout")
       .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
-      .send({ returnPath: `/animals/${owner.userId}` }).expect(200);
+      .send({ returnPath: `/animals/${owner.userId}?qr_template_kind=public` }).expect(200);
     expect(retryCheckout.body.sessionId).toBe(checkout.body.sessionId);
     const checkoutBody = qrCheckoutBodies.at(-1)!;
+    expect(checkoutBody.get("success_url")).toContain(`/animals/${owner.userId}?qr_template_kind=public&qr_template_checkout=success&session_id={CHECKOUT_SESSION_ID}`);
+    expect(checkoutBody.get("cancel_url")).toContain(`/animals/${owner.userId}?qr_template_kind=public&qr_template_checkout=cancelled`);
     expect(checkoutBody.get("payment_intent_data[receipt_email]")).toMatch(/billing-.*@example\.com/);
     expect(checkoutBody.get("mode")).toBe("payment");
     expect(checkoutBody.get("line_items[0][price_data][currency]")).toBe("eur");
