@@ -205,14 +205,21 @@ function normalizeSqlExpression(value: string): string {
     // the equivalent bare boolean column, and may parenthesize IS NULL terms.
     .replace(/\b([A-Za-z_][A-Za-z0-9_$]*)\s*=\s*true\b/g, "$1")
     .replace(/\(([A-Za-z_][A-Za-z0-9_$]*\s+is\s+(?:not\s+)?null)\)/g, "$1")
-    // PostgreSQL may group individual comparison terms when rendering an index
-    // predicate, even when those parentheses are not present in the migration.
-    .replace(/\(([^()]*\s(?:=|<>|!=|>=|<=)\s*[^()]*)\)/g, "$1")
-    // Remove grouping around a bare identifier, but not the parentheses that
-    // delimit a function call such as lower(code).
-    .replace(/(?<![A-Za-z0-9_$])\(([A-Za-z_][A-Za-z0-9_$]*)\)(?!\s*\()/g, "$1")
     .replace(/\s+/g, " ")
     .trim();
+
+  // PostgreSQL may add nested grouping around bare identifiers and comparison
+  // terms when it renders partial-index predicates. Remove only redundant
+  // grouping; function-call parentheses and expression semantics are retained.
+  for (let pass = 0; pass < 8; pass += 1) {
+    const simplified = normalized
+      // Remove grouping around a bare identifier, not function calls like lower(code).
+      .replace(/(?<![A-Za-z0-9_$])\(([A-Za-z_][A-Za-z0-9_$]*)\)(?!\s*\()/g, "$1")
+      // Remove grouping around individual comparisons, e.g. (status = 'paid').
+      .replace(/\(([^()]*\s(?:=|<>|!=|>=|<=)\s*[^()]*)\)/g, "$1");
+    if (simplified === normalized) break;
+    normalized = simplified;
+  }
 
   // pg_get_expr() may add parentheses around the complete predicate. Remove
   // only grouping that encloses the entire expression, not function arguments.
