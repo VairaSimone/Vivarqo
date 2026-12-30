@@ -274,17 +274,20 @@ test("animal list supports multi-selection and atomic bulk weight records", asyn
 
   const firstName = "E2E Bulk animal A " + Date.now();
   const secondName = "E2E Bulk animal B " + Date.now();
-  await createAnimal(page, firstName);
-  await createAnimal(page, secondName);
+  const firstAnimal = await createAnimal(page, firstName);
+  const secondAnimal = await createAnimal(page, secondName);
 
   await page.goto("/animals");
   await page.getByLabel("Seleziona " + firstName).check();
   await page.getByLabel("Seleziona " + secondName).check();
-  const bulkAction = page.getByRole("button", { name: "Registra cura (2)" });
+  const bulkAction = page.getByRole("button", { name: "Registra peso/muta (2)" });
   await expect(bulkAction).toBeVisible();
   await bulkAction.click();
 
-  await page.getByRole("dialog").locator('input[type="number"]').last().fill("1250");
+  const weightInputs = page.getByRole("dialog").locator('input[type="number"]');
+  await expect(weightInputs).toHaveCount(2);
+  await weightInputs.nth(0).fill("900");
+  await weightInputs.nth(1).fill("1250");
   const responsePromise = page.waitForResponse((response) =>
     response.request().method() === "POST" &&
     new URL(response.url()).pathname === "/api/v1/care-records/bulk"
@@ -292,8 +295,14 @@ test("animal list supports multi-selection and atomic bulk weight records", asyn
   await page.getByRole("dialog").getByRole("button", { name: "Registra", exact: true }).click();
   const response = await responsePromise;
   expect(response.status(), await response.text()).toBe(201);
-  expect((await response.json()).createdCount).toBe(2);
-  await expect(page.getByRole("button", { name: "Registra cura (2)" })).toHaveCount(0);
+  const result = await response.json();
+  expect(result.createdCount).toBe(2);
+  expect(result.records.map((record) => ({ animalId: record.animalId, weightG: Number(record.weightG) })))
+    .toEqual(expect.arrayContaining([
+      { animalId: firstAnimal.id, weightG: 900 },
+      { animalId: secondAnimal.id, weightG: 1250 },
+    ]));
+  await expect(page.getByRole("button", { name: "Registra peso/muta (2)" })).toHaveCount(0);
 });
 
 

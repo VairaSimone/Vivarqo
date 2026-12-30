@@ -23,8 +23,8 @@ export function AnimalListControls({
   locale, t, search, onSearchChange, viewMode, onViewModeChange, filters, onFilterChange,
   enabledCategories, tags, counts, filterChips, onClearAllFilters, savedFilters,
   selectedSavedFilterId, onSavedFilterIdChange, onApplySavedFilter, onSaveCurrentFilter,
-  onDeleteSavedFilter, onBulkCreate, canBulkCreate, selectedAnimalCount, onBulkCare,
-  onBulkTags, canBulkTags, onClearSelection,
+  onDeleteSavedFilter, onBulkCreate, canBulkCreate, selectedAnimalCount, onBulkCare, onBulkFeeding,
+  onBulkMove, onBulkTags, canBulkTags, onClearSelection,
 }: {
   locale: Locale;
   t: (key: string) => string;
@@ -49,6 +49,8 @@ export function AnimalListControls({
   canBulkCreate: boolean;
   selectedAnimalCount: number;
   onBulkCare: () => void;
+  onBulkFeeding: () => void;
+  onBulkMove: () => void;
   onBulkTags: () => void;
   canBulkTags: boolean;
   onClearSelection: () => void;
@@ -157,7 +159,9 @@ export function AnimalListControls({
     {selectedAnimalCount > 0 && <div className="animal-selection-toolbar" role="region" aria-label={locale === "it" ? "Azioni sugli animali selezionati" : "Selected animal actions"}>
       <div className="animal-selection-summary"><strong>{selectedAnimalCount}</strong><span>{locale === "it" ? "animali selezionati" : "animals selected"}</span></div>
       <div className="animal-selection-actions">
-        <Button size="sm" variant="secondary" onClick={onBulkCare}>{locale === "it" ? "Registra cura (" + selectedAnimalCount + ")" : "Record care (" + selectedAnimalCount + ")"}</Button>
+        <Button size="sm" variant="secondary" onClick={onBulkCare}>{locale === "it" ? "Registra peso/muta (" + selectedAnimalCount + ")" : "Record weight/shed (" + selectedAnimalCount + ")"}</Button>
+        <Button size="sm" variant="secondary" onClick={onBulkFeeding}><Icon name="feed" size={14} />{locale === "it" ? "Registra alimentazioni" : "Record feedings"}</Button>
+        <Button size="sm" variant="secondary" onClick={onBulkMove}><Icon name="map-pin" size={14} />{locale === "it" ? "Sposta animali" : "Move animals"}</Button>
         <Button size="sm" variant="secondary" disabled={!canBulkTags} onClick={onBulkTags}>{locale === "it" ? "Assegna etichette (" + selectedAnimalCount + ")" : "Assign tags (" + selectedAnimalCount + ")"}</Button>
         <Button size="sm" variant="ghost" onClick={onClearSelection}>{locale === "it" ? "Deseleziona" : "Clear selection"}</Button>
       </div>

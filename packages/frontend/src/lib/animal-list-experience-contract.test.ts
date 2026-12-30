@@ -58,7 +58,7 @@ describe("animal list experience contract", () => {
 
   it("only exposes bulk actions for a non-empty selection and previews the target animals", () => {
     expect(controls).toContain("selectedAnimalCount > 0");
-    expect(controls).toContain("Registra cura (");
+    expect(controls).toContain("Registra peso/muta (");
     expect(controls).toContain("Assegna etichette (");
     expect(page).toContain("selectedAnimalNames[id] ?? id");
   });

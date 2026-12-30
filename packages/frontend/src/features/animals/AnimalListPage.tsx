@@ -163,11 +163,15 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
   const [bulkCareModal, setBulkCareModal] = useState(false);
   const [bulkCareKind, setBulkCareKind] = useState<"weight" | "shed">("weight");
   const [bulkCareDate, setBulkCareDate] = useState(todayDate());
-  const [bulkCareWeight, setBulkCareWeight] = useState("");
+  const [bulkCareWeights, setBulkCareWeights] = useState<Record<string, string>>({});
   const [bulkCareOutcome, setBulkCareOutcome] = useState("complete");
   const [bulkCareNotes, setBulkCareNotes] = useState("");
   const [bulkCareBusy, setBulkCareBusy] = useState(false);
   const [bulkCareError, setBulkCareError] = useState("");
+  const [bulkMoveModal, setBulkMoveModal] = useState(false);
+  const [bulkMoveLocationId, setBulkMoveLocationId] = useState("");
+  const [bulkMoveBusy, setBulkMoveBusy] = useState(false);
+  const [bulkMoveError, setBulkMoveError] = useState("");
 
   const [editing, setEditing] = useState<AnimalDto | null>(null);
   const [form, setForm] = useState<AnimalForm>(emptyAnimal);
@@ -352,6 +356,16 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
   const selectableAnimals = animals.filter((animal) => animal.status === "active");
   const allVisibleAnimalsSelected = selectableAnimals.length > 0 && selectableAnimals.every((animal) => selectedAnimalIds.includes(animal.id));
   const canBulkShed = selectedAnimalIds.length > 0 && selectedAnimalIds.every((id) => selectedAnimalCategories[id] === "reptiles");
+  const selectedMoveCategories = selectedAnimalIds.map((id) => selectedAnimalCategories[id]).filter(Boolean);
+  const canBulkMove = selectedAnimalIds.length > 0 && selectedMoveCategories.length === selectedAnimalIds.length;
+  const bulkMoveLocations = locations.filter((candidate) => {
+    if (!candidate.isActive || !canBulkMove) return false;
+    const pathKinds = getAnimalLocationPath(candidate.id, locations).map((item) => item.kind);
+    return selectedMoveCategories.every((category) => {
+      const levels = locationLevelsByCategory[category] ?? [];
+      return pathKinds.length > 0 && pathKinds.length <= levels.length && pathKinds.every((kind, index) => levels[index]?.includes(kind));
+    });
+  });
   const totalAnimalCount = allCountResource.data?.pagination?.total ?? pager?.total ?? 0;
   const activeAnimalCount = activeCountResource.data?.pagination?.total ?? (status === "active" ? pager?.total ?? 0 : 0);
   const archivedAnimalCount = archivedCountResource.data?.pagination?.total ?? (status === "archived" ? pager?.total ?? 0 : 0);
@@ -1213,7 +1227,14 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
       onBulkCreate={() => { setBulkError(""); setBulkRows([newBulkAnimalRow(enabledCategories[0] ?? "reptiles")]); setBulkSharedLocationId(""); setBulkModal(true); }}
       canBulkCreate={enabledCategories.length > 0}
       selectedAnimalCount={selectedAnimalIds.length}
-      onBulkCare={() => { setBulkCareError(""); setBulkCareModal(true); }}
+      onBulkCare={() => {
+        setBulkCareError("");
+        setBulkCareKind("weight");
+        setBulkCareWeights(Object.fromEntries(selectedAnimalIds.map((id) => [id, ""])));
+        setBulkCareModal(true);
+      }}
+      onBulkFeeding={() => navigate("/feeding" + queryString({ bulk: 1, animalIds: selectedAnimalIds.join(",") }))}
+      onBulkMove={() => { setBulkMoveError(""); setBulkMoveLocationId(""); setBulkMoveModal(true); }}
       onBulkTags={() => { setBulkTagError(""); setBulkTagSelection([]); setBulkTagModal(true); }}
       canBulkTags={productivityTags.length > 0}
       onClearSelection={() => { setSelectedAnimalIds([]); setSelectedAnimalCategories({}); setSelectedAnimalNames({}); }}
@@ -1275,9 +1296,11 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
           const payload = bulkCareKind === "weight"
             ? {
                 kind: "weight" as const,
-                animalIds: selectedAnimalIds,
+                entries: selectedAnimalIds.map((animalId) => ({
+                  animalId,
+                  weightG: weightToGrams(bulkCareWeights[animalId] ?? ""),
+                })),
                 measuredAt: new Date(bulkCareDate + "T12:00:00").toISOString(),
-                weightG: weightToGrams(bulkCareWeight),
                 notes: bulkCareNotes || null,
               }
             : {
@@ -1293,7 +1316,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
           setSelectedAnimalCategories({});
           setSelectedAnimalNames({});
           reloadAnimalResources();
-          setBulkCareWeight("");
+          setBulkCareWeights({});
           setBulkCareNotes("");
           show(locale === "it" ? `Registrazione salvata atomicamente su ${result.createdCount} animali.` : `Record saved atomically for ${result.createdCount} animals.`);
         } catch (error) {
@@ -1310,9 +1333,45 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
         </div>
         <Field label={locale === "it" ? "Tipo di registrazione" : "Record type"}><Select value={bulkCareKind} onChange={(event) => setBulkCareKind(event.target.value as "weight" | "shed")}><option value="weight">{locale === "it" ? "Pesatura" : "Weight"}</option>{canBulkShed && <option value="shed">{locale === "it" ? "Muta" : "Shed"}</option>}</Select></Field>
         <Field label={locale === "it" ? "Data" : "Date"}><Input type="date" required value={bulkCareDate} onChange={(event) => setBulkCareDate(event.target.value)} /></Field>
-        {bulkCareKind === "weight" ? <Field label={`${t("weight")} (${weightUnitLabel()})`}><Input type="number" min="0.01" max="100000000" step="0.01" required value={bulkCareWeight} onChange={(event) => setBulkCareWeight(event.target.value)} /></Field> : <Field label={locale === "it" ? "Esito muta" : "Shed outcome"}><Select value={bulkCareOutcome} onChange={(event) => setBulkCareOutcome(event.target.value)}><option value="complete">{locale === "it" ? "Completa" : "Complete"}</option><option value="partial">{locale === "it" ? "Parziale" : "Partial"}</option><option value="unknown">{locale === "it" ? "Non noto" : "Unknown"}</option></Select></Field>}
+        {bulkCareKind === "weight" ? <div className="animal-bulk-weight-grid" aria-label={locale === "it" ? "Peso per animale" : "Weight per animal"}>
+          {selectedAnimalIds.map((id) => <Field key={id} label={(selectedAnimalNames[id] ?? id) + " · " + weightUnitLabel()}>
+            <Input type="number" min="0.01" max="100000000" step="0.01" required value={bulkCareWeights[id] ?? ""} onChange={(event) => setBulkCareWeights((current) => ({ ...current, [id]: event.target.value }))} />
+          </Field>)}
+        </div> : <Field label={locale === "it" ? "Esito muta" : "Shed outcome"}><Select value={bulkCareOutcome} onChange={(event) => setBulkCareOutcome(event.target.value)}><option value="complete">{locale === "it" ? "Completa" : "Complete"}</option><option value="partial">{locale === "it" ? "Parziale" : "Partial"}</option><option value="unknown">{locale === "it" ? "Non noto" : "Unknown"}</option></Select></Field>}
         <Field label={t("notes")}><Textarea rows={2} value={bulkCareNotes} onChange={(event) => setBulkCareNotes(event.target.value)} /></Field>
-        <div className="modal-actions"><Button type="button" variant="secondary" onClick={() => setBulkCareModal(false)} disabled={bulkCareBusy}>{t("cancel")}</Button><Button type="submit" disabled={bulkCareBusy || selectedAnimalIds.length === 0 || (bulkCareKind === "weight" && !bulkCareWeight)}>{bulkCareBusy ? t("loading") : (locale === "it" ? "Registra" : "Save records")}</Button></div>
+        <div className="modal-actions"><Button type="button" variant="secondary" onClick={() => setBulkCareModal(false)} disabled={bulkCareBusy}>{t("cancel")}</Button><Button type="submit" disabled={bulkCareBusy || selectedAnimalIds.length === 0 || (bulkCareKind === "weight" && selectedAnimalIds.some((id) => !bulkCareWeights[id] || !Number.isFinite(Number(bulkCareWeights[id])) || Number(bulkCareWeights[id]) <= 0))}>{bulkCareBusy ? t("loading") : (locale === "it" ? "Registra" : "Save records")}</Button></div>
+      </form>
+    </Modal>}
+    {bulkMoveModal && <Modal title={locale === "it" ? "Sposta più animali" : "Move multiple animals"} onClose={() => { if (!bulkMoveBusy) setBulkMoveModal(false); }}>
+      <form className="form-stack" onSubmit={async (event) => {
+        event.preventDefault();
+        if (!canBulkMove || bulkMoveBusy) return;
+        setBulkMoveBusy(true); setBulkMoveError("");
+        try {
+          const result = await api.post<{ movedCount: number }>("/animals/move", {
+            animalIds: selectedAnimalIds,
+            toLocationId: bulkMoveLocationId || null,
+            reason: "Spostamento multiplo dalla collezione animali",
+          });
+          setBulkMoveModal(false);
+          setSelectedAnimalIds([]); setSelectedAnimalCategories({}); setSelectedAnimalNames({});
+          reloadAnimalResources();
+          show(locale === "it" ? result.movedCount + " animali spostati." : result.movedCount + " animals moved.");
+        } catch (reason) {
+          setBulkMoveError(reason instanceof ApiError ? reason.message : t("operationFailed"));
+        } finally { setBulkMoveBusy(false); }
+      }}>
+        {bulkMoveError && <Alert tone="danger">{bulkMoveError}</Alert>}
+        <p>{locale === "it" ? "La posizione verrà aggiornata per tutti gli animali selezionati e ogni spostamento sarà registrato nello storico." : "The location will be updated for all selected animals and each move will be recorded in their history."}</p>
+        <div className="animal-bulk-review"><strong>{locale === "it" ? "Animali coinvolti" : "Animals included"} · {selectedAnimalIds.length}</strong><ul>{selectedAnimalIds.map((id) => <li key={id}>{selectedAnimalNames[id] ?? id}</li>)}</ul></div>
+        <Field label={locale === "it" ? "Nuova posizione" : "New location"}>
+          <Select value={bulkMoveLocationId} onChange={(event) => setBulkMoveLocationId(event.target.value)}>
+            <option value="">{locale === "it" ? "Non assegnata" : "Unassigned"}</option>
+            {bulkMoveLocations.map((location) => <option key={location.id} value={location.id}>{getAnimalLocationPath(location.id, locations).map((item) => item.name).join(" / ")}</option>)}
+          </Select>
+        </Field>
+        {!canBulkMove && <Alert tone="warning">{locale === "it" ? "Attendi il caricamento dei dati degli animali selezionati." : "Wait for the selected animals to finish loading."}</Alert>}
+        <div className="modal-actions"><Button type="button" variant="secondary" disabled={bulkMoveBusy} onClick={() => setBulkMoveModal(false)}>{t("cancel")}</Button><Button type="submit" disabled={bulkMoveBusy || !canBulkMove || Boolean(bulkMoveLocationId && !bulkMoveLocations.some((location) => location.id === bulkMoveLocationId))}>{bulkMoveBusy ? t("loading") : (locale === "it" ? "Conferma spostamento" : "Confirm move")}</Button></div>
       </form>
     </Modal>}
     {bulkTagModal && <Modal title={locale === "it" ? "Assegna etichette agli animali selezionati" : "Assign tags to selected animals"} onClose={() => setBulkTagModal(false)}>

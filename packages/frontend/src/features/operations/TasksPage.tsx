@@ -115,7 +115,7 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
     } else if (currentParams.has("create")) {
       setReminderModal(false);
       setEditing(null);
-      setForm({ title: "", description: "", category: "custom", dueAt: localDateTimeValue(new Date(), timezone), animalId: "", assignedToUserId: "" });
+      setForm({ title: "", description: "", category: "custom", dueAt: localDateTimeValue(new Date(), timezone), animalId: currentParams.get("animalId") ?? "", assignedToUserId: "" });
       setError("");
       setTaskDirty(false);
       setModal(true);

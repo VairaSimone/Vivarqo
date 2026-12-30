@@ -667,3 +667,17 @@
   .import-template-card { grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: 12px; padding: 13px; }
   .import-template-card > button { width: 100%; }
 }
+
+.import-csv-correction { display: grid; gap: 12px; margin: 14px 0; }
+.import-csv-correction-editor {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+}
+.import-csv-correction-editor > div:first-child { display: grid; gap: 4px; }
+.import-csv-correction-editor > div:first-child p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.import-csv-correction-editor .field { min-width: 0; }
+.import-csv-correction-editor .field small { overflow-wrap: anywhere; }

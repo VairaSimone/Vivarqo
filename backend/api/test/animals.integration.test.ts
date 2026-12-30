@@ -964,6 +964,56 @@ describe.skipIf(!integrationEnabled)("Animals and care records PostgreSQL integr
     expect(deletion.body.code).toBe("ANIMAL_HAS_HISTORY");
   });
 
+  it("creates different weights for each animal in one atomic bulk request", async () => {
+    const owner = await account();
+    const first = await createAnimal(owner, "Individual bulk weight first");
+    const second = await createAnimal(owner, "Individual bulk weight second");
+    const result = await owner.agent
+      .post("/api/v1/care-records/bulk")
+      .set("Origin", origin)
+      .set("X-CSRF-Token", owner.csrf)
+      .send({
+        kind: "weight",
+        entries: [
+          { animalId: first.id, weightG: 875 },
+          { animalId: second.id, weightG: 1325 },
+        ],
+        measuredAt: "2026-11-18T12:00:00.000Z",
+        notes: "Individual weigh-in",
+      })
+      .expect(201);
+
+    expect(result.body.createdCount).toBe(2);
+    const records = await prisma.weightMeasurement.findMany({
+      where: { animalId: { in: [first.id, second.id] }, notes: "Individual weigh-in" },
+      select: { animalId: true, weightG: true },
+    });
+    expect(records.map((record) => ({ animalId: record.animalId, weightG: Number(record.weightG) })))
+      .toEqual(expect.arrayContaining([
+        { animalId: first.id, weightG: 875 },
+        { animalId: second.id, weightG: 1325 },
+      ]));
+  });
+
+  it("rejects duplicated animal IDs in individual bulk weight entries", async () => {
+    const owner = await account();
+    const animal = await createAnimal(owner, "Duplicate individual weight");
+    await owner.agent
+      .post("/api/v1/care-records/bulk")
+      .set("Origin", origin)
+      .set("X-CSRF-Token", owner.csrf)
+      .send({
+        kind: "weight",
+        entries: [
+          { animalId: animal.id, weightG: 875 },
+          { animalId: animal.id, weightG: 900 },
+        ],
+        measuredAt: "2026-11-18T12:00:00.000Z",
+      })
+      .expect(400);
+    expect(await prisma.weightMeasurement.count({ where: { animalId: animal.id } })).toBe(0);
+  });
+
   it("creates bulk care records atomically and rejects mixed active/archived selections", async () => {
     const owner = await account();
     const first = await createAnimal(owner, "Bulk care first");
