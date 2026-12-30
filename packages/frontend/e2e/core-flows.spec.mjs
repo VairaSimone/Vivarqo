@@ -533,6 +533,10 @@ test("animal CSV import preview, confirmation and persisted result", async ({ pa
   expect(animalTemplateCandidate.mappedHeaders.geneticsNotes).toBe("Note genetiche");
   expect(animalTemplateCandidate.mappedHeaders.locationLabel).toBe("Ubicazione");
 
+  // Analysing the empty starter workbook correctly advances the UI to the
+  // recognition step. Return to the upload step before selecting the CSV fixture.
+  await page.getByRole("button", { name: "Cambia file", exact: true }).click();
+  await expect(page.getByLabel("Scegli CSV o XLSX")).toBeVisible();
   await page.getByLabel("Scegli CSV o XLSX").setInputFiles({
     name: "vivarqo-e2e-animals.csv",
     mimeType: "text/csv",
