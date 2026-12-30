@@ -12,11 +12,11 @@ function classifyReason(reason: string): IssueKind {
   if (/duplicate identifier|identifier already exists|already exists in your account/.test(value)) return "duplicate";
   if (/timezone offset|date and time/.test(value)) return "datetime";
   if (/yyyy-mm-dd|calendar date|invalid date/.test(value)) return "date";
-  if (/expected number|received nan|not a number|must be a number/.test(value)) return "number";
   if (/invalid email|email address/.test(value)) return "email";
   if (/invalid option|invalid enum/.test(value)) return "choice";
   if (/too small|at least|minimum|>=/.test(value)) return "tooSmall";
   if (/too big|at most|maximum|<=/.test(value)) return "tooBig";
+  if (/expected number|received nan|not a number|must be a number/.test(value)) return "number";
   if (/\brequired\b|received undefined|expected .+ undefined/.test(value)) return "required";
   if (/invalid input|expected .+ received .+/.test(value)) return "invalid";
   return "generic";
