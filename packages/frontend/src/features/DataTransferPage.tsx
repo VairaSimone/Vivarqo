@@ -36,9 +36,9 @@ function ImportPage({ locale }: { locale: Locale }) {
   const copy = locale === "it" ? {
     stepsLabel: "Passaggi di importazione",
     steps: ["File", "Foglio", "Mappatura", "Controllo", "Conferma", "Esito"],
-    chooseData: "1. Scegli i dati e il file",
-    chooseDataHint: "Seleziona il modulo Vivarqo e carica il file sorgente.",
-    fileHint: "Formati: CSV e XLSX. Massimo 25 MB per file; una sola tipologia di registro per importazione.",
+    chooseData: "1. Carica un file Excel o CSV",
+    chooseDataHint: "Vivarqo riconosce automaticamente il foglio, il registro e le colonne. Controlla sempre l’anteprima prima di confermare.",
+    fileHint: "Formati: CSV e XLSX. Massimo 25 MB per file. Ogni foglio viene importato come un registro, con anteprima e conferma separate.",
     snakeBeeFileHint: "Carica l'Excel completo esportato da SnakeBee (8 fogli). Non scegliere un singolo foglio: Vivarqo li leggerà tutti insieme.",
     dateFormatLabel: "Formato delle date testuali",
     dateFormatHint: "SnakeBee esporta le date come testo. Scegli il formato usato dal browser quando ha creato l'Excel.",
@@ -141,7 +141,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     fileUploadFailed: "Impossibile caricare il file.",
     tooLarge: "Il file supera il limite di 25 MB.",
     scopeTitle: "Scegli il percorso di importazione adatto",
-    scopeIntro: "Questa procedura guidata importa registri singoli da CSV o XLSX. Per trasferire in una sola operazione l’intero workspace Vivarqo, inclusi moduli specialistici, cronologie e allegati, usa la migrazione da backup ZIP qui sopra.",
+    scopeIntro: "Carica un CSV o XLSX senza preparare un modello: Vivarqo prova a riconoscere automaticamente registri e intestazioni e ti lascia correggere la mappatura. Per trasferire l’intero workspace, cronologie e allegati usa il ripristino backup ZIP.",
     scopeBadge: "CSV / XLSX",
     scopeAvailableTitle: "Registri importabili con CSV / XLSX",
     scopeAvailable: [
@@ -161,16 +161,16 @@ function ImportPage({ locale }: { locale: Locale }) {
       "Sono accettati CSV e XLSX fino a 25 MB e 10.000 righe per foglio. Per SnakeBee è disponibile una migrazione dedicata che legge insieme tutti gli otto fogli.",
       "L'importazione crea nuovi record e non aggiorna quelli esistenti. Usa il backup ZIP dello stesso account per unire un'esportazione Vivarqo completa.",
       "Le relazioni devono riferirsi a record già presenti nello stesso account. Crea prima animali, acquari e voliere; importa poi registri e movimenti collegati. Per i movimenti delle popolazioni, importa prima le giacenze iniziali e poi i movimenti in ordine cronologico: ogni movimento aggiorna le quantità nelle vasche. Per le cucciolate e i registri dei piccoli importa prima accoppiamenti e cucciolate.",
-      "Gli identificativi e i nomi di acquari/voliere possono essere usati per collegare i record. Se un nome non è univoco, usa l'ID. File di altri gestionali devono essere adattati ai campi e ai valori ammessi nei modelli scaricabili.",
+      "Gli identificativi e i nomi di acquari/voliere possono essere usati per collegare i record. Se un nome non è univoco, usa l'ID. Le intestazioni non riconosciute possono essere associate manualmente ai campi Vivarqo. Valori specifici e relazioni restano soggetti alla validazione del registro.",
       "Per i nuovi registri importa nell'ordine: geni → loci → alleli → caratteri genetici; tag → assegnazioni tag; modelli di specie → definizioni dei campi → valori dei campi. Le cartelle sanitarie, le attività e i promemoria richiedono prima la scheda dell'animale. Gli animali collegati possono essere identificati con ID Vivarqo o identificativo univoco."
     ],
     startOver: "Nuova importazione"
   } : {
     stepsLabel: "Import steps",
     steps: ["File", "Sheet", "Mapping", "Review", "Confirm", "Status"],
-    chooseData: "1. Choose data and file",
-    chooseDataHint: "Select the Vivarqo module and upload the source file.",
-    fileHint: "CSV and XLSX; maximum 25 MB per file and one record type per import.",
+    chooseData: "1. Upload an Excel or CSV file",
+    chooseDataHint: "Vivarqo automatically detects the worksheet, register and columns. Review the preview before confirming.",
+    fileHint: "CSV and XLSX; maximum 25 MB per file. Each worksheet is imported as a separate register with its own preview and confirmation.",
     snakeBeeFileHint: "Upload the complete SnakeBee XLSX export (8 worksheets). Do not select a single worksheet: Vivarqo reads all of them together.",
     dateFormatLabel: "Text date format",
     dateFormatHint: "SnakeBee exports dates as text. Choose the date format used by the browser that generated the workbook.",
@@ -273,7 +273,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     fileUploadFailed: "The file could not be uploaded.",
     tooLarge: "The file exceeds the 25 MB limit.",
     scopeTitle: "Choose the right import method",
-    scopeIntro: "This guided workflow imports individual registers from CSV or XLSX. To transfer an entire Vivarqo workspace in one operation, including specialist modules, histories and attachments, use the ZIP backup migration above.",
+    scopeIntro: "Upload a CSV or XLSX without preparing a template: Vivarqo attempts to identify registers and headers, and lets you correct the mapping. To transfer the full workspace, histories and attachments, use the ZIP backup restore.",
     scopeBadge: "CSV / XLSX",
     scopeAvailableTitle: "Registers importable with CSV / XLSX",
     scopeAvailable: [
@@ -293,7 +293,7 @@ function ImportPage({ locale }: { locale: Locale }) {
       "CSV and XLSX files up to 25 MB and 10,000 rows per worksheet are accepted. SnakeBee has a dedicated migration that reads all eight worksheets together.",
       "Imports create new records and do not update existing ones. Use a ZIP backup from the same account to merge a complete Vivarqo export.",
       "Relationships must point to records already in the same account. Create animals, aquariums and aviaries first, then import linked registers and movements. For population movements, import opening balances first and then movements in chronological order; each movement updates aquarium counts. For litters and puppy records, import matings and litters first.",
-      "Aquarium and aviary names or IDs can link records. Use IDs when names are not unique. Files from other management systems must be adapted to the fields and allowed values in the downloadable templates.",
+      "Aquarium and aviary names or IDs can link records. Use IDs when names are not unique. Unrecognised headers can be mapped manually to Vivarqo fields. Specific values and relationships are still validated by the selected register.",
       "Import new dependent registers in this order: genes → loci → alleles → animal genetic traits; tags → tag assignments; species templates → custom-field definitions → field values. Health records, tasks and reminders require the animal profile first. Linked animals can be identified by Vivarqo ID or unique identifier."
     ],
     startOver: "Start a new import"
@@ -799,42 +799,6 @@ function ImportPage({ locale }: { locale: Locale }) {
     }
   }
 
-  async function downloadTemplate() {
-    setError("");
-    try {
-      await api.downloadFile(
-        "/imports/templates/" + encodeURIComponent(entity),
-        "vivarqo-" + entity + "-template.csv"
-      );
-    } catch (reason) {
-      setError(reason instanceof ApiError ? reason.message
-        : reason instanceof Error ? reason.message : copy.downloadTemplateError);
-    }
-  }
-
-  async function downloadReport() {
-    if (!jobId) return;
-    setBusy(true);
-    setError("");
-    try {
-      const fullJob = await api.get<Item>("/imports/" + encodeURIComponent(jobId));
-      if (!fullJob.report || typeof fullJob.report !== "object") throw new Error(copy.downloadReportError);
-      const payload = JSON.stringify(fullJob, null, 2);
-      const url = URL.createObjectURL(new Blob([payload], { type: "application/json;charset=utf-8" }));
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = "vivarqo-import-report-" + jobId + ".json";
-      anchor.rel = "noopener";
-      document.body.append(anchor);
-      anchor.click();
-      anchor.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (reason) {
-      setError(reason instanceof ApiError ? reason.message : reason instanceof Error ? reason.message : copy.downloadReportError);
-    } finally {
-      setBusy(false);
-    }
-  }
 
   function previewRecord(row: Item): Item {
     return (row.animal ?? row.record ?? row) as Item;
