@@ -599,6 +599,7 @@ CREATE TABLE qr_template_purchases (
     stripe_checkout_session_id VARCHAR(128),
     stripe_payment_intent_id VARCHAR(128),
     checkout_url             TEXT,
+    checkout_return_path     VARCHAR(180),
     amount_total             INTEGER,
     currency                 VARCHAR(3),
     expires_at               TIMESTAMPTZ(6),
@@ -609,7 +610,7 @@ CREATE TABLE qr_template_purchases (
     CONSTRAINT qr_template_purchases_user_id_fkey
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT qr_template_purchases_status_check
-      CHECK (status IN ('pending', 'paid', 'expired', 'failed'))
+      CHECK (status IN ('creating', 'pending', 'paid', 'expired', 'failed', 'refunded', 'disputed', 'dispute_lost'))
 );
 
 CREATE TABLE audit_events (
@@ -651,8 +652,8 @@ CREATE UNIQUE INDEX tasks_one_open_per_reminder_rule_idx ON tasks (reminder_rule
 CREATE INDEX push_subscriptions_user_idx ON push_subscriptions (user_id);
 CREATE INDEX notifications_user_created_idx ON notifications (user_id, created_at DESC);
 CREATE INDEX stripe_webhook_events_pending_idx ON stripe_webhook_events (result, event_type, stripe_customer_id, stripe_subscription_id, stripe_event_created_at) WHERE result = 'pending';
-CREATE UNIQUE INDEX qr_template_purchases_user_template_unique
-  ON qr_template_purchases(user_id, template_id);
+CREATE INDEX qr_template_purchases_user_template_created_idx
+  ON qr_template_purchases(user_id, template_id, created_at DESC);
 CREATE UNIQUE INDEX qr_template_purchases_stripe_checkout_session_id_key
   ON qr_template_purchases(stripe_checkout_session_id);
 CREATE UNIQUE INDEX qr_template_purchases_stripe_payment_intent_id_key

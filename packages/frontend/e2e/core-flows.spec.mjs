@@ -1869,15 +1869,23 @@ test("animal hierarchy, bulk moves, QR, printable profile and transfer workflow"
   const animalDetailUrl = page.url();
   const moreActions = page.locator("details.animal-detail-more-actions");
   await moreActions.locator("summary").click();
-  const qrDownload = page.waitForEvent("download");
   const qrResponsePromise = page.waitForResponse((response) =>
     response.request().method() === "GET" &&
     new URL(response.url()).pathname.endsWith("/internal-qr")
   );
   await moreActions.getByRole("button", { name: "Scarica QR interno", exact: true }).click();
+  const qrResponse = await qrResponsePromise;
+  const qrDialog = page.getByRole("dialog", { name: "Modelli QR da stampare" });
+  await expect(qrDialog).toBeVisible();
+  const minimalTemplate = qrDialog.getByRole("button", { name: /Minimal/ });
+  await expect(minimalTemplate).toHaveAttribute("aria-pressed", "true");
+  await minimalTemplate.click();
+  const qrDownload = page.waitForEvent("download");
+  await qrDialog.getByRole("button", { name: "Scarica SVG", exact: true }).click();
   const qrFile = await qrDownload;
   expect(qrFile.suggestedFilename()).toContain(".svg");
-  const qrResponse = await qrResponsePromise;
+  const qrSvg = await readFile(await qrFile.path(), "utf8");
+  expect(qrSvg).toContain("By Vivarqo.it");
   expect(qrResponse.status()).toBe(200);
   const qr = await qrResponse.json();
   expect(qr.path.startsWith("/animals/qr/")).toBe(true);
@@ -1921,6 +1929,129 @@ test("animal hierarchy, bulk moves, QR, printable profile and transfer workflow"
   }));
   expect(dimensions.content, JSON.stringify(dimensions)).toBeLessThanOrEqual(dimensions.viewport);
   expect(errors).toEqual([]);
+});
+
+test("an already-unlocked premium QR template can be selected and downloaded", async ({ page }) => {
+  test.setTimeout(60_000);
+  const name = "E2E Premium QR Animal " + Date.now();
+  await signIn(page, owner);
+  await page.route("**/api/v1/billing/qr-templates", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      templates: [
+        { id: "minimal", name: "Minimal", description: "QR essenziale", priceAmount: 0, currency: "EUR", unlocked: true, unlockedAt: null },
+        { id: "classic", name: "Classica", description: "Etichetta ordinata", priceAmount: 149, currency: "EUR", unlocked: true, unlockedAt: "2026-12-30T12:00:00.000Z" },
+        { id: "breeder", name: "Allevatore", description: "Stile verde bosco", priceAmount: 199, currency: "EUR", unlocked: false, unlockedAt: null },
+        { id: "botanical", name: "Botanica", description: "Stile salvia", priceAmount: 199, currency: "EUR", unlocked: false, unlockedAt: null },
+        { id: "registry", name: "Registro", description: "Stile tecnico", priceAmount: 149, currency: "EUR", unlocked: false, unlockedAt: null },
+      ],
+      purchases: [{
+        id: "e2e-paid-qr-template",
+        templateId: "classic",
+        templateName: "Classica",
+        status: "paid",
+        amountTotal: 149,
+        currency: "eur",
+        createdAt: "2026-12-30T12:00:00.000Z",
+        unlockedAt: "2026-12-30T12:00:00.000Z",
+        paymentReference: "e2e1234567",
+      }],
+    }),
+  }));
+
+  await page.goto("/animals");
+  await createReptileThroughWizard(page, { name });
+  await page.getByRole("button", { name: new RegExp(name) }).click();
+  await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+
+  const moreActions = page.locator("details.animal-detail-more-actions");
+  await moreActions.locator("summary").click();
+  const qrResponsePromise = page.waitForResponse((response) =>
+    response.request().method() === "GET" &&
+    new URL(response.url()).pathname.endsWith("/internal-qr")
+  );
+  await moreActions.getByRole("button", { name: "Scarica QR interno", exact: true }).click();
+  const qrResponse = await qrResponsePromise;
+  expect(qrResponse.status()).toBe(200);
+
+  const dialog = page.getByRole("dialog", { name: "Modelli QR da stampare" });
+  await expect(dialog).toBeVisible();
+  const classic = dialog.getByRole("button", { name: /Classica/ });
+  await expect(classic).toHaveAttribute("aria-pressed", "false");
+  await classic.click();
+  await expect(classic).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByRole("button", { name: "Scarica SVG", exact: true })).toBeVisible();
+
+  const download = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Scarica SVG", exact: true }).click();
+  const file = await download;
+  const svg = await readFile(await file.path(), "utf8");
+  expect(svg).toContain("By Vivarqo.it");
+  expect(svg).toContain("ANIMAL LABEL");
+});
+
+test("QR Checkout return waits for a signed webhook before unlocking the template", async ({ page }) => {
+  test.setTimeout(60_000);
+  const name = "E2E QR Checkout Return " + Date.now();
+  await signIn(page, owner);
+  await page.goto("/animals");
+  await createReptileThroughWizard(page, { name });
+  await page.getByRole("button", { name: new RegExp(name) }).click();
+  await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  const animalId = new URL(page.url()).pathname.split("/").at(-1);
+  expect(animalId).toBeTruthy();
+
+  let catalogRequests = 0;
+  let statusRequests = 0;
+  const catalog = (unlocked) => ({
+    templates: [
+      { id: "minimal", name: "Minimal", description: "QR essenziale", priceAmount: 0, currency: "EUR", unlocked: true, unlockedAt: null },
+      { id: "classic", name: "Classica", description: "Etichetta ordinata", priceAmount: 149, currency: "EUR", unlocked, unlockedAt: unlocked ? "2026-12-30T12:00:00.000Z" : null },
+      { id: "breeder", name: "Allevatore", description: "Stile verde bosco", priceAmount: 199, currency: "EUR", unlocked: false, unlockedAt: null },
+      { id: "botanical", name: "Botanica", description: "Stile salvia", priceAmount: 199, currency: "EUR", unlocked: false, unlockedAt: null },
+      { id: "registry", name: "Registro", description: "Stile tecnico", priceAmount: 149, currency: "EUR", unlocked: false, unlockedAt: null },
+    ],
+    purchases: unlocked ? [{
+      id: "e2e-qr-return-purchase",
+      templateId: "classic",
+      templateName: "Classica",
+      status: "paid",
+      amountTotal: 149,
+      currency: "eur",
+      createdAt: "2026-12-30T12:00:00.000Z",
+      unlockedAt: "2026-12-30T12:00:00.000Z",
+      paymentReference: "pi_return_paid",
+    }] : [],
+  });
+  await page.route("**/api/v1/billing/qr-templates", (route) => {
+    catalogRequests += 1;
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(catalog(catalogRequests > 1)) });
+  });
+  await page.route("**/api/v1/billing/qr-templates/checkout-status**", (route) => {
+    statusRequests += 1;
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        templateId: "classic",
+        status: statusRequests < 3 ? "pending" : "paid",
+        updatedAt: "2026-12-30T12:00:00.000Z",
+        unlockedAt: statusRequests < 3 ? null : "2026-12-30T12:00:00.000Z",
+      }),
+    });
+  });
+
+  await page.goto(`/animals/${animalId}?qr_template_checkout=success&session_id=cs_test_qr_return_123456789`);
+  const dialog = page.getByRole("dialog", { name: "Modelli QR da stampare" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText(/Pagamento completato su Stripe\. Stiamo verificando/)).toBeVisible();
+  await expect.poll(() => statusRequests, { timeout: 10_000 }).toBeGreaterThanOrEqual(3);
+  await expect(dialog.getByText("Pagamento completato! Template sbloccato sul tuo account.")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /Classica/ })).toContainText("Sbloccato per sempre");
+  expect(new URL(page.url()).searchParams.has("qr_template_checkout")).toBe(false);
+  expect(new URL(page.url()).searchParams.has("session_id")).toBe(false);
+  expect(catalogRequests).toBeGreaterThanOrEqual(2);
 });
 
 test("PWA install action disappears after the browser confirms installation", async ({ page }) => {

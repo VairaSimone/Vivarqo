@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { qrMatrix, renderQrTemplateSvg } from "./qr";
+import { getQrA4Layout, qrMatrix, renderQrTemplateSvg } from "./qr";
 
 describe("local QR encoder", () => {
   it("creates valid-sized matrices for QR versions 1 through 5", () => {
@@ -93,5 +93,31 @@ describe("local QR encoder", () => {
     );
     expect(svg).toContain("Boa constrictor");
     expect(svg).not.toContain("Private specimen name");
+  });
+});
+
+
+describe("QR print sizing", () => {
+  it("supports configurable physical label dimensions without changing the vector viewBox", () => {
+    const svg = renderQrTemplateSvg(
+      "https://vivarqo.it/animals/qr/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "classic",
+      {},
+      [],
+      "it",
+      { widthMm: 50, heightMm: 50 },
+    );
+    expect(svg).toContain('width="50mm" height="50mm"');
+    expect(svg).toContain('viewBox="0 0 700 920"');
+    expect(svg).toContain("By Vivarqo.it");
+  });
+
+  it("calculates a multi-label A4 layout for common physical sizes", () => {
+    expect(getQrA4Layout({ widthMm: 70, heightMm: 92 })).toMatchObject({
+      columns: 2, rows: 2, labelsPerPage: 4,
+    });
+    expect(getQrA4Layout({ widthMm: 50, heightMm: 50 }).labelsPerPage).toBe(12);
+    expect(() => getQrA4Layout({ widthMm: 20, heightMm: 50 })).toThrow("INVALID_QR_LABEL_SIZE");
+    expect(() => getQrA4Layout({ widthMm: 121, heightMm: 50 })).toThrow("INVALID_QR_LABEL_SIZE");
   });
 });

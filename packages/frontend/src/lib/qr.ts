@@ -156,6 +156,104 @@ export function qrMatrix(value: string): boolean[][] {
 
 export type QrTemplateId = "minimal" | "classic" | "breeder" | "botanical" | "registry";
 export type QrLabelField = "name" | "identifier" | "species" | "morph" | "sex" | "birthDate";
+export interface QrLabelSize { widthMm: number; heightMm: number }
+export const DEFAULT_QR_LABEL_SIZE: QrLabelSize = { widthMm: 70, heightMm: 92 };
+
+function normalizedQrLabelSize(size: QrLabelSize): QrLabelSize {
+  const valid = [size.widthMm, size.heightMm].every((value) =>
+    Number.isFinite(value) && value >= 30 && value <= 120
+  );
+  if (!valid) throw new Error("INVALID_QR_LABEL_SIZE");
+  return {
+    widthMm: Math.round(size.widthMm * 10) / 10,
+    heightMm: Math.round(size.heightMm * 10) / 10,
+  };
+}
+
+export interface QrA4Layout { columns: number; rows: number; labelsPerPage: number }
+export function getQrA4Layout(size: QrLabelSize): QrA4Layout {
+  const normalized = normalizedQrLabelSize(size);
+  const marginMm = 10;
+  const gapMm = 2;
+  const cropPaddingMm = 3;
+  const cellWidth = normalized.widthMm + cropPaddingMm * 2;
+  const cellHeight = normalized.heightMm + cropPaddingMm * 2;
+  const columns = Math.max(1, Math.floor((210 - marginMm * 2 + gapMm) / (cellWidth + gapMm)));
+  const rows = Math.max(1, Math.floor((297 - marginMm * 2 + gapMm) / (cellHeight + gapMm)));
+  return { columns, rows, labelsPerPage: columns * rows };
+}
+
+/** Opens a print-ready A4 sheet. The browser print dialog can save the sheet as PDF. */
+export function printQrTemplateA4(svg: string, size: QrLabelSize, copies: number): void {
+  const normalized = normalizedQrLabelSize(size);
+  const safeCopies = Number.isFinite(copies) ? Math.min(48, Math.max(1, Math.round(copies))) : 1;
+  const layout = getQrA4Layout(normalized);
+  const cropPaddingMm = 3;
+  const gapMm = 2;
+  const cellWidth = normalized.widthMm + cropPaddingMm * 2;
+  const cellHeight = normalized.heightMm + cropPaddingMm * 2;
+  const sheets: string[] = [];
+  for (let offset = 0; offset < safeCopies; offset += layout.labelsPerPage) {
+    const cells = Array.from({ length: Math.min(layout.labelsPerPage, safeCopies - offset) }, () =>
+      `<div class="label-cell"><div class="crop-marks">${svg}</div></div>`
+    ).join("");
+    sheets.push(`<section class="sheet">${cells}</section>`);
+  }
+  const popup = window.open("", "_blank");
+  if (!popup) throw new Error("QR_PRINT_WINDOW_BLOCKED");
+  popup.document.open();
+  popup.document.write(`<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Etichette QR Vivarqo — A4</title>
+<style>
+@page { size: A4 portrait; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #fff; color: #111; }
+.sheet {
+  width: 210mm; height: 297mm; padding: 10mm; margin: 0 auto;
+  display: grid; grid-template-columns: repeat(${layout.columns}, ${cellWidth}mm);
+  grid-template-rows: repeat(${layout.rows}, ${cellHeight}mm);
+  gap: ${gapMm}mm; justify-content: start; align-content: start;
+  break-after: page; page-break-after: always; overflow: hidden;
+}
+.sheet:last-child { break-after: auto; page-break-after: auto; }
+.label-cell { width: ${cellWidth}mm; height: ${cellHeight}mm; padding: ${cropPaddingMm}mm; }
+.crop-marks {
+  width: 100%; height: 100%; position: relative; display: flex;
+  align-items: center; justify-content: center;
+}
+.crop-marks::after {
+  content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background:
+    linear-gradient(#777,#777) left top/7mm .2mm,
+    linear-gradient(#777,#777) left top/.2mm 7mm,
+    linear-gradient(#777,#777) right top/7mm .2mm,
+    linear-gradient(#777,#777) right top/.2mm 7mm,
+    linear-gradient(#777,#777) left bottom/7mm .2mm,
+    linear-gradient(#777,#777) left bottom/.2mm 7mm,
+    linear-gradient(#777,#777) right bottom/7mm .2mm,
+    linear-gradient(#777,#777) right bottom/.2mm 7mm;
+  background-repeat: no-repeat;
+}
+.crop-marks svg { position: relative; z-index: 1; display: block; width: ${normalized.widthMm}mm; height: ${normalized.heightMm}mm; }
+@media screen {
+  body { background: #e8e8e8; }
+  .sheet { background: #fff; margin: 12px auto; box-shadow: 0 1px 8px #0002; }
+}
+</style>
+</head>
+<body>${sheets.join("")}
+</body>
+</html>`);
+  popup.document.close();
+  window.setTimeout(() => {
+    popup.focus();
+    popup.print();
+  }, 250);
+}
 export interface QrLabelDetails {
   name?: string | null;
   identifier?: string | null;
@@ -205,7 +303,9 @@ export function renderQrTemplateSvg(
   details: QrLabelDetails = {},
   fields: readonly QrLabelField[] = [],
   locale: "it" | "en" = "it",
+  size: QrLabelSize = DEFAULT_QR_LABEL_SIZE,
 ): string {
+  const labelSize = normalizedQrLabelSize(size);
   const matrix = qrMatrix(value);
   const quiet = 4;
   const scale = 7;
@@ -249,7 +349,7 @@ export function renderQrTemplateSvg(
       break;
   }
   const tagline = locale === "it" ? "Scansiona per aprire la scheda" : "Scan to open the profile";
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="70mm" height="92mm" viewBox="0 0 700 920" role="img" aria-label="${escapeXml(tagline)}"><title>${escapeXml(title)} — By Vivarqo.it</title>${artwork}<text x="350" y="828" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="17" fill="${taglineColor}">${escapeXml(tagline)}</text>${brand}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${labelSize.widthMm}mm" height="${labelSize.heightMm}mm" viewBox="0 0 700 920" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${escapeXml(tagline)}"><title>${escapeXml(title)} — By Vivarqo.it</title>${artwork}<text x="350" y="828" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="17" fill="${taglineColor}">${escapeXml(tagline)}</text>${brand}</svg>`;
 }
 
 export function downloadQrTemplateSvg(
@@ -259,8 +359,9 @@ export function downloadQrTemplateSvg(
   details: QrLabelDetails,
   fields: readonly QrLabelField[],
   locale: "it" | "en",
+  size: QrLabelSize = DEFAULT_QR_LABEL_SIZE,
 ): void {
-  const svg = renderQrTemplateSvg(value, templateId, details, fields, locale);
+  const svg = renderQrTemplateSvg(value, templateId, details, fields, locale, size);
   const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
   const anchor = document.createElement("a");
   anchor.href = url;

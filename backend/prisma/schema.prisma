@@ -1298,6 +1298,7 @@ model QrTemplatePurchase {
   stripeCheckoutSessionId String?   @unique @map("stripe_checkout_session_id") @db.VarChar(128)
   stripePaymentIntentId   String?   @unique @map("stripe_payment_intent_id") @db.VarChar(128)
   checkoutUrl             String?   @map("checkout_url") @db.Text
+  checkoutReturnPath      String?   @map("checkout_return_path") @db.VarChar(180)
   amountTotal             Int?      @map("amount_total")
   currency                String?   @db.VarChar(3)
   expiresAt               DateTime? @map("expires_at") @db.Timestamptz(6)
@@ -1305,7 +1306,7 @@ model QrTemplatePurchase {
   createdAt               DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt               DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  @@unique([userId, templateId], map: "qr_template_purchases_user_template_unique")
+  @@index([userId, templateId, createdAt(sort: Desc)], map: "qr_template_purchases_user_template_created_idx")
   @@index([userId, status], map: "qr_template_purchases_user_status_idx")
   @@map("qr_template_purchases")
 }

@@ -47,7 +47,11 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
   const animalResource = useResource<{ animal: AnimalDto }>(`/animals/${encodeURIComponent(id)}`);
   const [tab, setTab] = useState("overview");
   const [internalQrBusy, setInternalQrBusy] = useState(false);
-  const [qrTemplateRequest, setQrTemplateRequest] = useState<{ value: string; filename: string; visibleFields?: string[] } | null>(null);
+  const [qrCheckoutReturn, setQrCheckoutReturn] = useState<{ status: "success" | "cancelled"; sessionId: string | null } | null>(null);
+  const [qrTemplateRequest, setQrTemplateRequest] = useState<{
+    value: string; filename: string; visibleFields?: string[];
+    checkoutSessionId?: string | null; checkoutReturnStatus?: "success" | "cancelled" | null;
+  } | null>(null);
   const [dossierOpen, setDossierOpen] = useState(false);
   const [recordKind, setRecordKind] = useState<"weight" | "shed" | "note" | null>(null);
   const [recordEdit, setRecordEdit] = useState<CareRecordDto | null>(null);
@@ -99,6 +103,49 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
     setFeedingPage(1);
     setFeedingEditEntry(null);
   }, [id]);
+
+  useEffect(() => {
+    const currentUrl = new URL(window.location.href);
+    const checkoutStatus = currentUrl.searchParams.get("qr_template_checkout");
+    if (checkoutStatus !== "success" && checkoutStatus !== "cancelled") return;
+    const sessionId = currentUrl.searchParams.get("session_id");
+    currentUrl.searchParams.delete("qr_template_checkout");
+    currentUrl.searchParams.delete("session_id");
+    window.history.replaceState(
+      window.history.state,
+      "",
+      currentUrl.pathname + currentUrl.search + currentUrl.hash,
+    );
+    setQrCheckoutReturn({
+      status: checkoutStatus,
+      sessionId: checkoutStatus === "success" ? sessionId : null,
+    });
+  }, [id]);
+
+  useEffect(() => {
+    if (!qrCheckoutReturn || !animal) return;
+    let active = true;
+    const checkoutReturn = qrCheckoutReturn;
+    setInternalQrBusy(true);
+    api.get<{ path: string }>(`/animals/${encodeURIComponent(id)}/internal-qr`)
+      .then((result) => {
+        if (!active) return;
+        setQrTemplateRequest({
+          value: window.location.origin + result.path,
+          filename: "vivarqo-internal-" + id + ".svg",
+          checkoutSessionId: checkoutReturn.sessionId,
+          checkoutReturnStatus: checkoutReturn.status,
+        });
+        setQrCheckoutReturn(null);
+      })
+      .catch((reason) => {
+        if (!active) return;
+        show(reason instanceof ApiError ? reason.message : (locale === "it" ? "Impossibile riaprire il selettore QR dopo il pagamento." : "Could not reopen the QR selector after payment."));
+        setQrCheckoutReturn(null);
+      })
+      .finally(() => { if (active) setInternalQrBusy(false); });
+    return () => { active = false; };
+  }, [qrCheckoutReturn, animal?.id, id, locale, show]);
 
   useEffect(() => {
     const totalPages = feedings.data?.pagination.totalPages;
@@ -995,6 +1042,8 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
       visibleFields={qrTemplateRequest.visibleFields}
       locale={locale}
       returnPath={`/animals/${encodeURIComponent(id)}`}
+      checkoutSessionId={qrTemplateRequest.checkoutSessionId}
+      checkoutReturnStatus={qrTemplateRequest.checkoutReturnStatus}
     />}
     {toast}
   </div>;
