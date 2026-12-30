@@ -26,6 +26,7 @@ describe("Vivarqo Excel import template", () => {
     const entries = await readStoredZipEntries(workbook);
     const document = entries.get("xl/workbook.xml") ?? "";
     expect(workbook.type).toBe("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    expect(entries.get("xl/workbook.xml")).toContain("<bookViews><workbookView/></bookViews>");
     expect(entries.has("[Content_Types].xml")).toBe(true);
     expect(entries.has("_rels/.rels")).toBe(true);
     expect(entries.has("xl/_rels/workbook.xml.rels")).toBe(true);
