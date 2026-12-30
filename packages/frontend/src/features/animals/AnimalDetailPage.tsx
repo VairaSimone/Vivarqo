@@ -14,6 +14,7 @@ import { AnimalMovementHistory } from "./AnimalMovementHistory";
 import { AnimalHistoryTimeline } from "./AnimalHistoryTimeline";
 import { AnimalFeedingInsights } from "./AnimalFeedingInsights";
 import { AnimalDossierDialog } from "./AnimalDossierDialog";
+import { AnimalOperationsPanel } from "./AnimalOperationsPanel";
 import { WeightGrowthPanel } from "./WeightGrowthPanel";
 import { AnimalHealthPanel } from "./AnimalHealthPanel";
 import { ReptileCarePanel } from "./ReptileCarePanel";
@@ -633,7 +634,24 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
       {tabItems.map(([key,label]) => <button key={key} type="button" aria-current={tab===key?"page":undefined} className={tab===key?"selected":""} onClick={() => setTab(key)}>{label}</button>)}
     </nav>}
 
-    {tab === "overview" && <div className="detail-grid">
+    {tab === "overview" && <div className="page-stack animal-overview-stack">
+      <AnimalOperationsPanel
+        animalId={id}
+        category={animal.category}
+        statusLabel={t("animalStatus_" + getString(animal, "status"))}
+        locale={locale}
+        readOnly={isArchived}
+        healthRecords={healthCheckSummary.data?.records ?? []}
+        onNewFeeding={() => navigate("/feeding?animalId=" + encodeURIComponent(id) + "&create=1")}
+        onBulkFeeding={() => navigate("/feeding?bulk=1&animalId=" + encodeURIComponent(id))}
+        onNewWeight={() => openRecord("weight")}
+        onNewShed={animal.category === "reptiles" ? () => openRecord("shed") : undefined}
+        onNewNote={() => openRecord("note")}
+        onNewTask={() => navigate("/tasks?animalId=" + encodeURIComponent(id) + "&create=1")}
+        onOpenHealth={() => setTab("health")}
+        onOpenReproduction={() => setTab("reproduction")}
+      />
+      <div className="detail-grid">
       {animal.populationOrigin?.population && <Panel>
         <PanelHeader title={locale === "it" ? "Provenienza dalla popolazione acquario" : "Aquarium population origin"} />
         <div className="detail-fields">
@@ -680,6 +698,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
 
 
 
+      </div>
     </div>}
 
     {tab === "feeding" && <div className="page-stack">

@@ -66,17 +66,20 @@ export function createCareRouter() {
   router.post("/care-records/bulk", requireSession, async (req, res) => {
     const auth = res.locals.auth as AuthContext;
     const input = parseBody(bulkCareRecordsSchema, req.body);
+    const selectedAnimalIds = input.kind === "weight"
+      ? (input.entries?.map((entry) => entry.animalId) ?? input.animalIds ?? [])
+      : input.animalIds;
     const created = await prisma.$transaction(async (tx) => {
       // Lock the selected rows until commit so an archive/status change cannot
       // race the active-animal validation and leave records on an inactive animal.
       const owned = await tx.$queryRaw<Array<{ id: string; status: string; archived_at: Date | null; category: string }>>`
         SELECT id::text AS id, status, archived_at, category
         FROM animals
-        WHERE user_id = ${auth.userId}::uuid AND id = ANY(${input.animalIds}::uuid[])
+        WHERE user_id = ${auth.userId}::uuid AND id = ANY(${selectedAnimalIds}::uuid[])
         ORDER BY id
         FOR UPDATE
       `;
-      if (owned.length !== input.animalIds.length) {
+      if (owned.length !== selectedAnimalIds.length) {
         throw new AppError(404, "ANIMAL_NOT_FOUND", "One or more animals were not found");
       }
       if (owned.some((animal) => animal.status !== "active" || animal.archived_at !== null)) {
@@ -88,19 +91,26 @@ export function createCareRouter() {
 
       if (input.kind === "weight") {
         const records = await tx.weightMeasurement.createManyAndReturn({
-          data: input.animalIds.map((animalId) => ({
-            animalId,
-            measuredAt: new Date(input.measuredAt),
-            weightG: input.weightG,
-            notes: input.notes ?? null,
-          })),
+          data: input.entries
+            ? input.entries.map((entry) => ({
+                animalId: entry.animalId,
+                measuredAt: new Date(input.measuredAt),
+                weightG: entry.weightG,
+                notes: input.notes ?? null,
+              }))
+            : (input.animalIds ?? []).map((animalId) => ({
+                animalId,
+                measuredAt: new Date(input.measuredAt),
+                weightG: input.weightG!,
+                notes: input.notes ?? null,
+              })),
         });
         await tx.auditEvent.create({
           data: {
             userId: auth.userId,
             action: "weight.bulk_created",
             entityType: "weight",
-            metadata: { count: records.length },
+            metadata: { count: records.length, animalIds: selectedAnimalIds },
           },
         });
         return { kind: input.kind, records, createdCount: records.length };

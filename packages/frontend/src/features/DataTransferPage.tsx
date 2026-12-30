@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { applyCsvCorrections, parseCsvGrid, serializeCsvGrid, type CsvCellCorrection } from "./import-csv-corrections";
 import { api, ApiError } from "../lib/api";
 import { formatDateTime, getArray, getString } from "../lib/domain";
 import type { Locale } from "../lib/domain";
@@ -73,7 +74,15 @@ function ImportPage({ locale }: { locale: Locale }) {
     mapped: "Mappata automaticamente",
     notMapped: "Non mappata",
     previewStep: "4. Controlla righe ed errori",
-    previewHint: "Le righe con errori non saranno importate. Per correggerle, modifica il file originale e caricalo di nuovo.",
+    previewHint: "Le righe con errori non saranno importate. Puoi correggere le celle CSV direttamente qui; per i file Excel resta disponibile la correzione nel foglio originale.",
+    csvEditButton: "Correggi le righe CSV qui",
+    csvEditTitle: "Correzione rapida del CSV",
+    csvEditHint: "Modifica le celle indicate dagli errori. Vivarqo ricaricherà il CSV e genererà una nuova anteprima: nessun dato viene importato finché non confermi.",
+    csvEditApply: "Applica correzioni e ricalcola",
+    csvEditNoChanges: "Non hai modificato nessuna cella.",
+    csvEditClose: "Chiudi editor",
+    csvEditUnavailable: "Alcuni errori non sono associati a una colonna modificabile del CSV.",
+    csvEditReadFailed: "Non è stato possibile leggere il CSV per correggerlo.",
     noRowErrors: "Nessun errore di validazione rilevato.",
     noDuplicates: "Non sono stati rilevati possibili duplicati.",
     duplicateTitle: "Possibili duplicati",
@@ -219,7 +228,15 @@ function ImportPage({ locale }: { locale: Locale }) {
     mapped: "Automatically mapped",
     notMapped: "Not mapped",
     previewStep: "4. Review rows and errors",
-    previewHint: "Rows with validation errors will not be imported. To fix them, edit the source file and upload it again.",
+    previewHint: "Rows with validation errors will not be imported. You can correct CSV cells here; for Excel files, edit the original worksheet and upload it again.",
+    csvEditButton: "Correct CSV rows here",
+    csvEditTitle: "Quick CSV corrections",
+    csvEditHint: "Edit the cells identified by validation errors. Vivarqo will upload the CSV again and generate a fresh preview; nothing is imported until you confirm.",
+    csvEditApply: "Apply corrections and recalculate",
+    csvEditNoChanges: "No cell changes were made.",
+    csvEditClose: "Close editor",
+    csvEditUnavailable: "Some errors are not linked to an editable CSV column.",
+    csvEditReadFailed: "The CSV could not be read for correction.",
     noRowErrors: "No validation errors found.",
     noDuplicates: "No possible duplicates were detected.",
     duplicateTitle: "Possible duplicates",
@@ -347,6 +364,11 @@ function ImportPage({ locale }: { locale: Locale }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [lastCheckedAt, setLastCheckedAt] = useState("");
+  const [csvEditorOpen, setCsvEditorOpen] = useState(false);
+  const [csvEditorRows, setCsvEditorRows] = useState<string[][]>([]);
+  const [csvCorrectionDrafts, setCsvCorrectionDrafts] = useState<Record<string, string>>({});
+  const [csvEditorBusy, setCsvEditorBusy] = useState(false);
+  const [csvEditorError, setCsvEditorError] = useState("");
   const jobResource = useResource<Item>(jobId ? "/imports/" + encodeURIComponent(jobId) + "?statusOnly=true" : null);
   const { toast, show } = useToast();
 
@@ -588,10 +610,11 @@ function ImportPage({ locale }: { locale: Locale }) {
     }
   }
 
-  async function uploadPreview(event?: FormEvent, nextStep?: number) {
+  async function uploadPreview(event?: FormEvent, nextStep?: number, sourceFile?: File) {
     event?.preventDefault();
-    if (!file) return;
-    if (file.size > 25 * 1024 * 1024) {
+    const selectedFile = sourceFile ?? file;
+    if (!selectedFile) return;
+    if (selectedFile.size > 25 * 1024 * 1024) {
       setError(copy.tooLarge);
       return;
     }
@@ -602,7 +625,7 @@ function ImportPage({ locale }: { locale: Locale }) {
       let targetSheet = selectedSheet;
 
       if (entity === "auto") {
-        const detected = await api.upload<Item>("/imports/analyze", file);
+        const detected = await api.upload<Item>("/imports/analyze", selectedFile);
         setAnalysis(detected);
         const analysedSheets = getArray<Item>(detected, "sheets");
         const nonEmptySheets = analysedSheets.filter((sheet) => Number(sheet.rowCount ?? 0) > 0);
@@ -649,12 +672,17 @@ function ImportPage({ locale }: { locale: Locale }) {
         params.set("mapping", JSON.stringify({ fields: selectedMapping, ignoredHeaders }));
       }
 
-      const result = await api.upload<Item>("/imports?" + params.toString(), file);
+      const result = await api.upload<Item>("/imports?" + params.toString(), selectedFile);
       const nextId = getString(result, "importId");
       const nextSheets = getArray<string>(result, "sheets");
       const step = nextStep ?? (targetEntity === "snakebee" && nextSheets.length > 1 ? 2 : 3);
       setEntity(targetEntity);
       setPreview(result);
+      if (sourceFile) setFile(sourceFile);
+      setCsvEditorOpen(false);
+      setCsvEditorRows([]);
+      setCsvCorrectionDrafts({});
+      setCsvEditorError("");
       setAnalysis(null);
       setJobId(nextId);
       setJobStatus(getString(result, "status", "preview"));
@@ -675,6 +703,7 @@ function ImportPage({ locale }: { locale: Locale }) {
   function selectFile(nextFile: File | null) {
     if (!nextFile) setFileInputVersion((version) => version + 1);
     setFile(nextFile);
+    setCsvEditorOpen(false); setCsvEditorRows([]); setCsvCorrectionDrafts({}); setCsvEditorError("");
     setEntity((current) => current === "snakebee" ? "snakebee" : "auto");
     setAnalysis(null);
     setPreview(null);
@@ -695,6 +724,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     setEntity(nextEntity);
     setFileInputVersion((version) => version + 1);
     setFile(null);
+    setCsvEditorOpen(false); setCsvEditorRows([]); setCsvCorrectionDrafts({}); setCsvEditorError("");
     setAnalysis(null);
     setPreview(null);
     setJobId("");
@@ -732,6 +762,11 @@ function ImportPage({ locale }: { locale: Locale }) {
   const missingFields = getArray<string[]>(preview, "missingFields");
   const unmappedHeaders = getArray<string>(preview, "unmappedHeaders");
   const errors = getArray<Item>(preview, "errors");
+  const csvCorrectionTargets = errors.slice(0, 50).flatMap((item) => {
+    const rowNumber = Number(item.row);
+    const column = getString(item, "column");
+    return Number.isInteger(rowNumber) && rowNumber >= 2 && headers.includes(column) ? [{ rowNumber, column, reason: getString(item, "reason") }] : [];
+  }).filter((target, index, all) => all.findIndex((candidate) => candidate.rowNumber === target.rowNumber && candidate.column === target.column) === index);
   const duplicates = getArray<Item>(preview, "possibleDuplicates");
   const previewRows = getArray<Item>(preview, "preview");
   const validRowCount = Number(preview?.validRows ?? 0);
@@ -762,6 +797,42 @@ function ImportPage({ locale }: { locale: Locale }) {
   const rawPreviewFields = entity === "animals" ? animalPreviewFields : Object.keys(firstPreviewRecord).slice(0, 7);
   const previewFields = rawPreviewFields.filter((field) => availableFields.includes(field));
   const previewIsTerminal = terminalStatuses.includes(status);
+
+  async function openCsvCorrectionEditor() {
+    if (!file || !file.name.toLocaleLowerCase("en").endsWith(".csv")) return;
+    setCsvEditorBusy(true); setCsvEditorError("");
+    try {
+      const rows = parseCsvGrid(await file.text());
+      const sourceHeaders = rows[0] ?? [];
+      if (JSON.stringify(sourceHeaders) !== JSON.stringify(headers)) throw new Error(copy.csvEditReadFailed);
+      setCsvEditorRows(rows);
+      setCsvCorrectionDrafts({});
+      setCsvEditorOpen(true);
+    } catch (reason) {
+      setCsvEditorError(reason instanceof Error ? reason.message : copy.csvEditReadFailed);
+    } finally { setCsvEditorBusy(false); }
+  }
+
+  async function applyCsvCorrectionEditor() {
+    if (!file || !csvEditorRows.length || csvEditorBusy) return;
+    try {
+      const corrections: CsvCellCorrection[] = csvCorrectionTargets.flatMap((target) => {
+        const columnIndex = headers.indexOf(target.column);
+        const original = csvEditorRows[target.rowNumber - 1]?.[columnIndex] ?? "";
+        const key = target.rowNumber + ":" + target.column;
+        const value = csvCorrectionDrafts[key] ?? original;
+        return value === original ? [] : [{ rowNumber: target.rowNumber, column: target.column, value }];
+      });
+      if (!corrections.length) { setCsvEditorError(copy.csvEditNoChanges); return; }
+      const correctedRows = applyCsvCorrections(csvEditorRows, headers, corrections);
+      const baseName = file.name.replace(/\.csv$/i, "");
+      const correctedFile = new File([serializeCsvGrid(correctedRows)], baseName + ".corrected.csv", { type: "text/csv" });
+      setCsvEditorBusy(true); setCsvEditorError("");
+      await uploadPreview(undefined, 4, correctedFile);
+    } catch (reason) {
+      setCsvEditorError(reason instanceof Error ? reason.message : copy.csvEditReadFailed);
+    } finally { setCsvEditorBusy(false); }
+  }
 
   async function confirmImport() {
     if (!canConfirm || !jobId) return;
@@ -1196,6 +1267,33 @@ function ImportPage({ locale }: { locale: Locale }) {
         {capacityExceeded
           ? <Alert tone="danger">{copy.capacityExceeded}</Alert>
           : <Alert tone="success">{copy.capacityAvailable}</Alert>}
+      </section>}
+
+      {file?.name.toLocaleLowerCase("en").endsWith(".csv") && errors.length > 0 && <section className="import-csv-correction">
+        <div className="inline-actions">
+          <Button type="button" variant="secondary" size="sm" onClick={() => void openCsvCorrectionEditor()} disabled={csvEditorBusy || csvCorrectionTargets.length === 0}>
+            <Icon name="edit" size={14} />{csvEditorBusy ? t("loading") : copy.csvEditButton}
+          </Button>
+          {csvCorrectionTargets.length === 0 && <small className="muted-note">{copy.csvEditUnavailable}</small>}
+        </div>
+        {csvEditorError && <Alert tone="danger">{csvEditorError}</Alert>}
+        {csvEditorOpen && <div className="import-csv-correction-editor">
+          <div><strong>{copy.csvEditTitle}</strong><p>{copy.csvEditHint}</p></div>
+          {csvCorrectionTargets.map((target) => {
+            const columnIndex = headers.indexOf(target.column);
+            const original = csvEditorRows[target.rowNumber - 1]?.[columnIndex] ?? "";
+            const key = target.rowNumber + ":" + target.column;
+            return <Field key={key} label={copy.rowLabel + " " + target.rowNumber + " · " + target.column} hint={target.reason}>
+              <Input value={csvCorrectionDrafts[key] ?? original} onChange={(event) => setCsvCorrectionDrafts((current) => ({ ...current, [key]: event.target.value }))} />
+            </Field>;
+          })}
+          <div className="inline-actions">
+            <Button type="button" variant="secondary" onClick={() => setCsvEditorOpen(false)} disabled={csvEditorBusy}>{copy.csvEditClose}</Button>
+            <Button type="button" onClick={() => void applyCsvCorrectionEditor()} disabled={csvEditorBusy || csvCorrectionTargets.length === 0}>
+              <Icon name="refresh" size={14} />{csvEditorBusy ? t("loading") : copy.csvEditApply}
+            </Button>
+          </div>
+        </div>}
       </section>}
 
       {errors.length > 0 ? <section className="import-errors" aria-labelledby="import-errors-title">

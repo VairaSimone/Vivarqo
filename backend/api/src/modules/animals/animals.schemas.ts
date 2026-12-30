@@ -412,9 +412,15 @@ export const patchNoteSchema = z.object({
 export const bulkCareRecordsSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("weight"),
-    animalIds: z.array(z.string().uuid()).min(1).max(500),
+    animalIds: z.array(z.string().uuid()).min(1).max(500).optional(),
+    entries: z.array(z.object({
+      animalId: z.string().uuid(),
+      weightG: z.coerce.number().positive().max(100_000_000),
+    }).strict()).min(1).max(500).optional(),
     measuredAt: z.string().datetime({ offset: true }),
-    weightG: z.coerce.number().positive().max(100_000_000),
+    // Shared weight is retained for API compatibility. New clients should send
+    // one measurement per animal using entries.
+    weightG: z.coerce.number().positive().max(100_000_000).optional(),
     notes: z.string().trim().max(5_000).nullable().optional(),
   }).strict(),
   z.object({
@@ -425,8 +431,21 @@ export const bulkCareRecordsSchema = z.discriminatedUnion("kind", [
     notes: z.string().trim().max(5_000).nullable().optional(),
   }).strict(),
 ]).superRefine((value, ctx) => {
-  if (new Set(value.animalIds).size !== value.animalIds.length) {
+  const animalIds = value.kind === "weight"
+    ? (value.entries?.map((entry) => entry.animalId) ?? value.animalIds ?? [])
+    : value.animalIds;
+  if (animalIds.length === 0) {
+    ctx.addIssue({ code: "custom", path: ["animalIds"], message: "At least one animal is required" });
+  }
+  if (new Set(animalIds).size !== animalIds.length) {
     ctx.addIssue({ code: "custom", path: ["animalIds"], message: "An animal can appear only once in a bulk care record" });
+  }
+  if (value.kind === "weight") {
+    const shared = value.entries === undefined && value.animalIds !== undefined && value.weightG !== undefined;
+    const individual = value.animalIds === undefined && value.weightG === undefined && value.entries !== undefined;
+    if (!shared && !individual) {
+      ctx.addIssue({ code: "custom", path: ["entries"], message: "Provide either a shared weight or one weight for each animal" });
+    }
   }
 });
 

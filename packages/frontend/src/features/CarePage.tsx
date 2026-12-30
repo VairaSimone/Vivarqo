@@ -30,6 +30,7 @@ const emptyFeedingForm: FeedingFormState = {
 export function CarePage({ locale, path, timezone }: { locale: Locale; path: string; timezone: string }) {
   const t = (key: string) => translate(locale, key);
   const queryParams = new URLSearchParams(path.includes("?") ? path.slice(path.indexOf("?")) : "");
+  const queryAnimalIds = [...new Set((queryParams.get("animalIds") ?? "").split(",").map((value) => value.trim()).filter(Boolean))];
   const [q, setQ] = useState("");
   const [animalId, setAnimalId] = useState(queryParams.get("animalId") ?? "");
   const [outcome, setOutcome] = useState("");
@@ -45,7 +46,7 @@ export function CarePage({ locale, path, timezone }: { locale: Locale; path: str
   const [animalSpecies, setAnimalSpecies] = useState("");
   const [animalLocation, setAnimalLocation] = useState("");
   const [animalPage, setAnimalPage] = useState(1);
-  const [selected, setSelected] = useState<string[]>(queryParams.get("animalId") ? [queryParams.get("animalId")!] : []);
+  const [selected, setSelected] = useState<string[]>(queryAnimalIds.length ? queryAnimalIds : queryParams.get("animalId") ? [queryParams.get("animalId")!] : []);
   const [selectedNames, setSelectedNames] = useState<Record<string, string>>({});
   const [selectedCategories, setSelectedCategories] = useState<Record<string, string>>({});
   const [wizardStep, setWizardStep] = useState(1);
@@ -72,7 +73,7 @@ export function CarePage({ locale, path, timezone }: { locale: Locale; path: str
   useEffect(() => {
     if (queryParams.get("create") === "1" || queryParams.get("bulk") === "1") {
       setBulk(queryParams.get("bulk") === "1" || (queryParams.get("create") === "1" && !queryParams.get("animalId")));
-      setSelected(queryParams.get("animalId") ? [queryParams.get("animalId")!] : []);
+      setSelected(queryAnimalIds.length ? queryAnimalIds : queryParams.get("animalId") ? [queryParams.get("animalId")!] : []);
       setSelectedCategories({});
       setCommonEntry({ ...emptyFeedingForm });
       setEntries({});
