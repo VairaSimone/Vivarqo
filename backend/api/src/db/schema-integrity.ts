@@ -205,6 +205,9 @@ function normalizeSqlExpression(value: string): string {
     // the equivalent bare boolean column, and may parenthesize IS NULL terms.
     .replace(/\b([A-Za-z_][A-Za-z0-9_$]*)\s*=\s*true\b/g, "$1")
     .replace(/\(([A-Za-z_][A-Za-z0-9_$]*\s+is\s+(?:not\s+)?null)\)/g, "$1")
+    // PostgreSQL may group individual comparison terms when rendering an index
+    // predicate, even when those parentheses are not present in the migration.
+    .replace(/\(([^()]*\s(?:=|<>|!=|>=|<=)\s*[^()]*)\)/g, "$1")
     // Remove grouping around a bare identifier, but not the parentheses that
     // delimit a function call such as lower(code).
     .replace(/(?<![A-Za-z0-9_$])\(([A-Za-z_][A-Za-z0-9_$]*)\)(?!\s*\()/g, "$1")
