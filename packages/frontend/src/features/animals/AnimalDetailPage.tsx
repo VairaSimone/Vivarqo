@@ -57,6 +57,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
     kind: "internal" | "public";
     checkoutSessionId?: string | null; checkoutReturnStatus?: "success" | "cancelled" | null;
   } | null>(null);
+  const processedCheckoutReturnForIdRef = useRef<string | null>(null);
   const [dossierOpen, setDossierOpen] = useState(false);
   const [recordKind, setRecordKind] = useState<"weight" | "shed" | "note" | null>(null);
   const [recordEdit, setRecordEdit] = useState<CareRecordDto | null>(null);
@@ -106,15 +107,23 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
   } | null }>(animal?.category === "birds" && tab === "overview" ? `/birds/${encodeURIComponent(id)}/profile` : null);
 
   useEffect(() => {
-    setTab("overview");
+    // React Strict Mode replays mount effects in development. Process a Stripe
+    // return once per animal so the generic tab reset cannot overwrite the
+    // public-share tab after the URL has already been cleaned up.
+    if (processedCheckoutReturnForIdRef.current === id) return;
+    processedCheckoutReturnForIdRef.current = id;
+
     setFeedingPage(1);
     setFeedingEditEntry(null);
-  }, [id]);
 
-  useEffect(() => {
     const currentUrl = new URL(window.location.href);
     const checkoutStatus = currentUrl.searchParams.get("qr_template_checkout");
-    if (checkoutStatus !== "success" && checkoutStatus !== "cancelled") return;
+    if (checkoutStatus !== "success" && checkoutStatus !== "cancelled") {
+      setTab("overview");
+      setQrCheckoutReturn(null);
+      return;
+    }
+
     const sessionId = currentUrl.searchParams.get("session_id");
     const kind = currentUrl.searchParams.get("qr_template_kind") === "public" ? "public" : "internal";
     currentUrl.searchParams.delete("qr_template_checkout");
@@ -125,7 +134,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
       "",
       currentUrl.pathname + currentUrl.search + currentUrl.hash,
     );
-    if (kind === "public") setTab("share");
+    setTab(kind === "public" ? "share" : "overview");
     setQrCheckoutReturn({
       status: checkoutStatus,
       sessionId: checkoutStatus === "success" ? sessionId : null,
