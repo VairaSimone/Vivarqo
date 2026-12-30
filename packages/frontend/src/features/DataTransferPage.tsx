@@ -919,7 +919,7 @@ function ImportPage({ locale }: { locale: Locale }) {
       <form className="form-stack" onSubmit={(event) => void uploadPreview(event)}>
         <div className="form-grid">
           <Field label={t("chooseFile")} hint={entity === "snakebee" ? copy.snakeBeeFileHint : copy.fileHint}>
-            <Input type="file" accept={entity === "snakebee" ? ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : ".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
+            <Input key={entity === "snakebee" ? "snakebee-file" : "generic-file"} type="file" accept={entity === "snakebee" ? ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : ".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
               required onChange={(event) => selectFile(event.target.files?.[0] ?? null)} disabled={busy} />
           </Field>
           {entity === "snakebee" && <Field label={copy.dateFormatLabel} hint={copy.dateFormatHint}>
@@ -1008,9 +1008,9 @@ function ImportPage({ locale }: { locale: Locale }) {
         <span><strong>{Number(selectedAnalysisSheet?.rowCount ?? 0)}</strong> {locale === "it" ? "righe dati" : "data rows"}</span>
       </div>
       <div className="import-step-actions">
-        <Button type="button" variant="secondary" onClick={() => {
-          setAnalysis(null); setActiveStep(1); setMaxStep(1);
-        }} disabled={busy}>{locale === "it" ? "Cambia file" : "Change file"}</Button>
+        <Button type="button" variant="secondary" onClick={() => selectFile(null)} disabled={busy}>
+          {locale === "it" ? "Cambia file" : "Change file"}
+        </Button>
         <Button type="button" onClick={() => void uploadPreview(undefined, 3)} disabled={busy || !file || !entity || entity === "auto"}>
           <Icon name="arrow-right" />{locale === "it" ? "Continua con l'anteprima" : "Continue to preview"}
         </Button>
