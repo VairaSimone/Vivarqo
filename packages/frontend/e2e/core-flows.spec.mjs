@@ -509,14 +509,21 @@ test("animal CSV import preview, confirmation and persisted result", async ({ pa
   const templateBytes = await readFile(templatePath);
   expect(templateBytes.subarray(0, 4).toString("hex")).toBe("504b0304");
 
+  // Capture this large workbook-analysis response through Playwright's API request
+  // layer instead of Chromium's DevTools response cache, which can evict it during
+  // the full browser suite.
+  let templateAnalysis;
+  const captureTemplateAnalysis = async (route) => {
+    const response = await route.fetch();
+    expect(response.status()).toBe(200);
+    templateAnalysis = await response.json();
+    await route.fulfill({ response });
+  };
+  await page.route("**/api/v1/imports/analyze", captureTemplateAnalysis);
   await page.getByLabel("Scegli CSV o XLSX").setInputFiles(templatePath);
-  const templateAnalysisPromise = page.waitForResponse((response) =>
-    response.url().includes("/api/v1/imports/analyze") && response.request().method() === "POST"
-  );
   await page.getByRole("button", { name: "Anteprima", exact: true }).click();
-  const templateAnalysisResponse = await templateAnalysisPromise;
-  expect(templateAnalysisResponse.status()).toBe(200);
-  const templateAnalysis = await templateAnalysisResponse.json();
+  await expect.poll(() => templateAnalysis?.sheets?.length ?? 0).toBe(8);
+  await page.unroute("**/api/v1/imports/analyze", captureTemplateAnalysis);
   expect(templateAnalysis.sheets.map((sheet) => sheet.sheet)).toEqual([
     "Animali", "Pesate", "Mute", "Alimentazioni", "Note", "Finanze", "Inventario", "Cicli riproduttivi"
   ]);
