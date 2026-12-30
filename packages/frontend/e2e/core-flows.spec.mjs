@@ -513,7 +513,7 @@ test("animal CSV import preview, confirmation and persisted result", async ({ pa
   const templateAnalysisPromise = page.waitForResponse((response) =>
     response.url().includes("/api/v1/imports/analyze") && response.request().method() === "POST"
   );
-  await page.getByRole("button", { name: "Anteprima" }).click();
+  await page.getByRole("button", { name: "Anteprima", exact: true }).click();
   const templateAnalysisResponse = await templateAnalysisPromise;
   expect(templateAnalysisResponse.status()).toBe(200);
   const templateAnalysis = await templateAnalysisResponse.json();
@@ -538,7 +538,7 @@ test("animal CSV import preview, confirmation and persisted result", async ({ pa
   const previewResponsePromise = page.waitForResponse((response) =>
     response.url().includes("/api/v1/imports?entity=animals") && response.request().method() === "POST"
   );
-  await page.getByRole("button", { name: "Anteprima" }).click();
+  await page.getByRole("button", { name: "Anteprima", exact: true }).click();
   const detectionResponse = await detectionResponsePromise;
   expect(detectionResponse.status()).toBe(200);
   const detected = await detectionResponse.json();
@@ -609,7 +609,7 @@ test("domain CSV imports preview and persist inventory and finance records", asy
       response.url().includes("/api/v1/imports?entity=" + item.entity) &&
       response.request().method() === "POST"
     );
-    await page.getByRole("button", { name: "Anteprima" }).click();
+    await page.getByRole("button", { name: "Anteprima", exact: true }).click();
     const detectionResponse = await detectionPromise;
     expect(detectionResponse.status()).toBe(200);
     const detection = await detectionResponse.json();
