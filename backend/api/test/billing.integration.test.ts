@@ -23,12 +23,18 @@ function signature(rawBody: Buffer, secret: string, timestamp = Math.floor(Date.
 describe.skipIf(!enabled)("Stripe billing lifecycle with deterministic Test Mode contracts", () => {
   let app: Express;
   const checkoutPriceIds: string[] = [];
+  const qrCheckoutBodies: URLSearchParams[] = [];
   const stripeFetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
     expect(url.startsWith("https://api.stripe.com/v1/")).toBe(true);
     expect((init?.headers as Record<string, string>).Authorization).toBe(`Bearer ${fakeStripeSecret}`);
     if (url.endsWith("/checkout/sessions")) {
       const body = new URLSearchParams(String(init?.body ?? ""));
+      if (body.get("mode") === "payment" && body.get("metadata[purchase_type]") === "qr_template") {
+        qrCheckoutBodies.push(body);
+        const id = "cs_test_qr_" + randomUUID();
+        return new Response(JSON.stringify({ id, url: "https://checkout.stripe.com/c/pay/" + id }), { status: 200, headers: { "content-type": "application/json" } });
+      }
       checkoutPriceIds.push(body.get("line_items[0][price]") ?? "");
     }
     const result = url.endsWith("/checkout/sessions")
@@ -396,6 +402,55 @@ describe.skipIf(!enabled)("Stripe billing lifecycle with deterministic Test Mode
     const recovered = await prisma.subscription.findUniqueOrThrow({ where: { userId: owner.userId } });
     expect(recovered.status).toBe("active");
     expect(recovered.lastStripeEventCreatedAt?.getTime()).toBe((baseTime + 22) * 1000);
+  });
+
+
+  it("sells QR layouts once and unlocks them permanently only after a matching signed payment", async () => {
+    const owner = await account();
+    const before = await owner.agent.get("/api/v1/billing/qr-templates").expect(200);
+    expect(before.body.templates.find((item: { id: string }) => item.id === "minimal")).toMatchObject({ unlocked: true, priceAmount: 0 });
+    expect(before.body.templates.find((item: { id: string }) => item.id === "classic")).toMatchObject({ unlocked: false, priceAmount: 149 });
+
+    const checkout = await owner.agent.post("/api/v1/billing/qr-templates/classic/checkout")
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+      .send({ returnPath: `/animals/${owner.userId}` }).expect(200);
+    expect(checkout.body.url).toContain("checkout.stripe.com");
+    expect(checkout.body.sessionId).toBeTruthy();
+    const checkoutBody = qrCheckoutBodies.at(-1)!;
+    expect(checkoutBody.get("mode")).toBe("payment");
+    expect(checkoutBody.get("line_items[0][price_data][currency]")).toBe("eur");
+    expect(checkoutBody.get("line_items[0][price_data][unit_amount]")).toBe("149");
+    expect(checkoutBody.get("metadata[purchase_type]")).toBe("qr_template");
+    expect(checkoutBody.get("metadata[user_id]")).toBe(owner.userId);
+    expect(checkoutBody.get("metadata[template_id]")).toBe("classic");
+
+    const paymentEvent = {
+      id: `evt_vivarqo_qr_${randomUUID()}`,
+      type: "checkout.session.completed",
+      data: { object: {
+        id: checkout.body.sessionId, mode: "payment", client_reference_id: owner.userId,
+        payment_status: "paid", currency: "eur", amount_total: 149,
+        payment_intent: "pi_test_qr_" + randomUUID(),
+        metadata: { purchase_type: "qr_template", user_id: owner.userId, template_id: "classic" },
+      } },
+    };
+    const wrongAmountEvent = {
+      ...paymentEvent,
+      id: `evt_vivarqo_qr_wrong_${randomUUID()}`,
+      data: { object: { ...paymentEvent.data.object, amount_total: 148 } },
+    };
+    await sendEvent(owner.agent, wrongAmountEvent).expect(200);
+    const stillLocked = await owner.agent.get("/api/v1/billing/qr-templates").expect(200);
+    expect(stillLocked.body.templates.find((item: { id: string }) => item.id === "classic").unlocked).toBe(false);
+
+    await sendEvent(owner.agent, paymentEvent).expect(200);
+    const afterPayment = await owner.agent.get("/api/v1/billing/qr-templates").expect(200);
+    expect(afterPayment.body.templates.find((item: { id: string }) => item.id === "classic")).toMatchObject({ unlocked: true, priceAmount: 149 });
+    await sendEvent(owner.agent, paymentEvent).expect(200);
+    const secondCheckout = await owner.agent.post("/api/v1/billing/qr-templates/classic/checkout")
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf).send({}).expect(200);
+    expect(secondCheckout.body).toMatchObject({ alreadyUnlocked: true, url: null });
+    expect(qrCheckoutBodies).toHaveLength(1);
   });
 
   it("rejects expired and invalid webhook signatures without persisting the event", async () => {

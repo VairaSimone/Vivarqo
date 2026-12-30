@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { qrMatrix } from "./qr";
+import { qrMatrix, renderQrTemplateSvg } from "./qr";
 
 describe("local QR encoder", () => {
   it("creates valid-sized matrices for QR versions 1 through 5", () => {
@@ -48,5 +48,38 @@ describe("local QR encoder", () => {
 
   it("rejects values longer than the supported QR versions", () => {
     expect(() => qrMatrix("A".repeat(107))).toThrow("QR_VALUE_TOO_LONG");
+  });
+
+  it("renders a branded minimal print label and keeps the QR quiet zone", () => {
+    const svg = renderQrTemplateSvg("https://vivarqo.it/public/animals/0123456789abcdefghijklmnopqrstuv");
+    expect(svg).toContain("By Vivarqo.it");
+    expect(svg).toContain('width="70mm" height="92mm"');
+    expect(svg).toContain("shape-rendering=\"crispEdges\"");
+    expect(svg).toContain("M");
+  });
+
+  it("prints only selected label fields and escapes user-entered values", () => {
+    const svg = renderQrTemplateSvg(
+      "https://vivarqo.it/animals/qr/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "breeder",
+      { name: "Boa <A>", species: "Boa constrictor", morph: "Anery", identifier: "B-001", sex: "Male" },
+      ["name", "species", "identifier"],
+      "it",
+    );
+    expect(svg).toContain("Boa &lt;A&gt;");
+    expect(svg).toContain("Boa constrictor");
+    expect(svg).toContain("B-001");
+    expect(svg).not.toContain("Anery");
+    expect(svg).not.toContain("Male");
+  });
+
+  it("supports distinct premium print layouts", () => {
+    const value = "https://vivarqo.it/public/animals/0123456789abcdefghijklmnopqrstuv";
+    const classic = renderQrTemplateSvg(value, "classic");
+    const botanical = renderQrTemplateSvg(value, "botanical");
+    const registry = renderQrTemplateSvg(value, "registry");
+    expect(classic).not.toBe(botanical);
+    expect(botanical).not.toBe(registry);
+    expect(registry).toContain("ANIMAL REGISTRY");
   });
 });

@@ -153,21 +153,125 @@ export function qrMatrix(value: string): boolean[][] {
   return buildMatrix(dataCodewords(bytes, version), version);
 }
 
-export function downloadQrSvg(value: string, filename = "vivarqo-qr.svg"): void {
+
+export type QrTemplateId = "minimal" | "classic" | "breeder" | "botanical" | "registry";
+export type QrLabelField = "name" | "identifier" | "species" | "morph" | "sex" | "birthDate";
+export interface QrLabelDetails {
+  name?: string | null;
+  identifier?: string | null;
+  species?: string | null;
+  morph?: string | null;
+  sex?: string | null;
+  birthDate?: string | null;
+}
+const XML_LABELS: Record<QrLabelField, { it: string; en: string }> = {
+  name: { it: "Nome", en: "Name" },
+  identifier: { it: "Codice", en: "ID" },
+  species: { it: "Specie", en: "Species" },
+  morph: { it: "Morph", en: "Morph" },
+  sex: { it: "Sesso", en: "Sex" },
+  birthDate: { it: "Nascita", en: "Born" },
+};
+function escapeXml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;",
+  })[character] ?? character);
+}
+function fitLabel(value: string, maxLength = 28): string {
+  const clean = value.replace(/[\u0000-\u001f\u007f]/g, " ").trim();
+  return clean.length > maxLength ? clean.slice(0, maxLength - 1) + "…" : clean;
+}
+function qrLabelEntries(details: QrLabelDetails, fields: readonly QrLabelField[], locale: "it" | "en") {
+  return fields.map((field) => {
+    const raw = details[field];
+    const value = typeof raw === "string" ? raw.trim() : "";
+    if (!value) return null;
+    return { label: XML_LABELS[field][locale], value: fitLabel(value) };
+  }).filter((entry): entry is { label: string; value: string } => Boolean(entry));
+}
+function qrDataPath(matrix: boolean[][], quiet: number, scale: number): string {
+  const parts: string[] = [];
+  matrix.forEach((row, y) => row.forEach((dark, x) => {
+    if (dark) parts.push(`M${(x + quiet) * scale} ${(y + quiet) * scale}h${scale}v${scale}h-${scale}z`);
+  }));
+  return parts.join("");
+}
+
+/** Creates a print-ready vector label. The QR matrix is not decorated or
+ * covered, and the four-module quiet zone remains clear on every template. */
+export function renderQrTemplateSvg(
+  value: string,
+  templateId: QrTemplateId = "minimal",
+  details: QrLabelDetails = {},
+  fields: readonly QrLabelField[] = [],
+  locale: "it" | "en" = "it",
+): string {
   const matrix = qrMatrix(value);
   const quiet = 4;
-  const size = matrix.length + quiet * 2;
-  const paths: string[] = [];
-  matrix.forEach((row, y) => row.forEach((dark, x) => {
-    if (dark) paths.push("M" + (x + quiet) + " " + (y + quiet) + "h1v1h-1z");
-  }));
-  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + size + " " + size + '" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="' + paths.join("") + '" fill="#183a34"/></svg>';
+  const scale = 7;
+  const qrWidth = (matrix.length + quiet * 2) * scale;
+  const qrX = (700 - qrWidth) / 2;
+  const qrY = 330;
+  const entries = qrLabelEntries(details, fields, locale);
+  const brandColor = templateId === "breeder" ? "#e5eee7" : "#527166";
+  const taglineColor = templateId === "breeder" ? "#e5eee7" : "#6b8176";
+  const brand = `<text x="350" y="875" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="24" letter-spacing="1.5" fill="${brandColor}">By Vivarqo.it</text>`;
+  const qrPanel = (round = 22) =>
+    `<rect x="${qrX - 24}" y="${qrY - 24}" width="${qrWidth + 48}" height="${qrWidth + 48}" rx="${round}" fill="#fff"/>` +
+    `<path d="${qrDataPath(matrix, quiet, scale)}" transform="translate(${qrX} ${qrY})" fill="#183a34" shape-rendering="crispEdges"/>`;
+  const heading = (color: string, eyebrow: string) =>
+    `<text x="350" y="76" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="20" font-weight="700" letter-spacing="4" fill="${color}">${eyebrow}</text>`;
+  const title = details.name ? fitLabel(details.name, 32) : (locale === "it" ? "Scheda animale" : "Animal profile");
+  const titleMarkup = `<text x="350" y="126" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="34" font-weight="700" fill="#183a34">${escapeXml(title)}</text>`;
+  const infoMarkup = entries.map((entry, index) => {
+    const column = index % 2;
+    const row = Math.floor(index / 2);
+    const x = column === 0 ? 72 : 365;
+    const y = 172 + row * 54;
+    return `<g><text x="${x}" y="${y}" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="700" letter-spacing="1.2" fill="#6c7f75">${escapeXml(entry.label.toUpperCase())}</text><text x="${x}" y="${y + 23}" font-family="Arial,Helvetica,sans-serif" font-size="20" font-weight="600" fill="#203b34">${escapeXml(entry.value)}</text></g>`;
+  }).join("");
+  let artwork = "";
+  switch (templateId) {
+    case "classic":
+      artwork = `<rect width="700" height="920" rx="26" fill="#faf8f1"/><rect x="28" y="28" width="644" height="864" rx="20" fill="none" stroke="#315d50" stroke-width="3"/><rect x="28" y="28" width="644" height="12" rx="6" fill="#315d50"/>${heading("#315d50","VIVARQO  /  ANIMAL LABEL")}${titleMarkup}${infoMarkup}${qrPanel()}`;
+      break;
+    case "breeder":
+      artwork = `<rect width="700" height="920" rx="30" fill="#183a34"/><path d="M0 0H700V150Q350 220 0 150Z" fill="#254f45"/><circle cx="630" cy="85" r="44" fill="#c47b59" opacity=".92"/>${heading("#e5eee7","BREEDER SERIES")}${titleMarkup.replace('fill="#183a34"','fill="#fff"')}${infoMarkup.replaceAll('fill="#6c7f75"','fill="#bfd1c7"').replaceAll('fill="#203b34"','fill="#fff"')}${qrPanel(16)}`;
+      break;
+    case "botanical":
+      artwork = `<rect width="700" height="920" rx="34" fill="#f1f0e5"/><path d="M0 0H700V16H0Z" fill="#899b7b"/><circle cx="70" cy="92" r="24" fill="#d5ddc8"/><circle cx="632" cy="220" r="35" fill="#e7c4a9"/><path d="M42 700C115 650 134 770 66 805M658 650C590 700 580 790 646 820" fill="none" stroke="#899b7b" stroke-width="5" stroke-linecap="round"/>${heading("#6c8065","FIELD NOTES  •  VIVARQO")}${titleMarkup}${infoMarkup}${qrPanel(30)}`;
+      break;
+    case "registry":
+      artwork = `<rect width="700" height="920" fill="#fff"/><rect x="24" y="24" width="652" height="872" fill="none" stroke="#262b29" stroke-width="4"/><path d="M24 152H676M24 760H676" stroke="#262b29" stroke-width="3"/><path d="M48 42H652M48 878H652" stroke="#a5aca8" stroke-width="1"/>${heading("#262b29","ANIMAL REGISTRY / VIVARQO")}${titleMarkup}${infoMarkup}${qrPanel(0)}`;
+      break;
+    default:
+      artwork = `<rect width="700" height="920" fill="#fff"/><rect x="24" y="24" width="652" height="872" rx="18" fill="none" stroke="#d7e1dc" stroke-width="2"/><rect x="24" y="24" width="652" height="8" rx="4" fill="#183a34"/><text x="350" y="116" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="16" letter-spacing="3" fill="#6b8176">ANIMAL QR</text>${qrPanel(12)}`;
+      break;
+  }
+  const tagline = locale === "it" ? "Scansiona per aprire la scheda" : "Scan to open the profile";
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="70mm" height="92mm" viewBox="0 0 700 920" role="img" aria-label="${escapeXml(tagline)}"><title>${escapeXml(title)} — By Vivarqo.it</title>${artwork}<text x="350" y="828" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="17" fill="${taglineColor}">${escapeXml(tagline)}</text>${brand}</svg>`;
+}
+
+export function downloadQrTemplateSvg(
+  value: string,
+  filename: string,
+  templateId: QrTemplateId,
+  details: QrLabelDetails,
+  fields: readonly QrLabelField[],
+  locale: "it" | "en",
+): void {
+  const svg = renderQrTemplateSvg(value, templateId, details, fields, locale);
   const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = filename;
+  anchor.download = filename.toLowerCase().endsWith(".svg") ? filename : filename + ".svg";
   document.body.append(anchor);
   anchor.click();
   anchor.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+export function downloadQrSvg(value: string, filename = "vivarqo-qr.svg"): void {
+  downloadQrTemplateSvg(value, filename, "minimal", {}, [], "it");
+}
+

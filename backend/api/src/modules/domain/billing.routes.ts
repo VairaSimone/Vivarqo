@@ -10,6 +10,24 @@ import { getUserEntitlements } from "./billing-entitlements.js";
 
 type StripeObject = Record<string, unknown> & { id?: string; object?: string; metadata?: Record<string, unknown> };
 type StripeEvent = { id: string; type: string; created: number; data: { object: StripeObject } };
+
+const QR_TEMPLATE_CATALOG = [
+  { id: "minimal", priceAmount: 0, nameIt: "Minimal", nameEn: "Minimal", descriptionIt: "QR essenziale con firma By Vivarqo.it.", descriptionEn: "Clean QR with By Vivarqo.it signature." },
+  { id: "classic", priceAmount: 149, nameIt: "Classica", nameEn: "Classic", descriptionIt: "Etichetta ordinata con nome, specie e dettagli selezionati.", descriptionEn: "Clean label with name, species and selected details." },
+  { id: "breeder", priceAmount: 199, nameIt: "Allevatore", nameEn: "Breeder", descriptionIt: "Stile verde bosco con scheda identificativa in evidenza.", descriptionEn: "Forest-green breeder label with a prominent identity panel." },
+  { id: "botanical", priceAmount: 199, nameIt: "Botanica", nameEn: "Botanical", descriptionIt: "Stile salvia e avorio con dettagli tipografici.", descriptionEn: "Sage-and-ivory layout with editorial typography." },
+  { id: "registry", priceAmount: 149, nameIt: "Registro", nameEn: "Registry", descriptionIt: "Etichetta tecnica monocromatica per archiviazione e rack.", descriptionEn: "Monochrome technical label for records and racks." },
+] as const;
+function qrTemplateById(value: unknown) {
+  return typeof value === "string" ? QR_TEMPLATE_CATALOG.find((item) => item.id === value) ?? null : null;
+}
+function qrTemplateReturnPath(value: unknown): string {
+  if (typeof value !== "string" || value.length > 180) return "/animals";
+  if (/^\/animals\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) return value;
+  if (value === "/billing") return value;
+  return "/animals";
+}
+
 function routeId(value: string | string[] | undefined): string {
   const id = Array.isArray(value) ? value[0] : value;
   if (!id || !z.string().uuid().safeParse(id).success) throw new AppError(400, "INVALID_ID", "Invalid subscription id");
@@ -99,7 +117,7 @@ function verifyStripeSignature(rawBody: Buffer, signatureHeader: string | undefi
   });
 }
 
-type BillingTransaction = Pick<typeof prisma, "$queryRaw" | "subscription" | "stripeWebhookEvent" | "user" | "emailDeliveryAttempt" | "notificationPreferences">;
+type BillingTransaction = Pick<typeof prisma, "$queryRaw" | "subscription" | "stripeWebhookEvent" | "qrTemplatePurchase" | "user" | "emailDeliveryAttempt" | "notificationPreferences">;
 
 async function queueBillingEmail(
   tx: BillingTransaction,
@@ -303,6 +321,46 @@ async function syncStripeEvent(tx: BillingTransaction, event: StripeEvent, price
     return false;
   }
 
+
+  // A signed one-time Checkout event unlocks a QR layout permanently. This path
+  // is kept separate from recurring subscription lifecycle synchronization.
+  if (eventType.startsWith("checkout.session.") && object.metadata?.purchase_type === "qr_template") {
+    const userId = typeof object.metadata.user_id === "string" ? object.metadata.user_id : null;
+    const template = qrTemplateById(object.metadata.template_id);
+    const sessionId = stringId(object.id);
+    if (!userId || !z.string().uuid().safeParse(userId).success || !template || !sessionId) return false;
+    await lockBillingUser(tx, userId);
+    const purchase = await tx.qrTemplatePurchase.findUnique({
+      where: { userId_templateId: { userId, templateId: template.id } },
+    });
+    if (!purchase || purchase.stripeCheckoutSessionId !== sessionId || purchase.status === "paid") return false;
+    if (eventType === "checkout.session.expired") {
+      await tx.qrTemplatePurchase.update({ where: { id: purchase.id }, data: { status: "expired", checkoutUrl: null, expiresAt: timestamp(object.expires_at) } });
+      return false;
+    }
+    if (eventType === "checkout.session.async_payment_failed") {
+      await tx.qrTemplatePurchase.update({ where: { id: purchase.id }, data: { status: "failed", checkoutUrl: null } });
+      return false;
+    }
+    if (eventType !== "checkout.session.completed" && eventType !== "checkout.session.async_payment_succeeded") return false;
+    const validPayment = object.mode === "payment" && object.payment_status === "paid"
+      && object.currency === "eur" && object.amount_total === template.priceAmount;
+    if (!validPayment) return false;
+    await tx.qrTemplatePurchase.update({
+      where: { id: purchase.id },
+      data: {
+        status: "paid",
+        stripePaymentIntentId: stringId(object.payment_intent),
+        amountTotal: template.priceAmount,
+        currency: "eur",
+        checkoutUrl: null,
+        expiresAt: timestamp(object.expires_at) ?? purchase.expiresAt,
+        unlockedAt: eventCreatedAt,
+      },
+    });
+    return false;
+  }
+
   if (eventType === "checkout.session.completed") {
     const userRaw = typeof object.client_reference_id === "string" ? object.client_reference_id :
       typeof object.metadata?.user_id === "string" ? object.metadata.user_id : null;
@@ -379,6 +437,91 @@ export function createBillingRouter(options: BillingRouterOptions = {}) {
   const annualPriceId = options.annualPriceId ?? env.STRIPE_PRICE_ANNUAL_ID;
   const configuredPriceIds = [monthlyPriceId, annualPriceId].filter((value): value is string => Boolean(value));
   const appOrigin = options.appOrigin ?? env.APP_ORIGIN;
+
+
+  router.get("/billing/qr-templates", requireSession, async (req, res) => {
+    const auth = res.locals.auth as AuthContext;
+    const purchases = await prisma.qrTemplatePurchase.findMany({
+      where: { userId: auth.userId, status: "paid" },
+      select: { templateId: true, unlockedAt: true },
+      orderBy: { unlockedAt: "asc" },
+    });
+    const unlocked = new Set(purchases.map((item) => item.templateId));
+    const language = (req.get("accept-language") ?? "").toLowerCase().split(",")[0] ?? "";
+    const english = language.startsWith("en");
+    res.status(200).json({ templates: QR_TEMPLATE_CATALOG.map((item) => ({
+      id: item.id,
+      name: english ? item.nameEn : item.nameIt,
+      description: english ? item.descriptionEn : item.descriptionIt,
+      priceAmount: item.priceAmount,
+      currency: "EUR",
+      unlocked: item.priceAmount === 0 || unlocked.has(item.id),
+      unlockedAt: purchases.find((purchase) => purchase.templateId === item.id)?.unlockedAt ?? null,
+    })) });
+  });
+
+  router.post("/billing/qr-templates/:templateId/checkout", requireSession, async (req, res) => {
+    const auth = res.locals.auth as AuthContext;
+    const template = qrTemplateById(req.params.templateId);
+    if (!template || template.priceAmount <= 0) throw new AppError(404, "QR_TEMPLATE_NOT_PURCHASABLE", "The selected QR template is not available for purchase");
+    const input = z.object({ returnPath: z.string().optional() }).safeParse(req.body ?? {});
+    if (!input.success) throw new AppError(400, "INVALID_QR_TEMPLATE_CHECKOUT", "The checkout request is invalid");
+    const returnPath = qrTemplateReturnPath(input.data.returnPath);
+    const language = (req.get("accept-language") ?? "").toLowerCase().split(",")[0] ?? "";
+    const english = language.startsWith("en");
+    const result = await prisma.$transaction(async (tx) => {
+      await lockBillingUser(tx, auth.userId);
+      let purchase = await tx.qrTemplatePurchase.findUnique({
+        where: { userId_templateId: { userId: auth.userId, templateId: template.id } },
+      });
+      if (purchase?.status === "paid") return { alreadyUnlocked: true as const, url: null, sessionId: null };
+      const now = new Date();
+      if (purchase?.status === "pending" && purchase.checkoutUrl && purchase.expiresAt && purchase.expiresAt > now) {
+        return { alreadyUnlocked: false as const, url: purchase.checkoutUrl, sessionId: purchase.stripeCheckoutSessionId };
+      }
+      const attempt = (purchase?.checkoutAttempt ?? 0) + 1;
+      purchase = purchase
+        ? await tx.qrTemplatePurchase.update({ where: { id: purchase.id }, data: {
+            status: "pending", checkoutAttempt: attempt, stripeCheckoutSessionId: null,
+            stripePaymentIntentId: null, checkoutUrl: null, expiresAt: null, unlockedAt: null,
+          } })
+        : await tx.qrTemplatePurchase.create({ data: {
+            userId: auth.userId, templateId: template.id, status: "pending", checkoutAttempt: attempt,
+          } });
+      const successUrl = `${appOrigin}${returnPath}${returnPath.includes("?") ? "&" : "?"}qr_template_checkout=success&session_id={CHECKOUT_SESSION_ID}`;
+      const cancelUrl = `${appOrigin}${returnPath}${returnPath.includes("?") ? "&" : "?"}qr_template_checkout=cancelled`;
+      const form = new URLSearchParams();
+      form.set("mode", "payment");
+      form.set("success_url", successUrl);
+      form.set("cancel_url", cancelUrl);
+      form.set("client_reference_id", auth.userId);
+      form.set("customer_email", auth.email);
+      form.set("line_items[0][price_data][currency]", "eur");
+      form.set("line_items[0][price_data][unit_amount]", String(template.priceAmount));
+      form.set("line_items[0][price_data][product_data][name]", `Vivarqo QR — ${english ? template.nameEn : template.nameIt}`);
+      form.set("line_items[0][price_data][product_data][description]", english ? template.descriptionEn : template.descriptionIt);
+      form.set("line_items[0][quantity]", "1");
+      form.set("metadata[purchase_type]", "qr_template");
+      form.set("metadata[user_id]", auth.userId);
+      form.set("metadata[template_id]", template.id);
+      form.set("payment_intent_data[metadata][purchase_type]", "qr_template");
+      form.set("payment_intent_data[metadata][user_id]", auth.userId);
+      form.set("payment_intent_data[metadata][template_id]", template.id);
+      const session = await stripeRequest("checkout/sessions", form, `vivarqo-qr-template-${purchase.id}-${attempt}`, options);
+      if (typeof session.url !== "string" || typeof session.id !== "string") {
+        throw new AppError(502, "BILLING_PROVIDER_ERROR", "The payment provider returned an invalid checkout session");
+      }
+      await tx.qrTemplatePurchase.update({ where: { id: purchase.id }, data: {
+        stripeCheckoutSessionId: session.id,
+        checkoutUrl: session.url,
+        amountTotal: template.priceAmount,
+        currency: "eur",
+        expiresAt: timestamp(session.expires_at) ?? new Date(Date.now() + 23 * 60 * 60 * 1000),
+      } });
+      return { alreadyUnlocked: false as const, url: session.url, sessionId: session.id };
+    }, { maxWait: 5_000, timeout: 25_000 });
+    res.status(200).json(result);
+  });
 
   router.post("/billing/checkout", requireSession, async (req, res) => {
     const auth = res.locals.auth as AuthContext;

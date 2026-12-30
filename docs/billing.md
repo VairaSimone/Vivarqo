@@ -38,6 +38,9 @@ Use Test Mode Price IDs and Test Mode credentials in staging. Use Live Mode IDs 
 Configure a Stripe webhook pointing to `/api/v1/webhooks/stripe` and subscribe to:
 
 - `checkout.session.completed`
+- `checkout.session.expired`
+- `checkout.session.async_payment_succeeded`
+- `checkout.session.async_payment_failed`
 - `customer.subscription.created`
 - `customer.subscription.updated`
 - `customer.subscription.deleted`
@@ -47,3 +50,12 @@ Configure a Stripe webhook pointing to `/api/v1/webhooks/stripe` and subscribe t
 Configure the Stripe Customer Portal so customers can update payment methods and cancel subscriptions. The application grants Premium only after a verified subscription event supplies a recognized Price ID and a valid paid-through period.
 
 The deployed API validates that both recurring Price IDs are configured. Checkout accepts only `monthly` or `annual`; it never accepts an arbitrary client-supplied Stripe Price ID.
+
+
+## QR print templates — one-time purchases
+
+The Minimal QR download is free and includes the "By Vivarqo.it" signature. Additional print layouts are sold as one-time purchases through Stripe Checkout (EUR, card payment): Classic €1.49, Breeder €1.99, Botanical €1.99 and Registry €1.49. Prices are defined server-side in the QR template catalogue; the browser never chooses a Stripe amount or Price ID.
+
+A paid template is permanently unlocked for the account that completed payment. Access is granted only after a signed Stripe Checkout webhook confirms a paid one-time session whose account, template, currency and amount match the server catalogue. Browser redirects never grant access. Configure the Stripe endpoint to deliver `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded` and `checkout.session.async_payment_failed`, in addition to the existing subscription and invoice events.
+
+QR labels are generated locally in the browser as SVG. Public-share labels include only fields explicitly enabled in that public share; private notes, health records and location data are not included.

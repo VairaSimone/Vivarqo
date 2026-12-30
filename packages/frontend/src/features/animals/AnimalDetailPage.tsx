@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { parseFeedingSessionsResponse } from "@vivarqo/contracts/care";
 import type { FeedingEntryDto, FeedingSessionDto, FeedingSessionsResponseDto } from "@vivarqo/contracts/care";
 import { api, ApiError } from "../../lib/api";
-import { downloadQrSvg, qrMatrix } from "../../lib/qr";
+import { qrMatrix } from "../../lib/qr";
+import { QrTemplateDialog } from "./QrTemplateDialog";
 import { dateForInput, dateTimeInputToUtc, dateTimeInputValue, formatDate, formatDateTime, formatWeight, getArray, getString, gramsToWeight, queryString, todayDate, weightToGrams, weightUnitLabel } from "../../lib/domain";
 import type { Locale } from "../../lib/domain";
 import type { AnimalDto, AnimalNoteDto, AnimalDocumentDto, CareRecordDto, GeneticTraitDto, PublicShareDto, ShedDto, WeightDto } from "@vivarqo/contracts/animals";
@@ -46,6 +47,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
   const animalResource = useResource<{ animal: AnimalDto }>(`/animals/${encodeURIComponent(id)}`);
   const [tab, setTab] = useState("overview");
   const [internalQrBusy, setInternalQrBusy] = useState(false);
+  const [qrTemplateRequest, setQrTemplateRequest] = useState<{ value: string; filename: string; visibleFields?: string[] } | null>(null);
   const [dossierOpen, setDossierOpen] = useState(false);
   const [recordKind, setRecordKind] = useState<"weight" | "shed" | "note" | null>(null);
   const [recordEdit, setRecordEdit] = useState<CareRecordDto | null>(null);
@@ -514,8 +516,8 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
     setInternalQrBusy(true);
     try {
       const result = await api.get<{ path: string }>(`/animals/${encodeURIComponent(id)}/internal-qr`);
-      downloadQrSvg(window.location.origin + result.path, "vivarqo-internal-" + id + ".svg");
-      show(locale === "it" ? "QR interno scaricato." : "Internal QR downloaded.");
+      setQrTemplateRequest({ value: window.location.origin + result.path, filename: "vivarqo-internal-" + id + ".svg" });
+      show(locale === "it" ? "Scegli un modello per il QR da stampare." : "Choose a print template for this QR code.");
     } catch (reason) {
       show(reason instanceof ApiError ? reason.message : t("operationFailed"));
     } finally {
@@ -872,7 +874,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
 
     {tab === "share" && <section className="animal-share-section">
       <div className="animal-share-back"><Button size="sm" variant="secondary" onClick={() => setTab("overview")}><Icon name="arrow-left" size={14} />{locale === "it" ? "Torna alla scheda" : "Back to profile"}</Button></div>
-      <PublicSharePanel animalId={id} animalName={animalName} locale={locale} hasPhoto={Boolean(getString(animal, "photoUrl"))} resource={share.data?.share ?? null} reload={share.reload} show={show} />
+      <PublicSharePanel animalId={id} animalName={animalName} locale={locale} hasPhoto={Boolean(getString(animal, "photoUrl"))} resource={share.data?.share ?? null} reload={share.reload} show={show} onOpenQrTemplates={(value, filename, visibleFields) => setQrTemplateRequest({ value, filename, visibleFields })} />
     </section>}
     {hatchlingCareModal && <Modal title={locale === "it" ? "Prime cure del piccolo" : "Hatchling care milestones"} onClose={() => setHatchlingCareModal(false)}>
       <form className="form-stack" onSubmit={saveHatchlingCare}>
@@ -977,6 +979,23 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
       onClose={() => setDossierOpen(false)}
       onManagePublicShare={() => { setDossierOpen(false); setTab("share"); }}
     />}
+    {qrTemplateRequest && animal && <QrTemplateDialog
+      open={true}
+      onClose={() => setQrTemplateRequest(null)}
+      value={qrTemplateRequest.value}
+      filename={qrTemplateRequest.filename}
+      details={{
+        name: animal.name,
+        identifier: animal.identifier,
+        species: animal.species,
+        morph: animal.morph,
+        sex: t(animal.sex),
+        birthDate: animal.birthDate ? formatDate(animal.birthDate, locale) : null,
+      }}
+      visibleFields={qrTemplateRequest.visibleFields}
+      locale={locale}
+      returnPath={`/animals/${encodeURIComponent(id)}`}
+    />}
     {toast}
   </div>;
 }
@@ -997,7 +1016,7 @@ function RecordList({ records, kind, locale, onEdit, onDelete, readOnly = false,
   return <div className="record-list">{records.map((record) => <div className="record-row" key={getString(record, "id")}><div><strong>{kind === "weight" ? formatAnimalWeight(Number(getString(record, "weightG")), locale, category) : kind === "shed" ? getString(record, "outcome") : getString(record, "title") || getString(record, "category")}</strong><small>{formatDate(kind === "weight" ? getString(record, "measuredAt") : getString(record, "occurredAt"), locale)}</small>{kind === "note" && <p>{getString(record, "body")}</p>}</div>{!readOnly && <div className="row-actions"><IconButton label={translate(locale, "edit")} onClick={() => onEdit(record)}><Icon name="edit" size={15} /></IconButton><IconButton label={translate(locale, "delete")} onClick={() => onDelete(record)}><Icon name="trash" size={15} /></IconButton></div>}</div>)}</div>;
 }
 
-function PublicSharePanel({ animalId, animalName, locale, hasPhoto, resource, reload, show }: { animalId: string; animalName: string; locale: Locale; hasPhoto: boolean; resource: PublicShareDto | null; reload: () => void; show: (message: string) => void }) {
+function PublicSharePanel({ animalId, animalName, locale, hasPhoto, resource, reload, show, onOpenQrTemplates }: { animalId: string; animalName: string; locale: Locale; hasPhoto: boolean; resource: PublicShareDto | null; reload: () => void; show: (message: string) => void; onOpenQrTemplates: (value: string, filename: string, visibleFields: string[]) => void }) {
   const t = (key: string) => translate(locale, key);
   const share = resource;
   const visible = share?.visibleFields ?? ["name", "species", "morph"];
@@ -1050,7 +1069,7 @@ function PublicSharePanel({ animalId, animalName, locale, hasPhoto, resource, re
     {url && qr && <div className="qr-share">
       <div><strong>{locale === "it" ? "QR code della scheda" : "Profile QR code"}</strong>
         <small>{locale === "it" ? "Generato localmente nel browser, senza servizi esterni." : "Generated locally in your browser, without external services."}</small>
-        <Button size="sm" variant="secondary" onClick={() => downloadQrSvg(url, "vivarqo-" + animalId + ".svg")}><Icon name="download" size={14} />{locale === "it" ? "Scarica QR SVG" : "Download QR SVG"}</Button>
+        <Button size="sm" variant="secondary" onClick={() => onOpenQrTemplates(url, "vivarqo-" + animalId + ".svg", visible)}><Icon name="download" size={14} />{locale === "it" ? "Personalizza e scarica" : "Choose print template"}</Button>
       </div>
       <svg className="share-qr" viewBox={"0 0 " + (qr.length + 8) + " " + (qr.length + 8)} role="img" aria-label={locale === "it" ? "Codice QR scheda animale" : "Animal profile QR code"} shapeRendering="crispEdges">
         <rect width={qr.length + 8} height={qr.length + 8} fill="#fff" />

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { AnimalProductivityPanel } from "./AnimalProductivityPanel";
 import { api, ApiError } from "../../lib/api";
-import { downloadQrSvg, qrMatrix } from "../../lib/qr";
+import { qrMatrix } from "../../lib/qr";
 import { dateForInput, formatDate, formatDateTime, formatWeight, getArray, getString, gramsToWeight, queryString, todayDate, weightToGrams, weightUnitLabel } from "../../lib/domain";
 import type { Locale } from "../../lib/domain";
 import type { AnimalDto } from "@vivarqo/contracts/animals";
