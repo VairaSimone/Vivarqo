@@ -1,6 +1,6 @@
 export type ImportLocale = "it" | "en";
 export interface ImportIssuePresentation { fileColumn: string; targetField: string; reason: string; suggestion: string; }
-type IssueKind = "required" | "animal" | "datetime" | "date" | "duplicate" | "number" | "choice" | "dogCat" | "generic";
+type IssueKind = "required" | "animal" | "datetime" | "date" | "duplicate" | "number" | "choice" | "dogCat" | "tooSmall" | "tooBig" | "email" | "invalid" | "generic";
 
 function safeLabel(value: string): string {
   return value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
@@ -13,8 +13,12 @@ function classifyReason(reason: string): IssueKind {
   if (/timezone offset|date and time/.test(value)) return "datetime";
   if (/yyyy-mm-dd|calendar date|invalid date/.test(value)) return "date";
   if (/expected number|received nan|not a number|must be a number/.test(value)) return "number";
-  if (/invalid option|invalid enum|expected .+ received .+/.test(value)) return "choice";
+  if (/invalid email|email address/.test(value)) return "email";
+  if (/invalid option|invalid enum/.test(value)) return "choice";
+  if (/too small|at least|minimum|>=/.test(value)) return "tooSmall";
+  if (/too big|at most|maximum|<=/.test(value)) return "tooBig";
   if (/\brequired\b|received undefined|expected .+ undefined/.test(value)) return "required";
+  if (/invalid input|expected .+ received .+/.test(value)) return "invalid";
   return "generic";
 }
 function localizeReason(reason: string, kind: IssueKind, locale: ImportLocale): string {
@@ -27,7 +31,11 @@ function localizeReason(reason: string, kind: IssueKind, locale: ImportLocale): 
     number: "Il valore deve essere un numero valido.",
     choice: "Il valore non corrisponde a una delle opzioni ammesse.",
     dogCat: "Per la categoria cani e gatti devi indicare il tipo cane oppure gatto.",
-    generic: safeLabel(reason) || "Il valore non supera la validazione.",
+    tooSmall: "Il valore è inferiore al minimo consentito.",
+    tooBig: "Il valore supera il massimo consentito.",
+    email: "L'indirizzo email non è valido.",
+    invalid: "Il valore non ha il tipo o il formato richiesto.",
+    generic: "Il valore non rispetta una regola di validazione: " + (safeLabel(reason) || "formato non valido."),
   };
   const en: Record<IssueKind, string> = {
     required: "A required value is missing.",
@@ -38,7 +46,11 @@ function localizeReason(reason: string, kind: IssueKind, locale: ImportLocale): 
     number: "The value must be a valid number.",
     choice: "The value does not match one of the allowed options.",
     dogCat: "For the dogs and cats category, choose either dog or cat.",
-    generic: safeLabel(reason) || "The value did not pass validation.",
+    tooSmall: "The value is below the permitted minimum.",
+    tooBig: "The value exceeds the permitted maximum.",
+    email: "The email address is not valid.",
+    invalid: "The value has the wrong type or format.",
+    generic: "The value does not meet a validation rule: " + (safeLabel(reason) || "invalid format."),
   };
   return (locale === "it" ? it : en)[kind];
 }
@@ -52,6 +64,10 @@ function suggestionFor(kind: IssueKind, locale: ImportLocale): string {
     number: "Inserisci solo il numero, senza unità di misura. Per i decimali usa il punto.",
     choice: "Usa uno dei codici ammessi dal campo, non una descrizione libera. Controlla maiuscole, spazi e valori.",
     dogCat: "Nel campo Tipo animale inserisci dog oppure cat.",
+    tooSmall: "Inserisci un valore pari o superiore al minimo richiesto dal campo.",
+    tooBig: "Riduci il valore rispettando il limite massimo del campo.",
+    email: "Controlla che l'indirizzo sia completo e scritto correttamente.",
+    invalid: "Controlla che il valore sia del tipo previsto: testo, numero, data oppure opzione.",
     generic: "Controlla il formato del valore e le regole del campo Vivarqo indicato.",
   };
   const en: Record<IssueKind, string> = {
@@ -63,6 +79,10 @@ function suggestionFor(kind: IssueKind, locale: ImportLocale): string {
     number: "Enter the number only, without a unit. Use a period for decimal values.",
     choice: "Use one of the field's accepted codes rather than free text. Check spelling and spaces.",
     dogCat: "In the Animal type field, enter dog or cat.",
+    tooSmall: "Enter a value equal to or above the field's minimum.",
+    tooBig: "Reduce the value to stay within the field's maximum.",
+    email: "Check that the address is complete and correctly formatted.",
+    invalid: "Check that the value uses the expected type: text, number, date or allowed option.",
     generic: "Check the value format and the rules for the indicated Vivarqo field.",
   };
   return (locale === "it" ? it : en)[kind];
