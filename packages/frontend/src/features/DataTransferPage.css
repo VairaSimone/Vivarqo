@@ -604,3 +604,44 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Smart spreadsheet recognition */
+.import-source-mode {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 4px 0 18px;
+}
+.import-source-mode > button { min-height: 42px; }
+.import-detection-panel { gap: 18px; }
+.import-detection-fields {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+}
+.import-detection-fields > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.import-detection-fields p { margin: 0; }
+.import-detection-manual {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.import-detection-manual summary {
+  color: var(--text);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 650;
+}
+.import-detection-manual > .field,
+.import-detection-manual > div { margin-top: 12px; }
+@media (max-width: 600px) {
+  .import-source-mode { display: grid; grid-template-columns: 1fr; }
+  .import-source-mode > button { width: 100%; }
+}
