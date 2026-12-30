@@ -596,7 +596,7 @@ function ImportPage({ locale }: { locale: Locale }) {
 
         // Let the user choose when the workbook has several recognised registers
         // or the classifier cannot distinguish a register with high confidence.
-        if (recognisedSheets.length > 1 || getString(firstCandidate, "confidence") !== "high") {
+        if (nonEmptySheets.length > 1 || getString(firstCandidate, "confidence") !== "high") {
           setEntity(targetEntity);
           setSelectedSheet(targetSheet);
           setActiveStep(2);
