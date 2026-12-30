@@ -113,7 +113,8 @@ function ImportPage({ locale }: { locale: Locale }) {
       "Campi minimi: Animali (Nome, Specie, Categoria); Pesate (Identificativo animale, Data pesata, Peso); Mute (Identificativo animale, Data muta, Esito); Alimentazioni (Identificativo animale, Data alimentazione, Esito); Note (Identificativo animale, Data, Categoria, Testo).",
       "Finanze richiede Tipo, Data operazione, Importo EUR, Categoria e Descrizione. Inventario richiede Nome, Categoria, Unità e Giacenza. Cicli riproduttivi richiede Data inizio.",
       "Importa prima il foglio Animali. Poi importa i registri collegati: in Identificativo animale usa il codice già presente nella scheda Vivarqo; non il nome dell'animale.",
-      "Date senza orario: AAAA-MM-GG. Date e orari di pesate, mute, alimentazioni e note: formato ISO 8601 con fuso orario, ad esempio 2026-12-30T14:30:00+01:00."
+      "Date senza orario: AAAA-MM-GG. Date e orari di pesate, mute, alimentazioni e note: formato ISO 8601 con fuso orario, ad esempio 2026-12-30T14:30:00+01:00.",
+      "Valori ammessi: Categoria animale rettili/pesci/uccelli/caniegatti; Tipo animale dog/cat; Sesso male/female/unknown; Stato animale active/sold/transferred/deceased/archived; Esito muta complete/partial/unknown; Esito alimentazione ate/refused/not_offered/unknown; Tipo finanza income/expense; Categoria inventario food/substrate/material/equipment/other; Stato ciclo planned/active/completed/cancelled."
     ],
     mappingRequired: "Completa la mappatura dei campi obbligatori prima di procedere.",
     fixMapping: "Applica mappatura e ricalcola",
@@ -257,7 +258,8 @@ function ImportPage({ locale }: { locale: Locale }) {
       "Minimum fields: Animals (Name, Species, Category); Weights (Animal identifier, Weigh-in date, Weight); Sheds (Animal identifier, Shed date, Outcome); Feedings (Animal identifier, Feeding date, Outcome); Notes (Animal identifier, Date, Category, Text).",
       "Finance requires Type, Operation date, Amount EUR, Category and Description. Inventory requires Name, Category, Unit and Quantity on hand. Reproduction cycles require Start date.",
       "Import Animals first. Then import linked registers: use the identifier already stored in the Vivarqo animal profile; do not use the animal's display name.",
-      "Date-only fields: YYYY-MM-DD. Dates with times in weights, sheds, feedings and notes: ISO 8601 with timezone offset, for example 2026-12-30T14:30:00+01:00."
+      "Date-only fields: YYYY-MM-DD. Dates with times in weights, sheds, feedings and notes: ISO 8601 with timezone offset, for example 2026-12-30T14:30:00+01:00.",
+      "Allowed values: Animal category reptiles/fish/birds/dogs_cats; Animal type dog/cat; Sex male/female/unknown; Animal status active/sold/transferred/deceased/archived; Shed outcome complete/partial/unknown; Feeding outcome ate/refused/not_offered/unknown; Finance type income/expense; Inventory category food/substrate/material/equipment/other; Cycle status planned/active/completed/cancelled."
     ],
     mappingRequired: "Complete the required field mapping before continuing.",
     fixMapping: "Apply mapping and recalculate",
