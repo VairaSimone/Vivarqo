@@ -29,7 +29,9 @@ function remainder(data: number[], degree: number): number[] {
   const result = [...data, ...Array<number>(degree).fill(0)];
   for (let i = 0; i < data.length; i++) {
     const factor = result[i]!;
-    for (let j = 0; j < gen.length; j++) result[i + j] ^= gfMultiply(gen[j]!, factor);
+    // The divisor omits its leading coefficient (1), so each remaining
+    // coefficient applies to the next codeword, not the current one.
+    for (let j = 0; j < gen.length; j++) result[i + j + 1] ^= gfMultiply(gen[j]!, factor);
   }
   return result.slice(data.length);
 }
