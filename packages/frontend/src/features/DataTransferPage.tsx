@@ -110,6 +110,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     issueSuggestionTitle: "Come correggere",
     templateRules: [
       "Non rinominare i fogli o la prima riga delle colonne. Inserisci i dati dalla seconda riga e lascia vuoti i campi facoltativi. I fogli senza dati vengono ignorati.",
+      "Le colonne sono già formattate come testo per evitare conversioni automatiche di Excel su date, numeri e identificativi. Non cambiare il formato delle celle: compila i valori nei formati indicati.",
       "Campi minimi: Animali (Nome, Specie, Categoria); Pesate (Identificativo animale, Data pesata, Peso); Mute (Identificativo animale, Data muta, Esito); Alimentazioni (Identificativo animale, Data alimentazione, Esito); Note (Identificativo animale, Data, Categoria, Testo).",
       "Finanze richiede Tipo, Data operazione, Importo EUR, Categoria e Descrizione. Inventario richiede Nome, Categoria, Unità e Giacenza. Cicli riproduttivi richiede Data inizio.",
       "Importa prima il foglio Animali. Poi importa i registri collegati: in Identificativo animale usa il codice già presente nella scheda Vivarqo; non il nome dell'animale.",
@@ -255,6 +256,7 @@ function ImportPage({ locale }: { locale: Locale }) {
     issueSuggestionTitle: "How to fix",
     templateRules: [
       "Do not rename worksheets or the first header row. Enter data from row 2 and leave optional fields blank. Empty worksheets are ignored.",
+      "Columns are preformatted as text to prevent Excel from automatically converting dates, numbers and identifiers. Keep the cell format unchanged and enter values using the formats below.",
       "Minimum fields: Animals (Name, Species, Category); Weights (Animal identifier, Weigh-in date, Weight); Sheds (Animal identifier, Shed date, Outcome); Feedings (Animal identifier, Feeding date, Outcome); Notes (Animal identifier, Date, Category, Text).",
       "Finance requires Type, Operation date, Amount EUR, Category and Description. Inventory requires Name, Category, Unit and Quantity on hand. Reproduction cycles require Start date.",
       "Import Animals first. Then import linked registers: use the identifier already stored in the Vivarqo animal profile; do not use the animal's display name.",
