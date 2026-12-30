@@ -575,16 +575,6 @@ test("domain CSV imports preview and persist inventory and finance records", asy
   await signIn(page, owner);
   await page.goto("/imports");
 
-  const entitySelect = page.getByLabel("Tipo di dati");
-  // Exercise the actual native/custom select interaction instead of assuming
-  // its option elements are exposed as ordinary descendants in the DOM.
-  for (const entity of [
-    "animals", "weights", "sheds", "notes", "feedings", "finance", "inventory",
-    "reproductionCycles", "reproductiveEvents", "clutches", "eggs", "incubationLogs", "offspringBatches",
-  ]) {
-    await entitySelect.selectOption(entity);
-  }
-
   const imports = [
     {
       entity: "inventory",
@@ -602,19 +592,24 @@ test("domain CSV imports preview and persist inventory and finance records", asy
 
   for (const item of imports) {
     await page.goto("/imports");
-    const currentEntitySelect = page.getByLabel("Tipo di dati");
-    await currentEntitySelect.selectOption(item.entity);
     await page.getByLabel("Scegli CSV o XLSX").setInputFiles({
       name: item.filename,
       mimeType: "text/csv",
       buffer: Buffer.from(item.csv, "utf8"),
     });
 
+    const detectionPromise = page.waitForResponse((response) =>
+      response.url().includes("/api/v1/imports/analyze") && response.request().method() === "POST"
+    );
     const previewPromise = page.waitForResponse((response) =>
       response.url().includes("/api/v1/imports?entity=" + item.entity) &&
       response.request().method() === "POST"
     );
     await page.getByRole("button", { name: "Anteprima" }).click();
+    const detectionResponse = await detectionPromise;
+    expect(detectionResponse.status()).toBe(200);
+    const detection = await detectionResponse.json();
+    expect(detection.sheets[0].candidates[0].entityType).toBe(item.entity);
     const previewResponse = await previewPromise;
     expect(previewResponse.status()).toBe(201);
     const preview = await previewResponse.json();
@@ -1578,7 +1573,8 @@ for (const viewport of responsiveViewports) {
         if (route === "inventory") {
           const itemCards = page.locator(".inventory-item-card");
           if (await itemCards.count() === 0) {
-            await page.getByRole("button", { name: "Nuovo articolo" }).click();
+            await page.locator("header").filter({ hasText: "Risorse /" })
+              .getByRole("button", { name: "Nuovo articolo", exact: true }).click();
             const createInventoryDialog = page.getByRole("dialog");
             await createInventoryDialog.getByLabel("Nome articolo").fill("E2E Responsive Inventory " + viewport.name);
             await createInventoryDialog.getByLabel("Categoria").selectOption("food");
