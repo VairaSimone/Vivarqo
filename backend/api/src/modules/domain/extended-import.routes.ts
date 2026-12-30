@@ -273,6 +273,14 @@ const aliasDefinitions: Array<[string, ...string[]]> = [
 ];
 for (const [field, ...names] of aliasDefinitions) addAlias(field, ...names);
 
+/** Metadata for the intelligent file classifier; validation stays in this module. */
+export const extendedImportDetectionCatalog = Object.entries(definitions).map(([entity, definition]) => ({
+  entity,
+  fields: definition.fields,
+  required: definition.required,
+  aliases,
+}));
+
 function dateTimeInput(value: string): string {
   const local = /^(\d{1,2})[/. -](\d{1,2})[/. -](\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(value);
   if (local) {
