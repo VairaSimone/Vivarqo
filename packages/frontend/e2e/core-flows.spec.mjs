@@ -521,6 +521,10 @@ test("animal CSV import preview, confirmation and persisted result", async ({ pa
     "Animali", "Pesate", "Mute", "Alimentazioni", "Note", "Finanze", "Inventario", "Cicli riproduttivi"
   ]);
   expect(templateAnalysis.sheets.every((sheet) => sheet.rowCount === 0)).toBe(true);
+  const animalTemplate = templateAnalysis.sheets.find((sheet) => sheet.sheet === "Animali");
+  const animalTemplateCandidate = animalTemplate.candidates.find((candidate) => candidate.entityType === "animals");
+  expect(animalTemplateCandidate.mappedHeaders.geneticsNotes).toBe("Note genetiche");
+  expect(animalTemplateCandidate.mappedHeaders.locationLabel).toBe("Ubicazione");
 
   await page.getByLabel("Scegli CSV o XLSX").setInputFiles({
     name: "vivarqo-e2e-animals.csv",
