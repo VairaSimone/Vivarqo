@@ -662,6 +662,7 @@ function ImportPage({ locale }: { locale: Locale }) {
 
   function changeEntity(nextEntity: string) {
     setEntity(nextEntity);
+    setFile(null);
     setAnalysis(null);
     setPreview(null);
     setJobId("");
