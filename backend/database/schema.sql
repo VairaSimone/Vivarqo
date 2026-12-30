@@ -555,7 +555,7 @@ CREATE TABLE finance_entries (
 );
 
 -- ---------------------------------------------------------------------------
--- 8. Abbonamenti, webhook e audit
+-- 8. Abbonamenti, webhook, acquisti QR una tantum e audit
 -- ---------------------------------------------------------------------------
 CREATE TABLE subscriptions (
     id                      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -588,6 +588,28 @@ CREATE TABLE stripe_webhook_events (
     result              VARCHAR(20) NOT NULL DEFAULT 'pending'
                         CHECK (result IN ('pending', 'processed', 'failed', 'ignored')),
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE qr_template_purchases (
+    id                      UUID NOT NULL DEFAULT gen_random_uuid(),
+    user_id                 UUID NOT NULL,
+    template_id             VARCHAR(48) NOT NULL,
+    status                  VARCHAR(20) NOT NULL DEFAULT 'pending',
+    checkout_attempt        INTEGER NOT NULL DEFAULT 0,
+    stripe_checkout_session_id VARCHAR(128),
+    stripe_payment_intent_id VARCHAR(128),
+    checkout_url             TEXT,
+    amount_total             INTEGER,
+    currency                 VARCHAR(3),
+    expires_at               TIMESTAMPTZ(6),
+    unlocked_at              TIMESTAMPTZ(6),
+    created_at               TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at               TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT qr_template_purchases_pkey PRIMARY KEY (id),
+    CONSTRAINT qr_template_purchases_user_id_fkey
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT qr_template_purchases_status_check
+      CHECK (status IN ('pending', 'paid', 'expired', 'failed'))
 );
 
 CREATE TABLE audit_events (
@@ -629,6 +651,15 @@ CREATE UNIQUE INDEX tasks_one_open_per_reminder_rule_idx ON tasks (reminder_rule
 CREATE INDEX push_subscriptions_user_idx ON push_subscriptions (user_id);
 CREATE INDEX notifications_user_created_idx ON notifications (user_id, created_at DESC);
 CREATE INDEX stripe_webhook_events_pending_idx ON stripe_webhook_events (result, event_type, stripe_customer_id, stripe_subscription_id, stripe_event_created_at) WHERE result = 'pending';
+CREATE UNIQUE INDEX qr_template_purchases_user_template_unique
+  ON qr_template_purchases(user_id, template_id);
+CREATE UNIQUE INDEX qr_template_purchases_stripe_checkout_session_id_key
+  ON qr_template_purchases(stripe_checkout_session_id);
+CREATE UNIQUE INDEX qr_template_purchases_stripe_payment_intent_id_key
+  ON qr_template_purchases(stripe_payment_intent_id);
+CREATE INDEX qr_template_purchases_user_status_idx
+  ON qr_template_purchases(user_id, status);
+
 CREATE INDEX notifications_user_unread_idx ON notifications (user_id, created_at DESC) WHERE read_at IS NULL;
 CREATE INDEX notifications_user_category_target_idx ON notifications (user_id, category, target_path);
 CREATE INDEX reproduction_cycles_user_status_started_idx ON reproduction_cycles (user_id, status, started_on DESC);
