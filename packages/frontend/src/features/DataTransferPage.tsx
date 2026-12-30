@@ -299,12 +299,13 @@ function ImportPage({ locale }: { locale: Locale }) {
     startOver: "Start a new import"
   };
 
-  const [entity, setEntity] = useState("animals");
+  const [entity, setEntity] = useState("auto");
   const [dateFormat, setDateFormat] = useState<"DMY" | "MDY">("DMY");
   const [file, setFile] = useState<File | null>(null);
   const [jobId, setJobId] = useState("");
   const [jobStatus, setJobStatus] = useState("preview");
   const [preview, setPreview] = useState<Item | null>(null);
+  const [analysis, setAnalysis] = useState<Item | null>(null);
   const [allowDuplicates, setAllowDuplicates] = useState(false);
   const [selectedSheet, setSelectedSheet] = useState("");
   const [sheetDirty, setSheetDirty] = useState(false);
@@ -567,26 +568,67 @@ function ImportPage({ locale }: { locale: Locale }) {
     setBusy(true);
     setError("");
     try {
+      let targetEntity = entity;
+      let targetSheet = selectedSheet;
+
+      if (entity === "auto") {
+        const detected = await api.upload<Item>("/imports/analyze", file);
+        setAnalysis(detected);
+        const analysedSheets = getArray<Item>(detected, "sheets");
+        const nonEmptySheets = analysedSheets.filter((sheet) => Number(sheet.rowCount ?? 0) > 0);
+        const recognisedSheets = nonEmptySheets.filter((sheet) => getArray<Item>(sheet, "candidates").length > 0);
+
+        if (recognisedSheets.length === 0) {
+          const firstSheet = nonEmptySheets[0];
+          setSelectedSheet(getString(firstSheet, "sheet"));
+          setEntity("animals");
+          setActiveStep(2);
+          setMaxStep((current) => Math.max(current, 2));
+          return;
+        }
+
+        const firstSheet = recognisedSheets[0]!;
+        const firstCandidate = getArray<Item>(firstSheet, "candidates")[0];
+        if (!firstCandidate) throw new Error(copy.fileUploadFailed);
+        targetEntity = getString(firstCandidate, "entityType");
+        targetSheet = getString(firstSheet, "sheet");
+
+        // Let the user choose when the workbook has several recognised registers
+        // or the classifier cannot distinguish a register with high confidence.
+        if (recognisedSheets.length > 1 || getString(firstCandidate, "confidence") !== "high") {
+          setEntity(targetEntity);
+          setSelectedSheet(targetSheet);
+          setActiveStep(2);
+          setMaxStep((current) => Math.max(current, 2));
+          return;
+        }
+      }
+
+      if (!targetEntity || targetEntity === "auto") throw new Error(copy.fileUploadFailed);
+
       const selectedMapping = Object.fromEntries(Object.entries(assignments)
         .filter(([, field]) => Boolean(field))
         .map(([header, field]) => [field, header]));
       const ignoredHeaders = Object.entries(assignments)
         .filter(([, field]) => !field)
         .map(([header]) => header);
-      const params = new URLSearchParams({ entity });
-      if (entity === "snakebee") params.set("dateFormat", dateFormat);
-      if (selectedSheet) params.set("sheet", selectedSheet);
+      const params = new URLSearchParams({ entity: targetEntity });
+      if (targetEntity === "snakebee") params.set("dateFormat", dateFormat);
+      if (targetSheet) params.set("sheet", targetSheet);
       if (Object.keys(selectedMapping).length || ignoredHeaders.length) {
         params.set("mapping", JSON.stringify({ fields: selectedMapping, ignoredHeaders }));
       }
+
       const result = await api.upload<Item>("/imports?" + params.toString(), file);
       const nextId = getString(result, "importId");
       const nextSheets = getArray<string>(result, "sheets");
-      const step = nextStep ?? (nextSheets.length > 1 ? 2 : 3);
+      const step = nextStep ?? (targetEntity === "snakebee" && nextSheets.length > 1 ? 2 : 3);
+      setEntity(targetEntity);
       setPreview(result);
+      setAnalysis(null);
       setJobId(nextId);
       setJobStatus(getString(result, "status", "preview"));
-      setSelectedSheet(getString(result, "selectedSheet"));
+      setSelectedSheet(getString(result, "selectedSheet", targetSheet));
       setSheetDirty(false);
       setAssignments(mapAssignments(result));
       setMappingDirty(false);
@@ -595,14 +637,15 @@ function ImportPage({ locale }: { locale: Locale }) {
       setMaxStep((current) => Math.max(current, step));
       show(t("previewReady"));
     } catch (reason) {
-      setError(reason instanceof ApiError ? reason.message : copy.fileUploadFailed);
+      setError(reason instanceof ApiError ? reason.message : reason instanceof Error ? reason.message : copy.fileUploadFailed);
     } finally {
       setBusy(false);
     }
   }
-
   function selectFile(nextFile: File | null) {
     setFile(nextFile);
+    setEntity((current) => current === "snakebee" ? "snakebee" : "auto");
+    setAnalysis(null);
     setPreview(null);
     setJobId("");
     setJobStatus("preview");
@@ -619,6 +662,7 @@ function ImportPage({ locale }: { locale: Locale }) {
 
   function changeEntity(nextEntity: string) {
     setEntity(nextEntity);
+    setAnalysis(null);
     setPreview(null);
     setJobId("");
     setJobStatus("preview");
@@ -646,6 +690,11 @@ function ImportPage({ locale }: { locale: Locale }) {
 
   const headers = getArray<string>(preview, "headers");
   const sheets = getArray<string>(preview, "sheets");
+  const analysisSheets = getArray<Item>(analysis, "sheets");
+  const nonEmptyAnalysisSheets = analysisSheets.filter((sheet) => Number(sheet.rowCount ?? 0) > 0);
+  const detectedAnalysisSheets = nonEmptyAnalysisSheets.filter((sheet) => getArray<Item>(sheet, "candidates").length > 0);
+  const selectedAnalysisSheet = analysisSheets.find((sheet) => getString(sheet, "sheet") === selectedSheet) ?? nonEmptyAnalysisSheets[0] ?? null;
+  const selectedAnalysisCandidates = getArray<Item>(selectedAnalysisSheet, "candidates");
   const availableFields = getArray<string>(preview, "availableFields");
   const requiredFields = getArray<string[]>(preview, "requiredFields");
   const missingFields = getArray<string[]>(preview, "missingFields");
@@ -880,19 +929,30 @@ function ImportPage({ locale }: { locale: Locale }) {
           </div>
         </div>
       </div>}
+      <div className="import-source-mode" role="group" aria-label={locale === "it" ? "Tipo di importazione" : "Import type"}>
+        <Button type="button" variant={entity === "auto" ? "primary" : "secondary"} onClick={() => changeEntity("auto")} disabled={busy}>
+          <Icon name="file-spreadsheet" size={16} />{locale === "it" ? "Excel / CSV intelligente" : "Smart Excel / CSV"}
+        </Button>
+        <Button type="button" variant={entity === "snakebee" ? "primary" : "secondary"} onClick={() => changeEntity("snakebee")} disabled={busy}>
+          <Icon name="repeat" size={16} />{locale === "it" ? "Migrazione SnakeBee" : "SnakeBee migration"}
+        </Button>
+      </div>
+      {entity === "auto" && <div className="animal-import-intro">
+        <div className="animal-import-icon"><Icon name="scan-search" size={22} /></div>
+        <div>
+          <h3>{locale === "it" ? "Carica il tuo Excel: al riconoscimento pensa Vivarqo" : "Upload your spreadsheet: Vivarqo detects its structure"}</h3>
+          <p>{locale === "it"
+            ? "Il programma analizza i fogli, riconosce il registro e abbina le colonne ai campi disponibili. Ti mostra sempre un'anteprima prima di importare."
+            : "Vivarqo analyses worksheets, identifies the register and matches columns to available fields. You always review a preview before importing."}</p>
+          <div className="animal-import-points">
+            <span><Icon name="file-spreadsheet" size={14} /> XLSX / CSV</span>
+            <span><Icon name="scan-search" size={14} /> {locale === "it" ? "Riconoscimento automatico" : "Automatic detection"}</span>
+            <span><Icon name="shield" size={14} /> {locale === "it" ? "Conferma prima dell'importazione" : "Review before import"}</span>
+          </div>
+        </div>
+      </div>}
       <form className="form-stack" onSubmit={(event) => void uploadPreview(event)}>
         <div className="form-grid">
-          <Field label={t("entityType")}>
-            <Select value={entity} onChange={(event) => changeEntity(event.target.value)} disabled={busy}>
-              {importEntities.map((value) => <option value={value} key={value}>{labels[value]}</option>)}
-            </Select>
-            {entity !== "snakebee" && <div className="row-actions">
-              <Button type="button" variant="secondary" size="sm"
-                onClick={() => void downloadTemplate()}>
-                <Icon name="download" size={15} />{locale === "it" ? "Scarica modello CSV" : "Download CSV template"}
-              </Button>
-            </div>}
-          </Field>
           <Field label={t("chooseFile")} hint={entity === "snakebee" ? copy.snakeBeeFileHint : copy.fileHint}>
             <Input type="file" accept={entity === "snakebee" ? ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : ".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
               required onChange={(event) => selectFile(event.target.files?.[0] ?? null)} disabled={busy} />
@@ -911,6 +971,85 @@ function ImportPage({ locale }: { locale: Locale }) {
           </Button>
         </div>
       </form>
+    </Panel>}
+
+    {activeStep === 2 && analysis && !preview && entity !== "snakebee" && <Panel className="import-step-panel import-detection-panel">
+      <PanelHeader
+        title={locale === "it" ? "Riconoscimento del foglio" : "Worksheet recognition"}
+        description={locale === "it"
+          ? "Vivarqo ha analizzato le intestazioni. Se il file contiene più registri, scegli quale importare adesso."
+          : "Vivarqo analysed the headers. If the workbook contains multiple registers, choose which one to import now."}
+      />
+      {detectedAnalysisSheets.length > 1 && <Alert tone="info">
+        {locale === "it"
+          ? "Sono stati riconosciuti più fogli. Ogni registro viene importato con la propria anteprima e conferma; puoi ripetere la procedura per gli altri fogli."
+          : "Several worksheets were recognised. Each register is imported with its own preview and confirmation; repeat the process for the other worksheets."}
+      </Alert>}
+      {nonEmptyAnalysisSheets.length > 1 && <Field label={locale === "it" ? "Foglio Excel" : "Excel worksheet"}>
+        <Select value={selectedSheet} onChange={(event) => {
+          const nextSheet = event.target.value;
+          const selected = analysisSheets.find((sheet) => getString(sheet, "sheet") === nextSheet);
+          const candidates = getArray<Item>(selected, "candidates");
+          setSelectedSheet(nextSheet);
+          setEntity(getString(candidates[0], "entityType", "animals"));
+        }} disabled={busy}>
+          {nonEmptyAnalysisSheets.map((sheet, index) => {
+            const name = getString(sheet, "sheet", locale === "it" ? "Foglio " + (index + 1) : "Sheet " + (index + 1));
+            const candidate = getArray<Item>(sheet, "candidates")[0];
+            return <option key={name} value={name}>{name} · {candidate ? labels[getString(candidate, "entityType")] || getString(candidate, "entityType") : (locale === "it" ? "Da riconoscere" : "Not recognised")}</option>;
+          })}
+        </Select>
+      </Field>}
+      {selectedAnalysisCandidates.length > 0 ? <>
+        <Field label={locale === "it" ? "Registro riconosciuto" : "Detected register"}>
+          <Select value={entity} onChange={(event) => setEntity(event.target.value)} disabled={busy}>
+            {selectedAnalysisCandidates.map((candidate) => {
+              const value = getString(candidate, "entityType");
+              const confidence = getString(candidate, "confidence");
+              return <option value={value} key={value}>
+                {(labels[value] || value) + (confidence === "high" ? (locale === "it" ? " · corrispondenza alta" : " · high match") : (locale === "it" ? " · da verificare" : " · review"))}
+              </option>;
+            })}
+          </Select>
+        </Field>
+        <div className="import-detection-fields">
+          <strong>{locale === "it" ? "Colonne riconosciute" : "Recognised columns"}</strong>
+          <div>{getArray<string>(selectedAnalysisCandidates.find((candidate) => getString(candidate, "entityType") === entity) ?? selectedAnalysisCandidates[0], "matchedFields")
+            .map((field) => <Badge key={field} tone="success">{fieldLabel(field)}</Badge>)}</div>
+          <p className="muted-note">{locale === "it"
+            ? "La mappatura proposta verrà comunque controllata nella schermata successiva."
+            : "The proposed mapping will still be reviewed on the next screen."}</p>
+        </div>
+        <details className="import-detection-manual">
+          <summary>{locale === "it" ? "Il tipo di registro è diverso?" : "Is this a different register?"}</summary>
+          <Field label={locale === "it" ? "Seleziona manualmente il registro" : "Choose the register manually"}>
+            <Select value={entity} onChange={(event) => setEntity(event.target.value)} disabled={busy}>
+              {importEntities.filter((value) => value !== "snakebee").map((value) => <option value={value} key={value}>{labels[value] || value}</option>)}
+            </Select>
+          </Field>
+        </details>
+      </> : <>
+        <Alert tone="warning">{locale === "it"
+          ? "Non è stato possibile riconoscere automaticamente le intestazioni. Puoi indicare il tipo di registro e correggere la mappatura manualmente."
+          : "The headers could not be recognised automatically. Choose the register type and adjust the mapping manually."}</Alert>
+        <Field label={locale === "it" ? "Tipo di registro" : "Register type"}>
+          <Select value={entity === "auto" ? "animals" : entity} onChange={(event) => setEntity(event.target.value)} disabled={busy}>
+            {importEntities.filter((value) => value !== "snakebee").map((value) => <option value={value} key={value}>{labels[value] || value}</option>)}
+          </Select>
+        </Field>
+      </>}
+      <div className="import-sheet-details">
+        <span><Icon name="file" size={17} />{file?.name || (locale === "it" ? "File caricato" : "Uploaded file")}</span>
+        <span><strong>{Number(selectedAnalysisSheet?.rowCount ?? 0)}</strong> {locale === "it" ? "righe dati" : "data rows"}</span>
+      </div>
+      <div className="import-step-actions">
+        <Button type="button" variant="secondary" onClick={() => {
+          setAnalysis(null); setActiveStep(1); setMaxStep(1);
+        }} disabled={busy}>{locale === "it" ? "Cambia file" : "Change file"}</Button>
+        <Button type="button" onClick={() => void uploadPreview(undefined, 3)} disabled={busy || !file || !entity || entity === "auto"}>
+          <Icon name="arrow-right" />{locale === "it" ? "Continua con l'anteprima" : "Continue to preview"}
+        </Button>
+      </div>
     </Panel>}
 
     {activeStep === 2 && preview && entity === "snakebee" && <Panel className="import-step-panel">
