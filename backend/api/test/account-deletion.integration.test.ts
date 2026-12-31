@@ -16,7 +16,7 @@ describe.skipIf(!integrationEnabled)("Self-service account deletion PostgreSQL i
   let app: Express;
   const userIds = new Set<string>();
   const photoKeys = new Set<string>();
-  const commercialEvidence = { purchases: [] as string[], acceptances: [] as string[], withdrawals: [] as string[] };
+  const commercialEvidence = { purchases: [] as string[], acceptances: [] as string[], withdrawals: [] as string[], subscriptionContracts: [] as string[] };
 
   beforeAll(() => {
     app = createApp({ checkDatabase: async () => undefined });
@@ -26,6 +26,7 @@ describe.skipIf(!integrationEnabled)("Self-service account deletion PostgreSQL i
     if (commercialEvidence.purchases.length) await prisma.qrTemplatePurchase.deleteMany({ where: { id: { in: commercialEvidence.purchases } } });
     if (commercialEvidence.acceptances.length) await prisma.termsAcceptance.deleteMany({ where: { id: { in: commercialEvidence.acceptances } } });
     if (commercialEvidence.withdrawals.length) await prisma.consumerWithdrawal.deleteMany({ where: { id: { in: commercialEvidence.withdrawals } } });
+    if (commercialEvidence.subscriptionContracts.length) await prisma.subscriptionContract.deleteMany({ where: { id: { in: commercialEvidence.subscriptionContracts } } });
     if (userIds.size) await prisma.user.deleteMany({ where: { id: { in: [...userIds] } } });
     await Promise.all([...photoKeys].map((key) => deletePrivateObject(key).catch(() => undefined)));
     await prisma.$disconnect();
@@ -181,6 +182,18 @@ describe.skipIf(!integrationEnabled)("Self-service account deletion PostgreSQL i
       select: { id: true },
     });
     commercialEvidence.withdrawals.push(withdrawalEvidence.id);
+    const subscriptionContractEvidence = await prisma.subscriptionContract.create({
+      data: {
+        userId: user.id,
+        stripeCustomerId: "cus_deletion_" + randomUUID(),
+        stripeSubscriptionId: "sub_deletion_" + randomUUID(),
+        billingInterval: "monthly",
+        status: "canceled",
+        contractConcludedAt: new Date(),
+      },
+      select: { id: true },
+    });
+    commercialEvidence.subscriptionContracts.push(subscriptionContractEvidence.id);
 
     const aquarium = await prisma.aquarium.create({
       data: { userId: user.id, name: "Deletion fixture aquarium", waterType: "freshwater", volumeLiters: 80 },
@@ -236,10 +249,11 @@ describe.skipIf(!integrationEnabled)("Self-service account deletion PostgreSQL i
     expect(tombstone).toMatchObject({ accountStatus: "deleted", displayName: "Account eliminato" });
     expect(tombstone?.email).toBe(`deleted+${user.id}@accounts-deleted.invalid`);
     expect(tombstone?.deletedAt).toBeInstanceOf(Date);
-    const [detachedPurchase, detachedAcceptance, detachedWithdrawal] = await Promise.all([
+    const [detachedPurchase, detachedAcceptance, detachedWithdrawal, detachedSubscriptionContract] = await Promise.all([
       prisma.qrTemplatePurchase.findUniqueOrThrow({ where: { id: purchaseEvidence.id } }),
       prisma.termsAcceptance.findUniqueOrThrow({ where: { id: acceptanceEvidence.id } }),
       prisma.consumerWithdrawal.findUniqueOrThrow({ where: { id: withdrawalEvidence.id } }),
+      prisma.subscriptionContract.findUniqueOrThrow({ where: { id: subscriptionContractEvidence.id } }),
     ]);
     expect(detachedPurchase).toMatchObject({ userId: null, checkoutUrl: null, checkoutReturnPath: null });
     expect(detachedPurchase.retentionExpiresAt?.getTime()).toBeGreaterThan(Date.now());
@@ -247,6 +261,8 @@ describe.skipIf(!integrationEnabled)("Self-service account deletion PostgreSQL i
     expect(detachedAcceptance.retentionExpiresAt?.getTime()).toBeGreaterThan(Date.now());
     expect(detachedWithdrawal).toMatchObject({ userId: null, requesterName: "Deletion Integration" });
     expect(detachedWithdrawal.retentionExpiresAt.getTime()).toBeGreaterThan(Date.now());
+    expect(detachedSubscriptionContract).toMatchObject({ userId: null, stripeSubscriptionId: expect.stringMatching(/^sub_deletion_/) });
+    expect(detachedSubscriptionContract.retentionExpiresAt?.getTime()).toBeGreaterThan(Date.now());
     expect(await prisma.userSession.count({ where: { userId: user.id } })).toBe(0);
     expect(await prisma.importJob.count({ where: { userId: user.id } })).toBe(0);
     expect(await prisma.animalTransfer.count({ where: { userId: user.id } })).toBe(0);
