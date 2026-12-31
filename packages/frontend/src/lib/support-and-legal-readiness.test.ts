@@ -168,11 +168,13 @@ describe("support and legal publication readiness", () => {
     expect(termsIt).toContain("diritto di recesso");
     expect(termsIt).toContain("Allevatore, Botanica, Terra e Specimen costano 1,99 € ciascuno");
     expect(termsIt).toContain("Notturno costa 2,49 €");
+    expect(termsIt).toContain("Fiera / Expo costa 4,99 €");
     expect(termsIt).toContain("pagamento una tantum");
     expect(termsIt).toContain("consenso all'avvio immediato");
     expect(termsIt).toContain("Conferma recesso");
     expect(termsEn).toContain("Breeder, Botanical, Terracotta and Specimen cost €1.99 each");
     expect(termsEn).toContain("Nocturne costs €2.49");
+    expect(termsEn).toContain("Fair / Expo costs €4.99");
     expect(termsIt).not.toMatch(/bozza|draft|review|in revisione|non efficace/i);
     expect(termsEn).toContain("**Version:** 1.2");
     expect(termsEn).toContain("Simone Vaira");

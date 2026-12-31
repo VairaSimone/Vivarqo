@@ -157,7 +157,7 @@ export function qrMatrix(value: string): boolean[][] {
 
 export type QrTemplateId =
   | "minimal" | "classic" | "breeder" | "botanical" | "registry"
-  | "terracotta" | "aquatic" | "nocturne" | "specimen" | "vintage";
+  | "terracotta" | "aquatic" | "nocturne" | "specimen" | "vintage" | "expo";
 export type QrLabelField = "name" | "identifier" | "species" | "morph" | "sex" | "birthDate";
 export type QrLabelVisibility = "internal" | "public";
 export interface QrLabelSize { widthMm: number; heightMm: number }
@@ -420,6 +420,9 @@ export function renderQrTemplateSvg(
     case "vintage":
       artwork = `<rect width="700" height="920" rx="12" fill="#f3e8d3"/><rect x="30" y="30" width="640" height="860" rx="8" fill="none" stroke="${palette.accent}" stroke-width="3"/><rect x="42" y="42" width="616" height="836" rx="4" fill="none" stroke="#c9b18a" stroke-width="1.5"/><path d="M310 68L350 48L390 68L350 88Z" fill="${palette.accent}"/>${heading(palette.accent,"FIELD ARCHIVE  •  VIVARQO")}${titleMarkup}${accentDivider}${infoMarkup}${qrPanel(0)}`;
       break;
+    case "expo":
+      artwork = `<rect width="700" height="920" rx="24" fill="#f6f5ee"/><rect x="24" y="24" width="652" height="872" rx="18" fill="none" stroke="${palette.accent}" stroke-width="3"/><path d="M24 28H676V46H24Z" fill="${palette.accent}"/><rect x="52" y="190" width="596" height="130" rx="16" fill="#e7ece5"/>${heading(palette.accent,"FAIR DISPLAY  •  VIVARQO")}${titleMarkup.replace('font-size="34"','font-size="38"')}${accentDivider}${infoMarkup}${qrPanel(10)}`;
+      break;
     default:
       artwork = `<rect width="700" height="920" fill="#fff"/><rect x="24" y="24" width="652" height="872" rx="18" fill="none" stroke="${palette.accent}" stroke-width="2"/><rect x="24" y="24" width="652" height="8" rx="4" fill="${palette.accent}"/>${heading(palette.accent,"ANIMAL QR")}${titleMarkup}${accentDivider}${infoMarkup}${qrPanel(12)}`;
       break;
@@ -436,6 +439,244 @@ export function renderQrTemplateSvg(
   const footer = `<g font-family="Arial,Helvetica,sans-serif" fill="${footerColor}">${customization.showScope ? `<text x="350" y="792" text-anchor="middle" font-size="18" font-weight="700" letter-spacing="1.5">${escapeXml(scope)}</text>` : ""}${customization.showGuidance ? `<text x="350" y="828" text-anchor="middle" font-size="17">${escapeXml(guidance)}</text>` : ""}</g>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${labelSize.widthMm}mm" height="${labelSize.heightMm}mm" viewBox="0 0 700 920" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${escapeXml(accessibility || title)}"><title>${escapeXml(title)}${customization.showBrand ? " — By Vivarqo.it" : ""}</title>${artwork}${footer}${brand}</svg>`;
 }
+
+
+export interface QrExpoFlyer {
+  value: string;
+  details: QrLabelDetails;
+  visibleFields: readonly string[];
+  publicDescription?: string | null;
+  photoAvailable?: boolean;
+  photoUrl?: string | null;
+}
+
+export type QrExpoPaperSize = "A4" | "A3";
+
+const EXPO_FIELDS: Array<{ id: QrLabelField; it: string; en: string }> = [
+  { id: "morph", it: "Morph", en: "Morph" },
+  { id: "sex", it: "Sesso", en: "Sex" },
+  { id: "birthDate", it: "Nascita", en: "Born" },
+];
+
+function publicAnimalQrUrl(value: string): URL | null {
+  try {
+    const url = new URL(value);
+    const safeProtocol = url.protocol === "https:" || url.protocol === "http:";
+    return safeProtocol && !url.username && !url.password &&
+      /^\/public\/animals\/[A-Za-z0-9_-]{32}$/.test(url.pathname) && !url.search && !url.hash
+      ? url
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export function isPublicExpoQrValue(value: string): boolean {
+  return publicAnimalQrUrl(value) !== null;
+}
+
+export function getPublicExpoPhotoUrl(value: string, visibleFields: readonly string[] = []): string | null {
+  const qrUrl = publicAnimalQrUrl(value);
+  if (!qrUrl || !visibleFields.includes("photo")) return null;
+  const slug = qrUrl.pathname.split("/").at(-1);
+  return new URL(`/api/v1/public/animals/${slug}/photo`, qrUrl.origin).href;
+}
+
+/** A photo is accepted only from the public photo endpoint belonging to the QR's own public share. */
+export function isAllowedExpoPhotoUrl(value: string, photoUrl?: string | null, visibleFields: readonly string[] = []): boolean {
+  if (!visibleFields.includes("photo") || !photoUrl) return false;
+  const qrUrl = publicAnimalQrUrl(value);
+  if (!qrUrl) return false;
+  try {
+    const photo = new URL(photoUrl, qrUrl.origin);
+    const slug = qrUrl.pathname.split("/").at(-1);
+    return photo.origin === qrUrl.origin &&
+      photo.pathname === `/api/v1/public/animals/${slug}/photo` &&
+      !photo.search && !photo.hash;
+  } catch {
+    return false;
+  }
+}
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[character] ?? character);
+}
+
+function safeExpoFlyer(flyer: QrExpoFlyer, locale: "it" | "en"): { qrUrl: URL; photoUrl: string | null; fields: Array<{ label: string; value: string }>; description: string } {
+  const qrUrl = publicAnimalQrUrl(flyer.value);
+  if (!qrUrl) throw new Error("QR_EXPO_REQUIRES_PUBLIC_LINK");
+  const fields = EXPO_FIELDS
+    .filter((field) => flyer.visibleFields.includes(field.id))
+    .map((field) => {
+      const raw = flyer.details[field.id];
+      const value = typeof raw === "string" ? raw.trim() : "";
+      return value ? { label: field[locale], value } : null;
+    })
+    .filter((field): field is { label: string; value: string } => Boolean(field));
+  const name = flyer.visibleFields.includes("name") && flyer.details.name?.trim()
+    ? flyer.details.name.trim()
+    : "";
+  if (name) fields.unshift({ label: locale === "it" ? "Nome" : "Name", value: name });
+  return {
+    qrUrl,
+    photoUrl: flyer.photoAvailable === false
+      ? null
+      : isAllowedExpoPhotoUrl(flyer.value, flyer.photoUrl, flyer.visibleFields)
+        ? new URL(flyer.photoUrl!, qrUrl.origin).href
+        : null,
+    fields,
+    description: flyer.publicDescription?.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 1200) ?? "",
+  };
+}
+
+/** Generates the high-resolution QR vector used by Expo flyers and live previews. */
+export function renderQrCodeSvg(value: string): string {
+  const matrix = qrMatrix(value);
+  const quiet = 4;
+  const side = matrix.length + quiet * 2;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${side} ${side}" role="img" aria-label="QR code"><rect width="${side}" height="${side}" fill="#fff"/><path d="${qrDataPath(matrix, quiet, 1)}" fill="#142c27" shape-rendering="crispEdges"/></svg>`;
+}
+
+/** One public animal per physical A4/A3 portrait sheet, with no private fields or internal QR links. */
+export function createQrExpoPrintDocumentHtml(
+  flyers: readonly QrExpoFlyer[],
+  paperSize: QrExpoPaperSize = "A4",
+  locale: "it" | "en" = "it",
+): string {
+  if (flyers.length < 1 || flyers.length > 500) throw new Error("INVALID_QR_EXPO_FLYER_COUNT");
+  const width = paperSize === "A3" ? 297 : 210;
+  const height = paperSize === "A3" ? 420 : 297;
+  const sheets = flyers.map((flyer) => {
+    const safe = safeExpoFlyer(flyer, locale);
+    const title = flyer.visibleFields.includes("name") && flyer.details.name?.trim()
+      ? flyer.details.name.trim()
+      : (locale === "it" ? "Esemplare" : "Specimen");
+    const species = flyer.visibleFields.includes("species") ? flyer.details.species?.trim() ?? "" : "";
+    const photo = safe.photoUrl
+      ? `<img class="hero-photo" src="${escapeHtml(safe.photoUrl)}" alt="${escapeHtml(title)}" />`
+      : `<div class="photo-placeholder">${locale === "it" ? "FOTO NON DISPONIBILE" : "PHOTO NOT AVAILABLE"}</div>`;
+    const details = safe.fields.map((field) =>
+      `<div class="fact"><dt>${escapeHtml(field.label)}</dt><dd>${escapeHtml(field.value)}</dd></div>`,
+    ).join("");
+    const description = safe.description
+      ? `<section class="description"><h2>${locale === "it" ? "Informazioni sull'esemplare" : "About this specimen"}</h2><p>${escapeHtml(safe.description).replace(/\r?\n/g, "<br>")}</p></section>`
+      : "";
+    const qrSvg = renderQrCodeSvg(flyer.value);
+    return `<section class="sheet sheet-${paperSize.toLowerCase()}" aria-label="${escapeHtml(title)}">
+      <header class="flyer-header">
+        <p class="eyebrow">VIVARQO · ${locale === "it" ? "SCHEDA ESPOSITIVA" : "EXHIBIT PROFILE"}</p>
+        <h1>${escapeHtml(title)}</h1>
+        ${species ? `<p class="species">${escapeHtml(species)}</p>` : ""}
+      </header>
+      <main class="flyer-main">
+        <div class="photo-column">${photo}</div>
+        <div class="details-column">
+          ${details ? `<dl class="facts">${details}</dl>` : ""}
+          ${description}
+        </div>
+      </main>
+      <footer class="flyer-footer">
+        <div class="qr-copy">
+          <p class="qr-kicker">${locale === "it" ? "SCANSIONA PER SAPERNE DI PIÙ" : "SCAN TO LEARN MORE"}</p>
+          <strong>${locale === "it" ? "Apri la scheda pubblica" : "Open the public profile"}</strong>
+          <small>${locale === "it" ? "Informazioni aggiuntive e aggiornate dall'allevatore." : "More information, kept up to date by the breeder."}</small>
+        </div>
+        <div class="qr-code">${qrSvg}</div>
+      </footer>
+      <div class="flyer-brand">By Vivarqo.it</div>
+    </section>`;
+  }).join("\\n");
+  const printInstructions = locale === "it"
+    ? "Una scheda per foglio. Stampa in verticale al 100%, senza adattamento alla pagina. Per una foto nitida usa immagini originali ad alta risoluzione."
+    : "One profile per sheet. Print portrait at 100%, without fit-to-page scaling. Use high-resolution original photos for a sharp result.";
+  return `<!doctype html>
+<html lang="${locale}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${locale === "it" ? "Schede Expo Vivarqo" : "Vivarqo Expo Flyers"}</title>
+<style>
+@page { size: ${paperSize} portrait; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; color: #20342e; background: #fff; font-family: Arial, Helvetica, sans-serif; }
+.print-instructions { max-width: 900px; margin: 16px auto; padding: 12px 16px; border: 1px solid #d5ded8; border-radius: 8px; background: #f0f3ef; color: #344840; font-size: 13px; line-height: 1.5; }
+.sheet { width: ${width}mm; height: ${height}mm; padding: 15mm; margin: 0 auto; display: flex; flex-direction: column; overflow: hidden; position: relative; background: #fbfaf6; break-after: page; page-break-after: always; }
+.sheet:last-child { break-after: auto; page-break-after: auto; }
+.flyer-header { border-bottom: 1.2mm solid #315d50; padding: 0 0 8mm; }
+.eyebrow { margin: 0 0 4mm; color: #6a7c73; font-size: 10pt; font-weight: 700; letter-spacing: .18em; }
+h1 { margin: 0; color: #183a34; font-size: 31pt; line-height: 1.05; overflow-wrap: anywhere; }
+.species { margin: 3mm 0 0; color: #6a7c73; font-size: 16pt; font-style: italic; }
+.flyer-main { display: grid; grid-template-columns: 1.05fr .95fr; gap: 9mm; align-items: start; padding: 9mm 0; flex: 1; min-height: 0; }
+.photo-column { display: grid; place-items: center; min-width: 0; }
+.hero-photo, .photo-placeholder { display: block; width: 100%; max-height: 126mm; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 3mm; background: #e8ece6; }
+.photo-placeholder { display: grid; place-items: center; padding: 8mm; color: #8b9991; font-size: 10pt; font-weight: 700; letter-spacing: .12em; text-align: center; }
+.details-column { min-width: 0; display: grid; gap: 8mm; align-content: start; }
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 5mm 6mm; margin: 0; }
+.fact { min-width: 0; border-bottom: .35mm solid #d6ddd7; padding-bottom: 3mm; }
+.fact dt { margin: 0 0 1.5mm; color: #708178; font-size: 9pt; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.fact dd { margin: 0; color: #263d34; font-size: 14pt; font-weight: 700; overflow-wrap: anywhere; }
+.description h2 { margin: 0 0 2mm; color: #315d50; font-size: 12pt; }
+.description p { margin: 0; color: #3c5047; font-size: 11pt; line-height: 1.5; white-space: normal; overflow-wrap: anywhere; }
+.flyer-footer { display: flex; align-items: center; justify-content: space-between; gap: 8mm; padding: 7mm 8mm; border-radius: 3mm; background: #e8eee8; }
+.qr-copy { display: grid; gap: 2mm; min-width: 0; }
+.qr-kicker { margin: 0; color: #62756b; font-size: 9pt; font-weight: 700; letter-spacing: .12em; }
+.qr-copy strong { color: #183a34; font-size: 16pt; }
+.qr-copy small { color: #64746c; font-size: 9pt; line-height: 1.35; }
+.qr-code { flex: 0 0 54mm; width: 54mm; height: 54mm; padding: 2mm; border-radius: 2mm; background: #fff; }
+.qr-code svg { display: block; width: 100%; height: 100%; }
+.flyer-brand { margin-top: 5mm; text-align: right; color: #7b8b82; font-size: 8pt; letter-spacing: .1em; }
+.sheet-a3 { padding: 19mm; }
+.sheet-a3 .hero-photo, .sheet-a3 .photo-placeholder { max-height: 190mm; }
+.sheet-a3 h1 { font-size: 42pt; }
+.sheet-a3 .fact dd { font-size: 18pt; }
+.sheet-a3 .description p { font-size: 13pt; }
+.sheet-a3 .qr-code { flex-basis: 68mm; width: 68mm; height: 68mm; }
+@media screen { body { min-height: 100vh; padding: 1px 0 24px; background: #e6e9e5; } .sheet { margin: 12px auto; box-shadow: 0 2px 12px #0002; } }
+@media print { .print-instructions { display: none !important; } .sheet { margin: 0; box-shadow: none; } * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+</style>
+</head>
+<body><p class="print-instructions">${escapeHtml(printInstructions)}</p>${sheets}</body>
+</html>`;
+}
+
+export function printQrExpoFlyers(
+  flyers: readonly QrExpoFlyer[],
+  paperSize: QrExpoPaperSize = "A4",
+  locale: "it" | "en" = "it",
+): void {
+  const html = createQrExpoPrintDocumentHtml(flyers, paperSize, locale);
+  const documentUrl = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+  const popup = window.open(documentUrl, "_blank");
+  if (!popup) {
+    URL.revokeObjectURL(documentUrl);
+    throw new Error("QR_PRINT_WINDOW_BLOCKED");
+  }
+
+  let documentUrlRevoked = false;
+  const revokeDocumentUrl = () => {
+    if (documentUrlRevoked) return;
+    documentUrlRevoked = true;
+    URL.revokeObjectURL(documentUrl);
+  };
+  popup.addEventListener("pagehide", revokeDocumentUrl, { once: true });
+  popup.addEventListener("afterprint", revokeDocumentUrl, { once: true });
+  popup.addEventListener("load", () => {
+    const images = Array.from(popup.document.images);
+    void Promise.all(images.map((image) =>
+      image.complete ? Promise.resolve() : image.decode().catch(() => undefined),
+    )).finally(() => {
+      if (popup.closed) {
+        revokeDocumentUrl();
+        return;
+      }
+      popup.focus();
+      popup.print();
+    });
+  }, { once: true });
+}
+
 
 export function downloadQrTemplateSvg(
   value: string,

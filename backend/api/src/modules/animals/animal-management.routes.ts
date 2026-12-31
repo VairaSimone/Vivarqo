@@ -43,8 +43,8 @@ export function createAnimalManagementRouter(){
     const animals=await tx.animal.findMany({
       where:{id:{in:v.animalIds},userId:a.userId,status:"active"},
       select:{
-        id:true,name:true,identifier:true,species:true,morph:true,sex:true,birthDate:true,qrToken:true,
-        publicShare:{select:{slug:true,isEnabled:true,revokedAt:true,visibleFields:true}}
+        id:true,name:true,identifier:true,species:true,morph:true,sex:true,birthDate:true,qrToken:true,photoKey:true,
+        publicShare:{select:{slug:true,isEnabled:true,revokedAt:true,visibleFields:true,publicDescription:true}}
       }
     });
     if(animals.length!==v.animalIds.length)throw new AppError(404,"ANIMALS_NOT_FOUND","One or more active animals were not found");
@@ -77,7 +77,7 @@ export function createAnimalManagementRouter(){
         animalId:animal.id,name:animal.name,identifier:animal.identifier,species:animal.species,morph:animal.morph,
         sex:animal.sex,birthDate:animal.birthDate,
         path:v.kind==="public"?"/public/animals/"+share!.slug:"/animals/qr/"+tokens.get(animal.id),
-        ...(v.kind==="public"?{visibleFields}: {})
+        ...(v.kind==="public"?{visibleFields,publicDescription:share!.publicDescription,photoAvailable:Boolean(animal.photoKey)}: {})
       };
     });
   },{maxWait:5000,timeout:15000});

@@ -464,6 +464,7 @@ describe.skipIf(!enabled)("Stripe billing lifecycle with deterministic Test Mode
       { id: "nocturne", priceAmount: 249 },
       { id: "specimen", priceAmount: 199 },
       { id: "vintage", priceAmount: 229 },
+      { id: "expo", priceAmount: 499 },
     ];
     for (const template of newPremiumTemplates) {
       expect(before.body.templates.find((item: { id: string }) => item.id === template.id))

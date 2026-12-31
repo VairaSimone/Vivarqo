@@ -22,6 +22,7 @@ const QR_TEMPLATE_CATALOG = [
   { id: "nocturne", priceAmount: 249, nameIt: "Notturno", nameEn: "Nocturne", descriptionIt: "Etichetta scura con dettagli eleganti e pannello QR ad alto contrasto.", descriptionEn: "Dark premium label with elegant details and a high-contrast QR panel." },
   { id: "specimen", priceAmount: 199, nameIt: "Specimen", nameEn: "Specimen", descriptionIt: "Scheda scientifica con griglia tecnica e spaziatura da archivio.", descriptionEn: "Scientific specimen card with a technical grid and archival spacing." },
   { id: "vintage", priceAmount: 229, nameIt: "Archivio vintage", nameEn: "Vintage archive", descriptionIt: "Carta avorio e doppia cornice ispirata alle etichette d'archivio.", descriptionEn: "Ivory paper and double frame inspired by classic archive labels." },
+  { id: "expo", priceAmount: 499, nameIt: "Fiera / Expo", nameEn: "Fair / Expo", descriptionIt: "Scheda A4/A3 a pagina intera con foto pubblica, descrizione, dettagli selezionati e QR grande per gli stand in fiera.", descriptionEn: "Full-page A4/A3 exhibition flyer with public photo, description, selected animal details and a large QR for fair stands." },
 ] as const;
 function qrTemplateById(value: unknown) {
   return typeof value === "string" ? QR_TEMPLATE_CATALOG.find((item) => item.id === value) ?? null : null;

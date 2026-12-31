@@ -8,18 +8,17 @@ import { useResource } from "../hooks/useResource";
 import { OnboardingChecklist } from "../components/OnboardingChecklist";
 import { PlanUsageSummary } from "../components/PlanUsageSummary";
 import { Badge, Button, ErrorState, Icon, PageHeader, Panel, PanelHeader, Skeleton, useToast } from "../components/ui";
+import {
+  defaultDashboardWidgetOrder as defaultWidgetOrder,
+  defaultDashboardWidgetVisibility as defaultVisibility,
+  normalizeDashboardWidgetOrder,
+  type DashboardWidgetKey as WidgetKey,
+  type ReorderableDashboardWidgetKey as ReorderableWidgetKey,
+} from "../lib/dashboard-layout";
 import "./dashboard-operations.css";
 
 type TaskFilter = "all" | "overdue" | "today" | "upcoming" | "completed";
-type WidgetKey = "operations" | "priorities" | "quickActions" | "feedingAlerts" | "reminders" | "recent" | "summary" | "onboarding" | "plan";
-type ReorderableWidgetKey = Exclude<WidgetKey, "plan">;
 
-const reorderableWidgetKeys: ReorderableWidgetKey[] = ["operations", "priorities", "quickActions", "feedingAlerts", "reminders", "summary", "recent", "onboarding"];
-const defaultWidgetOrder: ReorderableWidgetKey[] = [...reorderableWidgetKeys];
-const defaultVisibility: Record<WidgetKey, boolean> = {
-  operations: true, priorities: true, quickActions: true, feedingAlerts: true, reminders: true,
-  recent: true, summary: true, onboarding: true, plan: false
-};
 
 type DashboardTasksResponse = {
   tasks: {
@@ -102,13 +101,7 @@ export function DashboardPage({ locale, timezone, navigate }: { locale: Locale; 
   useEffect(() => {
     const layout = accountPreferences.data?.preferences.dashboardLayout;
     if (!layoutReady && accountPreferences.data) {
-      const valid = Array.isArray(layout?.order)
-        ? [...new Set(layout.order.filter((key): key is ReorderableWidgetKey => reorderableWidgetKeys.includes(key as ReorderableWidgetKey)))]
-        : [];
-      const mergedOrder = [...valid, ...defaultWidgetOrder.filter((key) => !valid.includes(key))];
-      // Preserve an existing custom order; insert the new overview first for older saved layouts.
-      if (!valid.includes("operations")) mergedOrder.unshift("operations");
-      setWidgetOrder(mergedOrder);
+      setWidgetOrder(normalizeDashboardWidgetOrder(layout?.order));
       setWidgetVisibility({ ...defaultVisibility, ...(layout?.visibility ?? {}) });
       setLayoutReady(true);
     }
