@@ -205,7 +205,7 @@ export function QrTemplateDialog({
     try {
       const result = await api.post<QrCheckoutResponse>(
         `/billing/qr-templates/${encodeURIComponent(selected.id)}/checkout`,
-        { returnPath, immediateSupplyConsent: true },
+        { returnPath, immediateSupplyConsent: immediateSupplyConsentAccepted },
       );
       if (result.alreadyUnlocked) {
         await refreshCatalogue();
@@ -358,9 +358,9 @@ export function QrTemplateDialog({
                 : "Chiedo espressamente la fornitura immediata di questo modello QR digitale, prima della scadenza del periodo di recesso, e riconosco che, una volta iniziata la fornitura e ricevuta la conferma del contratto su supporto durevole, perderò il diritto di recedere da questo contenuto digitale."}</span>
             </label>
             <small className="qr-template-consent-note">{english
-              ? "This is a separate, optional consent. It is not required to use the free Minimal layout."
-              : "È un consenso separato e facoltativo. Non è richiesto per utilizzare il modello gratuito Minimal."}</small>
-            <Button onClick={() => void purchaseSelected()} loading={busy} disabled={busy || !immediateSupplyConsentAccepted}>
+              ? "This consent is optional. You can still purchase without it; if you do not consent to immediate supply, your statutory withdrawal right is not treated as lost."
+              : "Questo consenso è facoltativo. Puoi acquistare anche senza prestarlo; in tal caso il diritto legale di recesso non viene considerato perso per la fornitura immediata."}</small>
+            <Button onClick={() => void purchaseSelected()} loading={busy} disabled={busy}>
               <Icon name="lock" size={16} />{english ? `Unlock for ${priceLabel(selected.priceAmount)}` : `Sblocca per ${priceLabel(selected.priceAmount)}`}
             </Button>
           </>}
