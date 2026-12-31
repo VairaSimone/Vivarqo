@@ -32,3 +32,5 @@ ALTER TABLE consumer_withdrawals
   ALTER COLUMN retention_expires_at SET NOT NULL;
 CREATE INDEX consumer_withdrawals_retention_idx
   ON consumer_withdrawals(retention_expires_at);
+CREATE INDEX consumer_withdrawals_contract_status_idx
+  ON consumer_withdrawals(contract_type, contract_reference, status);
