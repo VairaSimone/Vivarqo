@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import argon2 from "argon2";
 import type { Express } from "express";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -326,6 +327,11 @@ describe.skipIf(!integrationEnabled)("Authentication and account integration", (
   it("submits a consumer withdrawal declaration and queues its durable receipt", async () => {
     const agent = request.agent(app);
     const account = await newAccount(agent);
+    await agent.post("/api/v1/auth/login")
+      .set("Origin", account.origin)
+      .set("X-CSRF-Token", account.csrfToken)
+      .send({ email: account.email, password: account.password })
+      .expect(200);
     const purchase = await prisma.qrTemplatePurchase.create({
       data: {
         userId: (await prisma.user.findUniqueOrThrow({ where: { email: account.email }, select: { id: true } })).id,
