@@ -272,7 +272,7 @@ export function QrTemplateDialog({
               key={template.id}
               className={"qr-template-choice" + (selectedId === template.id ? " is-selected" : "")}
               aria-pressed={selectedId === template.id}
-              onClick={() => setSelectedId(template.id)}
+              onClick={() => { setSelectedId(template.id); setImmediateSupplyConsentAccepted(false); }}
             >
               <span className="qr-template-thumb">{src && <img src={src} alt="" loading="lazy" />}</span>
               <span className="qr-template-choice-copy">
