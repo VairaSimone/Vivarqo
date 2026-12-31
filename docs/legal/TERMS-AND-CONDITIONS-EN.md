@@ -16,7 +16,7 @@ Vivarqo is an organisational and record-keeping tool. It does not provide veteri
 
 ## 2. Accounts and permitted use
 
-To create an account, users provide a display name, email address and password, accept these Terms and verify their email address. Registration does not initiate a payment: any Premium purchase requires a separate confirmation in Stripe Checkout.
+To create an account, users provide a display name, email address and password, accept these Terms and verify their email address. Registration does not initiate a payment: any Premium subscription or QR layout purchase requires a separate confirmation in Stripe Checkout.
 
 Users must keep credentials confidential, protect their devices, keep account details current and report unauthorised access. Users must not use the service unlawfully, infringe third-party rights, attempt unauthorised access, interfere with security or availability, upload malware or upload content for which they lack the required rights or permissions.
 
