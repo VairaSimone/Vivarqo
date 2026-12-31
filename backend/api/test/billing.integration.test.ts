@@ -361,9 +361,13 @@ describe.skipIf(!enabled)("Stripe billing lifecycle with deterministic Test Mode
       } },
     }).expect(200);
     const contracts = await owner.agent.get("/api/v1/account/withdrawals/contracts").expect(200);
-    expect(contracts.body.contracts.filter((item: { contractType: string }) => item.contractType === "premium_subscription")).toHaveLength(2);
-    expect(contracts.body.contracts.map((item: { contractReference: string }) => item.contractReference))
-      .toEqual(expect.arrayContaining(["sub_test_vivarqo", "sub_test_vivarqo_2"]));
+    const premiumContracts = contracts.body.contracts.filter((item: { contractType: string }) => item.contractType === "premium_subscription");
+    // The scenario also delivered a delayed deletion event for an older Stripe
+    // subscription. It must remain in the durable contract history without
+    // replacing or reviving the current subscription.
+    expect(premiumContracts).toHaveLength(3);
+    expect(premiumContracts.map((item: { contractReference: string }) => item.contractReference))
+      .toEqual(expect.arrayContaining(["sub_test_vivarqo", "sub_old_vivarqo", "sub_test_vivarqo_2"]));
   });
 
   it("replays an invoice failure delivered before checkout and subscription events", async () => {
