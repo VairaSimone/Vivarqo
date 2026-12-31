@@ -46,6 +46,7 @@ describe.skipIf(!enabled)("Stripe billing lifecycle with deterministic Test Mode
   beforeAll(() => {
     app = createApp({
       checkDatabase: async () => undefined,
+      privacyContactEmail: "privacy@example.com",
       billing: {
         secretKey: fakeStripeSecret,
         webhookSecret,
@@ -105,7 +106,7 @@ describe.skipIf(!enabled)("Stripe billing lifecycle with deterministic Test Mode
   it("creates checkout and portal sessions, verifies signed events, syncs subscription states and deduplicates retries", async () => {
     const owner = await account();
     const checkout = await owner.agent.post("/api/v1/billing/checkout")
-      .set("Origin", origin).set("X-CSRF-Token", owner.csrf).send({}).expect(200);
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf).send({ immediateSupplyConsent: true }).expect(200);
     expect(checkout.body.url).toBe("https://checkout.stripe.com/c/pay/cs_test_vivarqo");
     expect(checkoutPriceIds.at(-1)).toBe("price_test_vivarqo");
 
@@ -411,9 +412,14 @@ describe.skipIf(!enabled)("Stripe billing lifecycle with deterministic Test Mode
     expect(before.body.templates.find((item: { id: string }) => item.id === "minimal")).toMatchObject({ unlocked: true, priceAmount: 0 });
     expect(before.body.templates.find((item: { id: string }) => item.id === "classic")).toMatchObject({ unlocked: false, priceAmount: 149 });
 
+    const missingConsent = await owner.agent.post("/api/v1/billing/qr-templates/classic/checkout")
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+      .send({ returnPath: `/animals/${owner.userId}?qr_template_kind=public` }).expect(400);
+    expect(missingConsent.body.code).toBe("INVALID_QR_TEMPLATE_CHECKOUT");
+
     const checkout = await owner.agent.post("/api/v1/billing/qr-templates/classic/checkout")
       .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
-      .send({ returnPath: `/animals/${owner.userId}?qr_template_kind=public` }).expect(200);
+      .send({ returnPath: `/animals/${owner.userId}?qr_template_kind=public`, immediateSupplyConsent: true }).expect(200);
     expect(checkout.body.url).toContain("checkout.stripe.com");
     expect(checkout.body.sessionId).toBeTruthy();
     const pendingStatus = await owner.agent.get(
@@ -422,13 +428,17 @@ describe.skipIf(!enabled)("Stripe billing lifecycle with deterministic Test Mode
     expect(pendingStatus.body).toMatchObject({ templateId: "classic", status: "pending", unlockedAt: null });
     const retryCheckout = await owner.agent.post("/api/v1/billing/qr-templates/classic/checkout")
       .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
-      .send({ returnPath: `/animals/${owner.userId}?qr_template_kind=public` }).expect(200);
+      .send({ returnPath: `/animals/${owner.userId}?qr_template_kind=public`, immediateSupplyConsent: true }).expect(200);
     expect(retryCheckout.body.sessionId).toBe(checkout.body.sessionId);
     const checkoutBody = qrCheckoutBodies.at(-1)!;
     expect(checkoutBody.get("success_url")).toContain(`/animals/${owner.userId}?qr_template_kind=public&qr_template_checkout=success&session_id={CHECKOUT_SESSION_ID}`);
     expect(checkoutBody.get("cancel_url")).toContain(`/animals/${owner.userId}?qr_template_kind=public&qr_template_checkout=cancelled`);
     expect(checkoutBody.get("payment_intent_data[receipt_email]")).toMatch(/billing-.*@example\.com/);
     expect(checkoutBody.get("mode")).toBe("payment");
+    const consentedPurchase = await prisma.qrTemplatePurchase.findFirstOrThrow({ where: { userId: owner.userId, templateId: "classic" } });
+    expect(consentedPurchase.immediateSupplyConsentAt).toBeInstanceOf(Date);
+    expect(consentedPurchase.immediateSupplyConsentVersion).toBe("2026-12-31");
+    expect(consentedPurchase.immediateSupplyConsentText).toContain("Chiedo espressamente");
     expect(checkoutBody.get("line_items[0][price_data][currency]")).toBe("eur");
     expect(checkoutBody.get("line_items[0][price_data][unit_amount]")).toBe("149");
     expect(checkoutBody.get("metadata[purchase_type]")).toBe("qr_template");
