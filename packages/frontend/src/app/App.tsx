@@ -39,7 +39,7 @@ import { Alert, Button, Icon, LoadingState, NotFoundState } from "../components/
 
 const CURRENT_TERMS_VERSION = "2026-12-31";
 
-type User = { id: string; displayName: string; email: string; locale: Locale; timezone: string; emailVerifiedAt: string | null; termsVersion: string | null };
+type User = { id: string; displayName: string; email: string; locale: Locale; timezone: string; emailVerifiedAt: string | null; termsVersion?: string | null };
 type AccountPreferences = { preferences: Record<string, unknown> };
 const pendingBillingPlanKey = "vivarqo:pending-billing-plan";
 
@@ -183,33 +183,7 @@ export function App() {
   }, [authRoute, user, navigate]);
 
   useEffect(() => {
-    async function acceptUpdatedTerms() {
-    if (!user || !termsAccepted || termsBusy) return;
-    setTermsBusy(true);
-    setTermsError("");
-    try {
-      await api.post("/account/terms-acceptance", {
-        accepted: true,
-        termsVersion: CURRENT_TERMS_VERSION,
-      });
-      const result = await api.get<{ user: User }>("/auth/me");
-      setUser(result.user);
-      setTermsAccepted(false);
-      const configuration = await api.get<{ categories: string[]; configuredAt: string | null }>("/onboarding/configuration");
-      const selectedPlan = consumePendingBillingPlan(new URLSearchParams(window.location.search).get("plan"));
-      if (selectedPlan) {
-        navigate(configuration.configuredAt ? "/billing?plan=" + selectedPlan : "/setup?plan=" + selectedPlan);
-      } else {
-        navigate(configuration.configuredAt ? "/today" : "/setup");
-      }
-    } catch (reason) {
-      setTermsError(reason instanceof ApiError ? reason.message : t("operationFailed"));
-    } finally {
-      setTermsBusy(false);
-    }
-  }
-
-  if (isPublic) {
+    if (isPublic) {
       setAuthReady(true);
       return;
     }
@@ -241,6 +215,32 @@ export function App() {
     });
     return () => { active = false; };
   }, [isPublic, navigate]);
+
+  async function acceptUpdatedTerms() {
+    if (!user || !termsAccepted || termsBusy) return;
+    setTermsBusy(true);
+    setTermsError("");
+    try {
+      await api.post("/account/terms-acceptance", {
+        accepted: true,
+        termsVersion: CURRENT_TERMS_VERSION,
+      });
+      const result = await api.get<{ user: User }>("/auth/me");
+      setUser(result.user);
+      setTermsAccepted(false);
+      const configuration = await api.get<{ categories: string[]; configuredAt: string | null }>("/onboarding/configuration");
+      const selectedPlan = consumePendingBillingPlan(new URLSearchParams(window.location.search).get("plan"));
+      if (selectedPlan) {
+        navigate(configuration.configuredAt ? "/billing?plan=" + selectedPlan : "/setup?plan=" + selectedPlan);
+      } else {
+        navigate(configuration.configuredAt ? "/today" : "/setup");
+      }
+    } catch (reason) {
+      setTermsError(reason instanceof ApiError ? reason.message : t("operationFailed"));
+    } finally {
+      setTermsBusy(false);
+    }
+  }
 
   useEffect(() => {
     const value = accountPrefs.data?.preferences ?? {};
