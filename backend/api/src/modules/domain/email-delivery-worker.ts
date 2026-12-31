@@ -120,12 +120,17 @@ async function scheduleRetry(
   now: Date,
   errorCode: string,
 ): Promise<"retried" | "failed"> {
-  if (attempt.attemptNumber >= MAX_ATTEMPTS) {
+  const qrConfirmation = attempt.emailKind === "qr_template_purchased";
+  if (!qrConfirmation && attempt.attemptNumber >= MAX_ATTEMPTS) {
     await markFailed(attempt.id, errorCode);
     return "failed";
   }
   const nextNumber = attempt.attemptNumber + 1;
-  const nextAttemptAt = new Date(now.getTime() + RETRY_DELAYS_MS[attempt.attemptNumber - 1]!);
+  // A paid digital item must not become permanently inaccessible solely because
+  // the mail provider is temporarily unavailable. QR confirmations keep retrying
+  // with a bounded six-hour interval until sent or the purchase becomes terminal.
+  const retryDelay = RETRY_DELAYS_MS[attempt.attemptNumber - 1] ?? (qrConfirmation ? 6 * 60 * 60_000 : RETRY_DELAYS_MS.at(-1)!);
+  const nextAttemptAt = new Date(now.getTime() + retryDelay);
   const changed = await prisma.$transaction(async (tx) => {
     const updated = await tx.emailDeliveryAttempt.updateMany({
       where: { id: attempt.id, status: "processing" },
