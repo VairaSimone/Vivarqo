@@ -40,6 +40,8 @@ const consumerWithdrawalSchema = z.object({
   confirmIdentity: z.literal(true),
 }).strict();
 
+const dashboardWidgetKeys = ["operations", "priorities", "quickActions", "feedingAlerts", "reminders", "recent", "summary", "onboarding", "plan"] as const;
+
 const preferencesPatchSchema = z.object({
   weightUnit: z.enum(["g", "kg", "oz", "lb"]).optional(),
   temperatureUnit: z.enum(["c", "f"]).optional(),
@@ -48,8 +50,8 @@ const preferencesPatchSchema = z.object({
   compactTables: z.boolean().optional(),
   theme: z.enum(["system", "light", "dark"]).optional(),
   dashboardLayout: z.object({
-    order: z.array(z.enum(["priorities", "quickActions", "feedingAlerts", "reminders", "recent", "summary", "onboarding", "plan"])).max(8),
-    visibility: z.record(z.enum(["priorities", "quickActions", "feedingAlerts", "reminders", "recent", "summary", "onboarding", "plan"]), z.boolean()),
+    order: z.array(z.enum(dashboardWidgetKeys)).max(8),
+    visibility: z.record(z.enum(dashboardWidgetKeys), z.boolean()),
   }).strict().refine((layout) => new Set(layout.order).size === layout.order.length, "Widget order must not contain duplicates").optional(),
 }).strict().refine((value) => Object.keys(value).length > 0, "At least one preference is required");
 
