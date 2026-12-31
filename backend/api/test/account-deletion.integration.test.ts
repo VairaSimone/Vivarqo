@@ -27,7 +27,10 @@ describe.skipIf(!integrationEnabled)("Self-service account deletion PostgreSQL i
     if (commercialEvidence.acceptances.length) await prisma.termsAcceptance.deleteMany({ where: { id: { in: commercialEvidence.acceptances } } });
     if (commercialEvidence.withdrawals.length) await prisma.consumerWithdrawal.deleteMany({ where: { id: { in: commercialEvidence.withdrawals } } });
     if (commercialEvidence.subscriptionContracts.length) await prisma.subscriptionContract.deleteMany({ where: { id: { in: commercialEvidence.subscriptionContracts } } });
-    if (userIds.size) await prisma.user.deleteMany({ where: { id: { in: [...userIds] } } });
+    if (userIds.size) {
+      await prisma.healthRecord.deleteMany({ where: { animal: { is: { userId: { in: [...userIds] } } } } });
+      await prisma.user.deleteMany({ where: { id: { in: [...userIds] } } });
+    }
     await Promise.all([...photoKeys].map((key) => deletePrivateObject(key).catch(() => undefined)));
     await prisma.$disconnect();
   });
@@ -149,6 +152,8 @@ describe.skipIf(!integrationEnabled)("Self-service account deletion PostgreSQL i
         status: "paid",
         amountTotal: 149,
         currency: "eur",
+        paidAt: new Date(),
+        unlockedAt: new Date(),
         stripePaymentIntentId: "pi_account_deletion_" + randomUUID(),
         checkoutUrl: "https://checkout.stripe.com/c/pay/temporary",
         checkoutReturnPath: "/animals/" + animal.id,
