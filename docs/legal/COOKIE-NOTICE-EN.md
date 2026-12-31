@@ -1,7 +1,7 @@
 # Cookies and similar technologies notice
 
-**Version:** 1.1  
-**Last updated:** 12 December 2026
+**Version:** 1.2  
+**Last updated:** 31 December 2026
 
 ## 1. About this notice
 
@@ -27,7 +27,7 @@ Preferences remain on your device until you change them or clear the site's data
 
 Push notifications are optional and are enabled only when you choose to turn them on and grant the permission requested by your browser. Your browser and your device's notification service handle the information needed to deliver messages. You can turn notifications off in Vivarqo settings or revoke permission in your browser or device settings.
 
-When you choose a paid plan or open subscription management, you are redirected to a page operated by Stripe. Stripe may use its own cookies and tools on that page, as explained in its privacy and cookie information. When you are on Stripe's website, refer to the information published by that service.
+When you purchase a paid QR layout, choose a Premium plan or open subscription management, you are redirected to a page operated by Stripe. Stripe may use its own cookies and tools on that page, as explained in its privacy and cookie information. When you are on Stripe's website, refer to the information published by that service.
 
 ## 5. Analytics and advertising
 
