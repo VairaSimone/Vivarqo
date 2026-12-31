@@ -170,6 +170,17 @@ describe.skipIf(!enabled)("Stripe billing lifecycle with deterministic Test Mode
     expect(period.stripePriceId).toBe("price_test_vivarqo");
     expect(period.cancelAtPeriodEnd).toBe(true);
     expect(period.currentPeriodEnd?.getTime()).toBe((baseTime + 2_592_000) * 1000);
+    const contractHistory = await prisma.subscriptionContract.findUniqueOrThrow({
+      where: { stripeSubscriptionId: "sub_test_vivarqo" },
+    });
+    expect(contractHistory).toMatchObject({
+      userId: owner.userId,
+      stripeCustomerId: "cus_test_vivarqo",
+      stripeSubscriptionId: "sub_test_vivarqo",
+      status: "active",
+      billingInterval: "monthly",
+    });
+    expect(contractHistory.contractConcludedAt).toBeInstanceOf(Date);
 
     // Stripe does not guarantee event ordering. A distinct, delayed Checkout event
     // must not overwrite the active subscription data already synchronized above.
@@ -322,6 +333,37 @@ describe.skipIf(!enabled)("Stripe billing lifecycle with deterministic Test Mode
     await sendEvent(owner.agent, lateSubscriptionUpdate).expect(200);
     expect((await prisma.subscription.findUniqueOrThrow({ where: { userId: owner.userId } })).status).toBe("canceled");
     expect(stripeFetch).toHaveBeenCalledTimes(2);
+
+    // Re-subscribing creates a new contract without overwriting the old one.
+    await sendEvent(owner.agent, {
+      id: `evt_vivarqo_resubscribe_checkout_${randomUUID()}`,
+      type: "checkout.session.completed",
+      data: { object: {
+        id: "cs_test_resubscribe",
+        client_reference_id: owner.userId,
+        customer: "cus_test_vivarqo",
+        subscription: "sub_test_vivarqo_2",
+        metadata: { user_id: owner.userId, plan: "annual" },
+      } },
+    }).expect(200);
+    await sendEvent(owner.agent, {
+      id: `evt_vivarqo_resubscribe_active_${randomUUID()}`,
+      type: "customer.subscription.updated",
+      data: { object: {
+        id: "sub_test_vivarqo_2",
+        customer: "cus_test_vivarqo",
+        metadata: { user_id: owner.userId, plan: "annual" },
+        status: "active",
+        current_period_start: baseTime,
+        current_period_end: baseTime + 31_536_000,
+        cancel_at_period_end: false,
+        items: { data: [{ price: { id: "price_test_vivarqo_annual" } }] },
+      } },
+    }).expect(200);
+    const contracts = await owner.agent.get("/api/v1/account/withdrawals/contracts").expect(200);
+    expect(contracts.body.contracts.filter((item: { contractType: string }) => item.contractType === "premium_subscription")).toHaveLength(2);
+    expect(contracts.body.contracts.map((item: { contractReference: string }) => item.contractReference))
+      .toEqual(expect.arrayContaining(["sub_test_vivarqo", "sub_test_vivarqo_2"]));
   });
 
   it("replays an invoice failure delivered before checkout and subscription events", async () => {
