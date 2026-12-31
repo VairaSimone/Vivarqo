@@ -5821,6 +5821,69 @@ paths:
           content:
             application/json:
               schema: { type: object, required: [moves], properties: { moves: { type: array, items: { type: object } } } }
+  /api/v1/animals/qr/bulk:
+    post:
+      operationId: createAnimalQrBulk
+      tags: [Animals]
+      summary: Genera o recupera in blocco i QR degli animali selezionati
+      description: Accetta solo animali attivi dell'account autenticato. Per kind=public tutte le schede devono avere una condivisione attiva e non revocata; in risposta vengono restituiti esclusivamente i campi della relativa allowlist. Per kind=internal vengono creati o recuperati token privati distinti.
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/animals/animal-management.routes.ts
+          symbol: bulkQrSchema
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [animalIds]
+              properties:
+                animalIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  uniqueItems: true
+                  items: { type: string, format: uuid }
+                kind:
+                  type: string
+                  enum: [internal, public]
+                  default: internal
+      responses:
+        '200':
+          description: QR ordinati come gli ID richiesti.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [kind, items]
+                properties:
+                  kind: { type: string, enum: [internal, public] }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [animalId, name, path]
+                      properties:
+                        animalId: { type: string, format: uuid }
+                        name: { type: string }
+                        identifier: { type: [string, 'null'] }
+                        species: { type: [string, 'null'] }
+                        morph: { type: [string, 'null'] }
+                        sex: { type: [string, 'null'] }
+                        birthDate: { type: [string, 'null'], format: date-time }
+                        path: { type: string }
+                        visibleFields:
+                          type: array
+                          items: { type: string }
+        '400':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
   /api/v1/animals/{id}/internal-qr:
     parameters:
       - $ref: '#/components/parameters/Id'
