@@ -170,7 +170,7 @@ export function QrTemplateDialog({
       active = false;
       if (timeout !== undefined) window.clearTimeout(timeout);
     };
-  }, [open, checkoutReturnStatus, checkoutSessionId, manualCheck, refreshCatalogue]);
+  }, [open, checkoutReturnStatus, checkoutSessionId, pendingCheckoutSessionId, manualCheck, refreshCatalogue]);
 
   const selected = templates.find((template) => template.id === selectedId) ?? null;
   const svg = useMemo(() => {
