@@ -53,7 +53,7 @@ describe.skipIf(!integrationEnabled)("Authentication and account integration", (
       .post("/api/v1/auth/register")
       .set("Origin", origin)
       .set("X-CSRF-Token", csrfToken)
-      .send({ displayName: "Integration Breeder", email, password, termsAccepted: true, termsVersion: "2026-12-12" });
+      .send({ displayName: "Integration Breeder", email, password, termsAccepted: true, termsVersion: "2026-12-31" });
     expect(registerResponse.status).toBe(202);
     await deliverPendingEmails(email);
 
@@ -84,7 +84,7 @@ describe.skipIf(!integrationEnabled)("Authentication and account integration", (
     expect(verifiedUser?.emailVerifiedAt).toBeInstanceOf(Date);
     expect(verifiedUser?.passwordHash.startsWith("$argon2id$")).toBe(true);
     expect(verifiedUser?.termsAcceptedAt).toBeInstanceOf(Date);
-    expect(verifiedUser?.termsVersion).toBe("2026-12-12");
+    expect(verifiedUser?.termsVersion).toBe("2026-12-31");
 
     const loginResponse = await account.agent
       .post("/api/v1/auth/login")
@@ -287,7 +287,7 @@ describe.skipIf(!integrationEnabled)("Authentication and account integration", (
         email,
         password,
         termsAccepted: true,
-        termsVersion: "2026-12-12",
+        termsVersion: "2026-12-31",
         premiumBillingInterval: "annual",
       });
     expect(registerResponse.status).toBe(202);
