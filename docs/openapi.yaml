@@ -5048,15 +5048,12 @@ paths:
                         state:
                           type: string
                         amountTotal:
-                          type: integer
-                          nullable: true
+                          type: [integer, "null"]
                           description: Importo in centesimi di euro, null per contratti Premium.
                         currency:
-                          type: string
-                          nullable: true
+                          type: [string, "null"]
                         withdrawal:
-                          type: object
-                          nullable: true
+                          type: [object, "null"]
                           required: [id, status, submittedAt]
                           properties:
                             id:
