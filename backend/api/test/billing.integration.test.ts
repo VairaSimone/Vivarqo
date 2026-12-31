@@ -106,7 +106,7 @@ describe.skipIf(!enabled)("Stripe billing lifecycle with deterministic Test Mode
   it("creates checkout and portal sessions, verifies signed events, syncs subscription states and deduplicates retries", async () => {
     const owner = await account();
     const checkout = await owner.agent.post("/api/v1/billing/checkout")
-      .set("Origin", origin).set("X-CSRF-Token", owner.csrf).send({ immediateSupplyConsent: true }).expect(200);
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf).send({}).expect(200);
     expect(checkout.body.url).toBe("https://checkout.stripe.com/c/pay/cs_test_vivarqo");
     expect(checkoutPriceIds.at(-1)).toBe("price_test_vivarqo");
 
