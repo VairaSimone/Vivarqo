@@ -20,6 +20,7 @@ export interface RetentionCleanupSummary {
   expiredQrPurchases: number;
   expiredTermsAcceptances: number;
   expiredConsumerWithdrawals: number;
+  expiredSubscriptionContracts: number;
   privateObjectDeletes: number;
   failedPrivateObjectDeletes: number;
 }
@@ -121,11 +122,13 @@ async function deleteExpiredCommercialEvidence(now: Date): Promise<{
   expiredQrPurchases: number;
   expiredTermsAcceptances: number;
   expiredConsumerWithdrawals: number;
+  expiredSubscriptionContracts: number;
 }> {
   const result = {
     expiredQrPurchases: 0,
     expiredTermsAcceptances: 0,
     expiredConsumerWithdrawals: 0,
+    expiredSubscriptionContracts: 0,
   };
 
   const purchaseWhere = {
@@ -180,6 +183,21 @@ async function deleteExpiredCommercialEvidence(now: Date): Promise<{
     });
     result.expiredConsumerWithdrawals += removed.count;
   }
+
+  const contractWhere = { userId: null, retentionExpiresAt: { lte: now } };
+  for (let batch = 0; batch < MAX_DB_CLEANUP_BATCHES_PER_RUN; batch += 1) {
+    const candidates = await prisma.subscriptionContract.findMany({
+      where: contractWhere,
+      select: { id: true },
+      orderBy: { retentionExpiresAt: "asc" },
+      take: DB_CLEANUP_BATCH_SIZE,
+    });
+    if (candidates.length === 0) break;
+    const removed = await prisma.subscriptionContract.deleteMany({
+      where: { id: { in: candidates.map((row) => row.id) }, ...contractWhere },
+    });
+    result.expiredSubscriptionContracts += removed.count;
+  }
   return result;
 }
 
@@ -207,6 +225,7 @@ export async function cleanupExpiredPrivateData(now = new Date()): Promise<Reten
     expiredQrPurchases: 0,
     expiredTermsAcceptances: 0,
     expiredConsumerWithdrawals: 0,
+    expiredSubscriptionContracts: 0,
     privateObjectDeletes: 0,
     failedPrivateObjectDeletes: 0,
   };
@@ -304,6 +323,7 @@ export async function cleanupExpiredPrivateData(now = new Date()): Promise<Reten
   summary.expiredQrPurchases = commercialEvidence.expiredQrPurchases;
   summary.expiredTermsAcceptances = commercialEvidence.expiredTermsAcceptances;
   summary.expiredConsumerWithdrawals = commercialEvidence.expiredConsumerWithdrawals;
+  summary.expiredSubscriptionContracts = commercialEvidence.expiredSubscriptionContracts;
 
   return summary;
 }
