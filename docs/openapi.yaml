@@ -4957,6 +4957,188 @@ paths:
                 $ref: '#/components/schemas/AccountPreferencesResponse'
         '400':
           $ref: '#/components/responses/Error'
+  /api/v1/account/terms-acceptance:
+    post:
+      operationId: acceptCurrentAccountTerms
+      tags: [Account]
+      summary: Registra la nuova accettazione dei Termini
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/account/account.routes.ts
+          symbol: termsAcceptanceSchema
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [accepted, termsVersion]
+              properties:
+                accepted:
+                  type: boolean
+                  const: true
+                termsVersion:
+                  type: string
+                  const: '2026-12-31'
+      responses:
+        '200':
+          description: Accettazione registrata con data e ora.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accepted, termsVersion, acceptedAt]
+                properties:
+                  accepted:
+                    type: boolean
+                    const: true
+                  termsVersion:
+                    type: string
+                    const: '2026-12-31'
+                  acceptedAt:
+                    type: string
+                    format: date-time
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /api/v1/account/withdrawals/contracts:
+    get:
+      operationId: listConsumerWithdrawalContracts
+      tags: [Account]
+      summary: Elenca i contratti disponibili per l'esercizio online del recesso
+      responses:
+        '200':
+          description: Identità verificata e contratti dell'account con stato di eventuali dichiarazioni già inviate.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [identity, contracts]
+                properties:
+                  identity:
+                    type: object
+                    required: [name, email]
+                    properties:
+                      name:
+                        type: string
+                      email:
+                        type: string
+                        format: email
+                  contracts:
+                    type: array
+                    items:
+                      type: object
+                      required: [contractType, contractReference, contractDescription, contractConcludedAt, state, amountTotal, currency, withdrawal]
+                      properties:
+                        contractType:
+                          type: string
+                          enum: [qr_template, premium_subscription]
+                        contractReference:
+                          type: string
+                        contractDescription:
+                          type: string
+                        contractConcludedAt:
+                          type: string
+                          format: date-time
+                        state:
+                          type: string
+                        amountTotal:
+                          type: integer
+                          nullable: true
+                          description: Importo in centesimi di euro, null per contratti Premium.
+                        currency:
+                          type: string
+                          nullable: true
+                        withdrawal:
+                          type: object
+                          nullable: true
+                          required: [id, status, submittedAt]
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                            status:
+                              type: string
+                              enum: [received, processing, refunded, completed, rejected]
+                            submittedAt:
+                              type: string
+                              format: date-time
+        '401':
+          $ref: '#/components/responses/Error'
+  /api/v1/account/withdrawals:
+    post:
+      operationId: submitConsumerWithdrawal
+      tags: [Account]
+      summary: Trasmette una dichiarazione online di recesso
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/account/account.routes.ts
+          symbol: consumerWithdrawalSchema
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [contractType, contractReference, isConsumer, confirmIdentity]
+              properties:
+                contractType:
+                  type: string
+                  enum: [qr_template, premium_subscription]
+                contractReference:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+                isConsumer:
+                  type: boolean
+                  const: true
+                confirmIdentity:
+                  type: boolean
+                  const: true
+      responses:
+        '202':
+          description: Dichiarazione registrata; la ricevuta email su supporto durevole è stata accodata.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [withdrawal]
+                properties:
+                  withdrawal:
+                    type: object
+                    required: [id, status, submittedAt, confirmationEmail, contractDescription]
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      status:
+                        type: string
+                        enum: [received, processing, refunded, completed, rejected]
+                      submittedAt:
+                        type: string
+                        format: date-time
+                      confirmationEmail:
+                        type: string
+                        format: email
+                      contractDescription:
+                        type: string
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /api/v1/reproduction-cycles/{id}/clutches:
     get:
       operationId: listCycleClutches
