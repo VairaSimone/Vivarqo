@@ -5,6 +5,7 @@ import type { Locale } from "../../lib/domain";
 import type { BillingEntitlementsDto, BillingFreeLimitsDto, BillingPremiumLimitsDto, BillingSubscriptionDto } from "@vivarqo/contracts/settings";
 import { translate } from "../../lib/i18n";
 import { PlanUsageSummary } from "../../components/PlanUsageSummary";
+import { ConsumerWithdrawalsPanel } from "./ConsumerWithdrawalsPanel";
 import { useResource } from "../../hooks/useResource";
 import { Alert, Badge, Button, ErrorState, LoadingState, Modal, PageHeader, Panel, PanelHeader } from "../../components/ui";
 import "./BillingPage.css";
@@ -362,6 +363,8 @@ export function BillingPage({ locale }: { locale: Locale }) {
         </Panel>
       )}
     </>}
+
+    <ConsumerWithdrawalsPanel locale={locale} />
 
     <div className="billing-legal-links">
       <a href="/legal/terms">{t("billingTermsLink")}</a>
