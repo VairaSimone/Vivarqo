@@ -184,6 +184,25 @@ async function processOne(now: Date, sender: EmailSender, userId?: string): Prom
     return "failed";
   }
 
+  const qrPurchasePrefix = "qr-template:purchased:";
+  const qrPurchaseId = attempt.emailKind === "qr_template_purchased" && attempt.deliveryKey.startsWith(qrPurchasePrefix)
+    ? attempt.deliveryKey.slice(qrPurchasePrefix.length)
+    : null;
+  if (attempt.emailKind === "qr_template_purchased") {
+    if (!qrPurchaseId || !/^[0-9a-f-]{36}$/i.test(qrPurchaseId)) {
+      await markFailed(id, "qr_purchase_reference_invalid");
+      return "failed";
+    }
+    const eligiblePurchase = await prisma.qrTemplatePurchase.findFirst({
+      where: { id: qrPurchaseId, userId: attempt.userId, status: "paid" },
+      select: { id: true },
+    });
+    if (!eligiblePurchase) {
+      await markFailed(id, "qr_purchase_not_payable");
+      return "failed";
+    }
+  }
+
   let message: { subject: string; html: string };
   let recipientEmail = attempt.recipientEmail ?? attempt.user.email;
 
@@ -325,10 +344,40 @@ async function processOne(now: Date, sender: EmailSender, userId?: string): Prom
 
   try {
     await sender.send({ to: recipientEmail, subject: message.subject, html: message.html });
-    await prisma.emailDeliveryAttempt.updateMany({
-      where: { id, status: "processing" },
-      data: { status: "sent", sentAt: new Date(), errorCode: null, nextAttemptAt: null },
-    });
+    const sentAt = new Date();
+    if (qrPurchaseId) {
+      // A paid digital purchase is not downloadable until its contract
+      // confirmation has been accepted by the configured email provider.
+      // Commit the entitlement and outbox completion atomically after send().
+      const completed = await prisma.$transaction(async (tx) => {
+        const eligible = await tx.qrTemplatePurchase.findFirst({
+          where: { id: qrPurchaseId, userId: attempt.userId, status: "paid" },
+          select: { id: true, unlockedAt: true },
+        });
+        if (!eligible) return false;
+        if (!eligible.unlockedAt) {
+          const unlocked = await tx.qrTemplatePurchase.updateMany({
+            where: { id: qrPurchaseId, userId: attempt.userId, status: "paid", unlockedAt: null },
+            data: { unlockedAt: sentAt },
+          });
+          if (unlocked.count !== 1) return false;
+        }
+        const markedSent = await tx.emailDeliveryAttempt.updateMany({
+          where: { id, status: "processing" },
+          data: { status: "sent", sentAt, errorCode: null, nextAttemptAt: null },
+        });
+        return markedSent.count === 1;
+      });
+      if (!completed) {
+        await markFailed(id, "qr_purchase_no_longer_eligible");
+        return "failed";
+      }
+    } else {
+      await prisma.emailDeliveryAttempt.updateMany({
+        where: { id, status: "processing" },
+        data: { status: "sent", sentAt, errorCode: null, nextAttemptAt: null },
+      });
+    }
     return "sent";
   } catch {
     return scheduleRetry(context, now, "email_provider_error");
