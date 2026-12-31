@@ -20,6 +20,7 @@ const OperationsPage = lazy(() => import("../features/OperationsPage").then((mod
 const ReproductionPage = lazy(() => import("../features/ReproductionPage").then((module) => ({ default: module.ReproductionPage })));
 const GeneticsPage = lazy(() => import("../features/GeneticsPage").then((module) => ({ default: module.GeneticsPage })));
 const InventoryDocumentsPage = lazy(() => import("../features/InventoryDocumentsPage").then((module) => ({ default: module.InventoryDocumentsPage })));
+const QrTemplatesPage = lazy(() => import("../features/QrTemplatesPage").then((module) => ({ default: module.QrTemplatesPage })));
 const FinancePage = lazy(() => import("../features/FinancePage").then((module) => ({ default: module.FinancePage })));
 const SettingsPage = lazy(() => import("../features/SettingsPage").then((module) => ({ default: module.SettingsPage })));
 const HelpCenterPage = lazy(() => import("../features/HelpCenterPage").then((module) => ({ default: module.HelpCenterPage })));
@@ -38,7 +39,7 @@ import { normalizeThemePreference, type ThemePreference } from "../lib/theme-pre
 import { useResource } from "../hooks/useResource";
 import { Alert, Button, Icon, LoadingState, NotFoundState } from "../components/ui";
 
-const CURRENT_TERMS_VERSION = "2026-12-31";
+const CURRENT_TERMS_VERSION = "2026-12-31-v1.2";
 
 type User = { id: string; displayName: string; email: string; locale: Locale; timezone: string; emailVerifiedAt: string | null; termsVersion?: string | null; requiredTermsVersion?: string | null };
 
@@ -460,6 +461,7 @@ export function App() {
   else if (matches("/genetics")) page = <GeneticsPage locale={locale} navigate={navigate} />;
   else if (matches("/inventory") || matches("/documents")) page = <InventoryDocumentsPage locale={locale} path={path} navigate={navigate} />;
   else if (matches("/finance")) page = <FinancePage locale={locale} path={path} />;
+  else if (matches("/qr-templates")) page = <QrTemplatesPage locale={locale} path={path} navigate={navigate} />;
   else if (matches("/help")) page = <HelpCenterPage locale={locale} navigate={navigate} />;
   else if (matches("/imports")) page = <DataTransferPage locale={locale} mode="import" />;
   else if (matches("/exports")) page = <DataTransferPage locale={locale} mode="export" account={{ displayName: user.displayName, email: user.email }} />;

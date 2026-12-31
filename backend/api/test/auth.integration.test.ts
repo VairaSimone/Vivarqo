@@ -60,7 +60,7 @@ describe.skipIf(!integrationEnabled)("Authentication and account integration", (
       .post("/api/v1/auth/register")
       .set("Origin", origin)
       .set("X-CSRF-Token", csrfToken)
-      .send({ displayName: "Integration Breeder", email, password, termsAccepted: true, termsVersion: "2026-12-31" });
+      .send({ displayName: "Integration Breeder", email, password, termsAccepted: true, termsVersion: "2026-12-31-v1.2" });
     expect(registerResponse.status).toBe(202);
     await deliverPendingEmails(email);
 
@@ -99,7 +99,7 @@ describe.skipIf(!integrationEnabled)("Authentication and account integration", (
 
     const blocked = await agent.get("/api/v1/account/preferences").expect(409);
     expect(blocked.body.code).toBe("TERMS_REACCEPTANCE_REQUIRED");
-    expect(blocked.body.details).toMatchObject({ requiredTermsVersion: "2026-12-31" });
+    expect(blocked.body.details).toMatchObject({ requiredTermsVersion: "2026-12-31-v1.2" });
 
     const me = await agent.get("/api/v1/auth/me").expect(200);
     expect(me.body.user.termsVersion).toBe("2026-01-01");
@@ -108,14 +108,14 @@ describe.skipIf(!integrationEnabled)("Authentication and account integration", (
     const accepted = await agent.post("/api/v1/account/terms-acceptance")
       .set("Origin", account.origin)
       .set("X-CSRF-Token", account.csrfToken)
-      .send({ accepted: true, termsVersion: "2026-12-31" })
+      .send({ accepted: true, termsVersion: "2026-12-31-v1.2" })
       .expect(200);
-    expect(accepted.body).toMatchObject({ accepted: true, termsVersion: "2026-12-31" });
+    expect(accepted.body).toMatchObject({ accepted: true, termsVersion: "2026-12-31-v1.2" });
 
     const preferences = await agent.get("/api/v1/account/preferences").expect(200);
     expect(preferences.body).toBeDefined();
     const evidence = await prisma.termsAcceptance.findFirstOrThrow({
-      where: { userId: user.id, termsVersion: "2026-12-31", source: "existing_account_reacceptance" },
+      where: { userId: user.id, termsVersion: "2026-12-31-v1.2", source: "existing_account_reacceptance" },
     });
     expect(evidence.acceptedAt).toBeInstanceOf(Date);
   });
@@ -127,7 +127,7 @@ describe.skipIf(!integrationEnabled)("Authentication and account integration", (
     expect(verifiedUser?.emailVerifiedAt).toBeInstanceOf(Date);
     expect(verifiedUser?.passwordHash.startsWith("$argon2id$")).toBe(true);
     expect(verifiedUser?.termsAcceptedAt).toBeInstanceOf(Date);
-    expect(verifiedUser?.termsVersion).toBe("2026-12-31");
+    expect(verifiedUser?.termsVersion).toBe("2026-12-31-v1.2");
 
     const loginResponse = await account.agent
       .post("/api/v1/auth/login")
@@ -340,7 +340,7 @@ describe.skipIf(!integrationEnabled)("Authentication and account integration", (
 
     const me = await agent.get("/api/v1/auth/me").expect(200);
     expect(me.body.user.termsVersion).toBe("2026-12-12");
-    expect(me.body.user.requiredTermsVersion).toBe("2026-12-31");
+    expect(me.body.user.requiredTermsVersion).toBe("2026-12-31-v1.2");
     const blocked = await agent.get("/api/v1/billing/subscription").expect(409);
     expect(blocked.body.code).toBe("TERMS_REACCEPTANCE_REQUIRED");
 
@@ -353,19 +353,19 @@ describe.skipIf(!integrationEnabled)("Authentication and account integration", (
 
     const acceptance = await agent.post("/api/v1/account/terms-acceptance/?source=terms-page")
       .set("Origin", origin).set("X-CSRF-Token", csrf)
-      .send({ accepted: true, termsVersion: "2026-12-31" }).expect(200);
-    expect(acceptance.body).toMatchObject({ accepted: true, termsVersion: "2026-12-31" });
+      .send({ accepted: true, termsVersion: "2026-12-31-v1.2" }).expect(200);
+    expect(acceptance.body).toMatchObject({ accepted: true, termsVersion: "2026-12-31-v1.2" });
 
     const updatedMe = await agent.get("/api/v1/auth/me").expect(200);
-    expect(updatedMe.body.user.termsVersion).toBe("2026-12-31");
-    expect(updatedMe.body.user.requiredTermsVersion).toBe("2026-12-31");
+    expect(updatedMe.body.user.termsVersion).toBe("2026-12-31-v1.2");
+    expect(updatedMe.body.user.requiredTermsVersion).toBe("2026-12-31-v1.2");
     await agent.get("/api/v1/billing/subscription").expect(200);
     const history = await prisma.termsAcceptance.findMany({
       where: { userId: user.id },
       orderBy: { acceptedAt: "asc" },
     });
     expect(history).toHaveLength(2);
-    expect(history[1]).toMatchObject({ termsVersion: "2026-12-31", source: "existing_account_reacceptance" });
+    expect(history[1]).toMatchObject({ termsVersion: "2026-12-31-v1.2", source: "existing_account_reacceptance" });
   });
 
   it("submits a consumer withdrawal declaration and queues its durable receipt", async () => {
@@ -463,7 +463,7 @@ describe.skipIf(!integrationEnabled)("Authentication and account integration", (
         email,
         password,
         termsAccepted: true,
-        termsVersion: "2026-12-31",
+        termsVersion: "2026-12-31-v1.2",
         premiumBillingInterval: "annual",
       });
     expect(registerResponse.status).toBe(202);

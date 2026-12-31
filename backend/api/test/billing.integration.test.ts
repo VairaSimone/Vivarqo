@@ -458,6 +458,17 @@ describe.skipIf(!enabled)("Stripe billing lifecycle with deterministic Test Mode
     const before = await owner.agent.get("/api/v1/billing/qr-templates").expect(200);
     expect(before.body.templates.find((item: { id: string }) => item.id === "minimal")).toMatchObject({ unlocked: true, priceAmount: 0 });
     expect(before.body.templates.find((item: { id: string }) => item.id === "classic")).toMatchObject({ unlocked: false, priceAmount: 149 });
+    const newPremiumTemplates = [
+      { id: "terracotta", priceAmount: 199 },
+      { id: "aquatic", priceAmount: 229 },
+      { id: "nocturne", priceAmount: 249 },
+      { id: "specimen", priceAmount: 199 },
+      { id: "vintage", priceAmount: 229 },
+    ];
+    for (const template of newPremiumTemplates) {
+      expect(before.body.templates.find((item: { id: string }) => item.id === template.id))
+        .toMatchObject({ unlocked: false, priceAmount: template.priceAmount, currency: "EUR" });
+    }
 
     const missingConsent = await owner.agent.post("/api/v1/billing/qr-templates/classic/checkout")
       .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
@@ -670,6 +681,19 @@ describe.skipIf(!enabled)("Stripe billing lifecycle with deterministic Test Mode
       immediateSupplyConsentVersion: null,
       immediateSupplyConsentText: null,
     });
+
+    // The dedicated QR gallery is a safe Stripe return target too.
+    const galleryCheckout = await owner.agent.post("/api/v1/billing/qr-templates/botanical/checkout")
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+      .send({ returnPath: "/qr-templates", immediateSupplyConsent: true }).expect(200);
+    expect(galleryCheckout.body.url).toContain("checkout.stripe.com");
+    const galleryStripeBody = qrCheckoutBodies.at(-1)!;
+    expect(galleryStripeBody.get("success_url")).toBe(
+      origin + "/qr-templates?qr_template_checkout=success&session_id={CHECKOUT_SESSION_ID}",
+    );
+    expect(galleryStripeBody.get("cancel_url")).toBe(
+      origin + "/qr-templates?qr_template_checkout=cancelled",
+    );
   });
 
   it("rejects expired and invalid webhook signatures without persisting the event", async () => {

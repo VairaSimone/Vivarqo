@@ -16,8 +16,9 @@ describe("animal detail experience contract", () => {
     const hero = page.slice(heroStart, heroEnd);
     expect(hero).toContain("<h1>{animalName}</h1>");
     expect(hero).toContain("Modifica scheda");
+    expect(hero).toContain("Personalizza QR");
     expect(hero).toContain("animal-detail-more-actions");
-    expect(hero).toContain("Scarica QR interno");
+    expect(hero).toContain("Personalizza e stampa QR interno");
     expect(hero).toContain("Esporta dossier PDF");
     expect(hero).toContain("Stampa scheda");
     expect(hero).toContain("Gestisci condivisione");

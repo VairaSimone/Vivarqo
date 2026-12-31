@@ -175,7 +175,7 @@ describe.skipIf(!integrationEnabled)("Self-service account deletion PostgreSQL i
     const acceptanceEvidence = await prisma.termsAcceptance.create({
       data: {
         userId: user.id,
-        termsVersion: "2026-12-31",
+        termsVersion: "2026-12-31-v1.2",
         source: "registration",
         acceptedAt: new Date(),
       },

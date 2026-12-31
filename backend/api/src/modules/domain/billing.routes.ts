@@ -17,6 +17,11 @@ const QR_TEMPLATE_CATALOG = [
   { id: "breeder", priceAmount: 199, nameIt: "Allevatore", nameEn: "Breeder", descriptionIt: "Stile verde bosco con scheda identificativa in evidenza.", descriptionEn: "Forest-green breeder label with a prominent identity panel." },
   { id: "botanical", priceAmount: 199, nameIt: "Botanica", nameEn: "Botanical", descriptionIt: "Stile salvia e avorio con dettagli tipografici.", descriptionEn: "Sage-and-ivory layout with editorial typography." },
   { id: "registry", priceAmount: 149, nameIt: "Registro", nameEn: "Registry", descriptionIt: "Etichetta tecnica monocromatica per archiviazione e rack.", descriptionEn: "Monochrome technical label for records and racks." },
+  { id: "terracotta", priceAmount: 199, nameIt: "Terra", nameEn: "Terracotta", descriptionIt: "Toni caldi e cornice editoriale per schede dal carattere artigianale.", descriptionEn: "Warm tones and an editorial frame for handcrafted specimen labels." },
+  { id: "aquatic", priceAmount: 229, nameIt: "Abissi", nameEn: "Aquatic", descriptionIt: "Palette oceanica e dettagli ispirati all'acqua, ideale per pesci.", descriptionEn: "Ocean palette and water-inspired details, ideal for fish." },
+  { id: "nocturne", priceAmount: 249, nameIt: "Notturno", nameEn: "Nocturne", descriptionIt: "Etichetta scura con dettagli eleganti e pannello QR ad alto contrasto.", descriptionEn: "Dark premium label with elegant details and a high-contrast QR panel." },
+  { id: "specimen", priceAmount: 199, nameIt: "Specimen", nameEn: "Specimen", descriptionIt: "Scheda scientifica con griglia tecnica e spaziatura da archivio.", descriptionEn: "Scientific specimen card with a technical grid and archival spacing." },
+  { id: "vintage", priceAmount: 229, nameIt: "Archivio vintage", nameEn: "Vintage archive", descriptionIt: "Carta avorio e doppia cornice ispirata alle etichette d'archivio.", descriptionEn: "Ivory paper and double frame inspired by classic archive labels." },
 ] as const;
 function qrTemplateById(value: unknown) {
   return typeof value === "string" ? QR_TEMPLATE_CATALOG.find((item) => item.id === value) ?? null : null;
@@ -47,7 +52,7 @@ function qrTemplateAmount(amount: number, currency = "EUR", english = false): st
 function qrTemplateReturnPath(value: unknown): string {
   if (typeof value !== "string" || value.length > 180) return "/animals";
   if (/^\/animals\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?:\?qr_template_kind=public)?$/i.test(value)) return value;
-  if (value === "/billing") return value;
+  if (value === "/billing" || value === "/qr-templates") return value;
   return "/animals";
 }
 
