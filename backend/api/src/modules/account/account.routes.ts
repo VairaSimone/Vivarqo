@@ -26,6 +26,12 @@ function parseBody<T extends z.ZodType>(schema: T, value: unknown): z.output<T> 
   return parsed.data;
 }
 
+const CURRENT_TERMS_VERSION = "2026-12-31" as const;
+const termsAcceptanceSchema = z.object({
+  accepted: z.literal(true),
+  termsVersion: z.literal(CURRENT_TERMS_VERSION),
+}).strict();
+
 const preferencesPatchSchema = z.object({
   weightUnit: z.enum(["g", "kg", "oz", "lb"]).optional(),
   temperatureUnit: z.enum(["c", "f"]).optional(),
@@ -88,6 +94,24 @@ export function createAccountRouter(sender?: EmailSender) {
     }
 
     res.status(200).json({ user: result.user });
+  });
+
+  router.post("/terms-acceptance", requireSession, async (req, res) => {
+    const auth = res.locals.auth as AuthContext;
+    parseBody(termsAcceptanceSchema, req.body);
+    const acceptedAt = new Date();
+    await prisma.$transaction(async (tx) => {
+      const user = await tx.user.updateMany({
+        where: { id: auth.userId, deletedAt: null, accountStatus: "active" },
+        data: { termsAcceptedAt: acceptedAt, termsVersion: CURRENT_TERMS_VERSION },
+      });
+      if (user.count !== 1) throw new AppError(404, "ACCOUNT_NOT_FOUND", "Account not found");
+      await tx.termsAcceptance.create({
+        data: { userId: auth.userId, termsVersion: CURRENT_TERMS_VERSION, source: "existing_account_reacceptance", acceptedAt },
+      });
+    });
+    res.setHeader("Cache-Control", "private, no-store");
+    res.status(200).json({ accepted: true, termsVersion: CURRENT_TERMS_VERSION, acceptedAt });
   });
 
   router.delete("/", requireSession, async (req, res) => {
