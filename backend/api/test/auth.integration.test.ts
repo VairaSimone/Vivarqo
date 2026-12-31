@@ -419,7 +419,10 @@ describe.skipIf(!integrationEnabled)("Authentication and account integration", (
       confirmationEmail: account.email,
       status: "received",
     });
-    expect(stored.declarationText).toContain("esercito il diritto di recedere");
+    expect(stored.declarationText).toBe(
+  "Dichiaro espressamente di agire in qualità di consumatore, confermo il nome e l'indirizzo email indicati di seguito ed esercito il diritto di recedere dal contratto a distanza selezionato: "
+    + "Modello QR Classica. Riferimento contratto: " + purchase.id + ".",
+);
 
     const queued = await prisma.emailDeliveryAttempt.findMany({
       where: { userId: stored.userId!, emailKind: { in: ["consumer_withdrawal_receipt", "consumer_withdrawal_alert"] } },
