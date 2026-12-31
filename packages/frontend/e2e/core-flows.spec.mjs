@@ -1873,7 +1873,7 @@ test("animal hierarchy, bulk moves, QR, printable profile and transfer workflow"
     response.request().method() === "GET" &&
     new URL(response.url()).pathname.endsWith("/internal-qr")
   );
-  await moreActions.getByRole("button", { name: "Scarica QR interno", exact: true }).click();
+  await moreActions.getByRole("button", { name: "Personalizza e stampa QR interno", exact: true }).click();
   const qrResponse = await qrResponsePromise;
   const qrDialog = page.getByRole("dialog", { name: "Modelli QR da stampare" });
   await expect(qrDialog).toBeVisible();
@@ -1971,7 +1971,7 @@ test("an already-unlocked premium QR template can be selected and downloaded", a
     response.request().method() === "GET" &&
     new URL(response.url()).pathname.endsWith("/internal-qr")
   );
-  await moreActions.getByRole("button", { name: "Scarica QR interno", exact: true }).click();
+  await moreActions.getByRole("button", { name: "Personalizza e stampa QR interno", exact: true }).click();
   const qrResponse = await qrResponsePromise;
   expect(qrResponse.status()).toBe(200);
 
