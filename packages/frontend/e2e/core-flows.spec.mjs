@@ -1945,6 +1945,7 @@ test("an already-unlocked premium QR template can be selected and downloaded", a
         { id: "breeder", name: "Allevatore", description: "Stile verde bosco", priceAmount: 199, currency: "EUR", unlocked: false, unlockedAt: null },
         { id: "botanical", name: "Botanica", description: "Stile salvia", priceAmount: 199, currency: "EUR", unlocked: false, unlockedAt: null },
         { id: "registry", name: "Registro", description: "Stile tecnico", priceAmount: 149, currency: "EUR", unlocked: false, unlockedAt: null },
+      { id: "expo", name: "Fiera / Expo", description: "Scheda espositiva A4/A3", priceAmount: 499, currency: "EUR", unlocked: false, unlockedAt: null },
       ],
       purchases: [{
         id: "e2e-paid-qr-template",
@@ -2011,6 +2012,7 @@ test("QR Checkout return waits for a signed webhook before unlocking the templat
       { id: "breeder", name: "Allevatore", description: "Stile verde bosco", priceAmount: 199, currency: "EUR", unlocked: false, unlockedAt: null },
       { id: "botanical", name: "Botanica", description: "Stile salvia", priceAmount: 199, currency: "EUR", unlocked: false, unlockedAt: null },
       { id: "registry", name: "Registro", description: "Stile tecnico", priceAmount: 149, currency: "EUR", unlocked: false, unlockedAt: null },
+      { id: "expo", name: "Fiera / Expo", description: "Scheda espositiva A4/A3", priceAmount: 499, currency: "EUR", unlocked: false, unlockedAt: null },
     ],
     purchases: unlocked ? [{
       id: "e2e-qr-return-purchase",
@@ -2104,6 +2106,7 @@ test("public QR Checkout return reopens the public URL and keeps its field allow
         { id: "breeder", name: "Allevatore", description: "Stile verde bosco", priceAmount: 199, currency: "EUR", unlocked: false, unlockedAt: null },
         { id: "botanical", name: "Botanica", description: "Stile salvia", priceAmount: 199, currency: "EUR", unlocked: false, unlockedAt: null },
         { id: "registry", name: "Registro", description: "Stile tecnico", priceAmount: 149, currency: "EUR", unlocked: false, unlockedAt: null },
+      { id: "expo", name: "Fiera / Expo", description: "Scheda espositiva A4/A3", priceAmount: 499, currency: "EUR", unlocked: false, unlockedAt: null },
       ],
       purchases: [{
         id: "e2e-public-paid-purchase",
