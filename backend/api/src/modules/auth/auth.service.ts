@@ -105,6 +105,9 @@ export async function registerAccount(
           termsVersion: input.termsVersion,
         },
       });
+      await tx.termsAcceptance.create({
+        data: { userId: user.id, termsVersion: input.termsVersion, source: "registration", acceptedAt: now },
+      });
       const authToken = await tx.authToken.create({
         data: {
           userId: user.id,
