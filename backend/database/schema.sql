@@ -592,7 +592,7 @@ CREATE TABLE stripe_webhook_events (
 
 CREATE TABLE qr_template_purchases (
     id                      UUID NOT NULL DEFAULT gen_random_uuid(),
-    user_id                 UUID NOT NULL,
+    user_id                 UUID,
     template_id             VARCHAR(48) NOT NULL,
     status                  VARCHAR(20) NOT NULL DEFAULT 'pending',
     checkout_attempt        INTEGER NOT NULL DEFAULT 0,
@@ -604,6 +604,7 @@ CREATE TABLE qr_template_purchases (
     immediate_supply_consent_version VARCHAR(40),
     immediate_supply_consent_text TEXT,
     billing_country          CHAR(2),
+    retention_expires_at     TIMESTAMPTZ(6),
     amount_total             INTEGER,
     currency                 VARCHAR(3),
     expires_at               TIMESTAMPTZ(6),
@@ -612,17 +613,18 @@ CREATE TABLE qr_template_purchases (
     updated_at               TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT qr_template_purchases_pkey PRIMARY KEY (id),
     CONSTRAINT qr_template_purchases_user_id_fkey
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT qr_template_purchases_status_check
       CHECK (status IN ('creating', 'pending', 'paid', 'expired', 'failed', 'refunded', 'disputed', 'dispute_lost', 'withdrawal_requested'))
 );
 
 CREATE TABLE terms_acceptances (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id     UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE,
+    user_id     UUID REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE,
     terms_version VARCHAR(32) NOT NULL,
     source      VARCHAR(32) NOT NULL,
     accepted_at TIMESTAMPTZ(6) NOT NULL,
+    retention_expires_at TIMESTAMPTZ(6),
     created_at  TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX terms_acceptances_user_accepted_idx ON terms_acceptances(user_id, accepted_at DESC);
@@ -642,12 +644,16 @@ CREATE TABLE consumer_withdrawals (
       CHECK (status IN ('received', 'processing', 'refunded', 'completed', 'rejected')),
     handled_at TIMESTAMPTZ(6),
     handling_note TEXT,
+    retention_expires_at TIMESTAMPTZ(6) NOT NULL,
     created_at TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE UNIQUE INDEX consumer_withdrawals_user_contract_key ON consumer_withdrawals(user_id, contract_type, contract_reference);
 CREATE INDEX consumer_withdrawals_user_submitted_idx ON consumer_withdrawals(user_id, submitted_at DESC);
 CREATE INDEX consumer_withdrawals_status_submitted_idx ON consumer_withdrawals(status, submitted_at DESC);
+CREATE INDEX consumer_withdrawals_retention_idx ON consumer_withdrawals(retention_expires_at) WHERE user_id IS NULL;
+CREATE INDEX terms_acceptances_retention_idx ON terms_acceptances(retention_expires_at) WHERE user_id IS NULL;
+CREATE INDEX qr_template_purchases_retention_idx ON qr_template_purchases(retention_expires_at) WHERE user_id IS NULL;
 
 CREATE TABLE audit_events (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
