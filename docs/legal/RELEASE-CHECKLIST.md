@@ -64,13 +64,16 @@
 - [x] Termini non dichiarano rinuncia automatica al recesso.
 - [ ] Verificare il checkout reale, dati fiscali, IVA, fatture e soggetto che incassa.
 - [ ] Valutare il D.Lgs. 206/2005, D.Lgs. 173/2021 e disciplina dei contenuti/servizi digitali per il modello B2C/B2B effettivo.
-- [ ] Per i modelli QR digitali, valutare con il legale se la fornitura rientri nell'eccezione per contenuti digitali senza supporto materiale; non presumere la perdita del recesso per il solo sblocco. Se l'eccezione è applicabile e si intende invocarla, introdurre prima del checkout una dichiarazione separata per il consenso espresso all'avvio durante il periodo di recesso e il riconoscimento della perdita del diritto, registrarne testo/versione/data/ora e inviare conferma su supporto durevole.
-- [ ] Verificare che il checkout e l'email transazionale confermino il contratto QR su supporto durevole con le informazioni precontrattuali necessarie.
-- [ ] Implementare la funzione di recesso online ex art. 54-bis Codice del consumo per tutti i contratti a distanza conclusi mediante interfaccia online, compresi gli acquisti QR una tantum: accessibile e ben visibile per tutto il periodo utile, con conferma di nome, contratto e recapito elettronico, invio e conferma della dichiarazione, ricevuta durevole contenente testo, data e ora.
+- [x] Nel checkout QR è presente un consenso separato, esplicito e facoltativo all'avvio immediato, con testo/versione/data/ora conservati; il pagamento resta possibile senza consenso e in assenza di prova non si presume la perdita del recesso.
+- [ ] Ottenere una valutazione legale sull'applicabilità dell'eccezione per contenuti digitali senza supporto materiale e sull'esatta formulazione della dichiarazione; verificare che la fornitura inizi soltanto dopo la conferma del pagamento e che l'email durevole sia effettivamente consegnata.
+- [ ] Verificare sul checkout reale modello, prezzo totale, obbligo di pagamento, assenza di rinnovo e informazioni precontrattuali; verificare la consegna dell'email transazionale su supporto durevole con ordine, prezzo, pagamento e, se presente, dichiarazione di consenso.
+- [x] Implementare nel branch la funzione online di recesso per gli acquisti QR e i contratti Premium registrati: elenco contratti, azione «Recedere dal contratto qui», riepilogo e conferma, nome/email verificati, dichiarazione inequivocabile, timestamp server e ricevuta email su supporto durevole.
+- [ ] Verificare con il legale che visibilità, durata, usabilità e contenuti soddisfino integralmente l'art. 54-bis; testare il flusso reale su desktop/mobile e verificare consegna effettiva della ricevuta. La gestione di rimborsi e cessazione del servizio dopo la dichiarazione è ancora operativa/manuale e deve avere un responsabile e una procedura.
 - [ ] Verificare che il pulsante di conferma dell'ordine comunichi chiaramente l'obbligo di pagamento e che il consumatore riceva la conferma del contratto e le informazioni precontrattuali su supporto durevole.
 - [ ] Prima di abilitare l'avvio Premium immediato, raccogliere una richiesta espressa separata e versionata di avvio anticipato; conservare data, ora, versione e prova. Non confonderla con una rinuncia generalizzata al recesso.
 - [ ] Pubblicare prezzo totale per periodo di fatturazione comprensivo di imposte, rinnovo, durata, modalità di disdetta, caratteristiche, limiti offline, compatibilità e garanzia legale del servizio digitale.
-- [ ] Implementare un gate di nuova accettazione dei Termini 1.1 per gli account registrati prima del 31 dicembre 2026: il checkout QR attuale richiede una sessione autenticata ma non verifica la versione dei Termini accettata. Registrare versione, timestamp e prova dell'accettazione prima di consentire l'acquisto agli account esistenti.
+- [x] Implementare il gate di nuova accettazione dei Termini 1.1 per gli account precedenti al 31 dicembre 2026: il backend blocca le API protette fino all'accettazione e registra versione, timestamp e fonte; il frontend mostra il flusso di lettura e conferma.
+- [ ] Testare migrazioni e login di account preesistenti in staging e verificare i casi di logout, cancellazione account, export e richieste privacy durante il gate.
 - [ ] Definire come comunicare modifiche ai Termini e quando richiedere nuova accettazione agli account esistenti per le future modifiche.
 - [ ] Verificare periodicamente la coerenza dei Termini, delle procedure di disdetta e recesso, dei rimborsi e delle responsabilità con i flussi effettivi del servizio.
 
@@ -80,8 +83,9 @@
 - [x] Backoffice privacy allowlisted tramite PRIVACY_ADMIN_EMAILS.
 - [x] Cancellazione account che tenta cancellazione Stripe e storage prima dell'anonimizzazione.
 - [ ] Definire identity check e SLA operativo per le richieste degli interessati.
-- [ ] Definire e approvare la retention dei record di acquisto QR nel database applicativo: oggi restano associati al record utente pseudonimizzato dopo la cancellazione dell'account e non hanno una scadenza automatica specifica. Separare documenti contabili obbligatori dai riferimenti tecnici Stripe e implementare una procedura di minimizzazione/cancellazione.
-- [ ] Implementare eventuali job di retention mancanti prima di dichiarare i periodi proposti come effettivi.
+- [x] Implementare nel branch lo scollegamento da account/tombstone delle evidenze QR, accettazioni Termini, dichiarazioni di recesso e contratti Premium; cancellare gli URL temporanei Checkout e applicare una scadenza tecnica di dieci anni con cleanup a batch.
+- [ ] Approvare con consulente fiscale e professionista privacy il termine applicabile e i singoli campi realmente necessari; non presumere che tutti i riferimenti tecnici Stripe siano documenti contabili soggetti a dieci anni.
+- [ ] Verificare in staging/produzione che il worker di retention sia attivo, che le nuove migrazioni siano applicate e che i job di cleanup rimuovano solo record scollegati e scaduti, preservando pagamenti contestati e dichiarazioni in gestione.
 - [ ] Approvare DPA, registro trattamenti e procedure per i clienti titolari.
 - [ ] Nominare referenti e canali incident response; verificare il flusso breach con i fornitori.
 - [ ] Verificare cancellazione e restore coordinati DB/object storage/backup.
@@ -100,7 +104,7 @@
 - [ ] Impostare PRIVACY_ADMIN_EMAILS soltanto con account staff reali, verificati e autorizzati.
 - [ ] Verificare che il provider email e il sender domain siano reali e funzionanti.
 - [ ] Aggiornare versioni e date dei Termini solo insieme al flusso di nuova accettazione.
-- [ ] Verificare l'adempimento degli obblighi online di recesso dell'art. 54-bis, in vigore dal 19 giugno 2026, prima di concludere contratti a distanza con consumatori.
+- [ ] Prima di abilitare vendite live, verificare in produzione il percorso online art. 54-bis, la visibilità per tutto il periodo utile, la ricevuta email, il presidio operativo delle dichiarazioni e il trattamento dei contratti Premium storici non ricostruibili dalla migration iniziale.
 - [x] Pagine legali pubbliche ufficiali pubblicate e versionate nel prodotto.
 - [ ] Conservare copia versionata dei documenti approvati e le evidenze di accettazione.
 - [ ] Allineare il testo italiano e inglese alla stessa versione effettivamente in vigore.
