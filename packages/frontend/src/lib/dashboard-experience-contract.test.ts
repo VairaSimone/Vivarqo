@@ -63,7 +63,8 @@ describe("today dashboard experience contract", () => {
   });
 
   it("adds a concise operational summary and seven-day activity without removing saved widgets", () => {
-    expect(page).toContain("operations: true");
+    const dashboardLayout = read("src/lib/dashboard-layout.ts");
+    expect(dashboardLayout).toContain("operations: true");
     expect(page).toContain('activityResource = useResource<DashboardActivityDto>("/home/today/activity", parseDashboardActivityResponse)');
     expect(page).toContain("Attività ultimi 7 giorni");
     expect(page).toContain('focusPriorityFilter("overdue")');
