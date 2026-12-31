@@ -122,15 +122,21 @@ export function createAccountRouter(
 
   router.get("/withdrawals/contracts", requireSession, async (_req, res) => {
     const auth = res.locals.auth as AuthContext;
-    const [purchases, subscription, withdrawals] = await Promise.all([
+    const [purchases, subscriptionContracts, withdrawals] = await Promise.all([
       prisma.qrTemplatePurchase.findMany({
         where: { userId: auth.userId, status: "paid" },
         select: { id: true, templateId: true, createdAt: true, amountTotal: true, currency: true },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       }),
-      prisma.subscription.findUnique({
+      prisma.subscriptionContract.findMany({
         where: { userId: auth.userId },
-        select: { stripeSubscriptionId: true, status: true, createdAt: true, stripePriceId: true },
+        select: {
+          stripeSubscriptionId: true,
+          status: true,
+          contractConcludedAt: true,
+          stripePriceId: true,
+        },
+        orderBy: [{ contractConcludedAt: "desc" }, { stripeSubscriptionId: "desc" }],
       }),
       prisma.consumerWithdrawal.findMany({
         where: { userId: auth.userId },
@@ -171,14 +177,14 @@ export function createAccountRouter(
         withdrawal,
       };
     });
-    if (subscription?.stripeSubscriptionId) {
+    for (const subscription of subscriptionContracts) {
       const contractType = "premium_subscription" as const;
       const contractReference = subscription.stripeSubscriptionId;
       contracts.push({
         contractType,
         contractReference,
         contractDescription: auth.locale === "en" ? "Vivarqo Premium subscription" : "Abbonamento Vivarqo Premium",
-        contractConcludedAt: subscription.createdAt,
+        contractConcludedAt: subscription.contractConcludedAt,
         state: subscription.status,
         amountTotal: null,
         currency: "eur",
@@ -233,13 +239,13 @@ export function createAccountRouter(
           contractDescription = templateNames[purchase.templateId] ?? purchase.templateId;
           contractConcludedAt = purchase.createdAt;
         } else {
-          const subscription = await tx.subscription.findFirst({
+          const subscription = await tx.subscriptionContract.findFirst({
             where: { userId: auth.userId, stripeSubscriptionId: input.contractReference },
-            select: { createdAt: true },
+            select: { contractConcludedAt: true },
           });
           if (!subscription) throw new AppError(404, "WITHDRAWAL_CONTRACT_NOT_FOUND", "The selected subscription contract was not found");
           contractDescription = account.locale === "en" ? "Vivarqo Premium subscription" : "Abbonamento Vivarqo Premium";
-          contractConcludedAt = subscription.createdAt;
+          contractConcludedAt = subscription.contractConcludedAt;
         }
 
         const existing = await tx.consumerWithdrawal.findFirst({
