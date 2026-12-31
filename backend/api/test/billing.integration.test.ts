@@ -414,7 +414,7 @@ describe.skipIf(!enabled)("Stripe billing lifecycle with deterministic Test Mode
 
     const missingConsent = await owner.agent.post("/api/v1/billing/qr-templates/classic/checkout")
       .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
-      .send({ returnPath: `/animals/${owner.userId}?qr_template_kind=public` }).expect(400);
+      .send({ returnPath: `/animals/${owner.userId}?qr_template_kind=public`, immediateSupplyConsent: "yes" }).expect(400);
     expect(missingConsent.body.code).toBe("INVALID_QR_TEMPLATE_CHECKOUT");
 
     const checkout = await owner.agent.post("/api/v1/billing/qr-templates/classic/checkout")
@@ -599,6 +599,21 @@ describe.skipIf(!enabled)("Stripe billing lifecycle with deterministic Test Mode
       .set("Origin", origin).set("X-CSRF-Token", owner.csrf).send({ immediateSupplyConsent: true }).expect(409);
     await sendEvent(owner.agent, secondPaymentEvent).expect(200);
     expect(qrCheckoutBodies).toHaveLength(2);
+
+    // Consent is genuinely optional: a consumer may buy while retaining the
+    // statutory withdrawal right; the database must not manufacture evidence.
+    const noConsentOwner = await account();
+    await noConsentOwner.agent.post("/api/v1/billing/qr-templates/registry/checkout")
+      .set("Origin", origin).set("X-CSRF-Token", noConsentOwner.csrf)
+      .send({}).expect(200);
+    const noConsentPurchase = await prisma.qrTemplatePurchase.findFirstOrThrow({
+      where: { userId: noConsentOwner.userId, templateId: "registry" },
+    });
+    expect(noConsentPurchase).toMatchObject({
+      immediateSupplyConsentAt: null,
+      immediateSupplyConsentVersion: null,
+      immediateSupplyConsentText: null,
+    });
   });
 
   it("rejects expired and invalid webhook signatures without persisting the event", async () => {
