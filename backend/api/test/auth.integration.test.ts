@@ -35,7 +35,13 @@ describe.skipIf(!integrationEnabled)("Authentication and account integration", (
 
   afterAll(async () => {
     if (testEmails.size > 0) {
-      await prisma.user.deleteMany({ where: { email: { in: [...testEmails] } } });
+      const testUsers = await prisma.user.findMany({ where: { email: { in: [...testEmails] } }, select: { id: true } });
+      const testUserIds = testUsers.map((user) => user.id);
+      if (testUserIds.length > 0) {
+        await prisma.termsAcceptance.deleteMany({ where: { userId: { in: testUserIds } } });
+        await prisma.consumerWithdrawal.deleteMany({ where: { userId: { in: testUserIds } } });
+        await prisma.user.deleteMany({ where: { id: { in: testUserIds } } });
+      }
     }
     await prisma.$disconnect();
   });
@@ -77,6 +83,42 @@ describe.skipIf(!integrationEnabled)("Authentication and account integration", (
     return { email, password, csrfToken, origin, agent };
   }
 
+  it("blocks protected API access until an existing account re-accepts the current Terms", async () => {
+    const agent = request.agent(app);
+    const account = await newAccount(agent);
+    const user = await prisma.user.findUniqueOrThrow({ where: { email: account.email }, select: { id: true } });
+
+    const login = await agent.post("/api/v1/auth/login")
+      .set("Origin", account.origin)
+      .set("X-CSRF-Token", account.csrfToken)
+      .send({ email: account.email, password: account.password })
+      .expect(200);
+    expect(login.headers["set-cookie"]).toBeDefined();
+
+    await prisma.user.update({ where: { id: user.id }, data: { termsVersion: "2026-01-01" } });
+
+    const blocked = await agent.get("/api/v1/account/preferences").expect(409);
+    expect(blocked.body.code).toBe("TERMS_REACCEPTANCE_REQUIRED");
+    expect(blocked.body.details).toMatchObject({ requiredTermsVersion: "2026-12-31" });
+
+    const me = await agent.get("/api/v1/auth/me").expect(200);
+    expect(me.body.user.termsVersion).toBe("2026-01-01");
+    await agent.get("/api/v1/account/withdrawals/contracts").expect(200);
+
+    const accepted = await agent.post("/api/v1/account/terms-acceptance")
+      .set("Origin", account.origin)
+      .set("X-CSRF-Token", account.csrfToken)
+      .send({ accepted: true, termsVersion: "2026-12-31" })
+      .expect(200);
+    expect(accepted.body).toMatchObject({ accepted: true, termsVersion: "2026-12-31" });
+
+    const preferences = await agent.get("/api/v1/account/preferences").expect(200);
+    expect(preferences.body).toBeDefined();
+    const evidence = await prisma.termsAcceptance.findFirstOrThrow({
+      where: { userId: user.id, termsVersion: "2026-12-31", source: "existing_account_reacceptance" },
+    });
+    expect(evidence.acceptedAt).toBeInstanceOf(Date);
+  });
   it("registers, verifies, authenticates, updates account settings and revokes session", async () => {
     const agent = request.agent(app);
     const account = await newAccount(agent);
