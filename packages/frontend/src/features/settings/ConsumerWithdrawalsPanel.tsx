@@ -110,6 +110,10 @@ export function ConsumerWithdrawalsPanel({ locale }: { locale: Locale }) {
         currency: (currency ?? "eur").toUpperCase(),
       }).format(amount / 100);
 
+  const withdrawalDeclaration = english
+    ? "I expressly declare that I am acting as a consumer, confirm the name and email address shown below, and exercise my right to withdraw from the selected distance contract: " + (selected?.contractDescription ?? "") + ". Contract reference: " + (selected?.contractReference ?? "") + "."
+    : "Dichiaro espressamente di agire in qualità di consumatore, confermo il nome e l'indirizzo email indicati di seguito ed esercito il diritto di recedere dal contratto a distanza selezionato: " + (selected?.contractDescription ?? "") + ". Riferimento contratto: " + (selected?.contractReference ?? "") + ".";
+
   return <>
     <Panel className="consumer-withdrawals-panel">
       <PanelHeader
@@ -139,7 +143,7 @@ export function ConsumerWithdrawalsPanel({ locale }: { locale: Locale }) {
                 <article className="consumer-withdrawal-contract" key={contract.contractType + ":" + contract.contractReference}>
                   <div className="consumer-withdrawal-contract-copy">
                     <strong>{contract.contractDescription}</strong>
-                    <span>{english ? "Contract date: " : "Data contratto: "}{formatDate(contract.contractConcludedAt, locale)}</span>
+            <span>{withdrawalDeclaration}</span>
                     {money(contract.amountTotal, contract.currency) && <span>{money(contract.amountTotal, contract.currency)}</span>}
                     <small>{contract.contractType === "qr_template"
                       ? (english ? "One-time digital content purchase" : "Acquisto una tantum di contenuto digitale")
