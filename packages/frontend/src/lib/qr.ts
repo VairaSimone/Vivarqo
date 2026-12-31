@@ -647,20 +647,34 @@ export function printQrExpoFlyers(
   locale: "it" | "en" = "it",
 ): void {
   const html = createQrExpoPrintDocumentHtml(flyers, paperSize, locale);
-  const popup = window.open("", "_blank");
-  if (!popup) throw new Error("QR_PRINT_WINDOW_BLOCKED");
-  popup.document.open();
-  popup.document.write(html);
-  popup.document.close();
-  window.setTimeout(() => {
+  const documentUrl = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+  const popup = window.open(documentUrl, "_blank");
+  if (!popup) {
+    URL.revokeObjectURL(documentUrl);
+    throw new Error("QR_PRINT_WINDOW_BLOCKED");
+  }
+
+  let documentUrlRevoked = false;
+  const revokeDocumentUrl = () => {
+    if (documentUrlRevoked) return;
+    documentUrlRevoked = true;
+    URL.revokeObjectURL(documentUrl);
+  };
+  popup.addEventListener("pagehide", revokeDocumentUrl, { once: true });
+  popup.addEventListener("afterprint", revokeDocumentUrl, { once: true });
+  popup.addEventListener("load", () => {
     const images = Array.from(popup.document.images);
     void Promise.all(images.map((image) =>
       image.complete ? Promise.resolve() : image.decode().catch(() => undefined),
     )).finally(() => {
+      if (popup.closed) {
+        revokeDocumentUrl();
+        return;
+      }
       popup.focus();
       popup.print();
     });
-  }, 150);
+  }, { once: true });
 }
 
 
