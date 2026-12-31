@@ -39,7 +39,8 @@ I periodi seguenti distinguono:
 | Documenti e foto degli account attivi | Conservati finché restano associati ai record. La cancellazione dell'account tenta la rimozione degli oggetti privati prima di cancellare i record principali. |
 | Statistiche Umami e copie di backup | Il dump analytics è separato dai backup applicativi e Restic conserva un solo snapshot Umami, sostituito dopo la verifica del nuovo snapshot giornaliero. Se la pulizia o il backup falliscono, il precedente snapshot valido resta disponibile e può contenere dati più vecchi fino al successivo backup riuscito. | Definire un periodo di conservazione analytics, implementare cleanup di eventi/sessioni e verificare la cancellazione nei backup secondo la relativa policy. |
 | Versioni oggetto S3 e replica | Dipendono dal provider e dalle policy del bucket; non si può dichiarare versioning o replica attivi. |
-| Dati del provider pagamenti | Stripe mantiene i dati propri secondo i contratti e gli obblighi applicabili; l'applicazione non controlla integralmente tali tempi. |
+| Storico acquisti una tantum dei modelli QR nell'applicazione | Il modello dati conserva modello, stato, importo, valuta, riferimenti Checkout Session/PaymentIntent, scadenza e data di sblocco. Il flusso di cancellazione account pseudonimizza il record User ma non elimina le righe `qr_template_purchases`: restano quindi collegate al record pseudonimizzato. Non è presente un job o una scadenza automatica specifica per queste righe. Il periodo di conservazione e la minimizzazione dei riferimenti tecnici devono essere definiti e implementati prima delle vendite live. | 
+| Dati del provider pagamenti | Stripe mantiene i dati propri secondo i contratti e gli obblighi applicabili; l'applicazione non controlla integralmente tali tempi. Distinguere tali dati dalle righe di acquisto conservate nel database Vivarqo. |
 
 ## 4. Obiettivi interni proposti (non ancora implementati)
 
@@ -59,12 +60,13 @@ I seguenti valori sono proposte da sottoporre ad approvazione del titolare e a v
 ## 5. Cancellazione account: flusso operativo
 
 1. Richiedere autenticazione recente tramite password corrente e conferma esplicita.
-2. Tentare la cancellazione dell'abbonamento Stripe; se il provider non conferma, interrompere la cancellazione e aprire una richiesta di assistenza.
+2. Tentare la cancellazione dell'abbonamento Stripe; se il provider non conferma, interrompere la cancellazione e aprire una richiesta di assistenza. Gli acquisti QR non sono abbonamenti e non richiedono una cancellazione Stripe ricorrente; i relativi record devono seguire una policy separata di minimizzazione e conservazione.
 3. Identificare tutte le chiavi degli oggetti dell'account: documenti, foto animali/uova, import/export e file temporanei.
 4. Cancellare gli oggetti privati; se una cancellazione fallisce, non eliminare i riferimenti DB e rendere l'operazione ritentabile.
 5. Cancellare i dati gestionali, le sessioni, i token, le notifiche, le subscription push e i riferimenti.
 6. Anonimizzare il record utente come tombstone tecnica.
 7. Applicare la retention alle copie di backup e ai dati mantenuti per legge.
+9. Per lo storico acquisti QR, definire il periodo distinto dei dati contabili da quello dei riferimenti tecnici Stripe; implementare minimizzazione/cancellazione automatica dei campi non più necessari e una procedura che conservi soltanto i documenti obbligatori o necessari alla tutela dei diritti.
 8. Registrare esito e motivazione in modo minimizzato, senza conservare contenuti non necessari.
 
 ## 6. Ripristino e cancellazioni nei backup
