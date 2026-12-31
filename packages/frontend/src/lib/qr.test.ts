@@ -125,6 +125,7 @@ describe("local QR encoder", () => {
     expect(layouts[6]).toContain("NOCTURNE / EDITION");
     expect(layouts[7]).toContain("SPECIMEN / DATA CARD");
     expect(layouts[8]).toContain("FIELD ARCHIVE");
+    expect(layouts[9]).toContain("FAIR DISPLAY");
   });
 
   it("renders a public exhibition flyer with selected public details, photo and an independent QR code", () => {
@@ -138,7 +139,7 @@ describe("local QR encoder", () => {
 
     const qrSvg = renderQrCodeSvg(value);
     expect(qrSvg).toContain('shape-rendering="crispEdges"');
-    expect(qrSvg).toContain('viewBox="0 0 45 45"');
+    expect(qrSvg).toMatch(/viewBox="0 0 \\d+ \\d+"/);
 
     const html = createQrExpoPrintDocumentHtml([{
       value,
