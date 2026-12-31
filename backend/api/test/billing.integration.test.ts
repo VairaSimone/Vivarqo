@@ -5,6 +5,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { prisma } from "../src/db/prisma.js";
+import { dispatchEmailDeliveryBatch } from "../src/modules/domain/email-delivery-worker.js";
 
 const enabled = process.env.RUN_DB_INTEGRATION === "true";
 const origin = "http://localhost:5173";
@@ -514,7 +515,7 @@ describe.skipIf(!enabled)("Stripe billing lifecycle with deterministic Test Mode
 
     await sendEvent(owner.agent, paymentEvent).expect(200);
     const afterPayment = await owner.agent.get("/api/v1/billing/qr-templates").expect(200);
-    expect(afterPayment.body.templates.find((item: { id: string }) => item.id === "classic")).toMatchObject({ unlocked: true, priceAmount: 149 });
+    expect(afterPayment.body.templates.find((item: { id: string }) => item.id === "classic")).toMatchObject({ unlocked: false, priceAmount: 149 });
     expect(afterPayment.body.purchases).toHaveLength(1);
     expect(afterPayment.body.purchases[0]).toMatchObject({
       templateId: "classic", status: "paid", amountTotal: 149, currency: "eur",
@@ -524,6 +525,16 @@ describe.skipIf(!enabled)("Stripe billing lifecycle with deterministic Test Mode
     });
     expect(purchaseEmails).toHaveLength(1);
     expect(purchaseEmails[0]).toMatchObject({ recipientEmail: expect.stringMatching(/@example\.com$/) });
+    expect(purchaseEmails).toHaveLength(1);
+    expect(purchaseEmails[0]?.recipientEmail).toMatch(/@example\\.com$/);
+    const sentSubjects: string[] = [];
+    await dispatchEmailDeliveryBatch(new Date(), { async send(message) { sentSubjects.push(message.subject); } }, owner.userId);
+    expect(sentSubjects).toContain("Acquisto template QR completato");
+    const unlockedAfterConfirmation = await owner.agent.get("/api/v1/billing/qr-templates").expect(200);
+    expect(unlockedAfterConfirmation.body.templates.find((item: { id: string }) => item.id === "classic").unlocked).toBe(true);
+    const sentPurchaseEmail = await prisma.emailDeliveryAttempt.findUniqueOrThrow({ where: { id: purchaseEmails[0]!.id } });
+    expect(sentPurchaseEmail.status).toBe("sent");
+
     const paidStatus = await owner.agent.get(
       "/api/v1/billing/qr-templates/checkout-status?sessionId=" + encodeURIComponent(checkout.body.sessionId),
     ).expect(200);
@@ -614,6 +625,7 @@ describe.skipIf(!enabled)("Stripe billing lifecycle with deterministic Test Mode
         status: "won",
       } },
     }).expect(200);
+    await dispatchEmailDeliveryBatch(new Date(), { async send() {} }, owner.userId);
     const afterDispute = await owner.agent.get("/api/v1/billing/qr-templates").expect(200);
     expect(afterDispute.body.templates.find((item: { id: string }) => item.id === "classic").unlocked).toBe(true);
     expect(afterDispute.body.purchases).toHaveLength(2);
