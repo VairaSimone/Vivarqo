@@ -14,7 +14,12 @@ ALTER TABLE qr_template_purchases
 DROP INDEX IF EXISTS qr_template_purchases_user_template_unique;
 CREATE UNIQUE INDEX qr_template_purchases_user_template_unique
   ON qr_template_purchases(user_id, template_id)
-  WHERE status IN ('creating', 'pending', 'paid', 'disputed', 'dispute_lost', 'withdrawal_requested');
+  WHERE status = 'creating'
+     OR status = 'pending'
+     OR status = 'paid'
+     OR status = 'disputed'
+     OR status = 'dispute_lost'
+     OR status = 'withdrawal_requested';
 
 CREATE TABLE terms_acceptances (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
