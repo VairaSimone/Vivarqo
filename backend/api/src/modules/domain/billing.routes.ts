@@ -487,6 +487,7 @@ async function syncStripeEvent(tx: BillingTransaction, event: StripeEvent, price
         stripePaymentIntentId: paymentIntentId,
         amountTotal: template.priceAmount,
         currency: "eur",
+        paidAt: eventCreatedAt,
         checkoutUrl: null,
         expiresAt: timestamp(object.expires_at) ?? purchase.expiresAt,
         // Payment and entitlement are separate states: the entitlement is granted
@@ -740,7 +741,7 @@ export function createBillingRouter(options: BillingRouterOptions = {}) {
       where: { userId: auth.userId },
       select: {
         id: true, templateId: true, status: true, amountTotal: true, currency: true,
-        stripePaymentIntentId: true, stripeCheckoutSessionId: true, unlockedAt: true, createdAt: true,
+        stripePaymentIntentId: true, stripeCheckoutSessionId: true, paidAt: true, unlockedAt: true, createdAt: true,
       },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     });
@@ -773,6 +774,7 @@ export function createBillingRouter(options: BillingRouterOptions = {}) {
         amountTotal: purchase.amountTotal,
         currency: purchase.currency,
         createdAt: purchase.createdAt,
+        paidAt: purchase.paidAt,
         unlockedAt: purchase.unlockedAt,
         paymentReference: purchase.stripePaymentIntentId?.slice(-10) ?? purchase.stripeCheckoutSessionId?.slice(-10) ?? null,
       })),
