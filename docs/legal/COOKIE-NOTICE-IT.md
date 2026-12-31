@@ -1,7 +1,7 @@
 # Informativa sui cookie e tecnologie simili
 
-**Versione:** 1.1  
-**Ultimo aggiornamento:** 12 dicembre 2026
+**Versione:** 1.2  
+**Ultimo aggiornamento:** 31 dicembre 2026
 
 ## 1. A cosa serve questa informativa
 
@@ -27,7 +27,7 @@ Le preferenze restano sul dispositivo finché non le modifichi o non cancelli i 
 
 Le notifiche push sono facoltative e vengono attivate solo se scegli di abilitarle e concedi l'autorizzazione richiesta dal browser. Il browser e il servizio di notifiche del dispositivo gestiscono le informazioni necessarie per consegnare i messaggi. Puoi disattivare le notifiche dalle impostazioni di Vivarqo oppure revocare l'autorizzazione nelle impostazioni del browser o del dispositivo.
 
-Quando scegli un piano a pagamento o apri la gestione dell'abbonamento, vieni reindirizzato a una pagina gestita da Stripe. Su quella pagina Stripe può utilizzare cookie e strumenti propri, disciplinati dalla sua informativa. Quando ti trovi sul sito di Stripe, consulta le informazioni pubblicate da quel servizio.
+Quando acquisti un modello QR a pagamento, scegli un piano Premium o apri la gestione dell'abbonamento, vieni reindirizzato a una pagina gestita da Stripe. Su quella pagina Stripe può utilizzare cookie e strumenti propri, disciplinati dalla sua informativa. Quando ti trovi sul sito di Stripe, consulta le informazioni pubblicate da quel servizio.
 
 ## 5. Analisi e pubblicità
 
