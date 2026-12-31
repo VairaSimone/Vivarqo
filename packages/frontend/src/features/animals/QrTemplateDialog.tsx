@@ -73,6 +73,7 @@ export function QrTemplateDialog({
   const [copies, setCopies] = useState(4);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [immediateSupplyConsentAccepted, setImmediateSupplyConsentAccepted] = useState(false);
   const [error, setError] = useState("");
   const [paymentMessage, setPaymentMessage] = useState<"checking" | "paid" | "cancelled" | "pending" | "failed" | "unavailable" | null>(null);
   const [paymentAttempts, setPaymentAttempts] = useState(0);
@@ -95,6 +96,7 @@ export function QrTemplateDialog({
     setLoading(true);
     setError("");
     setSelectedId("minimal");
+    setImmediateSupplyConsentAccepted(false);
     setSelectedFields(availableFields.map((field) => field.id));
     if (checkoutReturnStatus === "cancelled") setPaymentMessage("cancelled");
     else if (checkoutReturnStatus === "success") setPaymentMessage(checkoutSessionId ? "checking" : "unavailable");
@@ -203,7 +205,7 @@ export function QrTemplateDialog({
     try {
       const result = await api.post<QrCheckoutResponse>(
         `/billing/qr-templates/${encodeURIComponent(selected.id)}/checkout`,
-        { returnPath },
+        { returnPath, immediateSupplyConsent: true },
       );
       if (result.alreadyUnlocked) {
         await refreshCatalogue();
@@ -344,9 +346,24 @@ export function QrTemplateDialog({
                 <Icon name="printer" size={16} />{english ? "Print A4 / Save PDF" : "Stampa A4 / Salva PDF"}
               </Button>
             </div>
-          </> : <Button onClick={() => void purchaseSelected()} loading={busy} disabled={busy}>
-            <Icon name="lock" size={16} />{english ? `Unlock for ${priceLabel(selected.priceAmount)}` : `Sblocca per ${priceLabel(selected.priceAmount)}`}
-          </Button>}
+          </> : <>
+            <label className="qr-template-consent">
+              <input
+                type="checkbox"
+                checked={immediateSupplyConsentAccepted}
+                onChange={(event) => setImmediateSupplyConsentAccepted(event.target.checked)}
+              />
+              <span>{english
+                ? "I expressly request immediate supply of this digital QR layout, before the withdrawal period ends, and acknowledge that once supply begins and I receive the contract confirmation on a durable medium I lose the right to withdraw from this digital content."
+                : "Chiedo espressamente la fornitura immediata di questo modello QR digitale, prima della scadenza del periodo di recesso, e riconosco che, una volta iniziata la fornitura e ricevuta la conferma del contratto su supporto durevole, perderò il diritto di recedere da questo contenuto digitale."}</span>
+            </label>
+            <small className="qr-template-consent-note">{english
+              ? "This is a separate, optional consent. It is not required to use the free Minimal layout."
+              : "È un consenso separato e facoltativo. Non è richiesto per utilizzare il modello gratuito Minimal."}</small>
+            <Button onClick={() => void purchaseSelected()} loading={busy} disabled={busy || !immediateSupplyConsentAccepted}>
+              <Icon name="lock" size={16} />{english ? `Unlock for ${priceLabel(selected.priceAmount)}` : `Sblocca per ${priceLabel(selected.priceAmount)}`}
+            </Button>
+          </>}
         </div>
       </div>}
       {purchases.length > 0 && <section className="qr-template-history" aria-labelledby="qr-template-history-title">
