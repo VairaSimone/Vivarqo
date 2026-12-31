@@ -461,7 +461,7 @@ const EXPO_FIELDS: Array<{ id: QrLabelField; it: string; en: string }> = [
 function publicAnimalQrUrl(value: string): URL | null {
   try {
     const url = new URL(value);
-    return /^\\/public\\/animals\\/[A-Za-z0-9_-]{32}$/.test(url.pathname) && !url.search && !url.hash
+    return /^\/public\/animals\/[A-Za-z0-9_-]{32}$/.test(url.pathname) && !url.search && !url.hash
       ? url
       : null;
   } catch {
@@ -533,7 +533,7 @@ export function createQrExpoPrintDocumentHtml(
   if (flyers.length < 1 || flyers.length > 500) throw new Error("INVALID_QR_EXPO_FLYER_COUNT");
   const width = paperSize === "A3" ? 297 : 210;
   const height = paperSize === "A3" ? 420 : 297;
-  const sheets = flyers.map((flyer, index) => {
+  const sheets = flyers.map((flyer) => {
     const safe = safeExpoFlyer(flyer);
     const title = flyer.visibleFields.includes("name") && flyer.details.name?.trim()
       ? flyer.details.name.trim()
