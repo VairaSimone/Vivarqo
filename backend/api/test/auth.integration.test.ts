@@ -20,7 +20,7 @@ describe.skipIf(!integrationEnabled)("Authentication and account integration", (
   let app: Express;
 
   beforeAll(() => {
-    app = createApp({ checkDatabase: async () => undefined, emailSender: sender });
+    app = createApp({ checkDatabase: async () => undefined, emailSender: sender, privacyContactEmail: "privacy@example.com" });
   });
 
   async function deliverPendingEmails(email: string): Promise<void> {
@@ -267,6 +267,122 @@ describe.skipIf(!integrationEnabled)("Authentication and account integration", (
       .set("X-CSRF-Token", account.csrfToken)
       .send({ email: newEmail, password: newPassword });
     expect(newPasswordResponse.status).toBe(200);
+  });
+
+  it("blocks legacy accounts until the current Terms are explicitly re-accepted", async () => {
+    const email = `auth-old-terms-${randomUUID()}@example.com`;
+    const password = "Correct-Horse-Battery-42!";
+    testEmails.add(email);
+    const acceptedAt = new Date("2026-10-01T10:00:00.000Z");
+    const user = await prisma.user.create({
+      data: {
+        email,
+        passwordHash: await argon2.hash(password, { type: argon2.argon2id, memoryCost: 19_456, timeCost: 2, parallelism: 1 }),
+        displayName: "Legacy Terms",
+        emailVerifiedAt: new Date(),
+        termsAcceptedAt: acceptedAt,
+        termsVersion: "2026-12-12",
+      },
+    });
+    await prisma.termsAcceptance.create({
+      data: { userId: user.id, termsVersion: "2026-12-12", source: "legacy_registration", acceptedAt },
+    });
+
+    const agent = request.agent(app);
+    const csrf = (await agent.get("/api/v1/auth/csrf").expect(200)).body.csrfToken as string;
+    const origin = "http://localhost:5173";
+    await agent.post("/api/v1/auth/login")
+      .set("Origin", origin).set("X-CSRF-Token", csrf)
+      .send({ email, password }).expect(200);
+
+    const me = await agent.get("/api/v1/auth/me").expect(200);
+    expect(me.body.user.termsVersion).toBe("2026-12-12");
+    const blocked = await agent.get("/api/v1/billing/subscription").expect(409);
+    expect(blocked.body.code).toBe("TERMS_REACCEPTANCE_REQUIRED");
+
+    const acceptance = await agent.post("/api/v1/account/terms-acceptance")
+      .set("Origin", origin).set("X-CSRF-Token", csrf)
+      .send({ accepted: true, termsVersion: "2026-12-31" }).expect(200);
+    expect(acceptance.body).toMatchObject({ accepted: true, termsVersion: "2026-12-31" });
+
+    const updatedMe = await agent.get("/api/v1/auth/me").expect(200);
+    expect(updatedMe.body.user.termsVersion).toBe("2026-12-31");
+    await agent.get("/api/v1/billing/subscription").expect(200);
+    const history = await prisma.termsAcceptance.findMany({
+      where: { userId: user.id },
+      orderBy: { acceptedAt: "asc" },
+    });
+    expect(history).toHaveLength(2);
+    expect(history[1]).toMatchObject({ termsVersion: "2026-12-31", source: "existing_account_reacceptance" });
+  });
+
+  it("submits a consumer withdrawal declaration and queues its durable receipt", async () => {
+    const agent = request.agent(app);
+    const account = await newAccount(agent);
+    const purchase = await prisma.qrTemplatePurchase.create({
+      data: {
+        userId: (await prisma.user.findUniqueOrThrow({ where: { email: account.email }, select: { id: true } })).id,
+        templateId: "classic",
+        status: "paid",
+        amountTotal: 149,
+        currency: "eur",
+        stripePaymentIntentId: "pi_withdraw_" + randomUUID(),
+        unlockedAt: new Date(),
+      },
+    });
+
+    const contracts = await agent.get("/api/v1/account/withdrawals/contracts").expect(200);
+    expect(contracts.body.identity).toMatchObject({ email: account.email, name: "Integration Breeder" });
+    expect(contracts.body.contracts).toContainEqual(expect.objectContaining({
+      contractType: "qr_template",
+      contractReference: purchase.id,
+      contractDescription: "Modello QR Classica",
+    }));
+
+    const submitted = await agent.post("/api/v1/account/withdrawals")
+      .set("Origin", account.origin).set("X-CSRF-Token", account.csrfToken)
+      .send({
+        contractType: "qr_template",
+        contractReference: purchase.id,
+        isConsumer: true,
+        confirmIdentity: true,
+      }).expect(202);
+    expect(submitted.body.withdrawal).toMatchObject({
+      status: "received",
+      confirmationEmail: account.email,
+      contractDescription: "Modello QR Classica",
+    });
+
+    const stored = await prisma.consumerWithdrawal.findUniqueOrThrow({
+      where: { id: submitted.body.withdrawal.id },
+    });
+    expect(stored).toMatchObject({
+      userId: expect.any(String),
+      contractType: "qr_template",
+      contractReference: purchase.id,
+      requesterName: "Integration Breeder",
+      confirmationEmail: account.email,
+      status: "received",
+    });
+    expect(stored.declarationText).toContain("esercito espressamente il diritto di recedere");
+
+    const queued = await prisma.emailDeliveryAttempt.findMany({
+      where: { userId: stored.userId!, emailKind: { in: ["consumer_withdrawal_receipt", "consumer_withdrawal_alert"] } },
+    });
+    expect(queued).toHaveLength(2);
+    await deliverPendingEmails(account.email);
+    expect(emails.some((message) => message.to === account.email && message.subject.includes("recesso"))).toBe(true);
+    expect(emails.some((message) => message.to === "privacy@example.com" && message.subject.includes("recesso"))).toBe(true);
+
+    const duplicate = await agent.post("/api/v1/account/withdrawals")
+      .set("Origin", account.origin).set("X-CSRF-Token", account.csrfToken)
+      .send({
+        contractType: "qr_template",
+        contractReference: purchase.id,
+        isConsumer: true,
+        confirmIdentity: true,
+      }).expect(409);
+    expect(duplicate.body.code).toBe("WITHDRAWAL_ALREADY_SUBMITTED");
   });
 
   it("preserves the selected Premium billing interval in the email verification link", async () => {
