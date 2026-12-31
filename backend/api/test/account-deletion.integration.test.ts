@@ -16,12 +16,16 @@ describe.skipIf(!integrationEnabled)("Self-service account deletion PostgreSQL i
   let app: Express;
   const userIds = new Set<string>();
   const photoKeys = new Set<string>();
+  const commercialEvidence = { purchases: [] as string[], acceptances: [] as string[], withdrawals: [] as string[] };
 
   beforeAll(() => {
     app = createApp({ checkDatabase: async () => undefined });
   });
 
   afterAll(async () => {
+    if (commercialEvidence.purchases.length) await prisma.qrTemplatePurchase.deleteMany({ where: { id: { in: commercialEvidence.purchases } } });
+    if (commercialEvidence.acceptances.length) await prisma.termsAcceptance.deleteMany({ where: { id: { in: commercialEvidence.acceptances } } });
+    if (commercialEvidence.withdrawals.length) await prisma.consumerWithdrawal.deleteMany({ where: { id: { in: commercialEvidence.withdrawals } } });
     if (userIds.size) await prisma.user.deleteMany({ where: { id: { in: [...userIds] } } });
     await Promise.all([...photoKeys].map((key) => deletePrivateObject(key).catch(() => undefined)));
     await prisma.$disconnect();
@@ -137,6 +141,47 @@ describe.skipIf(!integrationEnabled)("Self-service account deletion PostgreSQL i
       })),
     });
 
+    const purchaseEvidence = await prisma.qrTemplatePurchase.create({
+      data: {
+        userId: user.id,
+        templateId: "classic",
+        status: "paid",
+        amountTotal: 149,
+        currency: "eur",
+        stripePaymentIntentId: "pi_account_deletion_" + randomUUID(),
+        checkoutUrl: "https://checkout.stripe.com/c/pay/temporary",
+        checkoutReturnPath: "/animals/" + animal.id,
+      },
+      select: { id: true },
+    });
+    commercialEvidence.purchases.push(purchaseEvidence.id);
+    const acceptanceEvidence = await prisma.termsAcceptance.create({
+      data: {
+        userId: user.id,
+        termsVersion: "2026-12-31",
+        source: "registration",
+        acceptedAt: new Date(),
+      },
+      select: { id: true },
+    });
+    commercialEvidence.acceptances.push(acceptanceEvidence.id);
+    const withdrawalEvidence = await prisma.consumerWithdrawal.create({
+      data: {
+        userId: user.id,
+        contractType: "qr_template",
+        contractReference: purchaseEvidence.id,
+        contractDescription: "Classic QR layout",
+        contractConcludedAt: new Date(),
+        requesterName: "Deletion Integration",
+        confirmationEmail: user.email,
+        declarationText: "I exercise my right of withdrawal.",
+        submittedAt: new Date(),
+        retentionExpiresAt: new Date(Date.now() + 10 * 365 * 24 * 60 * 60 * 1000),
+      },
+      select: { id: true },
+    });
+    commercialEvidence.withdrawals.push(withdrawalEvidence.id);
+
     const aquarium = await prisma.aquarium.create({
       data: { userId: user.id, name: "Deletion fixture aquarium", waterType: "freshwater", volumeLiters: 80 },
       select: { id: true },
@@ -191,6 +236,17 @@ describe.skipIf(!integrationEnabled)("Self-service account deletion PostgreSQL i
     expect(tombstone).toMatchObject({ accountStatus: "deleted", displayName: "Account eliminato" });
     expect(tombstone?.email).toBe(`deleted+${user.id}@accounts-deleted.invalid`);
     expect(tombstone?.deletedAt).toBeInstanceOf(Date);
+    const [detachedPurchase, detachedAcceptance, detachedWithdrawal] = await Promise.all([
+      prisma.qrTemplatePurchase.findUniqueOrThrow({ where: { id: purchaseEvidence.id } }),
+      prisma.termsAcceptance.findUniqueOrThrow({ where: { id: acceptanceEvidence.id } }),
+      prisma.consumerWithdrawal.findUniqueOrThrow({ where: { id: withdrawalEvidence.id } }),
+    ]);
+    expect(detachedPurchase).toMatchObject({ userId: null, checkoutUrl: null, checkoutReturnPath: null });
+    expect(detachedPurchase.retentionExpiresAt?.getTime()).toBeGreaterThan(Date.now());
+    expect(detachedAcceptance).toMatchObject({ userId: null });
+    expect(detachedAcceptance.retentionExpiresAt?.getTime()).toBeGreaterThan(Date.now());
+    expect(detachedWithdrawal).toMatchObject({ userId: null, requesterName: "Deletion Integration" });
+    expect(detachedWithdrawal.retentionExpiresAt.getTime()).toBeGreaterThan(Date.now());
     expect(await prisma.userSession.count({ where: { userId: user.id } })).toBe(0);
     expect(await prisma.importJob.count({ where: { userId: user.id } })).toBe(0);
     expect(await prisma.animalTransfer.count({ where: { userId: user.id } })).toBe(0);
