@@ -86,6 +86,16 @@ async function claimAttempt(now: Date, userId?: string): Promise<string | null> 
         OR (status = 'processing' AND attempted_at <= ${new Date(now.getTime() - CLAIM_LEASE_MS)})
       )
         AND (${userId ?? null}::uuid IS NULL OR user_id = ${userId ?? null}::uuid)
+        AND (
+          email_kind IS DISTINCT FROM 'qr_template_purchased'
+          OR EXISTS (
+            SELECT 1
+              FROM qr_template_purchases AS purchase
+             WHERE purchase.id::text = split_part(email_delivery_attempts.delivery_key, ':', 3)
+               AND purchase.user_id = email_delivery_attempts.user_id
+               AND purchase.status <> 'disputed'
+          )
+        )
       ORDER BY scheduled_at ASC, created_at ASC
       LIMIT 1 FOR UPDATE SKIP LOCKED
     )
@@ -194,10 +204,17 @@ async function processOne(now: Date, sender: EmailSender, userId?: string): Prom
       return "failed";
     }
     const eligiblePurchase = await prisma.qrTemplatePurchase.findFirst({
-      where: { id: qrPurchaseId, userId: attempt.userId, status: "paid" },
-      select: { id: true },
+      where: { id: qrPurchaseId, userId: attempt.userId },
+      select: { id: true, status: true },
     });
-    if (!eligiblePurchase) {
+    if (eligiblePurchase?.status === "disputed") {
+      await prisma.emailDeliveryAttempt.updateMany({
+        where: { id, status: "processing" },
+        data: { status: "queued", scheduledAt: new Date(now.getTime() + 60_000), attemptedAt: null, errorCode: "qr_purchase_disputed" },
+      });
+      return "retried";
+    }
+    if (!eligiblePurchase || eligiblePurchase.status !== "paid") {
       await markFailed(id, "qr_purchase_not_payable");
       return "failed";
     }
