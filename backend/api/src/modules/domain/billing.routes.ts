@@ -779,7 +779,7 @@ export function createBillingRouter(options: BillingRouterOptions = {}) {
             where: { id: latest.id },
             data: {
               immediateSupplyConsentAt: consentAt,
-              immediateSupplyConsentVersion: QR_IMMEDIATE_SUPPLY_CONSENT_VERSION,
+              immediateSupplyConsentVersion: consentAt ? QR_IMMEDIATE_SUPPLY_CONSENT_VERSION : null,
               immediateSupplyConsentText: consentText,
             },
           });
