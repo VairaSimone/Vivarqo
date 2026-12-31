@@ -2178,3 +2178,52 @@ test("PWA install action is hidden when the app starts in standalone mode", asyn
   await signIn(page, owner);
   await expect(page.locator(".pwa-install-trigger")).toHaveCount(0);
 });
+
+
+test("bulk QR printing creates a different scannable label for each selected animal in one A4 PDF", async ({ page }) => {
+  test.setTimeout(120_000);
+  const firstName = "E2E Bulk QR Alpha " + Date.now();
+  const secondName = "E2E Bulk QR Beta " + Date.now();
+  const pageErrors = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  await signIn(page, owner);
+  await page.goto("/animals");
+  await createReptileThroughWizard(page, { name: firstName });
+  await createReptileThroughWizard(page, { name: secondName });
+
+  const firstCard = page.locator(".animal-record-card").filter({ hasText: firstName });
+  const secondCard = page.locator(".animal-record-card").filter({ hasText: secondName });
+  await firstCard.locator(".animal-card-select input").check();
+  await secondCard.locator(".animal-card-select input").check();
+
+  const toolbar = page.getByRole("region", { name: "Azioni sugli animali selezionati" });
+  await expect(toolbar).toContainText("2");
+  await toolbar.locator(".animal-bulk-qr-kind select").selectOption("internal");
+  const batchResponse = page.waitForResponse((response) =>
+    response.request().method() === "POST" &&
+    new URL(response.url()).pathname === "/api/v1/animals/qr/bulk"
+  );
+  await toolbar.getByRole("button", { name: /Stampa etichette QR \(2\)/ }).click();
+  expect((await batchResponse).status()).toBe(200);
+
+  const dialog = page.getByRole("dialog", { name: "Modelli QR da stampare" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText("Prepara 2 etichette diverse", { exact: false })).toBeVisible();
+  const popupPromise = page.waitForEvent("popup");
+  await dialog.getByRole("button", { name: /Stampa 2 etichette diverse/ }).click();
+  const popup = await popupPromise;
+  const cells = popup.locator(".label-cell");
+  await expect(cells).toHaveCount(2);
+  const qrPaths = await cells.locator(".qr-label-svg svg path").evaluateAll((nodes) =>
+    nodes.map((node) => node.getAttribute("d")),
+  );
+  expect(qrPaths).toHaveLength(2);
+  expect(qrPaths[0]).toBeTruthy();
+  expect(qrPaths[1]).toBeTruthy();
+  expect(qrPaths[0]).not.toBe(qrPaths[1]);
+
+  const pdf = await popup.pdf({ format: "A4" });
+  expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
+  expect(pdf.length).toBeGreaterThan(1000);
+  expect(pageErrors).toEqual([]);
+});

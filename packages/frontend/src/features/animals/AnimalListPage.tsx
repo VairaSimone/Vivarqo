@@ -7,6 +7,7 @@ import type { Locale } from "../../lib/domain";
 import type { AnimalDto } from "@vivarqo/contracts/animals";
 import { AnimalListControls, type AnimalFilterDraft } from "./AnimalListControls";
 import { AnimalListCard } from "./AnimalListCard";
+import { QrTemplateDialog, type QrTemplateBatchItem } from "./QrTemplateDialog";
 import { calculateAnimalCompleteness } from "../../lib/animal-completeness";
 import { requestConfirmation, requestTextInput } from "../../components/GlobalDialogHost";
 
@@ -15,6 +16,31 @@ import { useResource } from "../../hooks/useResource";
 import { RemoteSelect } from "../../components/RemoteSelect";
 import { Alert, Badge, Button, DataTable, EmptyState, ErrorState, Field, Icon, IconButton, Input, LoadingState, Modal, PageHeader, WorkflowGuide, Pagination, Panel, Select, Textarea, useToast } from "../../components/ui";
 type AnimalIdentifierValues = { microchip: string; ring: string; cites: string; individual: string };
+type AnimalBulkQrResponseItem = {
+  animalId: string; name: string; identifier: string | null; species: string | null; morph: string | null;
+  sex: string | null; birthDate: string | null; path: string; visibleFields?: string[];
+};
+type AnimalBulkQrResponse = { kind: "internal" | "public"; items: AnimalBulkQrResponseItem[] };
+type AnimalBulkQrContext = { animalIds: string[]; kind: "internal" | "public" };
+const BULK_QR_CHECKOUT_KEY = "vivarqo.qr-bulk-checkout";
+
+function mapAnimalBulkQrItems(items: AnimalBulkQrResponseItem[], locale: Locale): QrTemplateBatchItem[] {
+  return items.map((item) => ({
+    animalId: item.animalId,
+    value: window.location.origin + item.path,
+    filename: `vivarqo-${item.animalId}.svg`,
+    details: {
+      name: item.name,
+      identifier: item.identifier,
+      species: item.species,
+      morph: item.morph,
+      sex: item.sex ? translate(locale, item.sex) : null,
+      birthDate: item.birthDate ? formatDate(item.birthDate, locale) : null,
+    },
+    visibleFields: item.visibleFields,
+  }));
+}
+
 type BirdProfileForm = { ringType: string; ringYear: string; citesAnnex: string; citesAuthority: string; citesIssuedAt: string; citesExpiresAt: string; notes: string };
 type GeneticTraitDraft = { traitName: string; traitValue: string; locusId: string; inheritanceMode: string; genotype: string; theoreticalGenotype: string; observedPhenotype: string; confirmedGenotype: string; certainty: string; sourceAnimalId: string; confidenceNote: string };
 type GeneticLocusOption = { id: string; name: string; symbol: string; geneName: string; species: string; inheritanceMode: string };
@@ -160,6 +186,11 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
   const [selectedAnimalIds, setSelectedAnimalIds] = useState<string[]>([]);
   const [selectedAnimalCategories, setSelectedAnimalCategories] = useState<Record<string, string>>({});
   const [selectedAnimalNames, setSelectedAnimalNames] = useState<Record<string, string>>({});
+  const [bulkQrKind, setBulkQrKind] = useState<"internal" | "public">("internal");
+  const [bulkQrBusy, setBulkQrBusy] = useState(false);
+  const [bulkQrError, setBulkQrError] = useState("");
+  const [qrBatchItems, setQrBatchItems] = useState<QrTemplateBatchItem[] | null>(null);
+  const [bulkQrCheckout, setBulkQrCheckout] = useState<{ status: "success" | "cancelled"; sessionId: string | null } | null>(null);
   const [bulkCareModal, setBulkCareModal] = useState(false);
   const [bulkCareKind, setBulkCareKind] = useState<"weight" | "shed">("weight");
   const [bulkCareDate, setBulkCareDate] = useState(todayDate());
@@ -1025,6 +1056,87 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
     setPhotoFile(file);
   }
 
+  useEffect(() => {
+    const currentUrl = new URL(window.location.href);
+    const checkoutStatus = currentUrl.searchParams.get("qr_template_checkout");
+    if (checkoutStatus !== "success" && checkoutStatus !== "cancelled") return;
+    const sessionId = currentUrl.searchParams.get("session_id");
+    const stored = sessionStorage.getItem(BULK_QR_CHECKOUT_KEY);
+    currentUrl.searchParams.delete("qr_template_checkout");
+    currentUrl.searchParams.delete("session_id");
+    window.history.replaceState(window.history.state, "", currentUrl.pathname + currentUrl.search + currentUrl.hash);
+    if (!stored) {
+      setBulkQrError(locale === "it"
+        ? "Non trovo più gli animali selezionati per riaprire la stampa dopo il pagamento. Riapri la selezione QR dalla lista."
+        : "The selected animals could not be restored after checkout. Reopen QR printing from the animal list.");
+      return;
+    }
+    let context: AnimalBulkQrContext;
+    try {
+      const parsed = JSON.parse(stored) as Partial<AnimalBulkQrContext>;
+      if (!Array.isArray(parsed.animalIds) || parsed.animalIds.length < 1 || parsed.animalIds.length > 500 ||
+          parsed.animalIds.some((id) => typeof id !== "string") ||
+          (parsed.kind !== "internal" && parsed.kind !== "public")) throw new Error("INVALID_QR_BATCH_CONTEXT");
+      context = { animalIds: parsed.animalIds, kind: parsed.kind };
+    } catch {
+      sessionStorage.removeItem(BULK_QR_CHECKOUT_KEY);
+      setBulkQrError(locale === "it" ? "La selezione QR salvata non è valida. Riprova dalla lista animali." : "The saved QR selection is invalid. Start again from the animal list.");
+      return;
+    }
+    setBulkQrKind(context.kind);
+    void (async () => {
+      setBulkQrBusy(true);
+      setBulkQrError("");
+      try {
+        const response = await api.post<AnimalBulkQrResponse>("/animals/qr/bulk", context);
+        setQrBatchItems(mapAnimalBulkQrItems(response.items, locale));
+        setBulkQrCheckout({
+          status: checkoutStatus,
+          sessionId: checkoutStatus === "success" ? sessionId : null,
+        });
+      } catch (reason) {
+        sessionStorage.removeItem(BULK_QR_CHECKOUT_KEY);
+        setBulkQrError(reason instanceof ApiError ? reason.message : (locale === "it"
+          ? "Impossibile ripristinare le etichette QR selezionate."
+          : "Could not restore the selected QR labels."));
+      } finally {
+        setBulkQrBusy(false);
+      }
+    })();
+  }, [locale]);
+
+  async function openBulkQrPrint(): Promise<void> {
+    if (bulkQrBusy || selectedAnimalIds.length === 0) return;
+    if (selectedAnimalIds.length > 500) {
+      setBulkQrError(locale === "it" ? "Puoi stampare al massimo 500 animali per volta." : "You can print up to 500 animals at a time.");
+      return;
+    }
+    setBulkQrBusy(true);
+    setBulkQrError("");
+    setBulkQrCheckout(null);
+    try {
+      const context: AnimalBulkQrContext = { animalIds: selectedAnimalIds, kind: bulkQrKind };
+      const response = await api.post<AnimalBulkQrResponse>("/animals/qr/bulk", context);
+      const items = mapAnimalBulkQrItems(response.items, locale);
+      if (items.length !== selectedAnimalIds.length) throw new Error("QR_BATCH_INCOMPLETE");
+      sessionStorage.setItem(BULK_QR_CHECKOUT_KEY, JSON.stringify(context));
+      setQrBatchItems(items);
+    } catch (reason) {
+      const code = reason instanceof ApiError ? reason.message : "";
+      setBulkQrError(code || (locale === "it"
+        ? "Impossibile preparare i QR degli animali selezionati. Controlla che siano attivi e che le schede pubbliche siano abilitate."
+        : "Could not prepare the selected animals' QR codes. Check that they are active and public profiles are enabled."));
+    } finally {
+      setBulkQrBusy(false);
+    }
+  }
+
+  function closeBulkQrPrint(): void {
+    sessionStorage.removeItem(BULK_QR_CHECKOUT_KEY);
+    setQrBatchItems(null);
+    setBulkQrCheckout(null);
+  }
+
   function updateAnimalSelection(animal: AnimalDto, checked: boolean) {
     if (checked) {
       setSelectedAnimalIds((current) => current.includes(animal.id) ? current : [...current, animal.id]);
@@ -1238,7 +1350,26 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
       onBulkTags={() => { setBulkTagError(""); setBulkTagSelection([]); setBulkTagModal(true); }}
       canBulkTags={productivityTags.length > 0}
       onClearSelection={() => { setSelectedAnimalIds([]); setSelectedAnimalCategories({}); setSelectedAnimalNames({}); }}
+      bulkQrKind={bulkQrKind}
+      onBulkQrKindChange={(kind) => { setBulkQrKind(kind); setBulkQrError(""); }}
+      onBulkQrPrint={() => void openBulkQrPrint()}
+      bulkQrBusy={bulkQrBusy}
     />
+    {bulkQrError && <Alert tone="danger">{bulkQrError}</Alert>}
+    {qrBatchItems?.length ? <QrTemplateDialog
+      open={true}
+      onClose={closeBulkQrPrint}
+      value={qrBatchItems[0]!.value}
+      filename={qrBatchItems[0]!.filename}
+      details={qrBatchItems[0]!.details}
+      visibleFields={qrBatchItems[0]!.visibleFields}
+      batchItems={qrBatchItems}
+      qrVisibility={bulkQrKind}
+      locale={locale}
+      returnPath="/animals"
+      checkoutSessionId={bulkQrCheckout?.sessionId}
+      checkoutReturnStatus={bulkQrCheckout?.status}
+    /> : null}
 
     <Panel>
       <div className="animal-results-heading">

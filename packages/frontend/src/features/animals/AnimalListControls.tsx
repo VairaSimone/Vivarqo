@@ -25,6 +25,7 @@ export function AnimalListControls({
   selectedSavedFilterId, onSavedFilterIdChange, onApplySavedFilter, onSaveCurrentFilter,
   onDeleteSavedFilter, onBulkCreate, canBulkCreate, selectedAnimalCount, onBulkCare, onBulkFeeding,
   onBulkMove, onBulkTags, canBulkTags, onClearSelection,
+  bulkQrKind, onBulkQrKindChange, onBulkQrPrint, bulkQrBusy,
 }: {
   locale: Locale;
   t: (key: string) => string;
@@ -54,6 +55,10 @@ export function AnimalListControls({
   onBulkTags: () => void;
   canBulkTags: boolean;
   onClearSelection: () => void;
+  bulkQrKind: "internal" | "public";
+  onBulkQrKindChange: (value: "internal" | "public") => void;
+  onBulkQrPrint: () => void;
+  bulkQrBusy: boolean;
 }) {
   const [advancedFiltersOpen, setAdvancedFiltersOpen] = useState(false);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
@@ -163,6 +168,16 @@ export function AnimalListControls({
         <Button size="sm" variant="secondary" onClick={onBulkFeeding}><Icon name="feed" size={14} />{locale === "it" ? "Registra alimentazioni" : "Record feedings"}</Button>
         <Button size="sm" variant="secondary" onClick={onBulkMove}><Icon name="map-pin" size={14} />{locale === "it" ? "Sposta animali" : "Move animals"}</Button>
         <Button size="sm" variant="secondary" disabled={!canBulkTags} onClick={onBulkTags}>{locale === "it" ? "Assegna etichette (" + selectedAnimalCount + ")" : "Assign tags (" + selectedAnimalCount + ")"}</Button>
+        <label className="animal-bulk-qr-kind">
+          <span>{locale === "it" ? "QR da stampare" : "QR type"}</span>
+          <Select value={bulkQrKind} onChange={(event) => onBulkQrKindChange(event.target.value as "internal" | "public")}>
+            <option value="internal">{locale === "it" ? "Interni · richiedono accesso" : "Internal · sign-in required"}</option>
+            <option value="public">{locale === "it" ? "Pubblici · schede condivise" : "Public · shared profiles"}</option>
+          </Select>
+        </label>
+        <Button size="sm" variant="secondary" onClick={onBulkQrPrint} loading={bulkQrBusy} disabled={bulkQrBusy || selectedAnimalCount > 500}>
+          <Icon name="printer" size={14} />{locale === "it" ? `Stampa etichette QR (${selectedAnimalCount})` : `Print QR labels (${selectedAnimalCount})`}
+        </Button>
         <Button size="sm" variant="ghost" onClick={onClearSelection}>{locale === "it" ? "Deseleziona" : "Clear selection"}</Button>
       </div>
     </div>}
