@@ -10504,7 +10504,9 @@ components:
           "email",
           "displayName",
           "locale",
-          "timezone"
+          "timezone",
+          "termsVersion",
+          "requiredTermsVersion"
         ],
         "properties": {
           "id": {
@@ -10534,6 +10536,15 @@ components:
               "null"
             ],
             "format": "date-time"
+          },
+          "termsVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requiredTermsVersion": {
+            "type": "string"
           }
         }
       }
