@@ -156,6 +156,17 @@ describe.skipIf(!integrationEnabled)("Self-service account deletion PostgreSQL i
       select: { id: true },
     });
     commercialEvidence.purchases.push(purchaseEvidence.id);
+    const pendingCheckout = await prisma.qrTemplatePurchase.create({
+      data: {
+        userId: user.id,
+        templateId: "registry",
+        status: "pending",
+        checkoutUrl: "https://checkout.stripe.com/c/pay/pending-delete-test",
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      },
+      select: { id: true },
+    });
+    commercialEvidence.purchases.push(pendingCheckout.id);
     const acceptanceEvidence = await prisma.termsAcceptance.create({
       data: {
         userId: user.id,
@@ -237,6 +248,19 @@ describe.skipIf(!integrationEnabled)("Self-service account deletion PostgreSQL i
       .expect(401);
     expect(await prisma.user.count({ where: { id: user.id, accountStatus: "active", deletedAt: null } })).toBe(1);
 
+    const pendingBlocked = await agent
+      .delete("/api/v1/account")
+      .set("Origin", origin)
+      .set("X-CSRF-Token", csrf)
+      .send({ currentPassword: password, confirmation: "DELETE" })
+      .expect(409);
+    expect(pendingBlocked.body.code).toBe("QR_CHECKOUT_IN_PROGRESS");
+    expect(await prisma.user.count({ where: { id: user.id, accountStatus: "active", deletedAt: null } })).toBe(1);
+
+    await prisma.qrTemplatePurchase.update({
+      where: { id: pendingCheckout.id },
+      data: { status: "expired", checkoutUrl: null },
+    });
     const response = await agent
       .delete("/api/v1/account")
       .set("Origin", origin)
