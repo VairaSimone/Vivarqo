@@ -139,7 +139,7 @@ describe("local QR encoder", () => {
 
     const qrSvg = renderQrCodeSvg(value);
     expect(qrSvg).toContain('shape-rendering="crispEdges"');
-    expect(qrSvg).toMatch(/viewBox="0 0 \\d+ \\d+"/);
+    expect(qrSvg).toMatch(new RegExp('viewBox="0 0 [0-9]+ [0-9]+"'));
 
     const html = createQrExpoPrintDocumentHtml([{
       value,
