@@ -62,7 +62,7 @@ L’utente che attiva la condivisione è responsabile della scelta dei dati pubb
 
 Il fornitore dell’infrastruttura VPS e dell’hosting applicativo è **IONOS SE**. Sull’infrastruttura IONOS sono ospitati i container applicativi, il database PostgreSQL, i file privati, il servizio Umami e i backup Restic configurati. La località fisica del server dipende dal datacenter associato al servizio IONOS acquistato dal titolare.
 
-Per i pagamenti e gli abbonamenti Vivarqo utilizza **Stripe Checkout** e il portale di gestione degli abbonamenti. I dati inseriti nella procedura ospitata da Stripe sono trattati secondo le informative e le condizioni di quel servizio. Il ruolo privacy di Stripe può variare in base alla specifica operazione e alle finalità perseguite.
+Per gli abbonamenti e per gli acquisti una tantum dei modelli QR Vivarqo utilizza **Stripe Checkout**; per la gestione degli abbonamenti è disponibile anche il portale Stripe. Stripe riceve i dati necessari alla sessione di pagamento, alla verifica dell'incasso e, se abilitati, alla gestione di ricevute, rimborsi e contestazioni. I dati inseriti nella procedura ospitata da Stripe sono trattati secondo le informative e le condizioni di quel servizio. Il ruolo privacy di Stripe può variare in base alla specifica operazione e alle finalità perseguite.
 
 Le email transazionali (ad esempio verifica dell’indirizzo email, recupero dell’accesso e comunicazioni di servizio) sono inviate tramite il provider configurato per l’infrastruttura Vivarqo: **Brevo** nella configurazione predefinita del deployment; il software supporta anche **Resend** se selezionato. Il provider riceve i dati necessari all’invio, quali indirizzo email, mittente, oggetto e contenuto del messaggio.
 
