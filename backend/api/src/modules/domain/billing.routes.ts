@@ -29,7 +29,7 @@ function qrImmediateSupplyConsentText(english: boolean): string {
 }
 const qrTemplateCheckoutSchema = z.object({
   returnPath: z.string().max(180).optional(),
-  immediateSupplyConsent: z.literal(true),
+  immediateSupplyConsent: z.boolean().optional().default(false),
 }).strict();
 const qrTemplateCheckoutStatusSchema = z.object({
   sessionId: z.string().min(10).max(128).regex(/^cs_[A-Za-z0-9_-]+$/),
@@ -726,8 +726,8 @@ export function createBillingRouter(options: BillingRouterOptions = {}) {
     const returnPath = qrTemplateReturnPath(input.data.returnPath);
     const language = (req.get("accept-language") ?? "").toLowerCase().split(",")[0] ?? "";
     const english = language.startsWith("en");
-    const consentAt = new Date();
-    const consentText = qrImmediateSupplyConsentText(english);
+    const consentAt = input.data.immediateSupplyConsent ? new Date() : null;
+    const consentText = consentAt ? qrImmediateSupplyConsentText(english) : null;
 
     // Reserve the attempt and release PostgreSQL before making the Stripe call.
     // The row lock serializes concurrent requests without holding a transaction
@@ -755,7 +755,7 @@ export function createBillingRouter(options: BillingRouterOptions = {}) {
             where: { id: latest.id },
             data: {
               immediateSupplyConsentAt: consentAt,
-              immediateSupplyConsentVersion: QR_IMMEDIATE_SUPPLY_CONSENT_VERSION,
+              immediateSupplyConsentVersion: consentAt ? QR_IMMEDIATE_SUPPLY_CONSENT_VERSION : null,
               immediateSupplyConsentText: consentText,
             },
           });
@@ -802,7 +802,7 @@ export function createBillingRouter(options: BillingRouterOptions = {}) {
           checkoutAttempt: 1,
           checkoutReturnPath: returnPath,
           immediateSupplyConsentAt: consentAt,
-          immediateSupplyConsentVersion: QR_IMMEDIATE_SUPPLY_CONSENT_VERSION,
+          immediateSupplyConsentVersion: consentAt ? QR_IMMEDIATE_SUPPLY_CONSENT_VERSION : null,
           immediateSupplyConsentText: consentText,
           amountTotal: template.priceAmount,
           currency: "eur",
