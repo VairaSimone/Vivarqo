@@ -300,6 +300,13 @@ describe.skipIf(!integrationEnabled)("Authentication and account integration", (
     const blocked = await agent.get("/api/v1/billing/subscription").expect(409);
     expect(blocked.body.code).toBe("TERMS_REACCEPTANCE_REQUIRED");
 
+    // Statutory withdrawal access must remain available while re-acceptance is pending.
+    const withdrawalContracts = await agent.get("/api/v1/account/withdrawals/contracts").expect(200);
+    expect(withdrawalContracts.body).toMatchObject({
+      identity: { email, name: "Legacy Terms" },
+      contracts: [],
+    });
+
     const acceptance = await agent.post("/api/v1/account/terms-acceptance")
       .set("Origin", origin).set("X-CSRF-Token", csrf)
       .send({ accepted: true, termsVersion: "2026-12-31" }).expect(200);
