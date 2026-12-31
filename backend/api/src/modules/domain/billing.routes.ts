@@ -535,13 +535,13 @@ async function syncStripeEvent(tx: BillingTransaction, event: StripeEvent, price
     const amountRefunded = typeof object.amount_refunded === "number" ? object.amount_refunded : null;
     const fullyRefunded = object.refunded === true || (amount !== null && amount > 0 && amountRefunded !== null && amountRefunded >= amount);
     if (!fullyRefunded || !["paid", "disputed"].includes(purchase.status)) return false;
-    await lockBillingUser(tx, purchase.userId);
+    if (purchase.userId) await lockBillingUser(tx, purchase.userId);
     await tx.qrTemplatePurchase.update({
       where: { id: purchase.id },
       data: { status: "refunded", unlockedAt: null, checkoutUrl: null },
     });
     const template = qrTemplateById(purchase.templateId);
-    if (template) {
+    if (template && purchase.userId) {
       const reference = paymentIntentId;
       await queueBillingEmail(
         tx,
@@ -574,13 +574,13 @@ async function syncStripeEvent(tx: BillingTransaction, event: StripeEvent, price
     const disputeStatus = typeof object.status === "string" ? object.status : "";
     if (eventType === "charge.dispute.created") {
       if (purchase.status !== "paid") return false;
-      await lockBillingUser(tx, purchase.userId);
+      if (purchase.userId) await lockBillingUser(tx, purchase.userId);
       await tx.qrTemplatePurchase.update({
         where: { id: purchase.id },
         data: { status: "disputed", unlockedAt: null },
       });
       const template = qrTemplateById(purchase.templateId);
-      if (template) {
+      if (template && purchase.userId) {
         await queueBillingEmail(
           tx,
           purchase.userId,
@@ -602,7 +602,7 @@ async function syncStripeEvent(tx: BillingTransaction, event: StripeEvent, price
       return false;
     }
     if (purchase.status !== "disputed" || !["won", "lost"].includes(disputeStatus)) return false;
-    await lockBillingUser(tx, purchase.userId);
+    if (purchase.userId) await lockBillingUser(tx, purchase.userId);
     const restored = disputeStatus === "won";
     await tx.qrTemplatePurchase.update({
       where: { id: purchase.id },
@@ -612,7 +612,7 @@ async function syncStripeEvent(tx: BillingTransaction, event: StripeEvent, price
       },
     });
     const template = qrTemplateById(purchase.templateId);
-    if (template) {
+    if (template && purchase.userId) {
       await queueBillingEmail(
         tx,
         purchase.userId,
