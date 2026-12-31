@@ -309,13 +309,16 @@ export function createAccountRouter(
               ],
           actionPath: "/billing",
         });
-        await queueEmailMessage(tx, {
+        const receiptQueued = await queueEmailMessage(tx, {
           userId: auth.userId,
           to: account.email,
           deliveryKey: "consumer-withdrawal:receipt:" + created.id,
           emailKind: "consumer_withdrawal_receipt",
           message: receipt,
         });
+        if (!receiptQueued) {
+          throw new AppError(503, "WITHDRAWAL_RECEIPT_NOT_QUEUED", "The withdrawal declaration could not be confirmed by email; retry the submission");
+        }
 
         const alert = createBrandedEmail({
           locale: "it",
