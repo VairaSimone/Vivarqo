@@ -139,7 +139,7 @@ const messages = {
     billingPlanActive: "Piano attivo", billingUpgradeMonthly: "Passa a Premium mensile", billingUpgradeAnnual: "Passa a Premium annuale",
     billingPlanNotConfigured: "Questo prezzo non è configurato sul server.",
     billingCheckoutUnavailable: "Checkout non disponibile: la configurazione Stripe (prezzi e webhook) non è completa.",
-    billingPriceDisclaimer: "Prezzi di riferimento dichiarati per Vivarqo: la configurazione Stripe Live e il trattamento IVA non sono verificati da questa pagina. Prima di confermare, controlla importo finale e condizioni nel checkout Stripe.",
+    billingPriceDisclaimer: "Prezzi di riferimento per le operazioni in Italia rientranti nel regime forfetario: non viene aggiunta IVA in rivalsa. La configurazione Stripe Live e le operazioni con clienti esteri non sono verificate; controlla riepilogo e condizioni prima di confermare.",
     billingDowngradeTitle: "Cosa succede tornando a Free",
     billingDowngradeDescription: "Alla fine del periodo Premium pagato, tornano ad applicarsi le quote Free configurate. I dati già registrati non vengono cancellati automaticamente; se superi una quota, non potrai aggiungere altri animali o documenti finché non rientri nel limite.",
     billingPaymentsTitle: "Pagamenti e fatture", billingPaymentsDescription: "Stato sincronizzato da eventi Stripe e accesso al portale collegato al tuo cliente.",
