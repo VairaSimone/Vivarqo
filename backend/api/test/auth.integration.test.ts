@@ -97,6 +97,11 @@ describe.skipIf(!integrationEnabled)("Authentication and account integration", (
 
     await prisma.user.update({ where: { id: user.id }, data: { termsVersion: "2026-01-01" } });
 
+    // Existing sessions must be able to refresh their CSRF token while the
+    // Terms gate is active; otherwise the acceptance endpoint deadlocks.
+    const csrfRefresh = await agent.get("/api/v1/auth/csrf").expect(200);
+    const refreshedCsrfToken = csrfRefresh.body.csrfToken as string;
+
     const blocked = await agent.get("/api/v1/account/preferences").expect(409);
     expect(blocked.body.code).toBe("TERMS_REACCEPTANCE_REQUIRED");
     expect(blocked.body.details).toMatchObject({ requiredTermsVersion: "2026-12-31-v1.2" });
@@ -107,7 +112,7 @@ describe.skipIf(!integrationEnabled)("Authentication and account integration", (
 
     const accepted = await agent.post("/api/v1/account/terms-acceptance")
       .set("Origin", account.origin)
-      .set("X-CSRF-Token", account.csrfToken)
+      .set("X-CSRF-Token", refreshedCsrfToken)
       .send({ accepted: true, termsVersion: "2026-12-31-v1.2" })
       .expect(200);
     expect(accepted.body).toMatchObject({ accepted: true, termsVersion: "2026-12-31-v1.2" });

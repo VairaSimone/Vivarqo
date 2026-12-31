@@ -154,6 +154,7 @@ describe("support and legal publication readiness", () => {
     const termsEn = read("../../docs/legal/TERMS-AND-CONDITIONS-EN.md");
     const authPage = read("src/features/AuthPage.tsx");
     const authSchema = read("../../backend/api/src/modules/auth/auth.schemas.ts");
+    const termsReacceptanceApp = read("src/app/App.tsx");
     const termsSection = legal.split("    terms: [")[1]?.split("    accessibility: [")[0] ?? "";
 
     expect(legal).toContain('terms: "1.2"');
@@ -177,6 +178,8 @@ describe("support and legal publication readiness", () => {
     expect(termsEn).toContain("Simone Vaira");
     expect(termsEn).toContain("right of withdrawal");
     expect(termsEn).not.toMatch(/draft|review|under review|not effective/i);
+    expect(termsReacceptanceApp).toContain("versione 1.2 dei Termini e condizioni");
+    expect(termsReacceptanceApp).toContain("accept version 1.2 of the Terms and Conditions");
     expect(authPage).toContain('termsVersion: "2026-12-31-v1.2"');
     expect(authSchema).toContain("termsVersion: z.literal(CURRENT_TERMS_VERSION)");
     expect(authSchema).toContain('CURRENT_TERMS_VERSION = "2026-12-31-v1.2"');

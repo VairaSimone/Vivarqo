@@ -148,6 +148,9 @@ export function createApp(dependencies: AppDependencies = {}): Express {
     const matchesPrefix = (prefix: string) =>
       [...routes].some((route) => route === prefix || route.startsWith(prefix + "/"));
     const allowed =
+      // The CSRF bootstrap must remain available so legacy sessions can obtain
+      // the token required by POST /account/terms-acceptance.
+      (req.method === "GET" && matches("/auth/csrf")) ||
       (req.method === "GET" && matches("/auth/me")) ||
       (req.method === "POST" && matches("/auth/logout")) ||
       (req.method === "POST" && matches("/account/terms-acceptance")) ||
