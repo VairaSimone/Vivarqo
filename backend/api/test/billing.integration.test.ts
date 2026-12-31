@@ -525,8 +525,6 @@ describe.skipIf(!enabled)("Stripe billing lifecycle with deterministic Test Mode
     });
     expect(purchaseEmails).toHaveLength(1);
     expect(purchaseEmails[0]).toMatchObject({ recipientEmail: expect.stringMatching(/@example\.com$/) });
-    expect(purchaseEmails).toHaveLength(1);
-    expect(purchaseEmails[0]?.recipientEmail).toMatch(/@example\\.com$/);
     const sentSubjects: string[] = [];
     await dispatchEmailDeliveryBatch(new Date(), { async send(message) { sentSubjects.push(message.subject); } }, owner.userId);
     expect(sentSubjects).toContain("Acquisto template QR completato");
