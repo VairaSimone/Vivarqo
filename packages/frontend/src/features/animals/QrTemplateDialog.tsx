@@ -70,7 +70,6 @@ const FIELD_OPTIONS: Array<{ id: QrLabelField; it: string; en: string }> = [
 
 function QrExpoPreview({
   locale,
-  qrValue,
   details,
   visibleFields,
   publicDescription,
@@ -78,7 +77,6 @@ function QrExpoPreview({
   qrCodeSrc,
 }: {
   locale: Locale;
-  qrValue: string;
   details: QrLabelDetails;
   visibleFields: readonly string[];
   publicDescription?: string | null;
@@ -527,7 +525,7 @@ export function QrTemplateDialog({
           {(visibleFields || isBatch && qrVisibility === "public") && <small>{english ? "Only fields enabled on every selected public profile can be printed." : "Puoi stampare soltanto i campi autorizzati su tutte le schede pubbliche selezionate."}</small>}
         </fieldset>
       )}
-      {selected?.unlocked && <fieldset className="qr-template-customization">
+      {selected?.unlocked && selected.id !== "expo" && <fieldset className="qr-template-customization">
         <legend>{english ? "Graphic customization" : "Personalizzazione grafica"}</legend>
         <div className="qr-template-customization-grid">
           <label>
@@ -576,7 +574,6 @@ export function QrTemplateDialog({
           {selected.id === "expo"
             ? <QrExpoPreview
                 locale={locale}
-                qrValue={value}
                 details={details}
                 visibleFields={availableFields.map((field) => field.id)}
                 publicDescription={publicDescription}
@@ -624,7 +621,6 @@ export function QrTemplateDialog({
           {selected.id === "expo"
             ? <QrExpoPreview
                 locale={locale}
-                qrValue={expoPreviewItem.value}
                 details={expoPreviewItem.details}
                 visibleFields={expoPreviewFields}
                 publicDescription={expoPreviewItem.publicDescription ?? publicDescription}
