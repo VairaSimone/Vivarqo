@@ -35,11 +35,7 @@ SELECT
   stripe_customer_id,
   stripe_subscription_id,
   stripe_price_id,
-  CASE
-    WHEN stripe_price_id = current_setting('vivarqo.premium_annual_price_id', true) THEN 'annual'
-    WHEN stripe_price_id IS NOT NULL THEN 'monthly'
-    ELSE NULL
-  END,
+  NULL,
   status,
   created_at,
   current_period_start,
