@@ -132,7 +132,7 @@ export function createAccountRouter(
     const [purchases, subscriptionContracts, withdrawals] = await Promise.all([
       prisma.qrTemplatePurchase.findMany({
         where: { userId: auth.userId, status: "paid" },
-        select: { id: true, templateId: true, createdAt: true, unlockedAt: true, amountTotal: true, currency: true },
+        select: { id: true, templateId: true, createdAt: true, paidAt: true, unlockedAt: true, amountTotal: true, currency: true },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       }),
       prisma.subscriptionContract.findMany({
@@ -177,7 +177,7 @@ export function createAccountRouter(
         contractType,
         contractReference,
         contractDescription: templateNames[purchase.templateId] ?? purchase.templateId,
-        contractConcludedAt: purchase.unlockedAt ?? purchase.createdAt,
+        contractConcludedAt: purchase.paidAt ?? purchase.unlockedAt ?? purchase.createdAt,
         state: "paid",
         amountTotal: purchase.amountTotal,
         currency: purchase.currency,
@@ -229,7 +229,7 @@ export function createAccountRouter(
         if (input.contractType === "qr_template") {
           const purchase = await tx.qrTemplatePurchase.findFirst({
             where: { id: input.contractReference, userId: auth.userId, status: "paid" },
-            select: { id: true, templateId: true, createdAt: true, unlockedAt: true },
+            select: { id: true, templateId: true, createdAt: true, paidAt: true, unlockedAt: true },
           });
           if (!purchase) throw new AppError(404, "WITHDRAWAL_CONTRACT_NOT_FOUND", "The selected purchase contract was not found");
           const templateNames: Record<string, string> = {
@@ -239,7 +239,7 @@ export function createAccountRouter(
             registry: account.locale === "en" ? "Registry QR layout" : "Modello QR Registro",
           };
           contractDescription = templateNames[purchase.templateId] ?? purchase.templateId;
-          contractConcludedAt = purchase.unlockedAt ?? purchase.createdAt;
+          contractConcludedAt = purchase.paidAt ?? purchase.unlockedAt ?? purchase.createdAt;
         } else {
           const subscription = await tx.subscriptionContract.findFirst({
             where: { userId: auth.userId, stripeSubscriptionId: input.contractReference },
