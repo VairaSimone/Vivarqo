@@ -156,10 +156,10 @@ describe("support and legal publication readiness", () => {
     const authSchema = read("../../backend/api/src/modules/auth/auth.schemas.ts");
     const termsSection = legal.split("    terms: [")[1]?.split("    accessibility: [")[0] ?? "";
 
-    expect(legal).toContain('terms: "1.1"');
+    expect(legal).toContain('terms: "1.2"');
     expect(legal).not.toContain("legal-draft-notice");
     expect(termsSection).not.toMatch(/bozza|draft|review|in revisione|non efficace|under review/i);
-    expect(termsIt).toContain("**Versione:** 1.1");
+    expect(termsIt).toContain("**Versione:** 1.2");
     expect(termsIt).toContain("Simone Vaira");
     expect(termsIt).toContain("13308020018");
     expect(termsIt).toContain("4,99 €/mese");
@@ -199,7 +199,7 @@ describe("support and legal publication readiness", () => {
     expect(legal).not.toContain("Under review · not effective");
     expect(accessibilitySection).not.toMatch(/bozza|draft|review|in revisione|non efficace|under review/i);
     expect(legal).toContain('privacy: "1.1"');
-    expect(legal).toContain('terms: "1.1"');
+    expect(legal).toContain('terms: "1.2"');
     expect(legal).toContain('accessibility: "1.0"');
     expect(legal).toContain('cookies: "1.2"');
     expect(legal).toContain("Dichiarazione del gestore sulle caratteristiche di accessibilità");
