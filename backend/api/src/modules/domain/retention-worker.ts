@@ -143,7 +143,7 @@ async function deleteExpiredCommercialEvidence(now: Date): Promise<{
           FROM qr_template_purchases AS candidate
          WHERE candidate.user_id IS NULL
            AND candidate.retention_expires_at <= ${now}
-           AND candidate.status NOT IN ('creating', 'pending', 'disputed', 'withdrawal_requested')
+           AND candidate.status NOT IN ('creating', 'pending', 'disputed')
            AND NOT EXISTS (
              SELECT 1
                FROM consumer_withdrawals AS withdrawal
@@ -156,7 +156,7 @@ async function deleteExpiredCommercialEvidence(now: Date): Promise<{
       )
         AND purchase.user_id IS NULL
         AND purchase.retention_expires_at <= ${now}
-        AND purchase.status NOT IN ('creating', 'pending', 'disputed', 'withdrawal_requested')
+        AND purchase.status NOT IN ('creating', 'pending', 'disputed')
         AND NOT EXISTS (
           SELECT 1
             FROM consumer_withdrawals AS withdrawal
