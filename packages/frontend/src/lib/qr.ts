@@ -460,7 +460,9 @@ const EXPO_FIELDS: Array<{ id: QrLabelField; it: string; en: string }> = [
 function publicAnimalQrUrl(value: string): URL | null {
   try {
     const url = new URL(value);
-    return /^\/public\/animals\/[A-Za-z0-9_-]{32}$/.test(url.pathname) && !url.search && !url.hash
+    const safeProtocol = url.protocol === "https:" || url.protocol === "http:";
+    return safeProtocol && !url.username && !url.password &&
+      /^\/public\/animals\/[A-Za-z0-9_-]{32}$/.test(url.pathname) && !url.search && !url.hash
       ? url
       : null;
   } catch {
