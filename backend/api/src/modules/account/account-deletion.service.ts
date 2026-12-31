@@ -217,6 +217,10 @@ export async function deleteUserAccount(userId: string, currentPassword: string)
         where: { userId },
         data: { userId: null, retentionExpiresAt: commercialRetentionUntil },
       }),
+      tx.subscriptionContract.updateMany({
+        where: { userId },
+        data: { userId: null, retentionExpiresAt: commercialRetentionUntil },
+      }),
     ]);
 
     const updated = await tx.user.updateMany({
