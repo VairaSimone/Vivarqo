@@ -59,6 +59,12 @@ import { createCompanionLitterRouter } from "./modules/domain/companion-litter.r
 import { createCompanionCareExtrasRouter } from "./modules/domain/companion-care-extras.routes.js";
 import { animalDomainAccessGuard } from "./modules/domain/animal-domain-access.js";
 
+function normalizeApiRoutePath(value: string): string {
+  const pathname = value.split("?", 1)[0] ?? "/";
+  const withoutApiPrefix = pathname.replace(/^\\/api\\/v1(?=\\/|$)/, "");
+  return withoutApiPrefix.replace(/\\/+$/, "") || "/";
+}
+
 export interface AppDependencies {
   checkDatabase?: () => Promise<void>;
   emailSender?: EmailSender;
@@ -134,17 +140,23 @@ export function createApp(dependencies: AppDependencies = {}): Express {
       next();
       return;
     }
-    const route = req.path;
+    const routes = new Set([
+      normalizeApiRoutePath(req.path),
+      normalizeApiRoutePath(req.originalUrl),
+    ]);
+    const matches = (path: string) => routes.has(path);
+    const matchesPrefix = (prefix: string) =>
+      [...routes].some((route) => route === prefix || route.startsWith(prefix + "/"));
     const allowed =
-      (req.method === "GET" && route === "/auth/me") ||
-      (req.method === "POST" && route === "/auth/logout") ||
-      (req.method === "POST" && route === "/account/terms-acceptance") ||
-      (req.method === "GET" && route === "/account/withdrawals/contracts") ||
-      (req.method === "POST" && route === "/account/withdrawals") ||
-      (req.method === "DELETE" && route === "/account") ||
-      route === "/privacy-requests" || route.startsWith("/privacy-requests/") ||
-      route === "/exports" || route.startsWith("/exports/") ||
-      route === "/account/export" || route.startsWith("/account/export/");
+      (req.method === "GET" && matches("/auth/me")) ||
+      (req.method === "POST" && matches("/auth/logout")) ||
+      (req.method === "POST" && matches("/account/terms-acceptance")) ||
+      (req.method === "GET" && matches("/account/withdrawals/contracts")) ||
+      (req.method === "POST" && matches("/account/withdrawals")) ||
+      (req.method === "DELETE" && matches("/account")) ||
+      matchesPrefix("/privacy-requests") ||
+      matchesPrefix("/exports") ||
+      matchesPrefix("/account/export");
     if (allowed) {
       next();
       return;
