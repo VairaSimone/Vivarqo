@@ -28,6 +28,7 @@ const PublicAnimalPage = lazy(() => import("../features/PublicAnimalPage").then(
 const CompanionReproductionPage = lazy(() => import("../features/CompanionReproductionPage").then((module) => ({ default: module.CompanionReproductionPage })));
 const LegalPage = lazy(() => import("../features/LegalPage").then((module) => ({ default: module.LegalPage })));
 const PrivacyRequestsAdminPage = lazy(() => import("../features/settings/PrivacyRequestsAdminPage").then((module) => ({ default: module.PrivacyRequestsAdminPage })));
+const ConsumerWithdrawalsPanel = lazy(() => import("../features/settings/ConsumerWithdrawalsPanel").then((module) => ({ default: module.ConsumerWithdrawalsPanel })));
 import type { DisplayPreferences, Locale, WeightUnit, TemperatureUnit, DateFormat } from "../lib/domain";
 import { setDisplayPreferences as applyDisplayPreferences } from "../lib/domain";
 import { browserLocale, translate } from "../lib/i18n";
@@ -332,6 +333,27 @@ export function App() {
     }
   }
 
+  if (user && termsAcceptanceRequired && routeOnly(path) === "/withdrawal") {
+    return withCookieBanner(
+      <div className="app-boot terms-reacceptance-page">
+        <section className="terms-reacceptance-card" aria-labelledby="withdrawal-before-terms-title">
+          <h1 id="withdrawal-before-terms-title">{locale === "it" ? "Diritto di recesso" : "Right of withdrawal"}</h1>
+          <p>{locale === "it"
+            ? "Puoi esercitare i diritti relativi a un contratto già concluso anche prima di accettare i Termini aggiornati."
+            : "You can exercise rights relating to an existing contract even before accepting the updated Terms."}</p>
+          <Suspense fallback={<div role="status"><LoadingState /></div>}>
+            <ConsumerWithdrawalsPanel locale={locale} />
+          </Suspense>
+          <div className="inline-actions">
+            <Button variant="secondary" onClick={() => navigate("/terms-reacceptance")}>
+              {locale === "it" ? "Torna ai Termini aggiornati" : "Back to updated Terms"}
+            </Button>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
   if (user && termsAcceptanceRequired) {
     return withCookieBanner(
       <div className="app-boot terms-reacceptance-page">
@@ -343,6 +365,11 @@ export function App() {
             ? "Per continuare a utilizzare Vivarqo devi leggere e accettare la versione 1.1 dei Termini e condizioni. Le funzioni dell'account resteranno bloccate fino alla registrazione della nuova accettazione."
             : "To continue using Vivarqo, you must read and accept version 1.1 of the Terms and Conditions. Account features remain blocked until your renewed acceptance is recorded."}</p>
           <p><a href="/legal/terms" target="_blank" rel="noreferrer">{locale === "it" ? "Leggi i Termini e condizioni" : "Read the Terms and Conditions"}</a></p>
+          <p>
+            <button type="button" className="text-link" onClick={() => navigate("/withdrawal")}>
+              {locale === "it" ? "Devi esercitare il recesso da un contratto già concluso?" : "Need to withdraw from an existing contract?"}
+            </button>
+          </p>
           <label className="legal-acceptance">
             <input type="checkbox" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} />
             <span>{locale === "it"
