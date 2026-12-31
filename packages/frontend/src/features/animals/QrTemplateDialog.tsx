@@ -3,12 +3,15 @@ import { Alert, Button, Icon, Modal } from "../../components/ui";
 import { api, ApiError } from "../../lib/api";
 import {
   DEFAULT_QR_LABEL_SIZE,
+  QR_LABEL_PRESETS,
   downloadQrTemplateSvg,
+  getQrPrintMetrics,
   printQrTemplateA4,
   renderQrTemplateSvg,
   type QrLabelDetails,
   type QrLabelField,
   type QrLabelSize,
+  type QrLabelVisibility,
   type QrTemplateId,
 } from "../../lib/qr";
 import type { Locale } from "../../lib/domain";
@@ -35,6 +38,13 @@ interface QrTemplatePurchase {
   unlockedAt: string | null;
   paymentReference: string | null;
 }
+export interface QrTemplateBatchItem {
+  animalId?: string;
+  value: string;
+  filename: string;
+  details: QrLabelDetails;
+  visibleFields?: string[];
+}
 interface QrTemplateCatalogueResponse { templates: QrTemplateOption[]; purchases: QrTemplatePurchase[] }
 interface QrCheckoutResponse { alreadyUnlocked: boolean; pendingConfirmation?: boolean; url: string | null; sessionId: string | null }
 interface QrCheckoutStatusResponse { templateId: QrTemplateId; status: QrPurchaseStatus; updatedAt: string; unlockedAt: string | null }
@@ -49,8 +59,8 @@ const FIELD_OPTIONS: Array<{ id: QrLabelField; it: string; en: string }> = [
 ];
 
 export function QrTemplateDialog({
-  open, onClose, value, filename, details, visibleFields, locale, returnPath,
-  checkoutSessionId = null, checkoutReturnStatus = null,
+  open, onClose, value, filename, details, visibleFields, locale, returnPath, batchItems,
+  qrVisibility = "internal", checkoutSessionId = null, checkoutReturnStatus = null,
 }: {
   open: boolean;
   onClose: () => void;
@@ -59,6 +69,8 @@ export function QrTemplateDialog({
   details: QrLabelDetails;
   /** When set, the QR is public and the label can use only its existing allowlist. */
   visibleFields?: string[];
+  batchItems?: readonly QrTemplateBatchItem[];
+  qrVisibility?: QrLabelVisibility;
   locale: Locale;
   returnPath: string;
   checkoutSessionId?: string | null;
@@ -70,7 +82,9 @@ export function QrTemplateDialog({
   const [selectedId, setSelectedId] = useState<QrTemplateId>("minimal");
   const [selectedFields, setSelectedFields] = useState<QrLabelField[]>([]);
   const [labelSize, setLabelSize] = useState<QrLabelSize>(DEFAULT_QR_LABEL_SIZE);
+  const [ratioLocked, setRatioLocked] = useState(true);
   const [copies, setCopies] = useState(4);
+  const isBatch = Boolean(batchItems?.length);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [immediateSupplyConsentAccepted, setImmediateSupplyConsentAccepted] = useState(false);
@@ -81,9 +95,15 @@ export function QrTemplateDialog({
   const [manualCheck, setManualCheck] = useState(0);
 
   const availableFields = useMemo(() => FIELD_OPTIONS.filter((field) => {
+    if (batchItems?.length) {
+      return batchItems.every((item) =>
+        (!item.visibleFields || item.visibleFields.includes(field.id)) &&
+        Boolean(item.details[field.id]?.trim())
+      );
+    }
     const allowed = !visibleFields || visibleFields.includes(field.id);
     return allowed && Boolean(details[field.id]?.trim());
-  }), [visibleFields, details.name, details.identifier, details.species, details.morph, details.sex, details.birthDate]);
+  }), [batchItems, visibleFields, details.name, details.identifier, details.species, details.morph, details.sex, details.birthDate]);
 
   const refreshCatalogue = useCallback(async (): Promise<void> => {
     const response = await api.get<QrTemplateCatalogueResponse>("/billing/qr-templates");
@@ -174,10 +194,21 @@ export function QrTemplateDialog({
 
   const selected = templates.find((template) => template.id === selectedId) ?? null;
   const svg = useMemo(() => {
-    try { return renderQrTemplateSvg(value, selectedId, details, selectedFields, locale, labelSize); }
+    try { return renderQrTemplateSvg(value, selectedId, details, selectedFields, locale, labelSize, qrVisibility); }
     catch { return ""; }
-  }, [value, selectedId, details, selectedFields, locale, labelSize]);
+  }, [value, selectedId, details, selectedFields, locale, labelSize, qrVisibility]);
   const previewSrc = svg ? "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg) : "";
+  const printMetrics = useMemo(() => {
+    const values = batchItems?.length ? batchItems.map((item) => item.value) : [value];
+    try {
+      return values.map((itemValue) => getQrPrintMetrics(itemValue, labelSize))
+        .reduce((smallest, item) => item.moduleSizeMm < smallest.moduleSizeMm ? item : smallest);
+    } catch { return null; }
+  }, [batchItems, value, labelSize]);
+  const selectedPreset = QR_LABEL_PRESETS.find((preset) =>
+    Math.abs(preset.widthMm - labelSize.widthMm) < 0.11 &&
+    Math.abs(preset.heightMm - labelSize.heightMm) < 0.11
+  )?.id ?? "custom";
 
   function priceLabel(amount: number): string {
     return new Intl.NumberFormat(english ? "en-GB" : "it-IT", {
@@ -234,18 +265,58 @@ export function QrTemplateDialog({
   }
 
   function downloadSelected(): void {
-    if (!selected?.unlocked || !svg) return;
-    downloadQrTemplateSvg(value, filename, selected.id, details, selectedFields, locale, labelSize);
+    if (isBatch || !selected?.unlocked || !svg) return;
+    downloadQrTemplateSvg(value, filename, selected.id, details, selectedFields, locale, labelSize, qrVisibility);
+  }
+
+  function changeLabelWidth(raw: string): void {
+    const value = Number(raw);
+    if (!Number.isFinite(value)) return;
+    if (!ratioLocked) {
+      setLabelSize((current) => ({ ...current, widthMm: value }));
+      return;
+    }
+    const widthMm = Math.min(120 * 70 / 92, Math.max(30, value));
+    setLabelSize({ widthMm, heightMm: Math.round(widthMm * 92 / 70 * 10) / 10 });
+  }
+
+  function changeLabelHeight(raw: string): void {
+    const value = Number(raw);
+    if (!Number.isFinite(value)) return;
+    if (!ratioLocked) {
+      setLabelSize((current) => ({ ...current, heightMm: value }));
+      return;
+    }
+    const heightMm = Math.min(120, Math.max(30 * 92 / 70, value));
+    setLabelSize({ widthMm: Math.round(heightMm * 70 / 92 * 10) / 10, heightMm });
+  }
+
+  function changePreset(id: string): void {
+    const preset = QR_LABEL_PRESETS.find((item) => item.id === id);
+    if (!preset) return;
+    setRatioLocked(true);
+    setLabelSize({ widthMm: preset.widthMm, heightMm: preset.heightMm });
   }
 
   function printA4(): void {
     if (!selected?.unlocked || !svg) return;
     try {
-      printQrTemplateA4(svg, labelSize, copies);
-    } catch {
-      setError(english
-        ? "The print window was blocked. Allow pop-ups for Vivarqo and try again."
-        : "Il browser ha bloccato la finestra di stampa. Consenti i popup per Vivarqo e riprova.");
+      const labels = batchItems?.length
+        ? batchItems.map((item) => {
+            const itemFields = selectedFields.filter((field) =>
+              (!item.visibleFields || item.visibleFields.includes(field)) &&
+              Boolean(item.details[field]?.trim())
+            );
+            return renderQrTemplateSvg(item.value, selected.id, item.details, itemFields, locale, labelSize, qrVisibility);
+          })
+        : svg;
+      printQrTemplateA4(labels, labelSize, batchItems?.length ? 1 : copies, locale);
+    } catch (reason) {
+      setError(reason instanceof Error && reason.message === "QR_VALUE_TOO_LONG"
+        ? (english ? "One of the selected animal links is too long for the built-in QR encoder." : "Uno dei link degli animali selezionati è troppo lungo per il generatore QR integrato.")
+        : (english
+          ? "The print window was blocked. Allow pop-ups for Vivarqo and try again."
+          : "Il browser ha bloccato la finestra di stampa. Consenti i popup per Vivarqo e riprova."));
     }
   }
 
@@ -266,9 +337,13 @@ export function QrTemplateDialog({
   return <Modal title={english ? "QR print templates" : "Modelli QR da stampare"} onClose={onClose} wide className="qr-template-modal">
     <div className="qr-template-content">
       <p className="qr-template-intro">
-        {english
-          ? "Choose a layout, select which identity details to print and download a crisp vector SVG. The QR is generated locally."
-          : "Scegli l'impaginazione, seleziona i dati anagrafici da stampare e scarica un SVG vettoriale nitido. Il QR viene generato localmente."}
+        {isBatch
+          ? (english
+            ? `Prepare ${batchItems?.length ?? 0} different animal labels in one A4 document. Each label contains that animal's own QR code.`
+            : `Prepara ${batchItems?.length ?? 0} etichette diverse in un unico documento A4. Ogni etichetta contiene il QR del relativo animale.`)
+          : (english
+            ? "Choose a layout, select which identity details to print and download a crisp vector SVG. The QR is generated locally."
+            : "Scegli l'impaginazione, seleziona i dati anagrafici da stampare e scarica un SVG vettoriale nitido. Il QR viene generato localmente.")}
       </p>
       {paymentAlert && <Alert tone={paymentMessage === "paid" ? "success" : paymentMessage === "failed" || paymentMessage === "cancelled" ? "warning" : "info"}>{paymentAlert}</Alert>}
       {paymentMessage === "pending" && (checkoutSessionId || pendingCheckoutSessionId) && <Button variant="secondary" onClick={() => setManualCheck((value) => value + 1)}>{english ? "Check payment again" : "Verifica di nuovo il pagamento"}</Button>}
@@ -278,7 +353,7 @@ export function QrTemplateDialog({
         <div className="qr-template-grid">
           {templates.map((template) => {
             let thumb = "";
-            try { thumb = renderQrTemplateSvg(value, template.id, details, [], locale); } catch { /* The full preview remains disabled for an oversized QR value. */ }
+            try { thumb = renderQrTemplateSvg(value, template.id, details, [], locale, DEFAULT_QR_LABEL_SIZE, qrVisibility); } catch { /* The full preview remains disabled for an oversized QR value. */ }
             const src = thumb ? "data:image/svg+xml;charset=utf-8," + encodeURIComponent(thumb) : "";
             return <button
               type="button"
@@ -306,7 +381,7 @@ export function QrTemplateDialog({
           })}
         </div>
       )}
-      {selected && selected.id !== "minimal" && availableFields.length > 0 && (
+      {selected && availableFields.length > 0 && (
         <fieldset className="qr-template-fields">
           <legend>{english ? "Details printed on the label" : "Informazioni stampate sull'etichetta"}</legend>
           <div className="qr-template-field-list">
@@ -321,42 +396,72 @@ export function QrTemplateDialog({
               {english ? field.en : field.it}
             </label>)}
           </div>
-          {visibleFields && <small>{english ? "Only fields already enabled on this public profile can be printed." : "Puoi stampare soltanto i campi già abilitati su questa scheda pubblica."}</small>}
+          {(visibleFields || isBatch && qrVisibility === "public") && <small>{english ? "Only fields enabled on every selected public profile can be printed." : "Puoi stampare soltanto i campi autorizzati su tutte le schede pubbliche selezionate."}</small>}
         </fieldset>
       )}
       {selected && <div className="qr-template-preview-row">
-        <div className="qr-template-preview">{previewSrc && <img src={previewSrc} alt={english ? "Selected QR label preview" : "Anteprima etichetta QR selezionata"} />}</div>
+        <div className="qr-template-preview" style={{ aspectRatio: `${labelSize.widthMm} / ${labelSize.heightMm}` }}>{previewSrc && <img src={previewSrc} alt={english ? "Selected QR label preview" : "Anteprima etichetta QR selezionata"} />}</div>
         <div className="qr-template-selection">
           <strong>{selected.name}</strong>
           <p>{selected.description}</p>
           <small>{english ? "Permanent account unlock. No subscription or recurring charge." : "Sblocco permanente sull'account. Nessun abbonamento o costo ricorrente."}</small>
+          {isBatch && <small>{english ? "Each QR is generated from the selected animal, not duplicated." : "Ogni QR viene generato per il rispettivo animale, non duplicato."}</small>}
           {selected.unlocked ? <>
             <div className="qr-template-size-controls">
               <label>
+                <span>{english ? "Preset size" : "Formato predefinito"}</span>
+                <select value={selectedPreset} onChange={(event) => changePreset(event.target.value)}>
+                  {QR_LABEL_PRESETS.map((preset) => <option key={preset.id} value={preset.id}>{english ? preset.labelEn : preset.labelIt}</option>)}
+                  {selectedPreset === "custom" && <option value="custom">{english ? "Custom" : "Personalizzato"}</option>}
+                </select>
+              </label>
+              <label>
                 <span>{english ? "Width (mm)" : "Larghezza (mm)"}</span>
-                <input type="number" min={30} max={120} step={1} value={labelSize.widthMm}
-                  onChange={(event) => setLabelSize((current) => ({ ...current, widthMm: Number(event.target.value) }))} />
+                <input type="number" min={ratioLocked ? 30 : 30} max={ratioLocked ? 91.3 : 120} step={0.1} value={labelSize.widthMm}
+                  onChange={(event) => changeLabelWidth(event.target.value)} />
               </label>
               <label>
                 <span>{english ? "Height (mm)" : "Altezza (mm)"}</span>
-                <input type="number" min={30} max={120} step={1} value={labelSize.heightMm}
-                  onChange={(event) => setLabelSize((current) => ({ ...current, heightMm: Number(event.target.value) }))} />
+                <input type="number" min={ratioLocked ? 39.4 : 30} max={120} step={0.1} value={labelSize.heightMm}
+                  onChange={(event) => changeLabelHeight(event.target.value)} />
+              </label>
+              <label className="qr-template-ratio-lock">
+                <input type="checkbox" checked={ratioLocked} onChange={(event) => {
+                  const next = event.target.checked;
+                  setRatioLocked(next);
+                  if (next) setLabelSize((current) => ({ widthMm: current.widthMm, heightMm: Math.round(current.widthMm * 92 / 70 * 10) / 10 }));
+                }} />
+                {english ? "Keep aspect ratio" : "Mantieni proporzioni"}
               </label>
             </div>
+            {printMetrics && <div className={`qr-template-scan-warning ${printMetrics.moduleSizeMm < 0.3 ? "is-critical" : printMetrics.moduleSizeMm < 0.4 ? "is-warning" : ""}`}>
+              {printMetrics.moduleSizeMm < 0.4
+                ? (english
+                  ? `QR modules are small (${printMetrics.moduleSizeMm.toFixed(2)} mm). Scanning may be unreliable; use a larger label and test with a phone.`
+                  : `I moduli QR sono piccoli (${printMetrics.moduleSizeMm.toFixed(2)} mm). La scansione potrebbe essere difficile: aumenta la dimensione e prova con il telefono.`)
+                : (english
+                  ? `Estimated QR module size: ${printMetrics.moduleSizeMm.toFixed(2)} mm.`
+                  : `Dimensione stimata del modulo QR: ${printMetrics.moduleSizeMm.toFixed(2)} mm.`)}
+            </div>}
             <div className="qr-template-print-controls">
-              <label>
+              {!isBatch && <label>
                 <span>{english ? "Labels to print" : "Etichette da stampare"}</span>
                 <input type="number" min={1} max={48} step={1} value={copies}
                   onChange={(event) => setCopies(Number(event.target.value))} />
-              </label>
-              <small>{english ? "30–120 mm · A4 sheet · crop marks · Save as PDF from the print dialog." : "30–120 mm · foglio A4 · segni di taglio · puoi salvare in PDF dalla finestra di stampa."}</small>
+              </label>}
+              <small>{isBatch
+                ? (english ? `${batchItems?.length ?? 0} distinct QR codes · A4 multi-page sheet · save one PDF from the print dialog.` : `${batchItems?.length ?? 0} QR diversi · fogli A4 multipagina · salva un unico PDF dalla finestra di stampa.`)
+                : (english ? "A4 sheets · SVG crop marks · print at 100% (disable Fit to page) or save as PDF." : "Fogli A4 · segni di taglio SVG · stampa al 100% (disattiva Adatta alla pagina) o salva in PDF.")}
+              </small>
             </div>
             <div className="qr-template-actions">
-              <Button onClick={downloadSelected} disabled={!svg || labelSize.widthMm < 30 || labelSize.widthMm > 120 || labelSize.heightMm < 30 || labelSize.heightMm > 120}>
+              {!isBatch && <Button onClick={downloadSelected} disabled={!svg || labelSize.widthMm < 30 || labelSize.widthMm > 120 || labelSize.heightMm < 30 || labelSize.heightMm > 120}>
                 <Icon name="download" size={16} />{english ? "Download SVG" : "Scarica SVG"}
-              </Button>
-              <Button variant="secondary" onClick={printA4} disabled={!svg || labelSize.widthMm < 30 || labelSize.widthMm > 120 || labelSize.heightMm < 30 || labelSize.heightMm > 120 || copies < 1 || copies > 48}>
-                <Icon name="printer" size={16} />{english ? "Print A4 / Save PDF" : "Stampa A4 / Salva PDF"}
+              </Button>}
+              <Button variant="secondary" onClick={printA4} disabled={!svg || !printMetrics || labelSize.widthMm < 30 || labelSize.widthMm > 120 || labelSize.heightMm < 30 || labelSize.heightMm > 120 || (!isBatch && (copies < 1 || copies > 48))}>
+                <Icon name="printer" size={16} />{isBatch
+                  ? (english ? `Print ${batchItems?.length ?? 0} different labels / Save PDF` : `Stampa ${batchItems?.length ?? 0} etichette diverse / Salva PDF`)
+                  : (english ? "Print A4 / Save PDF" : "Stampa A4 / Salva PDF")}
               </Button>
             </div>
           </> : <>
@@ -399,8 +504,8 @@ export function QrTemplateDialog({
       {!loading && templates.length === 0 && !error && <Alert tone="warning">{english ? "No QR templates are currently available." : "Nessun modello QR disponibile al momento."}</Alert>}
       <p className="qr-template-footnote">
         {english
-          ? "Public labels respect the public profile allowlist. Private notes, health records and location details are never printed."
-          : "Le etichette pubbliche rispettano i campi autorizzati nella scheda. Note private, dati sanitari e posizione non vengono mai stampati."}
+          ? (isBatch ? "Public labels use only the common allowlist of every selected profile. Private notes, health records and location details are never printed." : qrVisibility === "public" ? "This is a public QR. It opens the share page using only the enabled public fields." : "This internal QR requires the animal owner to sign in to Vivarqo.")
+          : (isBatch ? "Le etichette pubbliche usano solo i campi comuni autorizzati in tutte le schede. Note private, dati sanitari e posizione non vengono mai stampati." : qrVisibility === "public" ? "Questo QR è pubblico: apre la scheda condivisa usando soltanto i campi pubblicati." : "Questo QR è interno: per consultare la scheda è necessario accedere a Vivarqo.")}
       </p>
     </div>
   </Modal>;

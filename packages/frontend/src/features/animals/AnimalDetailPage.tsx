@@ -1094,6 +1094,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
         birthDate: animal.birthDate ? formatDate(animal.birthDate, locale) : null,
       }}
       visibleFields={qrTemplateRequest.visibleFields}
+      qrVisibility={qrTemplateRequest.kind === "public" ? "public" : "internal"}
       locale={locale}
       returnPath={`/animals/${encodeURIComponent(id)}${qrTemplateRequest.kind === "public" ? "?qr_template_kind=public" : ""}`}
       checkoutSessionId={qrTemplateRequest.checkoutSessionId}

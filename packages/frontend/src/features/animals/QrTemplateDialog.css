@@ -55,3 +55,12 @@
   .qr-template-actions { display: grid; width: 100%; }
   .qr-template-actions button { width: 100%; }
 }
+
+.qr-template-size-controls select { min-width: 190px; min-height: 40px; padding: 7px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; }
+.qr-template-ratio-lock { display: inline-flex !important; align-items: center; gap: 7px !important; align-self: end; min-height: 40px; }
+.qr-template-ratio-lock input { width: 16px !important; min-height: 16px !important; }
+.qr-template-scan-warning { padding: 9px 11px; border: 1px solid var(--border); border-radius: 8px; color: var(--text-secondary); font-size: 13px; line-height: 1.4; }
+.qr-template-scan-warning.is-warning { border-color: #b88636; color: #825a18; background: #fff8e9; }
+.qr-template-scan-warning.is-critical { border-color: #b94a48; color: #963a38; background: #fff0ef; }
+.qr-template-preview { width: 100%; max-height: 360px; min-height: 180px; align-items: center; }
+.qr-template-preview img { width: 100%; height: 100%; max-height: 360px; object-fit: contain; }
