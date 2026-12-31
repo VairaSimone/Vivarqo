@@ -1,7 +1,17 @@
 import { createHash } from "node:crypto";
 import jsQR from "jsqr";
 import { describe, expect, it } from "vitest";
-import { createQrPrintDocumentHtml, getQrA4Layout, getQrPrintMetrics, qrMatrix, renderQrTemplateSvg } from "./qr";
+import {
+  createQrExpoPrintDocumentHtml,
+  createQrPrintDocumentHtml,
+  getQrA4Layout,
+  getQrPrintMetrics,
+  isAllowedExpoPhotoUrl,
+  isPublicExpoQrValue,
+  qrMatrix,
+  renderQrCodeSvg,
+  renderQrTemplateSvg,
+} from "./qr";
 
 function decodeMatrix(value: string): string | null {
   const matrix = qrMatrix(value);
@@ -107,7 +117,7 @@ describe("local QR encoder", () => {
 
   it("supports distinct premium print layouts", () => {
     const value = "https://vivarqo.it/public/animals/0123456789abcdefghijklmnopqrstuv";
-    const ids = ["classic", "breeder", "botanical", "registry", "terracotta", "aquatic", "nocturne", "specimen", "vintage"] as const;
+    const ids = ["classic", "breeder", "botanical", "registry", "terracotta", "aquatic", "nocturne", "specimen", "vintage", "expo"] as const;
     const layouts = ids.map((id) => renderQrTemplateSvg(value, id));
     expect(new Set(layouts).size).toBe(ids.length);
     expect(layouts[4]).toContain("TERRA / VIVARQO");
@@ -115,6 +125,64 @@ describe("local QR encoder", () => {
     expect(layouts[6]).toContain("NOCTURNE / EDITION");
     expect(layouts[7]).toContain("SPECIMEN / DATA CARD");
     expect(layouts[8]).toContain("FIELD ARCHIVE");
+  });
+
+  it("renders a public exhibition flyer with selected public details, photo and an independent QR code", () => {
+    const value = "https://vivarqo.it/public/animals/0123456789abcdefghijklmnopqrstuv";
+    const photoUrl = "https://vivarqo.it/api/v1/public/animals/0123456789abcdefghijklmnopqrstuv/photo";
+    expect(isPublicExpoQrValue(value)).toBe(true);
+    expect(isPublicExpoQrValue("https://vivarqo.it/animals/qr/" + "A".repeat(32))).toBe(false);
+    expect(isAllowedExpoPhotoUrl(value, photoUrl, ["photo"])).toBe(true);
+    expect(isAllowedExpoPhotoUrl(value, photoUrl, ["name"])).toBe(false);
+    expect(isAllowedExpoPhotoUrl(value, "https://other.example/photo.jpg", ["photo"])).toBe(false);
+
+    const qrSvg = renderQrCodeSvg(value);
+    expect(qrSvg).toContain('shape-rendering="crispEdges"');
+    expect(qrSvg).toContain('viewBox="0 0 45 45"');
+
+    const html = createQrExpoPrintDocumentHtml([{
+      value,
+      details: {
+        name: "Boa <Expo>",
+        identifier: "PRIVATE-ID-001",
+        species: "Boa constrictor",
+        morph: "Hypo",
+        sex: "Female",
+        birthDate: "2021",
+      },
+      visibleFields: ["name", "species", "morph", "sex", "birthDate", "photo"],
+      publicDescription: "Una descrizione <sicura> per la fiera.",
+      photoUrl,
+    }], "A3", "it");
+
+    expect(html).toContain("@page { size: A3 portrait");
+    expect(html).toContain("width: 297mm");
+    expect(html).toContain("height: 420mm");
+    expect(html).toContain("Boa &lt;Expo&gt;");
+    expect(html).toContain("Una descrizione &lt;sicura&gt; per la fiera.");
+    expect(html).toContain(photoUrl);
+    expect(html).not.toContain("PRIVATE-ID-001");
+    expect(html).toContain("SCANSIONA PER SAPERNE DI PIÙ");
+    expect(html).toContain("<svg");
+  });
+
+  it("does not print private photo URLs or internal QR links on an Expo flyer", () => {
+    const value = "https://vivarqo.it/public/animals/0123456789abcdefghijklmnopqrstuv";
+    const privatePhoto = "https://vivarqo.it/api/v1/animals/00000000-0000-4000-8000-000000000001/photo";
+    const html = createQrExpoPrintDocumentHtml([{
+      value,
+      details: { name: "Specimen", species: "Python regius" },
+      visibleFields: ["name", "species", "photo"],
+      photoUrl: privatePhoto,
+    }], "A4", "en");
+    expect(html).not.toContain(privatePhoto);
+    expect(html).toContain("PHOTO NOT AVAILABLE");
+    expect(() => createQrExpoPrintDocumentHtml([{
+      value: "https://vivarqo.it/animals/qr/" + "A".repeat(32),
+      details: { name: "Private animal" },
+      visibleFields: ["name"],
+    }])).toThrow("QR_EXPO_REQUIRES_PUBLIC_LINK");
+    expect(() => createQrExpoPrintDocumentHtml([])).toThrow("INVALID_QR_EXPO_FLYER_COUNT");
   });
 
   it("customizes palette, title, footer and optional label elements without changing the QR payload", () => {
