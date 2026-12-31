@@ -61,8 +61,8 @@ import { animalDomainAccessGuard } from "./modules/domain/animal-domain-access.j
 
 function normalizeApiRoutePath(value: string): string {
   const pathname = value.split("?", 1)[0] ?? "/";
-  const withoutApiPrefix = pathname.replace(/^\\/api\\/v1(?=\\/|$)/, "");
-  return withoutApiPrefix.replace(/\\/+$/, "") || "/";
+  const withoutApiPrefix = pathname.replace(/^\/api\/v1(?=\/|$)/, "");
+  return withoutApiPrefix.replace(/\/+$/, "") || "/";
 }
 
 export interface AppDependencies {
