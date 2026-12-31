@@ -522,7 +522,7 @@ function safeExpoFlyer(flyer: QrExpoFlyer, locale: "it" | "en"): { qrUrl: URL; p
       ? new URL(flyer.photoUrl!, qrUrl.origin).href
       : null,
     fields,
-    description: flyer.publicDescription?.replace(/[\\u0000-\\u001f\\u007f]/g, " ").trim().slice(0, 1200) ?? "",
+    description: flyer.publicDescription?.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 1200) ?? "",
   };
 }
 
@@ -556,7 +556,7 @@ export function createQrExpoPrintDocumentHtml(
       `<div class="fact"><dt>${escapeHtml(field.label)}</dt><dd>${escapeHtml(field.value)}</dd></div>`,
     ).join("");
     const description = safe.description
-      ? `<section class="description"><h2>${locale === "it" ? "Informazioni sull'esemplare" : "About this specimen"}</h2><p>${escapeHtml(safe.description).replace(/\\r?\\n/g, "<br>")}</p></section>`
+      ? `<section class="description"><h2>${locale === "it" ? "Informazioni sull'esemplare" : "About this specimen"}</h2><p>${escapeHtml(safe.description).replace(/\r?\n/g, "<br>")}</p></section>`
       : "";
     const qrSvg = renderQrCodeSvg(flyer.value);
     return `<section class="sheet sheet-${paperSize.toLowerCase()}" aria-label="${escapeHtml(title)}">
