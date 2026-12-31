@@ -381,7 +381,7 @@ export function QrTemplateDialog({
           })}
         </div>
       )}
-      {selected && availableFields.length > 0 && (
+      {selected && selected.id !== "minimal" && availableFields.length > 0 && (
         <fieldset className="qr-template-fields">
           <legend>{english ? "Details printed on the label" : "Informazioni stampate sull'etichetta"}</legend>
           <div className="qr-template-field-list">
@@ -429,7 +429,10 @@ export function QrTemplateDialog({
                 <input type="checkbox" checked={ratioLocked} onChange={(event) => {
                   const next = event.target.checked;
                   setRatioLocked(next);
-                  if (next) setLabelSize((current) => ({ widthMm: current.widthMm, heightMm: Math.round(current.widthMm * 92 / 70 * 10) / 10 }));
+                  if (next) setLabelSize((current) => {
+                    const widthMm = Math.min(120 * 70 / 92, Math.max(30, current.widthMm));
+                    return { widthMm, heightMm: Math.round(widthMm * 92 / 70 * 10) / 10 };
+                  });
                 }} />
                 {english ? "Keep aspect ratio" : "Mantieni proporzioni"}
               </label>
