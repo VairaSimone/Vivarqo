@@ -62,7 +62,7 @@ The user who enables sharing is responsible for selecting the published data and
 
 The VPS infrastructure and application hosting provider is **IONOS SE**. Application containers, the PostgreSQL database, private files, the Umami service and configured Restic backups are hosted on IONOS infrastructure. The physical server location depends on the data centre associated with the IONOS service purchased by the controller.
 
-For payments and subscriptions, Vivarqo uses **Stripe Checkout** and the subscription-management portal. Data entered into the Stripe-hosted flow are processed under that service's notices and terms. Stripe's privacy role may vary according to the specific operation and purposes involved.
+For subscriptions and one-time QR layout purchases, Vivarqo uses **Stripe Checkout**; the Stripe portal is also available for subscription management. Stripe receives the data needed to create the payment session, verify payment and, where enabled, handle receipts, refunds and disputes. Data entered into the Stripe-hosted flow are processed under that service's notices and terms. Stripe's privacy role may vary according to the specific operation and purposes involved.
 
 Transactional emails (such as email verification, account recovery and service communications) are sent through the provider configured for Vivarqo: **Brevo** in the deployment's default configuration; the software also supports **Resend** if selected. The provider receives the data needed to send the message, such as email address, sender, subject and message content.
 
