@@ -140,7 +140,7 @@ function verifyStripeSignature(rawBody: Buffer, signatureHeader: string | undefi
   });
 }
 
-type BillingTransaction = Pick<typeof prisma, "$queryRaw" | "subscription" | "stripeWebhookEvent" | "qrTemplatePurchase" | "user" | "emailDeliveryAttempt" | "notificationPreferences">;
+type BillingTransaction = Pick<typeof prisma, "$queryRaw" | "subscription" | "subscriptionContract" | "stripeWebhookEvent" | "qrTemplatePurchase" | "user" | "emailDeliveryAttempt" | "notificationPreferences">;
 
 async function queueBillingEmail(
   tx: BillingTransaction,
@@ -274,36 +274,88 @@ async function syncStripeEvent(tx: BillingTransaction, event: StripeEvent, price
     let userId = typeof object.metadata?.user_id === "string" ? object.metadata.user_id : null;
     if (userId && !z.string().uuid().safeParse(userId).success) userId = null;
     if (!userId) {
-      const current = await tx.subscription.findFirst({ where: { stripeCustomerId: customerId }, select: { userId: true } });
-      userId = current?.userId ?? null;
+      const historicalContract = await tx.subscriptionContract.findUnique({
+        where: { stripeSubscriptionId },
+        select: { userId: true },
+      });
+      if (historicalContract?.userId) userId = historicalContract.userId;
+    }
+    if (!userId) {
+      const currentSubscription = await tx.subscription.findFirst({
+        where: { stripeCustomerId: customerId },
+        select: { userId: true },
+      });
+      userId = currentSubscription?.userId ?? null;
     }
     if (!userId) return false;
     const account = await tx.user.findFirst({ where: { id: userId, deletedAt: null, accountStatus: "active" }, select: { id: true } });
     if (!account) return false;
     await lockBillingUser(tx, userId);
+
+    const price = object.items && typeof object.items === "object" && "data" in object.items && Array.isArray((object.items as { data?: unknown }).data)
+      ? ((object.items as { data: Array<Record<string, unknown>> }).data[0]?.price as Record<string, unknown> | undefined)?.id
+      : undefined;
+    const stripePriceId = typeof price === "string" ? price : null;
+    const billingInterval = object.metadata?.plan === "annual" || stripePriceId === prices.annual
+      ? "annual"
+      : object.metadata?.plan === "monthly" || stripePriceId === prices.monthly
+        ? "monthly"
+        : null;
+    const contractStatus = eventType === "customer.subscription.deleted" ? "canceled" : normalizedStatus(object.status);
+    const contractWatermark = await tx.subscriptionContract.findUnique({
+      where: { stripeSubscriptionId },
+      select: { lastStripeEventCreatedAt: true },
+    });
+    // Preserve a durable, one-row-per-Stripe-contract history even when this is
+    // no longer the account's current subscription. Events are ordered per
+    // contract, not just against the single entitlement row.
+    if (!contractWatermark?.lastStripeEventCreatedAt || eventCreatedAt > contractWatermark.lastStripeEventCreatedAt) {
+      await tx.subscriptionContract.upsert({
+        where: { stripeSubscriptionId },
+        create: {
+          userId,
+          stripeCustomerId: customerId,
+          stripeSubscriptionId,
+          stripePriceId,
+          billingInterval,
+          status: contractStatus,
+          contractConcludedAt: eventCreatedAt,
+          currentPeriodStart: timestamp(object.current_period_start),
+          currentPeriodEnd: timestamp(object.current_period_end),
+          cancelAtPeriodEnd: object.cancel_at_period_end === true,
+          lastStripeEventCreatedAt: eventCreatedAt,
+        },
+        update: {
+          userId,
+          stripeCustomerId: customerId,
+          stripePriceId,
+          ...(billingInterval ? { billingInterval } : {}),
+          status: contractStatus,
+          currentPeriodStart: timestamp(object.current_period_start),
+          currentPeriodEnd: timestamp(object.current_period_end),
+          cancelAtPeriodEnd: object.cancel_at_period_end === true,
+          lastStripeEventCreatedAt: eventCreatedAt,
+        },
+      });
+    }
+
     const current = await tx.subscription.findUnique({
       where: { userId }, select: { stripeSubscriptionId: true, status: true, cancelAtPeriodEnd: true, lastStripeEventCreatedAt: true },
     });
-    // Stripe timestamps have second-level precision. Reject older or equal-time
-    // events so a delayed snapshot cannot overwrite a state already applied.
+    // The account-level entitlement row is still protected from stale events,
+    // including events for a previously replaced subscription.
     if (current?.lastStripeEventCreatedAt && eventCreatedAt <= current.lastStripeEventCreatedAt) return false;
-    // Do not let a delayed event for an older subscription overwrite the account's
-    // newer subscription. A newly-created subscription may replace a terminal old one.
     if (current?.stripeSubscriptionId && current.stripeSubscriptionId !== stripeSubscriptionId) {
       const previousIsTerminal = ["canceled", "unpaid", "incomplete_expired"].includes(current.status);
       if (!previousIsTerminal || eventType === "customer.subscription.deleted") return false;
     }
-    // Do not let delayed update/create events revive a deleted subscription with the same ID.
     if (current?.stripeSubscriptionId === stripeSubscriptionId &&
         current.status === "canceled" && eventType !== "customer.subscription.deleted") return false;
-    const price = object.items && typeof object.items === "object" && "data" in object.items && Array.isArray((object.items as { data?: unknown }).data)
-      ? ((object.items as { data: Array<Record<string, unknown>> }).data[0]?.price as Record<string, unknown> | undefined)?.id
-      : undefined;
     const data = {
       stripeCustomerId: customerId,
       stripeSubscriptionId,
-      stripePriceId: typeof price === "string" ? price : null,
-      status: eventType === "customer.subscription.deleted" ? "canceled" : normalizedStatus(object.status),
+      stripePriceId,
+      status: contractStatus,
       currentPeriodStart: timestamp(object.current_period_start),
       currentPeriodEnd: timestamp(object.current_period_end),
       cancelAtPeriodEnd: object.cancel_at_period_end === true,
@@ -597,10 +649,26 @@ async function syncStripeEvent(tx: BillingTransaction, event: StripeEvent, price
       if (current.stripeSubscriptionId === subscriptionId) return false;
       if (!["canceled", "unpaid", "incomplete_expired"].includes(current.status)) return false;
     }
+    const checkoutPriceId = object.metadata?.plan === "annual" ? prices.annual ?? null : prices.monthly ?? null;
+    await tx.subscriptionContract.upsert({
+      where: { stripeSubscriptionId: subscriptionId },
+      create: {
+        userId: userRaw,
+        stripeCustomerId: customerId,
+        stripeSubscriptionId: subscriptionId,
+        stripePriceId: checkoutPriceId,
+        billingInterval: object.metadata?.plan === "annual" || object.metadata?.plan === "monthly" ? object.metadata.plan : null,
+        status: "incomplete",
+        contractConcludedAt: eventCreatedAt,
+      },
+      // A subscription.created/updated webhook may have arrived before checkout.session.completed.
+      // Never let the later checkout correlation event downgrade that authoritative record.
+      update: {},
+    });
     const data = {
       stripeCustomerId: customerId,
       stripeSubscriptionId: subscriptionId,
-      stripePriceId: object.metadata?.plan === "annual" ? prices.annual ?? null : prices.monthly ?? null,
+      stripePriceId: checkoutPriceId,
       // Checkout Session does not carry current_period_end. Keep the subscription
       // pending until customer.subscription.created/updated supplies the authoritative
       // status and paid-through date; otherwise a missing date could grant access forever.
