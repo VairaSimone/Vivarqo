@@ -367,8 +367,8 @@ export function App() {
           <p className="eyebrow">VIVARQO · DOCUMENTAZIONE LEGALE</p>
           <h1 id="terms-reacceptance-title">{locale === "it" ? "Termini e condizioni aggiornati" : "Updated Terms and Conditions"}</h1>
           <p>{locale === "it"
-            ? "Per continuare a utilizzare Vivarqo devi leggere e accettare la versione 1.1 dei Termini e condizioni. Le funzioni dell'account resteranno bloccate fino alla registrazione della nuova accettazione."
-            : "To continue using Vivarqo, you must read and accept version 1.1 of the Terms and Conditions. Account features remain blocked until your renewed acceptance is recorded."}</p>
+            ? "Per continuare a utilizzare Vivarqo devi leggere e accettare la versione 1.2 dei Termini e condizioni. Le funzioni dell'account resteranno bloccate fino alla registrazione della nuova accettazione."
+            : "To continue using Vivarqo, you must read and accept version 1.2 of the Terms and Conditions. Account features remain blocked until your renewed acceptance is recorded."}</p>
           <p><a href="/legal/terms" target="_blank" rel="noreferrer">{locale === "it" ? "Leggi i Termini e condizioni" : "Read the Terms and Conditions"}</a></p>
           <p>
             <button type="button" className="text-link" onClick={() => navigate("/withdrawal")}>
