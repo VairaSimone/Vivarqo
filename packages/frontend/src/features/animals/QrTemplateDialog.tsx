@@ -54,6 +54,7 @@ export interface QrTemplateBatchItem {
   details: QrLabelDetails;
   visibleFields?: string[];
   publicDescription?: string | null;
+  photoAvailable?: boolean;
 }
 interface QrTemplateCatalogueResponse { templates: QrTemplateOption[]; purchases: QrTemplatePurchase[] }
 interface QrCheckoutResponse { alreadyUnlocked: boolean; pendingConfirmation?: boolean; url: string | null; sessionId: string | null }
@@ -117,7 +118,7 @@ function QrExpoPreview({
 }
 
 export function QrTemplateDialog({
-  open, onClose, value, filename, details, visibleFields, publicDescription, locale, returnPath, batchItems,
+  open, onClose, value, filename, details, visibleFields, publicDescription, publicPhotoAvailable, locale, returnPath, batchItems,
   qrVisibility = "internal", checkoutSessionId = null, checkoutReturnStatus = null,
   layout = "modal", catalogOnly = false, onNavigateToAnimals,
 }: {
@@ -129,6 +130,7 @@ export function QrTemplateDialog({
   /** When set, the QR is public and the label can use only its existing allowlist. */
   visibleFields?: string[];
   publicDescription?: string | null;
+  publicPhotoAvailable?: boolean;
   batchItems?: readonly QrTemplateBatchItem[];
   qrVisibility?: QrLabelVisibility;
   locale: Locale;
@@ -281,7 +283,7 @@ export function QrTemplateDialog({
   const expoFlyers = useMemo<QrExpoFlyer[]>(() => {
     const source = batchItems?.length
       ? batchItems
-      : [{ value, details, visibleFields, publicDescription }];
+      : [{ value, details, visibleFields, publicDescription, photoAvailable: publicPhotoAvailable }];
     return source.map((item) => {
       const publicFields = item.visibleFields ?? visibleFields ?? [];
       const printableFields = selectedFields.filter((field) => publicFields.includes(field));
@@ -291,18 +293,20 @@ export function QrTemplateDialog({
         details: item.details,
         visibleFields: printableFields,
         publicDescription: item.publicDescription ?? publicDescription ?? null,
+        photoAvailable: item.photoAvailable ?? publicPhotoAvailable,
         photoUrl: getPublicExpoPhotoUrl(item.value, publicFields),
       };
     });
-  }, [batchItems, value, details, visibleFields, publicDescription, selectedFields]);
+  }, [batchItems, value, details, visibleFields, publicDescription, publicPhotoAvailable, selectedFields]);
   const canPrintExpo = qrVisibility === "public" && expoFlyers.length > 0 &&
     expoFlyers.every((flyer) => isPublicExpoQrValue(flyer.value));
   const expoPreviewItem = batchItems?.[0] ?? {
     value, details, visibleFields: visibleFields ?? availableFields.map((field) => field.id), publicDescription,
+    photoAvailable: publicPhotoAvailable,
   };
   const expoPreviewAllowedFields = expoPreviewItem.visibleFields ?? availableFields.map((field) => field.id);
   const expoPreviewFields = selectedFields.filter((field) => expoPreviewAllowedFields.includes(field));
-  const expoPreviewPhoto = qrVisibility === "public"
+  const expoPreviewPhoto = qrVisibility === "public" && expoPreviewItem.photoAvailable !== false
     ? getPublicExpoPhotoUrl(expoPreviewItem.value, expoPreviewAllowedFields)
     : null;
   let expoPreviewQrSrc = "";
