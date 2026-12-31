@@ -377,7 +377,7 @@ describe.skipIf(!integrationEnabled)("Authentication and account integration", (
       confirmationEmail: account.email,
       status: "received",
     });
-    expect(stored.declarationText).toContain("esercito espressamente il diritto di recedere");
+    expect(stored.declarationText).toContain("esercito il diritto di recedere");
 
     const queued = await prisma.emailDeliveryAttempt.findMany({
       where: { userId: stored.userId!, emailKind: { in: ["consumer_withdrawal_receipt", "consumer_withdrawal_alert"] } },
