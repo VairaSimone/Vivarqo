@@ -452,7 +452,6 @@ export interface QrExpoFlyer {
 export type QrExpoPaperSize = "A4" | "A3";
 
 const EXPO_FIELDS: Array<{ id: QrLabelField; it: string; en: string }> = [
-  { id: "species", it: "Specie", en: "Species" },
   { id: "morph", it: "Morph", en: "Morph" },
   { id: "sex", it: "Sesso", en: "Sex" },
   { id: "birthDate", it: "Nascita", en: "Born" },
@@ -502,7 +501,7 @@ function escapeHtml(value: string): string {
   })[character] ?? character);
 }
 
-function safeExpoFlyer(flyer: QrExpoFlyer): { qrUrl: URL; photoUrl: string | null; fields: Array<{ label: string; value: string }>; description: string } {
+function safeExpoFlyer(flyer: QrExpoFlyer, locale: "it" | "en"): { qrUrl: URL; photoUrl: string | null; fields: Array<{ label: string; value: string }>; description: string } {
   const qrUrl = publicAnimalQrUrl(flyer.value);
   if (!qrUrl) throw new Error("QR_EXPO_REQUIRES_PUBLIC_LINK");
   const fields = EXPO_FIELDS
@@ -510,13 +509,13 @@ function safeExpoFlyer(flyer: QrExpoFlyer): { qrUrl: URL; photoUrl: string | nul
     .map((field) => {
       const raw = flyer.details[field.id];
       const value = typeof raw === "string" ? raw.trim() : "";
-      return value ? { label: field.labelIt, value } : null;
+      return value ? { label: field[locale], value } : null;
     })
     .filter((field): field is { label: string; value: string } => Boolean(field));
   const name = flyer.visibleFields.includes("name") && flyer.details.name?.trim()
     ? flyer.details.name.trim()
     : "";
-  if (name) fields.unshift({ label: "Nome", value: name });
+  if (name) fields.unshift({ label: locale === "it" ? "Nome" : "Name", value: name });
   return {
     qrUrl,
     photoUrl: isAllowedExpoPhotoUrl(flyer.value, flyer.photoUrl, flyer.visibleFields)
@@ -545,7 +544,7 @@ export function createQrExpoPrintDocumentHtml(
   const width = paperSize === "A3" ? 297 : 210;
   const height = paperSize === "A3" ? 420 : 297;
   const sheets = flyers.map((flyer) => {
-    const safe = safeExpoFlyer(flyer);
+    const safe = safeExpoFlyer(flyer, locale);
     const title = flyer.visibleFields.includes("name") && flyer.details.name?.trim()
       ? flyer.details.name.trim()
       : (locale === "it" ? "Esemplare" : "Specimen");
