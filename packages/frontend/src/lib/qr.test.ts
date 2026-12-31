@@ -180,6 +180,17 @@ describe("local QR encoder", () => {
     }], "A4", "en");
     expect(html).not.toContain(privatePhoto);
     expect(html).toContain("PHOTO NOT AVAILABLE");
+
+    const absentPhoto = createQrExpoPrintDocumentHtml([{
+      value,
+      details: { name: "Specimen", species: "Python regius" },
+      visibleFields: ["name", "species", "photo"],
+      photoAvailable: false,
+      photoUrl: "https://vivarqo.it/api/v1/public/animals/0123456789abcdefghijklmnopqrstuv/photo",
+    }], "A4", "en");
+    expect(absentPhoto).not.toContain("/api/v1/public/animals/");
+    expect(absentPhoto).toContain("PHOTO NOT AVAILABLE");
+
     expect(() => createQrExpoPrintDocumentHtml([{
       value: "https://vivarqo.it/animals/qr/" + "A".repeat(32),
       details: { name: "Private animal" },
