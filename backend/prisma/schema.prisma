@@ -123,13 +123,15 @@ model PrivacyRequestEvent {
 
 model TermsAcceptance {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId      String   @map("user_id") @db.Uuid
+  userId      String?  @map("user_id") @db.Uuid
   termsVersion String  @map("terms_version") @db.VarChar(32)
   source      String   @db.VarChar(32)
   acceptedAt  DateTime @map("accepted_at") @db.Timestamptz(6)
+  retentionExpiresAt DateTime? @map("retention_expires_at") @db.Timestamptz(6)
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
   @@index([userId, acceptedAt(sort: Desc)], map: "terms_acceptances_user_accepted_idx")
+  @@index([retentionExpiresAt], map: "terms_acceptances_retention_idx")
   @@map("terms_acceptances")
 }
 
@@ -147,12 +149,14 @@ model ConsumerWithdrawal {
   status            String   @default("received") @db.VarChar(24)
   handledAt         DateTime? @map("handled_at") @db.Timestamptz(6)
   handlingNote      String?  @map("handling_note") @db.Text
+  retentionExpiresAt DateTime @map("retention_expires_at") @db.Timestamptz(6)
   createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   user              User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
   @@unique([userId, contractType, contractReference], map: "consumer_withdrawals_user_contract_key")
   @@index([userId, submittedAt(sort: Desc)], map: "consumer_withdrawals_user_submitted_idx")
   @@index([status, submittedAt(sort: Desc)], map: "consumer_withdrawals_status_submitted_idx")
+  @@index([retentionExpiresAt], map: "consumer_withdrawals_retention_idx")
   @@map("consumer_withdrawals")
 }
 
@@ -1328,7 +1332,7 @@ model Subscription {
 
 model QrTemplatePurchase {
   id                      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId                  String    @map("user_id") @db.Uuid
+  userId                  String?   @map("user_id") @db.Uuid
   templateId              String    @map("template_id") @db.VarChar(48)
   status                  String    @default("pending") @db.VarChar(20)
   checkoutAttempt         Int       @default(0) @map("checkout_attempt")
@@ -1340,14 +1344,16 @@ model QrTemplatePurchase {
   immediateSupplyConsentVersion String? @map("immediate_supply_consent_version") @db.VarChar(40)
   immediateSupplyConsentText String? @map("immediate_supply_consent_text") @db.Text
   billingCountry           String?   @map("billing_country") @db.Char(2)
+  retentionExpiresAt       DateTime? @map("retention_expires_at") @db.Timestamptz(6)
   amountTotal             Int?      @map("amount_total")
   currency                String?   @db.VarChar(3)
   expiresAt               DateTime? @map("expires_at") @db.Timestamptz(6)
   unlockedAt              DateTime? @map("unlocked_at") @db.Timestamptz(6)
   createdAt               DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt               DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                    User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
   @@index([userId, templateId, createdAt(sort: Desc)], map: "qr_template_purchases_user_template_created_idx")
+  @@index([retentionExpiresAt], map: "qr_template_purchases_retention_idx")
   @@index([userId, status], map: "qr_template_purchases_user_status_idx")
   @@map("qr_template_purchases")
 }
