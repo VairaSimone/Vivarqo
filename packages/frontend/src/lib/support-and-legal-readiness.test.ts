@@ -166,7 +166,9 @@ describe("support and legal publication readiness", () => {
     expect(termsIt).toContain("49,99 €/anno");
     expect(termsIt).toContain("diritto di recesso");
     expect(termsIt).toContain("Allevatore 1,99 €");
-    expect(termsIt).toContain("acquisti una tantum");
+    expect(termsIt).toContain("pagamento una tantum");
+    expect(termsIt).toContain("consenso all'avvio immediato");
+    expect(termsIt).toContain("Conferma recesso");
     expect(termsEn).toContain("Breeder €1.99");
     expect(termsIt).not.toMatch(/bozza|draft|review|in revisione|non efficace/i);
     expect(termsEn).toContain("**Version:** 1.1");
@@ -174,7 +176,8 @@ describe("support and legal publication readiness", () => {
     expect(termsEn).toContain("right of withdrawal");
     expect(termsEn).not.toMatch(/draft|review|under review|not effective/i);
     expect(authPage).toContain('termsVersion: "2026-12-31"');
-    expect(authSchema).toContain('termsVersion: z.literal("2026-12-31")');
+    expect(authSchema).toContain("termsVersion: z.literal(CURRENT_TERMS_VERSION)");
+    expect(authSchema).toContain('CURRENT_TERMS_VERSION = "2026-12-31"');
   });
 
   it("publishes all public legal documents without draft banners or review states", () => {
