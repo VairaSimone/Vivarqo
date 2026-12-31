@@ -78,6 +78,20 @@ export async function deleteUserAccount(userId: string, currentPassword: string)
     );
   }
 
+  // Do not erase the verified mailbox or cascade-delete its outbox confirmation
+  // while a paid QR digital supply is waiting for the durable-medium email.
+  const pendingQrConfirmation = await prisma.qrTemplatePurchase.findFirst({
+    where: { userId, status: "paid", unlockedAt: null },
+    select: { id: true },
+  });
+  if (pendingQrConfirmation) {
+    throw new AppError(
+      409,
+      "QR_CONFIRMATION_IN_PROGRESS",
+      "Wait for the QR purchase confirmation email and template unlock before deleting the account",
+    );
+  }
+
   const anonymizedEmail = `deleted+${userId}@accounts-deleted.invalid`;
   const unusablePasswordHash = await argon2.hash(randomBytes(64).toString("hex"), {
     type: argon2.argon2id,
