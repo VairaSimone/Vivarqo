@@ -367,8 +367,8 @@ export function QrTemplateDialog({
                 onChange={(event) => setImmediateSupplyConsentAccepted(event.target.checked)}
               />
               <span>{english
-                ? "I expressly request immediate supply of this digital QR layout, before the withdrawal period ends, and acknowledge that once supply begins and I receive the contract confirmation on a durable medium I lose the right to withdraw from this digital content."
-                : "Chiedo espressamente la fornitura immediata di questo modello QR digitale, prima della scadenza del periodo di recesso, e riconosco che, una volta iniziata la fornitura e ricevuta la conferma del contratto su supporto durevole, perderò il diritto di recedere da questo contenuto digitale."}</span>
+                ? "I expressly request that supply of the selected digital QR layout begin immediately, before the end of the withdrawal period. I acknowledge that, when supply begins after the contract confirmation and this declaration have been sent to me on a durable medium, I will lose my right of withdrawal for this digital content under Article 59(1)(o) of the Italian Consumer Code."
+                : "Chiedo espressamente che la fornitura del modello QR digitale selezionato inizi immediatamente, prima della scadenza del periodo di recesso. Riconosco che, quando la fornitura inizierà dopo l'invio della conferma del contratto e della presente dichiarazione su supporto durevole, perderò il diritto di recesso relativo a questo contenuto digitale ai sensi dell'art. 59, comma 1, lettera o), del Codice del consumo."}</span>
             </label>
             <small className="qr-template-consent-note">{english
               ? "This consent is optional. You can still purchase without it; if you do not consent to immediate supply, your statutory withdrawal right is not treated as lost."
