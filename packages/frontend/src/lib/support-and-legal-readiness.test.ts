@@ -165,19 +165,21 @@ describe("support and legal publication readiness", () => {
     expect(termsIt).toContain("4,99 €/mese");
     expect(termsIt).toContain("49,99 €/anno");
     expect(termsIt).toContain("diritto di recesso");
-    expect(termsIt).toContain("Allevatore 1,99 €");
+    expect(termsIt).toContain("Allevatore, Botanica, Terra e Specimen costano 1,99 € ciascuno");
+    expect(termsIt).toContain("Notturno costa 2,49 €");
     expect(termsIt).toContain("pagamento una tantum");
     expect(termsIt).toContain("consenso all'avvio immediato");
     expect(termsIt).toContain("Conferma recesso");
-    expect(termsEn).toContain("Breeder €1.99");
+    expect(termsEn).toContain("Breeder, Botanical, Terracotta and Specimen cost €1.99 each");
+    expect(termsEn).toContain("Nocturne costs €2.49");
     expect(termsIt).not.toMatch(/bozza|draft|review|in revisione|non efficace/i);
-    expect(termsEn).toContain("**Version:** 1.1");
+    expect(termsEn).toContain("**Version:** 1.2");
     expect(termsEn).toContain("Simone Vaira");
     expect(termsEn).toContain("right of withdrawal");
     expect(termsEn).not.toMatch(/draft|review|under review|not effective/i);
-    expect(authPage).toContain('termsVersion: "2026-12-31"');
+    expect(authPage).toContain('termsVersion: "2026-12-31-v1.2"');
     expect(authSchema).toContain("termsVersion: z.literal(CURRENT_TERMS_VERSION)");
-    expect(authSchema).toContain('CURRENT_TERMS_VERSION = "2026-12-31"');
+    expect(authSchema).toContain('CURRENT_TERMS_VERSION = "2026-12-31-v1.2"');
   });
 
   it("publishes all public legal documents without draft banners or review states", () => {

@@ -107,12 +107,42 @@ describe("local QR encoder", () => {
 
   it("supports distinct premium print layouts", () => {
     const value = "https://vivarqo.it/public/animals/0123456789abcdefghijklmnopqrstuv";
-    const classic = renderQrTemplateSvg(value, "classic");
-    const botanical = renderQrTemplateSvg(value, "botanical");
-    const registry = renderQrTemplateSvg(value, "registry");
-    expect(classic).not.toBe(botanical);
-    expect(botanical).not.toBe(registry);
-    expect(registry).toContain("ANIMAL REGISTRY");
+    const ids = ["classic", "breeder", "botanical", "registry", "terracotta", "aquatic", "nocturne", "specimen", "vintage"] as const;
+    const layouts = ids.map((id) => renderQrTemplateSvg(value, id));
+    expect(new Set(layouts).size).toBe(ids.length);
+    expect(layouts[4]).toContain("TERRA / VIVARQO");
+    expect(layouts[5]).toContain("AQUATIC COLLECTION");
+    expect(layouts[6]).toContain("NOCTURNE / EDITION");
+    expect(layouts[7]).toContain("SPECIMEN / DATA CARD");
+    expect(layouts[8]).toContain("FIELD ARCHIVE");
+  });
+
+  it("customizes palette, title, footer and optional label elements without changing the QR payload", () => {
+    const value = "https://vivarqo.it/public/animals/0123456789abcdefghijklmnopqrstuv";
+    const svg = renderQrTemplateSvg(
+      value,
+      "terracotta",
+      { name: "Boa constrictor", species: "Boa constrictor", morph: "Hypo" },
+      ["name", "species", "morph"],
+      "it",
+      undefined,
+      "public",
+      {
+        palette: "terracotta",
+        showBrand: false,
+        showScope: false,
+        showGuidance: true,
+        customTitle: "Linea <Terra>",
+        customFooter: "Visite: <solo> su appuntamento",
+      },
+    );
+    expect(svg).toContain("Linea &lt;Terra&gt;");
+    expect(svg).toContain("Visite: &lt;solo&gt; su appuntamento");
+    expect(svg).toContain('fill="#713322"');
+    expect(svg).not.toContain("By Vivarqo.it");
+    expect(svg).not.toContain("SCHEDA PUBBLICA");
+    expect(svg).not.toContain("Private");
+    expect(svg).toContain("Boa constrictor");
   });
 
   it("marks public and internal QR labels differently", () => {

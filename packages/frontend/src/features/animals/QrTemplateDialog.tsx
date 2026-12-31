@@ -3,11 +3,14 @@ import { Alert, Button, Icon, Modal } from "../../components/ui";
 import { api, ApiError } from "../../lib/api";
 import {
   DEFAULT_QR_LABEL_SIZE,
+  DEFAULT_QR_LABEL_CUSTOMIZATION,
+  QR_LABEL_PALETTES,
   QR_LABEL_PRESETS,
   downloadQrTemplateSvg,
   getQrPrintMetrics,
   printQrTemplateA4,
   renderQrTemplateSvg,
+  type QrLabelCustomization,
   type QrLabelDetails,
   type QrLabelField,
   type QrLabelSize,
@@ -61,6 +64,7 @@ const FIELD_OPTIONS: Array<{ id: QrLabelField; it: string; en: string }> = [
 export function QrTemplateDialog({
   open, onClose, value, filename, details, visibleFields, locale, returnPath, batchItems,
   qrVisibility = "internal", checkoutSessionId = null, checkoutReturnStatus = null,
+  layout = "modal", catalogOnly = false, onNavigateToAnimals,
 }: {
   open: boolean;
   onClose: () => void;
@@ -75,6 +79,11 @@ export function QrTemplateDialog({
   returnPath: string;
   checkoutSessionId?: string | null;
   checkoutReturnStatus?: "success" | "cancelled" | null;
+  /** Render the catalogue as a full application page instead of an animal modal. */
+  layout?: "modal" | "page";
+  /** In catalogue mode, preview and purchase templates without printing demo animal data. */
+  catalogOnly?: boolean;
+  onNavigateToAnimals?: () => void;
 }) {
   const english = locale === "en";
   const [templates, setTemplates] = useState<QrTemplateOption[]>([]);
@@ -82,6 +91,7 @@ export function QrTemplateDialog({
   const [selectedId, setSelectedId] = useState<QrTemplateId>("minimal");
   const [selectedFields, setSelectedFields] = useState<QrLabelField[]>([]);
   const [labelSize, setLabelSize] = useState<QrLabelSize>(DEFAULT_QR_LABEL_SIZE);
+  const [customization, setCustomization] = useState<QrLabelCustomization>(DEFAULT_QR_LABEL_CUSTOMIZATION);
   const [ratioLocked, setRatioLocked] = useState(true);
   const [copies, setCopies] = useState(4);
   const isBatch = Boolean(batchItems?.length);
@@ -117,6 +127,7 @@ export function QrTemplateDialog({
     setLoading(true);
     setError("");
     setSelectedId("minimal");
+    setCustomization(DEFAULT_QR_LABEL_CUSTOMIZATION);
     setImmediateSupplyConsentAccepted(false);
     setPendingCheckoutSessionId(null);
     setSelectedFields(availableFields.map((field) => field.id));
@@ -158,6 +169,7 @@ export function QrTemplateDialog({
         if (status.status === "paid" && status.unlockedAt) {
           setPaymentMessage("paid");
           setPendingCheckoutSessionId(null);
+          setSelectedId(status.templateId);
           await refreshCatalogue();
           return;
         }
@@ -194,9 +206,9 @@ export function QrTemplateDialog({
 
   const selected = templates.find((template) => template.id === selectedId) ?? null;
   const svg = useMemo(() => {
-    try { return renderQrTemplateSvg(value, selectedId, details, selectedFields, locale, labelSize, qrVisibility); }
+    try { return renderQrTemplateSvg(value, selectedId, details, selectedFields, locale, labelSize, qrVisibility, customization); }
     catch { return ""; }
-  }, [value, selectedId, details, selectedFields, locale, labelSize, qrVisibility]);
+  }, [value, selectedId, details, selectedFields, locale, labelSize, qrVisibility, customization]);
   const previewSrc = svg ? "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg) : "";
   const printMetrics = useMemo(() => {
     const values = batchItems?.length ? batchItems.map((item) => item.value) : [value];
@@ -266,7 +278,7 @@ export function QrTemplateDialog({
 
   function downloadSelected(): void {
     if (isBatch || !selected?.unlocked || !svg) return;
-    downloadQrTemplateSvg(value, filename, selected.id, details, selectedFields, locale, labelSize, qrVisibility);
+    downloadQrTemplateSvg(value, filename, selected.id, details, selectedFields, locale, labelSize, qrVisibility, customization);
   }
 
   function changeLabelWidth(raw: string): void {
@@ -307,7 +319,7 @@ export function QrTemplateDialog({
               (!item.visibleFields || item.visibleFields.includes(field)) &&
               Boolean(item.details[field]?.trim())
             );
-            return renderQrTemplateSvg(item.value, selected.id, item.details, itemFields, locale, labelSize, qrVisibility);
+            return renderQrTemplateSvg(item.value, selected.id, item.details, itemFields, locale, labelSize, qrVisibility, customization);
           })
         : svg;
       printQrTemplateA4(labels, labelSize, batchItems?.length ? 1 : copies, locale);
@@ -334,16 +346,20 @@ export function QrTemplateDialog({
               ? (english ? "We cannot verify this payment without a Checkout session reference. Contact support before trying another payment." : "Non possiamo verificare il pagamento senza il riferimento Checkout. Contatta il supporto prima di effettuare un nuovo pagamento.")
               : null;
 
-  return <Modal title={english ? "QR print templates" : "Modelli QR da stampare"} onClose={onClose} wide className="qr-template-modal">
+  const content = (
     <div className="qr-template-content">
       <p className="qr-template-intro">
-        {isBatch
+        {catalogOnly
           ? (english
-            ? `Prepare ${batchItems?.length ?? 0} different animal labels in one A4 document. Each label contains that animal's own QR code.`
-            : `Prepara ${batchItems?.length ?? 0} etichette diverse in un unico documento A4. Ogni etichetta contiene il QR del relativo animale.`)
-          : (english
-            ? "Choose a layout, select which identity details to print and download a crisp vector SVG. The QR is generated locally."
-            : "Scegli l'impaginazione, seleziona i dati anagrafici da stampare e scarica un SVG vettoriale nitido. Il QR viene generato localmente.")}
+            ? "Browse the complete catalogue, compare live previews and unlock the layouts you want to use throughout your account."
+            : "Esplora tutto il catalogo, confronta le anteprime e sblocca i modelli da utilizzare in tutto il tuo account.")
+          : isBatch
+            ? (english
+              ? `Prepare ${batchItems?.length ?? 0} different animal labels in one A4 document. Each label contains that animal's own QR code.`
+              : `Prepara ${batchItems?.length ?? 0} etichette diverse in un unico documento A4. Ogni etichetta contiene il QR del relativo animale.`)
+            : (english
+              ? "Choose a layout, select which identity details to print and download a crisp vector SVG. The QR is generated locally."
+              : "Scegli l'impaginazione, seleziona i dati anagrafici da stampare e scarica un SVG vettoriale nitido. Il QR viene generato localmente.")}
       </p>
       {paymentAlert && <Alert tone={paymentMessage === "paid" ? "success" : paymentMessage === "failed" || paymentMessage === "cancelled" ? "warning" : "info"}>{paymentAlert}</Alert>}
       {paymentMessage === "pending" && (checkoutSessionId || pendingCheckoutSessionId) && <Button variant="secondary" onClick={() => setManualCheck((value) => value + 1)}>{english ? "Check payment again" : "Verifica di nuovo il pagamento"}</Button>}
@@ -381,7 +397,7 @@ export function QrTemplateDialog({
           })}
         </div>
       )}
-      {selected && selected.id !== "minimal" && availableFields.length > 0 && (
+      {!catalogOnly && selected && selected.id !== "minimal" && availableFields.length > 0 && (
         <fieldset className="qr-template-fields">
           <legend>{english ? "Details printed on the label" : "Informazioni stampate sull'etichetta"}</legend>
           <div className="qr-template-field-list">
@@ -399,7 +415,86 @@ export function QrTemplateDialog({
           {(visibleFields || isBatch && qrVisibility === "public") && <small>{english ? "Only fields enabled on every selected public profile can be printed." : "Puoi stampare soltanto i campi autorizzati su tutte le schede pubbliche selezionate."}</small>}
         </fieldset>
       )}
-      {selected && <div className="qr-template-preview-row">
+      {selected?.unlocked && <fieldset className="qr-template-customization">
+        <legend>{english ? "Graphic customization" : "Personalizzazione grafica"}</legend>
+        <div className="qr-template-customization-grid">
+          <label>
+            <span>{english ? "Colour palette" : "Palette colori"}</span>
+            <select
+              value={customization.palette}
+              onChange={(event) => setCustomization((current) => ({ ...current, palette: event.target.value as QrLabelCustomization["palette"] }))}
+            >
+              {QR_LABEL_PALETTES.map((palette) => (
+                <option key={palette.id} value={palette.id}>{english ? palette.labelEn : palette.labelIt}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>{english ? "Custom heading (optional)" : "Titolo personalizzato (facoltativo)"}</span>
+            <input
+              type="text"
+              maxLength={32}
+              value={customization.customTitle}
+              placeholder={details.name || (english ? "Animal profile" : "Scheda animale")}
+              onChange={(event) => setCustomization((current) => ({ ...current, customTitle: event.target.value }))}
+            />
+          </label>
+          <label>
+            <span>{english ? "Custom footer (optional)" : "Testo in fondo (facoltativo)"}</span>
+            <input
+              type="text"
+              maxLength={48}
+              value={customization.customFooter}
+              placeholder={english ? "e.g. Contact the breeder" : "es. Contatta l'allevatore"}
+              onChange={(event) => setCustomization((current) => ({ ...current, customFooter: event.target.value }))}
+            />
+          </label>
+        </div>
+        <div className="qr-template-customization-toggles">
+          <label><input type="checkbox" checked={customization.showBrand} onChange={(event) => setCustomization((current) => ({ ...current, showBrand: event.target.checked }))} />{english ? "Show Vivarqo signature" : "Mostra firma Vivarqo"}</label>
+          <label><input type="checkbox" checked={customization.showScope} onChange={(event) => setCustomization((current) => ({ ...current, showScope: event.target.checked }))} />{english ? "Show public / internal label" : "Mostra dicitura pubblico / interno"}</label>
+          <label><input type="checkbox" checked={customization.showGuidance} onChange={(event) => setCustomization((current) => ({ ...current, showGuidance: event.target.checked }))} />{english ? "Show scan instruction" : "Mostra istruzione di scansione"}</label>
+        </div>
+        <small>{english
+          ? "QR modules stay square, dark and surrounded by a clear quiet zone to preserve scan reliability."
+          : "I moduli QR restano quadrati, scuri e con area libera intorno per mantenere una scansione affidabile."}</small>
+      </fieldset>}
+      {catalogOnly && selected && <div className="qr-template-preview-row qr-template-catalog-detail">
+        <div className="qr-template-preview" style={{ aspectRatio: `${labelSize.widthMm} / ${labelSize.heightMm}` }}>
+          {previewSrc && <img src={previewSrc} alt={english ? "Sample QR template preview" : "Anteprima dimostrativa del modello QR"} />}
+        </div>
+        <div className="qr-template-selection">
+          <strong>{selected.name}</strong>
+          <p>{selected.description}</p>
+          <small>{english
+            ? "One-time purchase. Once paid, this layout is unlocked for every animal in your Vivarqo account."
+            : "Acquisto una tantum. Una volta pagato, questo modello è sbloccato per tutti gli animali del tuo account Vivarqo."}</small>
+          {selected.unlocked ? <>
+            <span className="qr-template-unlocked"><Icon name="checkCircle" size={15} />{english ? "Available across your account" : "Disponibile su tutto l'account"}</span>
+            {onNavigateToAnimals && <Button onClick={onNavigateToAnimals}>
+              <Icon name="qr-code" size={16} />{english ? "Customize an animal QR" : "Personalizza il QR di un animale"}
+            </Button>}
+          </> : <>
+            <label className="qr-template-consent">
+              <input
+                type="checkbox"
+                checked={immediateSupplyConsentAccepted}
+                onChange={(event) => setImmediateSupplyConsentAccepted(event.target.checked)}
+              />
+              <span>{english
+                ? "I expressly request that supply of the selected digital QR layout begin immediately, before the end of the withdrawal period. I acknowledge that, when supply begins after the contract confirmation and this declaration have been sent to me on a durable medium, I will lose my right of withdrawal for this digital content under Article 59(1)(o) of the Italian Consumer Code."
+                : "Chiedo espressamente che la fornitura del modello QR digitale selezionato inizi immediatamente, prima della scadenza del periodo di recesso. Riconosco che, quando la fornitura inizierà dopo l'invio della conferma del contratto e della presente dichiarazione su supporto durevole, perderò il diritto di recesso relativo a questo contenuto digitale ai sensi dell'art. 59, comma 1, lettera o), del Codice del consumo."}</span>
+            </label>
+            <small className="qr-template-consent-note">{english
+              ? "This consent is optional. You can purchase without it and retain your statutory withdrawal right."
+              : "Il consenso è facoltativo. Puoi acquistare anche senza prestarlo, mantenendo il diritto legale di recesso."}</small>
+            <Button onClick={() => void purchaseSelected()} loading={busy} disabled={busy}>
+              <Icon name="lock" size={16} />{english ? `Unlock for ${priceLabel(selected.priceAmount)} — all animals` : `Sblocca per ${priceLabel(selected.priceAmount)} · tutti gli animali`}
+            </Button>
+          </>}
+        </div>
+      </div>}
+      {!catalogOnly && selected && <div className="qr-template-preview-row">
         <div className="qr-template-preview" style={{ aspectRatio: `${labelSize.widthMm} / ${labelSize.heightMm}` }}>{previewSrc && <img src={previewSrc} alt={english ? "Selected QR label preview" : "Anteprima etichetta QR selezionata"} />}</div>
         <div className="qr-template-selection">
           <strong>{selected.name}</strong>
@@ -506,10 +601,34 @@ export function QrTemplateDialog({
       </section>}
       {!loading && templates.length === 0 && !error && <Alert tone="warning">{english ? "No QR templates are currently available." : "Nessun modello QR disponibile al momento."}</Alert>}
       <p className="qr-template-footnote">
-        {english
-          ? (isBatch ? "Public labels use only the common allowlist of every selected profile. Private notes, health records and location details are never printed." : qrVisibility === "public" ? "This is a public QR. It opens the share page using only the enabled public fields." : "This internal QR requires the animal owner to sign in to Vivarqo.")
-          : (isBatch ? "Le etichette pubbliche usano solo i campi comuni autorizzati in tutte le schede. Note private, dati sanitari e posizione non vengono mai stampati." : qrVisibility === "public" ? "Questo QR è pubblico: apre la scheda condivisa usando soltanto i campi pubblicati." : "Questo QR è interno: per consultare la scheda è necessario accedere a Vivarqo.")}
+        {catalogOnly
+          ? (english
+            ? "The purchase belongs to your Vivarqo account, not to an individual animal. From each animal profile you can choose a different unlocked layout and customize its printed fields, size and number of copies."
+            : "L'acquisto appartiene al tuo account Vivarqo, non a un singolo animale. Dalla scheda di ogni esemplare puoi scegliere un modello sbloccato diverso e personalizzare campi stampati, dimensioni e numero di copie.")
+          : english
+            ? (isBatch ? "Public labels use only the common allowlist of every selected profile. Private notes, health records and location details are never printed." : qrVisibility === "public" ? "This is a public QR. It opens the share page using only the enabled public fields." : "This internal QR requires the animal owner to sign in to Vivarqo.")
+            : (isBatch ? "Le etichette pubbliche usano solo i campi comuni autorizzati in tutte le schede. Note private, dati sanitari e posizione non vengono mai stampati." : qrVisibility === "public" ? "Questo QR è pubblico: apre la scheda condivisa usando soltanto i campi pubblicati." : "Questo QR è interno: per consultare la scheda è necessario accedere a Vivarqo.")}
       </p>
     </div>
-  </Modal>;
+  );
+  if (layout === "page") {
+    return (
+      <section className="qr-template-page">
+        <header className="qr-template-page-heading">
+          <div>
+            <p className="eyebrow">{english ? "QR PERSONALIZATION" : "PERSONALIZZAZIONE QR"}</p>
+            <h1>{english ? "QR template gallery" : "Galleria modelli QR"}</h1>
+            <p>{english
+              ? "Unlock a design once and use it on every animal. Choose and customize the layout independently from each animal profile."
+              : "Sblocca un modello una sola volta e usalo su tutti gli animali. Scegli e personalizza il layout in modo indipendente dalla scheda di ogni esemplare."}</p>
+          </div>
+          {onNavigateToAnimals && <Button variant="secondary" onClick={onNavigateToAnimals}>
+            <Icon name="qr-code" size={16} />{english ? "Choose an animal" : "Scegli un animale"}
+          </Button>}
+        </header>
+        {content}
+      </section>
+    );
+  }
+  return <Modal title={english ? "QR print templates" : "Modelli QR da stampare"} onClose={onClose} wide className="qr-template-modal">{content}</Modal>;
 }

@@ -143,6 +143,7 @@ function groupsForCategories(categories: string[], context: WorkspaceContext | n
     ]) },
     { title: "navAnimals", items: animalItems },
     { title: "navManagement", items: filterItems([
+      { path: "/qr-templates", label: "navQrTemplates", icon: "qr-code" },
       { path: "/inventory", label: "navInventory", icon: "archive" },
       { path: "/documents", label: "navDocuments", icon: "file" },
       { path: "/finance", label: "navFinance", icon: "wallet" },
@@ -168,7 +169,7 @@ const routeTitles: Record<string, string> = {
   "/reproduction-cycles": "navBreeding", "/clutches": "navBreeding", "/genetics": "navGenetics",
   "/inventory": "navInventory", "/documents": "navDocuments", "/finance": "navFinance",
   "/notifications": "navNotifications", "/imports": "navImports", "/exports": "navExports",
-  "/billing": "navBilling", "/settings/categories": "navCategories", "/settings": "navSettings", "/admin/privacy-requests": "navPrivacyRequests", "/help": "navHelp"
+  "/billing": "navBilling", "/qr-templates": "navQrTemplates", "/settings/categories": "navCategories", "/settings": "navSettings", "/admin/privacy-requests": "navPrivacyRequests", "/help": "navHelp"
 };
 
 export function AppShell({ children, path, user, locale, onNavigate, onLocaleChange, onSignOut, unreadCount = 0 }: {

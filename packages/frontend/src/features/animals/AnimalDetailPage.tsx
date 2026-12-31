@@ -662,12 +662,15 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
       </div>
       <div className="animal-hero-actions">
         <Button onClick={openAnimalEdit}><Icon name="edit" size={16} />{locale === "it" ? "Modifica scheda" : "Edit profile"}</Button>
+        <Button variant="secondary" onClick={() => void downloadInternalQr()} loading={internalQrBusy}>
+          <Icon name="qr-code" size={16} />{locale === "it" ? "Personalizza QR" : "Customize QR"}
+        </Button>
         <details className="animal-detail-more-actions">
           <summary aria-label={locale === "it" ? "Altre azioni sulla scheda" : "More profile actions"}><Icon name="more-horizontal" size={19} /><span>{locale === "it" ? "Altre azioni" : "More actions"}</span></summary>
           <div className="animal-detail-more-menu">
             <button type="button" onClick={(event) => { setDossierOpen(true); event.currentTarget.closest("details")?.removeAttribute("open"); }}><Icon name="file-text" size={16} />{locale === "it" ? "Esporta dossier PDF" : "Export PDF dossier"}</button>
             <button type="button" onClick={(event) => { window.print(); event.currentTarget.closest("details")?.removeAttribute("open"); }}><Icon name="download" size={16} />{locale === "it" ? "Stampa scheda" : "Print profile"}</button>
-            <button type="button" disabled={internalQrBusy} onClick={(event) => { void downloadInternalQr(); event.currentTarget.closest("details")?.removeAttribute("open"); }}><Icon name="qr-code" size={16} />{locale === "it" ? "Scarica QR interno" : "Download internal QR"}</button>
+            <button type="button" disabled={internalQrBusy} onClick={(event) => { void downloadInternalQr(); event.currentTarget.closest("details")?.removeAttribute("open"); }}><Icon name="qr-code" size={16} />{locale === "it" ? "Personalizza e stampa QR interno" : "Customize and print internal QR"}</button>
             <button type="button" onClick={(event) => { setTab("share"); event.currentTarget.closest("details")?.removeAttribute("open"); }}><Icon name="share-2" size={16} />{locale === "it" ? "Gestisci condivisione" : "Manage sharing"}</button>
             {isArchived && <button type="button" onClick={(event) => { void restoreAnimal(); event.currentTarget.closest("details")?.removeAttribute("open"); }}><Icon name="restore" size={16} />{t("restoreAnimal")}</button>}
           </div>

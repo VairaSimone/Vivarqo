@@ -130,7 +130,7 @@ describe.skipIf(!enabled)("Privacy retention and shared authentication rate limi
     const acceptance = await prisma.termsAcceptance.create({
       data: {
         userId: null,
-        termsVersion: "2026-12-31",
+        termsVersion: "2026-12-31-v1.2",
         source: "existing_account_reacceptance",
         acceptedAt: past,
         retentionExpiresAt: past,
