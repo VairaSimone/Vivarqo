@@ -65,6 +65,8 @@ model User {
   financeRecurrences      FinanceRecurrence[]
   subscription            Subscription?
   qrTemplatePurchases      QrTemplatePurchase[]
+  termsAcceptances         TermsAcceptance[]
+  consumerWithdrawals      ConsumerWithdrawal[]
   auditEvents             AuditEvent[]
   geneticGenes            GeneticGene[]
   geneticHistoryChanges   AnimalGeneticTraitHistory[] @relation("GeneticHistoryChangedBy")
@@ -117,6 +119,41 @@ model PrivacyRequestEvent {
   @@index([requestId, createdAt], map: "privacy_request_events_request_created_idx")
   @@index([actorUserId, createdAt], map: "privacy_request_events_actor_created_idx")
   @@map("privacy_request_events")
+}
+
+model TermsAcceptance {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  termsVersion String  @map("terms_version") @db.VarChar(32)
+  source      String   @db.VarChar(32)
+  acceptedAt  DateTime @map("accepted_at") @db.Timestamptz(6)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, acceptedAt(sort: Desc)], map: "terms_acceptances_user_accepted_idx")
+  @@map("terms_acceptances")
+}
+
+model ConsumerWithdrawal {
+  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId             String?  @map("user_id") @db.Uuid
+  contractType       String   @map("contract_type") @db.VarChar(32)
+  contractReference  String   @map("contract_reference") @db.VarChar(128)
+  contractDescription String  @map("contract_description") @db.VarChar(240)
+  contractConcludedAt DateTime @map("contract_concluded_at") @db.Timestamptz(6)
+  requesterName     String   @map("requester_name") @db.VarChar(120)
+  confirmationEmail String   @map("confirmation_email") @db.Citext
+  declarationText   String   @map("declaration_text") @db.Text
+  submittedAt       DateTime @map("submitted_at") @db.Timestamptz(6)
+  status            String   @default("received") @db.VarChar(24)
+  handledAt         DateTime? @map("handled_at") @db.Timestamptz(6)
+  handlingNote      String?  @map("handling_note") @db.Text
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user              User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  @@unique([userId, contractType, contractReference], map: "consumer_withdrawals_user_contract_key")
+  @@index([userId, submittedAt(sort: Desc)], map: "consumer_withdrawals_user_submitted_idx")
+  @@index([status, submittedAt(sort: Desc)], map: "consumer_withdrawals_status_submitted_idx")
+  @@map("consumer_withdrawals")
 }
 
 model WorkspaceMembership {
@@ -1299,6 +1336,10 @@ model QrTemplatePurchase {
   stripePaymentIntentId   String?   @unique @map("stripe_payment_intent_id") @db.VarChar(128)
   checkoutUrl             String?   @map("checkout_url") @db.Text
   checkoutReturnPath      String?   @map("checkout_return_path") @db.VarChar(180)
+  immediateSupplyConsentAt DateTime? @map("immediate_supply_consent_at") @db.Timestamptz(6)
+  immediateSupplyConsentVersion String? @map("immediate_supply_consent_version") @db.VarChar(40)
+  immediateSupplyConsentText String? @map("immediate_supply_consent_text") @db.Text
+  billingCountry           String?   @map("billing_country") @db.Char(2)
   amountTotal             Int?      @map("amount_total")
   currency                String?   @db.VarChar(3)
   expiresAt               DateTime? @map("expires_at") @db.Timestamptz(6)
