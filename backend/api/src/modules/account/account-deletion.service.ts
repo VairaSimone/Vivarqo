@@ -194,6 +194,31 @@ export async function deleteUserAccount(userId: string, currentPassword: string)
     await tx.authToken.deleteMany({ where: { userId } });
     await tx.userSession.deleteMany({ where: { userId } });
 
+    // Detach legal/commercial evidence from the pseudonymised account record.
+    // Keep only the transaction identifiers and declaration evidence required
+    // for the approved retention window; clear transient Checkout return data.
+    const commercialRetentionUntil = new Date(now);
+    commercialRetentionUntil.setUTCFullYear(commercialRetentionUntil.getUTCFullYear() + 10);
+    await Promise.all([
+      tx.qrTemplatePurchase.updateMany({
+        where: { userId },
+        data: {
+          userId: null,
+          checkoutUrl: null,
+          checkoutReturnPath: null,
+          retentionExpiresAt: commercialRetentionUntil,
+        },
+      }),
+      tx.termsAcceptance.updateMany({
+        where: { userId },
+        data: { userId: null, retentionExpiresAt: commercialRetentionUntil },
+      }),
+      tx.consumerWithdrawal.updateMany({
+        where: { userId },
+        data: { userId: null, retentionExpiresAt: commercialRetentionUntil },
+      }),
+    ]);
+
     const updated = await tx.user.updateMany({
       where: { id: userId, deletedAt: null },
       data: {
