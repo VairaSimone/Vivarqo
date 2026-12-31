@@ -38,6 +38,13 @@ async function cancelStripeSubscription(userId: string): Promise<void> {
     throw providerError();
   }
   await response.body?.cancel().catch(() => undefined);
+  // Persist the provider-confirmed terminal state before the current entitlement
+  // row is deleted below. The historical contract is the retained commercial
+  // evidence and must not keep an obsolete "active" status after account erasure.
+  await prisma.subscriptionContract.updateMany({
+    where: { stripeSubscriptionId: subscription.stripeSubscriptionId },
+    data: { status: "canceled" },
+  });
 }
 
 export async function deleteUserAccount(userId: string, currentPassword: string): Promise<void> {
