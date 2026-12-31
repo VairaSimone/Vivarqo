@@ -48,7 +48,10 @@ describe("today dashboard experience contract", () => {
     expect(page).toContain("Move ${widgetLabels[key]} up");
     expect(page).toContain("Move ${widgetLabels[key]} down");
     expect(page).toContain("dashboardLayout: { order: widgetOrder, visibility: widgetVisibility }");
-    expect(page).toContain("type ReorderableWidgetKey = Exclude<WidgetKey, \"plan\">");
+    const dashboardLayout = read("src/lib/dashboard-layout.ts");
+    expect(dashboardLayout).toContain('export type ReorderableDashboardWidgetKey = Exclude<DashboardWidgetKey, "plan">');
+    expect(dashboardLayout).toContain('normalizeDashboardWidgetOrder');
+    expect(page).toContain('normalizeDashboardWidgetOrder(layout?.order)');
     expect(page).toContain('toggleWidget("plan", event.target.checked)');
   });
 
