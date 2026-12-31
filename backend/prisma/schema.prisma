@@ -158,6 +158,7 @@ model ConsumerWithdrawal {
   @@index([userId, submittedAt(sort: Desc)], map: "consumer_withdrawals_user_submitted_idx")
   @@index([status, submittedAt(sort: Desc)], map: "consumer_withdrawals_status_submitted_idx")
   @@index([retentionExpiresAt], map: "consumer_withdrawals_retention_idx")
+  @@index([contractType, contractReference, status], map: "consumer_withdrawals_contract_status_idx")
   @@map("consumer_withdrawals")
 }
 
