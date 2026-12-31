@@ -2,11 +2,13 @@ import { Router } from "express";
 import type { Response } from "express";
 import { z } from "zod";
 import { AppError } from "../../errors/app-error.js";
+import { env } from "../../config/env.js";
 import { prisma } from "../../db/prisma.js";
 import { requireSession, clearSessionCookie, type AuthContext } from "../auth/session.js";
 import { createConfiguredEmailSender, type EmailSender } from "../auth/email-sender.js";
-import { accountPatchSchema } from "../auth/auth.schemas.js";
+import { accountPatchSchema, CURRENT_TERMS_VERSION } from "../auth/auth.schemas.js";
 import { patchAccount } from "../auth/auth.service.js";
+import { createBrandedEmail, formatEmailDate, queueEmailMessage } from "../auth/email-outbox.js";
 import { deleteUserAccount } from "./account-deletion.service.js";
 
 function requestId(res: Response): string {
@@ -26,7 +28,6 @@ function parseBody<T extends z.ZodType>(schema: T, value: unknown): z.output<T> 
   return parsed.data;
 }
 
-const CURRENT_TERMS_VERSION = "2026-12-31" as const;
 const termsAcceptanceSchema = z.object({
   accepted: z.literal(true),
   termsVersion: z.literal(CURRENT_TERMS_VERSION),
@@ -45,7 +46,11 @@ const preferencesPatchSchema = z.object({
   }).strict().refine((layout) => new Set(layout.order).size === layout.order.length, "Widget order must not contain duplicates").optional(),
 }).strict().refine((value) => Object.keys(value).length > 0, "At least one preference is required");
 
-export function createAccountRouter(sender?: EmailSender) {
+export function createAccountRouter(
+  sender?: EmailSender,
+  withdrawalContactEmail: string | null = env.PRIVACY_CONTACT_EMAIL ?? null,
+  privacyAdminEmails: string[] = env.PRIVACY_ADMIN_EMAILS,
+) {
   const router = Router();
   const emailSender = sender ?? createConfiguredEmailSender();
 
@@ -112,6 +117,235 @@ export function createAccountRouter(sender?: EmailSender) {
     });
     res.setHeader("Cache-Control", "private, no-store");
     res.status(200).json({ accepted: true, termsVersion: CURRENT_TERMS_VERSION, acceptedAt });
+  });
+
+
+  router.get("/withdrawals/contracts", requireSession, async (_req, res) => {
+    const auth = res.locals.auth as AuthContext;
+    const [purchases, subscription, withdrawals] = await Promise.all([
+      prisma.qrTemplatePurchase.findMany({
+        where: { userId: auth.userId, status: "paid" },
+        select: { id: true, templateId: true, createdAt: true, amountTotal: true, currency: true },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      }),
+      prisma.subscription.findUnique({
+        where: { userId: auth.userId },
+        select: { stripeSubscriptionId: true, status: true, createdAt: true, stripePriceId: true },
+      }),
+      prisma.consumerWithdrawal.findMany({
+        where: { userId: auth.userId },
+        select: { id: true, contractType: true, contractReference: true, status: true, submittedAt: true },
+        orderBy: { submittedAt: "desc" },
+      }),
+    ]);
+    const withdrawalByContract = new Map(
+      withdrawals.map((item) => [item.contractType + ":" + item.contractReference, item]),
+    );
+    const templateNames: Record<string, string> = {
+      classic: auth.locale === "en" ? "Classic QR layout" : "Modello QR Classica",
+      breeder: auth.locale === "en" ? "Breeder QR layout" : "Modello QR Allevatore",
+      botanical: auth.locale === "en" ? "Botanical QR layout" : "Modello QR Botanica",
+      registry: auth.locale === "en" ? "Registry QR layout" : "Modello QR Registro",
+    };
+    const contracts = purchases.map((purchase) => {
+      const contractType = "qr_template" as const;
+      const contractReference = purchase.id;
+      const withdrawal = withdrawalByContract.get(contractType + ":" + contractReference) ?? null;
+      return {
+        contractType,
+        contractReference,
+        contractDescription: templateNames[purchase.templateId] ?? purchase.templateId,
+        contractConcludedAt: purchase.createdAt,
+        state: "paid",
+        amountTotal: purchase.amountTotal,
+        currency: purchase.currency,
+        withdrawal,
+      };
+    });
+    if (subscription?.stripeSubscriptionId) {
+      const contractType = "premium_subscription" as const;
+      const contractReference = subscription.stripeSubscriptionId;
+      contracts.push({
+        contractType,
+        contractReference,
+        contractDescription: auth.locale === "en" ? "Vivarqo Premium subscription" : "Abbonamento Vivarqo Premium",
+        contractConcludedAt: subscription.createdAt,
+        state: subscription.status,
+        amountTotal: null,
+        currency: "eur",
+        withdrawal: withdrawalByContract.get(contractType + ":" + contractReference) ?? null,
+      });
+    }
+    res.setHeader("Cache-Control", "private, no-store");
+    res.status(200).json({
+      identity: { name: auth.displayName, email: auth.email },
+      contracts,
+    });
+  });
+
+  router.post("/withdrawals", requireSession, async (req, res) => {
+    const auth = res.locals.auth as AuthContext;
+    const input = parseBody(z.object({
+      contractType: z.enum(["qr_template", "premium_subscription"]),
+      contractReference: z.string().trim().min(1).max(128),
+      isConsumer: z.literal(true),
+      confirmIdentity: z.literal(true),
+    }).strict(), req.body);
+    if (!withdrawalContactEmail) {
+      throw new AppError(503, "WITHDRAWAL_CONTACT_NOT_CONFIGURED", "Online withdrawal is temporarily unavailable; contact the published contractual address");
+    }
+
+    const submittedAt = new Date();
+    const retentionExpiresAt = new Date(submittedAt);
+    retentionExpiresAt.setUTCFullYear(retentionExpiresAt.getUTCFullYear() + 10);
+
+    try {
+      const withdrawal = await prisma.$transaction(async (tx) => {
+        const account = await tx.user.findFirst({
+          where: { id: auth.userId, deletedAt: null, accountStatus: "active", emailVerifiedAt: { not: null } },
+          select: { displayName: true, email: true, locale: true, timezone: true },
+        });
+        if (!account) throw new AppError(404, "ACCOUNT_NOT_FOUND", "Account not found");
+
+        let contractDescription: string;
+        let contractConcludedAt: Date;
+        if (input.contractType === "qr_template") {
+          const purchase = await tx.qrTemplatePurchase.findFirst({
+            where: { id: input.contractReference, userId: auth.userId, status: "paid" },
+            select: { id: true, templateId: true, createdAt: true },
+          });
+          if (!purchase) throw new AppError(404, "WITHDRAWAL_CONTRACT_NOT_FOUND", "The selected purchase contract was not found");
+          const templateNames: Record<string, string> = {
+            classic: account.locale === "en" ? "Classic QR layout" : "Modello QR Classica",
+            breeder: account.locale === "en" ? "Breeder QR layout" : "Modello QR Allevatore",
+            botanical: account.locale === "en" ? "Botanical QR layout" : "Modello QR Botanica",
+            registry: account.locale === "en" ? "Registry QR layout" : "Modello QR Registro",
+          };
+          contractDescription = templateNames[purchase.templateId] ?? purchase.templateId;
+          contractConcludedAt = purchase.createdAt;
+        } else {
+          const subscription = await tx.subscription.findFirst({
+            where: { userId: auth.userId, stripeSubscriptionId: input.contractReference },
+            select: { createdAt: true },
+          });
+          if (!subscription) throw new AppError(404, "WITHDRAWAL_CONTRACT_NOT_FOUND", "The selected subscription contract was not found");
+          contractDescription = account.locale === "en" ? "Vivarqo Premium subscription" : "Abbonamento Vivarqo Premium";
+          contractConcludedAt = subscription.createdAt;
+        }
+
+        const existing = await tx.consumerWithdrawal.findFirst({
+          where: {
+            userId: auth.userId,
+            contractType: input.contractType,
+            contractReference: input.contractReference,
+          },
+          select: { id: true },
+        });
+        if (existing) throw new AppError(409, "WITHDRAWAL_ALREADY_SUBMITTED", "A withdrawal declaration has already been submitted for this contract");
+
+        const english = account.locale === "en";
+        const declarationText = english
+          ? "I expressly declare that I am acting as a consumer, confirm the name and email address shown below, and exercise my right to withdraw from the selected distance contract: " + contractDescription + ". Contract reference: " + input.contractReference + "."
+          : "Dichiaro espressamente di agire in qualità di consumatore, confermo il nome e l'indirizzo email indicati di seguito ed esercito il diritto di recedere dal contratto a distanza selezionato: " + contractDescription + ". Riferimento contratto: " + input.contractReference + ".";
+        const created = await tx.consumerWithdrawal.create({
+          data: {
+            userId: auth.userId,
+            contractType: input.contractType,
+            contractReference: input.contractReference,
+            contractDescription,
+            contractConcludedAt,
+            requesterName: account.displayName,
+            confirmationEmail: account.email,
+            declarationText,
+            submittedAt,
+            retentionExpiresAt,
+          },
+        });
+
+        const submittedLabel = formatEmailDate(submittedAt, account.locale, account.timezone);
+        const concludedLabel = formatEmailDate(contractConcludedAt, account.locale, account.timezone);
+        const receipt = createBrandedEmail({
+          locale: account.locale,
+          title: english ? "Withdrawal declaration received" : "Dichiarazione di recesso ricevuta",
+          paragraphs: english
+            ? [
+                "We confirm receipt of your online withdrawal declaration on a durable medium.",
+                "Name: " + account.displayName,
+                "Confirmation email: " + account.email,
+                "Contract: " + contractDescription,
+                "Contract reference: " + input.contractReference,
+                "Contract conclusion date: " + concludedLabel,
+                "Declaration sent on: " + submittedLabel,
+                "Your declaration: " + declarationText,
+                "The withdrawal declaration is recorded with the date and time shown above. This receipt confirms transmission; any payment adjustment or refund is handled separately under the applicable law.",
+              ]
+            : [
+                "Confermiamo la ricezione della tua dichiarazione di recesso online su supporto durevole.",
+                "Nome: " + account.displayName,
+                "Email per la conferma: " + account.email,
+                "Contratto: " + contractDescription,
+                "Riferimento contratto: " + input.contractReference,
+                "Data di conclusione del contratto: " + concludedLabel,
+                "Dichiarazione trasmessa il: " + submittedLabel,
+                "La tua dichiarazione: " + declarationText,
+                "La dichiarazione è registrata con la data e l'ora sopra indicate. Questa ricevuta conferma la trasmissione; gli eventuali conguagli o rimborsi sono gestiti separatamente secondo la normativa applicabile.",
+              ],
+          actionPath: "/billing",
+        });
+        await queueEmailMessage(tx, {
+          userId: auth.userId,
+          to: account.email,
+          deliveryKey: "consumer-withdrawal:receipt:" + created.id,
+          emailKind: "consumer_withdrawal_receipt",
+          message: receipt,
+        });
+
+        const alert = createBrandedEmail({
+          locale: "it",
+          title: "Nuova dichiarazione online di recesso",
+          paragraphs: [
+            "Una dichiarazione di recesso è stata trasmessa tramite Vivarqo.",
+            "Nome: " + account.displayName,
+            "Email: " + account.email,
+            "Tipo contratto: " + input.contractType,
+            "Contratto: " + contractDescription,
+            "Riferimento: " + input.contractReference,
+            "Concluso il: " + concludedLabel,
+            "Trasmissione: " + submittedLabel,
+            "Dichiarazione: " + declarationText,
+            "Withdrawal record ID: " + created.id,
+          ],
+          actionPath: "/admin/privacy-requests",
+        });
+        const recipients = [...new Set([withdrawalContactEmail, ...privacyAdminEmails].filter(Boolean).map((value) => value.trim().toLowerCase()))];
+        for (const recipient of recipients) {
+          await queueEmailMessage(tx, {
+            userId: auth.userId,
+            to: recipient,
+            deliveryKey: "consumer-withdrawal:operator:" + created.id + ":" + recipient,
+            emailKind: "consumer_withdrawal_alert",
+            message: alert,
+          });
+        }
+        return created;
+      }, { maxWait: 5_000, timeout: 10_000 });
+
+      res.setHeader("Cache-Control", "private, no-store");
+      res.status(202).json({
+        withdrawal: {
+          id: withdrawal.id,
+          status: withdrawal.status,
+          submittedAt: withdrawal.submittedAt,
+          confirmationEmail: withdrawal.confirmationEmail,
+          contractDescription: withdrawal.contractDescription,
+        },
+      });
+    } catch (error) {
+      if (typeof error === "object" && error !== null && "code" in error && (error as { code?: string }).code === "P2002") {
+        throw new AppError(409, "WITHDRAWAL_ALREADY_SUBMITTED", "A withdrawal declaration has already been submitted for this contract");
+      }
+      throw error;
+    }
   });
 
   router.delete("/", requireSession, async (req, res) => {
