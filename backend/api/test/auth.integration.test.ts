@@ -340,6 +340,7 @@ describe.skipIf(!integrationEnabled)("Authentication and account integration", (
 
     const me = await agent.get("/api/v1/auth/me").expect(200);
     expect(me.body.user.termsVersion).toBe("2026-12-12");
+    expect(me.body.user.requiredTermsVersion).toBe("2026-12-31");
     const blocked = await agent.get("/api/v1/billing/subscription").expect(409);
     expect(blocked.body.code).toBe("TERMS_REACCEPTANCE_REQUIRED");
 
@@ -350,13 +351,14 @@ describe.skipIf(!integrationEnabled)("Authentication and account integration", (
       contracts: [],
     });
 
-    const acceptance = await agent.post("/api/v1/account/terms-acceptance")
+    const acceptance = await agent.post("/api/v1/account/terms-acceptance/?source=terms-page")
       .set("Origin", origin).set("X-CSRF-Token", csrf)
       .send({ accepted: true, termsVersion: "2026-12-31" }).expect(200);
     expect(acceptance.body).toMatchObject({ accepted: true, termsVersion: "2026-12-31" });
 
     const updatedMe = await agent.get("/api/v1/auth/me").expect(200);
     expect(updatedMe.body.user.termsVersion).toBe("2026-12-31");
+    expect(updatedMe.body.user.requiredTermsVersion).toBe("2026-12-31");
     await agent.get("/api/v1/billing/subscription").expect(200);
     const history = await prisma.termsAcceptance.findMany({
       where: { userId: user.id },
