@@ -37,7 +37,9 @@ import { normalizeThemePreference, type ThemePreference } from "../lib/theme-pre
 import { useResource } from "../hooks/useResource";
 import { Alert, Button, Icon, LoadingState, NotFoundState } from "../components/ui";
 
-type User = { id: string; displayName: string; email: string; locale: Locale; timezone: string; emailVerifiedAt: string | null };
+const CURRENT_TERMS_VERSION = "2026-12-31";
+
+type User = { id: string; displayName: string; email: string; locale: Locale; timezone: string; emailVerifiedAt: string | null; termsVersion: string | null };
 type AccountPreferences = { preferences: Record<string, unknown> };
 const pendingBillingPlanKey = "vivarqo:pending-billing-plan";
 
@@ -89,6 +91,9 @@ export function App() {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [authError, setAuthError] = useState("");
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [termsBusy, setTermsBusy] = useState(false);
+  const [termsError, setTermsError] = useState("");
   const [online, setOnline] = useState(navigator.onLine);
   const [themePreference, setThemePreference] = useState<ThemePreference>("light");
   const [displayPreferences, setDisplayPreferencesState] = useState<DisplayPreferences>({
@@ -99,8 +104,9 @@ export function App() {
   const isPublic = isPublicPath(path);
   const authRoute = authMode(path);
   const timezone = user?.timezone || "Europe/Rome";
-  const accountPrefs = useResource<AccountPreferences>(user ? "/account/preferences" : null);
-  const notifications = useResource<{ unreadCount: number }>(user ? "/notifications?page=1&pageSize=1&unreadOnly=true" : null);
+  const termsAcceptanceRequired = Boolean(user && user.termsVersion !== CURRENT_TERMS_VERSION);
+  const accountPrefs = useResource<AccountPreferences>(user && !termsAcceptanceRequired ? "/account/preferences" : null);
+  const notifications = useResource<{ unreadCount: number }>(user && !termsAcceptanceRequired ? "/notifications?page=1&pageSize=1&unreadOnly=true" : null);
 
   const navigate = useCallback((nextPath: string) => {
     if (!nextPath.startsWith("/")) return;
@@ -150,7 +156,10 @@ export function App() {
     if (!authRoute || !user) return;
     let active = true;
     const fallbackPlan = new URLSearchParams(window.location.search).get("plan");
-    api.get("/auth/me").then(async () => {
+    api.get<{ user: User }>("/auth/me").then(async (result) => {
+      if (!active) return;
+      setUser(result.user);
+      if (result.user.termsVersion !== CURRENT_TERMS_VERSION) return;
       const configuration = await api.get<{ categories: string[]; configuredAt: string | null }>("/onboarding/configuration");
       if (!active) return;
       const selectedPlan = readPendingBillingPlan(fallbackPlan);
@@ -174,7 +183,33 @@ export function App() {
   }, [authRoute, user, navigate]);
 
   useEffect(() => {
-    if (isPublic) {
+    async function acceptUpdatedTerms() {
+    if (!user || !termsAccepted || termsBusy) return;
+    setTermsBusy(true);
+    setTermsError("");
+    try {
+      await api.post("/account/terms-acceptance", {
+        accepted: true,
+        termsVersion: CURRENT_TERMS_VERSION,
+      });
+      const result = await api.get<{ user: User }>("/auth/me");
+      setUser(result.user);
+      setTermsAccepted(false);
+      const configuration = await api.get<{ categories: string[]; configuredAt: string | null }>("/onboarding/configuration");
+      const selectedPlan = consumePendingBillingPlan(new URLSearchParams(window.location.search).get("plan"));
+      if (selectedPlan) {
+        navigate(configuration.configuredAt ? "/billing?plan=" + selectedPlan : "/setup?plan=" + selectedPlan);
+      } else {
+        navigate(configuration.configuredAt ? "/today" : "/setup");
+      }
+    } catch (reason) {
+      setTermsError(reason instanceof ApiError ? reason.message : t("operationFailed"));
+    } finally {
+      setTermsBusy(false);
+    }
+  }
+
+  if (isPublic) {
       setAuthReady(true);
       return;
     }
@@ -185,6 +220,8 @@ export function App() {
       setUser(result.user);
       setLocale(result.user.locale === "en" ? "en" : "it");
       setAuthError("");
+      setTermsError("");
+      if (result.user.termsVersion !== CURRENT_TERMS_VERSION) return;
       try {
         const configuration = await api.get<{ categories: string[]; configuredAt: string | null }>("/onboarding/configuration");
         if (!active) return;
@@ -267,6 +304,11 @@ export function App() {
       const result = await api.get<{ user: User }>("/auth/me");
       setUser(result.user);
       setLocale(result.user.locale === "en" ? "en" : "it");
+      if (result.user.termsVersion !== CURRENT_TERMS_VERSION) {
+        setTermsAccepted(false);
+        setTermsError("");
+        return;
+      }
       const selectedPlan = consumePendingBillingPlan(new URLSearchParams(window.location.search).get("plan"));
       const configuration = await api.get<{ categories: string[]; configuredAt: string | null }>("/onboarding/configuration");
       if (!configuration.configuredAt) {
@@ -288,6 +330,39 @@ export function App() {
     } catch (reason) {
       setAuthError(reason instanceof ApiError ? reason.message : t("operationFailed"));
     }
+  }
+
+  if (user && termsAcceptanceRequired) {
+    return withCookieBanner(
+      <div className="app-boot terms-reacceptance-page">
+        <section className="auth-card terms-reacceptance-card" aria-labelledby="terms-reacceptance-title">
+          <span className="brand-mark" aria-hidden="true"><Icon name="leaf" /></span>
+          <p className="eyebrow">VIVARQO · DOCUMENTAZIONE LEGALE</p>
+          <h1 id="terms-reacceptance-title">{locale === "it" ? "Termini e condizioni aggiornati" : "Updated Terms and Conditions"}</h1>
+          <p>{locale === "it"
+            ? "Per continuare a utilizzare Vivarqo devi leggere e accettare la versione 1.1 dei Termini e condizioni. Le funzioni dell'account resteranno bloccate fino alla registrazione della nuova accettazione."
+            : "To continue using Vivarqo, you must read and accept version 1.1 of the Terms and Conditions. Account features remain blocked until your renewed acceptance is recorded."}</p>
+          <p><a href="/legal/terms" target="_blank" rel="noreferrer">{locale === "it" ? "Leggi i Termini e condizioni" : "Read the Terms and Conditions"}</a></p>
+          <label className="legal-acceptance">
+            <input type="checkbox" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} />
+            <span>{locale === "it"
+              ? "Dichiaro di aver letto e accetto i Termini e condizioni aggiornati."
+              : "I confirm that I have read and accept the updated Terms and Conditions."}</span>
+          </label>
+          {termsError && <Alert tone="danger">{termsError}</Alert>}
+          <div className="inline-actions">
+            <Button onClick={() => void acceptUpdatedTerms()} disabled={!termsAccepted || termsBusy}>
+              {termsBusy
+                ? (locale === "it" ? "Registrazione in corso…" : "Recording acceptance…")
+                : (locale === "it" ? "Accetta e continua" : "Accept and continue")}
+            </Button>
+            <Button variant="secondary" onClick={() => void signOut()} disabled={termsBusy}>
+              {locale === "it" ? "Esci" : "Sign out"}
+            </Button>
+          </div>
+        </section>
+      </div>
+    );
   }
 
   if (isPublic) {
