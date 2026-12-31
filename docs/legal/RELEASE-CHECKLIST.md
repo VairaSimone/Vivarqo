@@ -1,6 +1,6 @@
 # Checklist di manutenzione legale e privacy — Vivarqo
 
-**Aggiornamento:** 10 dicembre 2026  
+**Aggiornamento:** 31 dicembre 2026  
 **Stato:** le pagine pubbliche legali e privacy sono documenti ufficiali, versionati e pubblicati nell'applicazione.
 
 ## 1. Identità del titolare — BLOCCANTE
@@ -57,12 +57,16 @@
 ## 5. Contratti e consumer law — BLOCCANTE
 
 - [x] Prezzi e quote confrontati con frontend, env e docs/billing.
+- [x] Termini e informativa descrivono i quattro modelli QR a pagamento, i prezzi una tantum, l'assenza di rinnovo e il legame dello sblocco all'account.
+- [ ] Verificare sul checkout reale che ogni ordine QR mostri chiaramente modello, prezzo totale, imposte applicabili, assenza di rinnovo e obbligo di pagamento prima della conferma.
+- [ ] Definire con il consulente fiscale il trattamento IVA, l'eventuale inclusione nei prezzi pubblicati, gli adempimenti e i documenti commerciali/fiscali per ogni acquisto QR; il codice attuale non configura Stripe Tax né un comportamento fiscale definitivo.
 - [x] Termini chiariscono che VAT/fiscalità devono essere verificati e non inventano inclusione/esclusione IVA.
 - [x] Termini non dichiarano rinuncia automatica al recesso.
 - [ ] Verificare il checkout reale, dati fiscali, IVA, fatture e soggetto che incassa.
 - [ ] Valutare il D.Lgs. 206/2005, D.Lgs. 173/2021 e disciplina dei contenuti/servizi digitali per il modello B2C/B2B effettivo.
-- [ ] Se si vuole applicare un'eccezione per l'avvio immediato del servizio digitale, introdurre il consenso/dichiarazione separata e specifica richiesta dalla legge e registrarne evidenza.
-- [ ] Implementare la funzione di recesso online ex art. 54-bis Codice del consumo: accessibile e ben visibile per tutto il periodo utile, con conferma di nome, contratto e recapito elettronico, invio e conferma della dichiarazione, ricevuta durevole contenente testo, data e ora.
+- [ ] Per i modelli QR digitali, valutare con il legale se la fornitura rientri nell'eccezione per contenuti digitali senza supporto materiale; non presumere la perdita del recesso per il solo sblocco. Se l'eccezione è applicabile e si intende invocarla, introdurre prima del checkout una dichiarazione separata per il consenso espresso all'avvio durante il periodo di recesso e il riconoscimento della perdita del diritto, registrarne testo/versione/data/ora e inviare conferma su supporto durevole.
+- [ ] Verificare che il checkout e l'email transazionale confermino il contratto QR su supporto durevole con le informazioni precontrattuali necessarie.
+- [ ] Implementare la funzione di recesso online ex art. 54-bis Codice del consumo per tutti i contratti a distanza conclusi mediante interfaccia online, compresi gli acquisti QR una tantum: accessibile e ben visibile per tutto il periodo utile, con conferma di nome, contratto e recapito elettronico, invio e conferma della dichiarazione, ricevuta durevole contenente testo, data e ora.
 - [ ] Verificare che il pulsante di conferma dell'ordine comunichi chiaramente l'obbligo di pagamento e che il consumatore riceva la conferma del contratto e le informazioni precontrattuali su supporto durevole.
 - [ ] Prima di abilitare l'avvio Premium immediato, raccogliere una richiesta espressa separata e versionata di avvio anticipato; conservare data, ora, versione e prova. Non confonderla con una rinuncia generalizzata al recesso.
 - [ ] Pubblicare prezzo totale per periodo di fatturazione comprensivo di imposte, rinnovo, durata, modalità di disdetta, caratteristiche, limiti offline, compatibilità e garanzia legale del servizio digitale.
@@ -75,7 +79,7 @@
 - [x] Backoffice privacy allowlisted tramite PRIVACY_ADMIN_EMAILS.
 - [x] Cancellazione account che tenta cancellazione Stripe e storage prima dell'anonimizzazione.
 - [ ] Definire identity check e SLA operativo per le richieste degli interessati.
-- [ ] Approvare retention di richieste privacy, tombstone, log e dati fiscali.
+- [ ] Definire e approvare la retention dei record di acquisto QR nel database applicativo: oggi restano associati al record utente pseudonimizzato dopo la cancellazione dell'account e non hanno una scadenza automatica specifica. Separare documenti contabili obbligatori dai riferimenti tecnici Stripe e implementare una procedura di minimizzazione/cancellazione.
 - [ ] Implementare eventuali job di retention mancanti prima di dichiarare i periodi proposti come effettivi.
 - [ ] Approvare DPA, registro trattamenti e procedure per i clienti titolari.
 - [ ] Nominare referenti e canali incident response; verificare il flusso breach con i fornitori.
