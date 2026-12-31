@@ -24,8 +24,8 @@ function qrTemplateById(value: unknown) {
 const QR_IMMEDIATE_SUPPLY_CONSENT_VERSION = "2026-12-31";
 function qrImmediateSupplyConsentText(english: boolean): string {
   return english
-    ? "I expressly request that supply of the selected digital QR layout begin immediately, before the end of the withdrawal period. I acknowledge that, once supply begins and I have received confirmation of this contract and declaration on a durable medium, I lose my right of withdrawal for this digital content under Article 59(1)(o) of the Italian Consumer Code."
-    : "Chiedo espressamente che la fornitura del modello QR digitale selezionato inizi immediatamente, prima della scadenza del periodo di recesso. Riconosco che, una volta iniziata la fornitura e ricevuta la conferma di questo contratto e della presente dichiarazione su supporto durevole, perderò il diritto di recesso relativo a questo contenuto digitale ai sensi dell'art. 59, comma 1, lettera o), del Codice del consumo.";
+    ? "I expressly request that supply of the selected digital QR layout begin immediately, before the end of the withdrawal period. I acknowledge that, when supply begins after the contract confirmation and this declaration have been sent to me on a durable medium, I will lose my right of withdrawal for this digital content under Article 59(1)(o) of the Italian Consumer Code."
+    : "Chiedo espressamente che la fornitura del modello QR digitale selezionato inizi immediatamente, prima della scadenza del periodo di recesso. Riconosco che, quando la fornitura inizierà dopo l'invio della conferma del contratto e della presente dichiarazione su supporto durevole, perderò il diritto di recesso relativo a questo contenuto digitale ai sensi dell'art. 59, comma 1, lettera o), del Codice del consumo.";
 }
 const qrTemplateCheckoutSchema = z.object({
   returnPath: z.string().max(180).optional(),
