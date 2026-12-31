@@ -174,8 +174,8 @@ export function ConsumerWithdrawalsPanel({ locale }: { locale: Locale }) {
           <label className="consumer-withdrawal-confirm-label">
             <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
             <span>{english
-              ? "{"I expressly declare that I am acting as a consumer, confirm the name and email address shown below, and exercise my right to withdraw from the selected distance contract: " + selected.contractDescription + ". Contract reference: " + selected.contractReference + "."}"
-              : "{"Dichiaro espressamente di agire in qualità di consumatore, confermo il nome e l'indirizzo email indicati di seguito ed esercito il diritto di recedere dal contratto a distanza selezionato: " + selected.contractDescription + ". Riferimento contratto: " + selected.contractReference + "."}"}</span>
+              ? "I expressly declare that I am acting as a consumer, confirm the name and email address shown below, and exercise my right to withdraw from the selected distance contract: " + selected.contractDescription + ". Contract reference: " + selected.contractReference + "."
+              : "Dichiaro espressamente di agire in qualità di consumatore, confermo il nome e l'indirizzo email indicati di seguito ed esercito il diritto di recedere dal contratto a distanza selezionato: " + selected.contractDescription + ". Riferimento contratto: " + selected.contractReference + "."}</span>
           </label>
           {error && <Alert tone="danger">{error}</Alert>}
           <div className="modal-actions">
