@@ -6,6 +6,7 @@ import { PostgresRateLimitStore } from "../src/middleware/postgres-rate-limit-st
 
 const enabled = process.env.RUN_DB_INTEGRATION === "true";
 const userIds: string[] = [];
+const retainedCommercialIds: string[] = [];
 
 function hash(value: string): string {
   return createHash("sha256").update(value).digest("hex");
@@ -16,6 +17,11 @@ describe.skipIf(!enabled)("Privacy retention and shared authentication rate limi
     await prisma.apiRateLimitBucket.deleteMany({
       where: { namespace: { in: ["test-retention", "test-shared-auth"] } },
     });
+    if (retainedCommercialIds.length) {
+      await prisma.qrTemplatePurchase.deleteMany({ where: { id: { in: retainedCommercialIds } } });
+      await prisma.termsAcceptance.deleteMany({ where: { id: { in: retainedCommercialIds } } });
+      await prisma.consumerWithdrawal.deleteMany({ where: { id: { in: retainedCommercialIds } } });
+    }
     if (userIds.length) await prisma.user.deleteMany({ where: { id: { in: userIds } } });
     await prisma.$disconnect();
   });
@@ -88,6 +94,72 @@ describe.skipIf(!enabled)("Privacy retention and shared authentication rate limi
     expect(activeExport.status).toBe("processing");
     expect(activeExport.leaseToken).toBe(activeExportLease);
     expect(await prisma.apiRateLimitBucket.count({ where: { namespace: "test-retention" } })).toBe(1);
+  });
+
+  it("purges expired detached commercial evidence but preserves unresolved payment disputes", async () => {
+    const now = new Date();
+    const past = new Date(now.getTime() - 60_000);
+    const purchase = await prisma.qrTemplatePurchase.create({
+      data: {
+        userId: null,
+        templateId: "classic",
+        status: "paid",
+        amountTotal: 149,
+        currency: "eur",
+        retentionExpiresAt: past,
+      },
+      select: { id: true },
+    });
+    retainedCommercialIds.push(purchase.id);
+    const disputed = await prisma.qrTemplatePurchase.create({
+      data: {
+        userId: null,
+        templateId: "breeder",
+        status: "disputed",
+        amountTotal: 199,
+        currency: "eur",
+        retentionExpiresAt: past,
+      },
+      select: { id: true },
+    });
+    retainedCommercialIds.push(disputed.id);
+    const acceptance = await prisma.termsAcceptance.create({
+      data: {
+        userId: null,
+        termsVersion: "2026-12-31",
+        source: "existing_account_reacceptance",
+        acceptedAt: past,
+        retentionExpiresAt: past,
+      },
+      select: { id: true },
+    });
+    retainedCommercialIds.push(acceptance.id);
+    const withdrawal = await prisma.consumerWithdrawal.create({
+      data: {
+        userId: null,
+        contractType: "qr_template",
+        contractReference: randomUUID(),
+        contractDescription: "Classic QR layout",
+        contractConcludedAt: past,
+        requesterName: "Retention fixture",
+        confirmationEmail: "retention-fixture@example.com",
+        declarationText: "Withdrawal retention fixture",
+        submittedAt: past,
+        retentionExpiresAt: past,
+        status: "received",
+      },
+      select: { id: true },
+    });
+    retainedCommercialIds.push(withdrawal.id);
+
+    const summary = await cleanupExpiredPrivateData(now);
+    expect(summary.expiredQrPurchases).toBe(1);
+    expect(summary.expiredTermsAcceptances).toBe(1);
+    expect(summary.expiredConsumerWithdrawals).toBe(1);
+    expect(await prisma.qrTemplatePurchase.findUnique({ where: { id: purchase.id } })).toBeNull();
+    expect(await prisma.termsAcceptance.findUnique({ where: { id: acceptance.id } })).toBeNull();
+    expect(await prisma.consumerWithdrawal.findUnique({ where: { id: withdrawal.id } })).toBeNull();
+    expect(await prisma.qrTemplatePurchase.findUniqueOrThrow({ where: { id: disputed.id } })).toMatchObject({ status: "disputed" });
   });
 
   it("shares authentication counters between independent API-store instances", async () => {
