@@ -71,11 +71,14 @@ export interface AppDependencies {
   privacyAdminEmails?: string[];
   /** Public mailbox for privacy and data-subject-rights requests. */
   privacyContactEmail?: string | null;
+  /** Test seam for the Terms gate; enabled by default outside NODE_ENV=test. */
+  enforceTermsReacceptance?: boolean;
 }
 
 export function createApp(dependencies: AppDependencies = {}): Express {
   const app = express();
   const checkDatabase = dependencies.checkDatabase ?? checkDatabaseConnection;
+  const enforceTermsReacceptance = dependencies.enforceTermsReacceptance ?? env.NODE_ENV !== "test";
 
   app.disable("x-powered-by");
   // Express must only trust a proxy chain explicitly configured by the operator.
@@ -127,7 +130,7 @@ export function createApp(dependencies: AppDependencies = {}): Express {
   // available so the user is never locked out of mandatory account rights.
   app.use("/api/v1", (req, res, next) => {
     const auth = res.locals.auth as AuthContext | undefined;
-    if (!auth || auth.termsVersion === CURRENT_TERMS_VERSION) {
+    if (!enforceTermsReacceptance || !auth || auth.termsVersion === CURRENT_TERMS_VERSION) {
       next();
       return;
     }
