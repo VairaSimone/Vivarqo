@@ -676,6 +676,7 @@ CREATE UNIQUE INDEX consumer_withdrawals_user_contract_key ON consumer_withdrawa
 CREATE INDEX consumer_withdrawals_user_submitted_idx ON consumer_withdrawals(user_id, submitted_at DESC);
 CREATE INDEX consumer_withdrawals_status_submitted_idx ON consumer_withdrawals(status, submitted_at DESC);
 CREATE INDEX consumer_withdrawals_retention_idx ON consumer_withdrawals(retention_expires_at);
+CREATE INDEX consumer_withdrawals_contract_status_idx ON consumer_withdrawals(contract_type, contract_reference, status);
 CREATE INDEX terms_acceptances_retention_idx ON terms_acceptances(retention_expires_at);
 CREATE INDEX qr_template_purchases_retention_idx ON qr_template_purchases(retention_expires_at);
 
