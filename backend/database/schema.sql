@@ -632,6 +632,7 @@ CREATE TABLE qr_template_purchases (
     amount_total             INTEGER,
     currency                 VARCHAR(3),
     expires_at               TIMESTAMPTZ(6),
+    paid_at                  TIMESTAMPTZ(6),
     unlocked_at              TIMESTAMPTZ(6),
     created_at               TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at               TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -641,6 +642,10 @@ CREATE TABLE qr_template_purchases (
     CONSTRAINT qr_template_purchases_status_check
       CHECK (status IN ('creating', 'pending', 'paid', 'expired', 'failed', 'refunded', 'disputed', 'dispute_lost', 'withdrawal_requested'))
 );
+
+-- Keep existing databases aligned with the baseline schema as well as fresh installs.
+ALTER TABLE qr_template_purchases
+  ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ(6);
 
 CREATE TABLE terms_acceptances (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
