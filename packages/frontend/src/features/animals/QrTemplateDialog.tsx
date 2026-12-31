@@ -36,7 +36,7 @@ interface QrTemplatePurchase {
   paymentReference: string | null;
 }
 interface QrTemplateCatalogueResponse { templates: QrTemplateOption[]; purchases: QrTemplatePurchase[] }
-interface QrCheckoutResponse { alreadyUnlocked: boolean; url: string | null; sessionId: string | null }
+interface QrCheckoutResponse { alreadyUnlocked: boolean; pendingConfirmation?: boolean; url: string | null; sessionId: string | null }
 interface QrCheckoutStatusResponse { templateId: QrTemplateId; status: QrPurchaseStatus; updatedAt: string; unlockedAt: string | null }
 
 const FIELD_OPTIONS: Array<{ id: QrLabelField; it: string; en: string }> = [
@@ -77,6 +77,7 @@ export function QrTemplateDialog({
   const [error, setError] = useState("");
   const [paymentMessage, setPaymentMessage] = useState<"checking" | "paid" | "cancelled" | "pending" | "failed" | "unavailable" | null>(null);
   const [paymentAttempts, setPaymentAttempts] = useState(0);
+  const [pendingCheckoutSessionId, setPendingCheckoutSessionId] = useState<string | null>(null);
   const [manualCheck, setManualCheck] = useState(0);
 
   const availableFields = useMemo(() => FIELD_OPTIONS.filter((field) => {
@@ -97,6 +98,7 @@ export function QrTemplateDialog({
     setError("");
     setSelectedId("minimal");
     setImmediateSupplyConsentAccepted(false);
+    setPendingCheckoutSessionId(null);
     setSelectedFields(availableFields.map((field) => field.id));
     if (checkoutReturnStatus === "cancelled") setPaymentMessage("cancelled");
     else if (checkoutReturnStatus === "success") setPaymentMessage(checkoutSessionId ? "checking" : "unavailable");
@@ -115,7 +117,9 @@ export function QrTemplateDialog({
   }, [open, value, english, availableFields, checkoutSessionId, checkoutReturnStatus]);
 
   useEffect(() => {
-    if (!open || checkoutReturnStatus !== "success" || !checkoutSessionId) return;
+    const activeCheckoutSessionId = checkoutSessionId ?? pendingCheckoutSessionId;
+    const shouldVerify = checkoutReturnStatus === "success" || pendingCheckoutSessionId !== null;
+    if (!open || !shouldVerify || !activeCheckoutSessionId) return;
     let active = true;
     let timeout: number | undefined;
     let attempt = 0;
@@ -128,16 +132,18 @@ export function QrTemplateDialog({
       setPaymentAttempts(attempt);
       try {
         const status = await api.get<QrCheckoutStatusResponse>(
-          "/billing/qr-templates/checkout-status?sessionId=" + encodeURIComponent(checkoutSessionId),
+          "/billing/qr-templates/checkout-status?sessionId=" + encodeURIComponent(activeCheckoutSessionId),
         );
         if (!active) return;
-        if (status.status === "paid") {
+        if (status.status === "paid" && status.unlockedAt) {
           setPaymentMessage("paid");
+          setPendingCheckoutSessionId(null);
           await refreshCatalogue();
           return;
         }
         if (status.status === "expired" || status.status === "failed" || status.status === "refunded" || status.status === "dispute_lost") {
           setPaymentMessage("failed");
+          setPendingCheckoutSessionId(null);
           await refreshCatalogue();
           return;
         }
@@ -212,6 +218,13 @@ export function QrTemplateDialog({
         setBusy(false);
         return;
       }
+      if (result.pendingConfirmation && result.sessionId) {
+        setPendingCheckoutSessionId(result.sessionId);
+        setPaymentMessage("checking");
+        await refreshCatalogue();
+        setBusy(false);
+        return;
+      }
       if (!result.url) throw new Error(english ? "Stripe did not return a checkout link." : "Stripe non ha restituito il link di pagamento.");
       window.location.assign(result.url);
     } catch (reason) {
@@ -243,7 +256,7 @@ export function QrTemplateDialog({
       : paymentMessage === "cancelled"
         ? (english ? "Payment cancelled. No template was unlocked." : "Pagamento annullato. Nessun modello è stato sbloccato.")
         : paymentMessage === "pending"
-          ? (english ? "The payment is still being processed. Do not purchase again; retry the verification shortly." : "Il pagamento è ancora in elaborazione. Non acquistare di nuovo: riprova la verifica tra poco.")
+          ? (english ? "Payment is being confirmed and the contract email is being sent. Do not purchase again; retry the check shortly." : "Il pagamento è in verifica e stiamo inviando la conferma del contratto via email. Non acquistare di nuovo: riprova il controllo tra poco.")
           : paymentMessage === "failed"
             ? (english ? "The payment was not completed or was refunded. The template is locked." : "Il pagamento non è stato completato o è stato rimborsato. Il modello è bloccato.")
             : paymentMessage === "unavailable"
@@ -258,7 +271,7 @@ export function QrTemplateDialog({
           : "Scegli l'impaginazione, seleziona i dati anagrafici da stampare e scarica un SVG vettoriale nitido. Il QR viene generato localmente."}
       </p>
       {paymentAlert && <Alert tone={paymentMessage === "paid" ? "success" : paymentMessage === "failed" || paymentMessage === "cancelled" ? "warning" : "info"}>{paymentAlert}</Alert>}
-      {paymentMessage === "pending" && checkoutSessionId && <Button variant="secondary" onClick={() => setManualCheck((value) => value + 1)}>{english ? "Check payment again" : "Verifica di nuovo il pagamento"}</Button>}
+      {paymentMessage === "pending" && (checkoutSessionId || pendingCheckoutSessionId) && <Button variant="secondary" onClick={() => setManualCheck((value) => value + 1)}>{english ? "Check payment again" : "Verifica di nuovo il pagamento"}</Button>}
       {paymentMessage === "checking" && <p className="muted-note">{english ? `Verification attempt ${paymentAttempts}/25…` : `Verifica in corso ${paymentAttempts}/25…`}</p>}
       {error && <Alert tone="danger">{error}</Alert>}
       {loading ? <p className="muted-note">{english ? "Loading available templates…" : "Caricamento dei modelli disponibili…"}</p> : (
