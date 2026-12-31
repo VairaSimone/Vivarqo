@@ -152,15 +152,15 @@ async function queueBillingEmail(
   paragraphsIt: string[],
   paragraphsEn: string[],
   occurredAt: Date,
-): Promise<void> {
+): Promise<boolean> {
   const account = await tx.user.findFirst({
     where: { id: userId, deletedAt: null, accountStatus: "active" },
     select: { email: true, emailVerifiedAt: true, locale: true, timezone: true },
   });
-  if (!account?.emailVerifiedAt) return;
+  if (!account?.emailVerifiedAt) return false;
   const english = account.locale === "en";
   const date = formatEmailDate(occurredAt, account.locale, account.timezone);
-  await queueEmailMessage(tx, {
+  return queueEmailMessage(tx, {
     userId,
     to: account.email,
     deliveryKey,
@@ -489,13 +489,16 @@ async function syncStripeEvent(tx: BillingTransaction, event: StripeEvent, price
         currency: "eur",
         checkoutUrl: null,
         expiresAt: timestamp(object.expires_at) ?? purchase.expiresAt,
-        unlockedAt: eventCreatedAt,
+        // Payment and entitlement are separate states: the entitlement is granted
+        // only after the durable-medium purchase confirmation has been accepted
+        // by the configured email provider.
+        unlockedAt: null,
       },
     });
     const paymentReference = paymentIntentId ?? sessionId;
     const amountIt = qrTemplateAmount(template.priceAmount, "EUR", false);
     const amountEn = qrTemplateAmount(template.priceAmount, "EUR", true);
-    await queueBillingEmail(
+    const confirmationQueued = await queueBillingEmail(
       tx,
       userId,
       "qr-template:purchased:" + purchase.id,
@@ -504,7 +507,7 @@ async function syncStripeEvent(tx: BillingTransaction, event: StripeEvent, price
       "QR template purchase completed",
       [
         "Hai acquistato il modello " + template.nameIt + " per " + amountIt + ".",
-        "Riferimento pagamento: " + paymentReference + ". Il modello è ora disponibile sul tuo account.",
+        "Riferimento pagamento: " + paymentReference + ". Questa email conferma il contratto su supporto durevole; il modello sarà sbloccato subito dopo l’invio confermato della comunicazione.",
         purchase.immediateSupplyConsentAt && purchase.immediateSupplyConsentText
           ? "Consenso espresso all'avvio immediato registrato il " + purchase.immediateSupplyConsentAt.toISOString() + ": " + purchase.immediateSupplyConsentText
           : "Per questo acquisto non risulta registrato un consenso espresso all'avvio immediato: non si presume la perdita del diritto di recesso.",
@@ -512,7 +515,7 @@ async function syncStripeEvent(tx: BillingTransaction, event: StripeEvent, price
       ],
       [
         "You purchased the " + template.nameEn + " layout for " + amountEn + ".",
-        "Payment reference: " + paymentReference + ". The template is now available on your account.",
+        "Payment reference: " + paymentReference + ". This email confirms the contract on a durable medium; the template will be unlocked immediately after the message is accepted for sending.",
         purchase.immediateSupplyConsentAt && purchase.immediateSupplyConsentText
           ? "Express consent to immediate supply recorded at " + purchase.immediateSupplyConsentAt.toISOString() + ": " + purchase.immediateSupplyConsentText
           : "No express consent to immediate supply is recorded for this purchase; no loss of the withdrawal right is presumed.",
@@ -520,6 +523,9 @@ async function syncStripeEvent(tx: BillingTransaction, event: StripeEvent, price
       ],
       eventCreatedAt,
     );
+    if (!confirmationQueued) {
+      throw new AppError(503, "QR_PURCHASE_CONFIRMATION_NOT_QUEUED", "The purchase confirmation could not be queued; Stripe will retry the webhook");
+    }
     return false;
   }
 
@@ -608,7 +614,9 @@ async function syncStripeEvent(tx: BillingTransaction, event: StripeEvent, price
       where: { id: purchase.id },
       data: {
         status: restored ? "paid" : "dispute_lost",
-        unlockedAt: restored ? (purchase.unlockedAt ?? eventCreatedAt) : null,
+        // Never grant the digital entitlement merely because a dispute was won.
+        // Preserve only an entitlement that was already released after confirmation.
+        unlockedAt: restored ? purchase.unlockedAt : null,
       },
     });
     const template = qrTemplateById(purchase.templateId);
@@ -738,7 +746,7 @@ export function createBillingRouter(options: BillingRouterOptions = {}) {
     });
     const paidByTemplate = new Map<string, typeof purchases[number]>();
     for (const purchase of purchases) {
-      if (purchase.status === "paid" && !paidByTemplate.has(purchase.templateId)) {
+      if (purchase.status === "paid" && purchase.unlockedAt && !paidByTemplate.has(purchase.templateId)) {
         paidByTemplate.set(purchase.templateId, purchase);
       }
     }
@@ -807,9 +815,10 @@ export function createBillingRouter(options: BillingRouterOptions = {}) {
       await lockBillingUser(tx, auth.userId);
       const paidPurchase = await tx.qrTemplatePurchase.findFirst({
         where: { userId: auth.userId, templateId: template.id, status: "paid" },
-        select: { id: true },
+        select: { id: true, unlockedAt: true, stripeCheckoutSessionId: true },
       });
-      if (paidPurchase) return { kind: "unlocked" as const };
+      if (paidPurchase?.unlockedAt) return { kind: "unlocked" as const };
+      if (paidPurchase) return { kind: "pending-confirmation" as const, sessionId: paidPurchase.stripeCheckoutSessionId };
       const latest = await tx.qrTemplatePurchase.findFirst({
         where: { userId: auth.userId, templateId: template.id },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -887,6 +896,10 @@ export function createBillingRouter(options: BillingRouterOptions = {}) {
       res.status(200).json({ alreadyUnlocked: true, url: null, sessionId: null });
       return;
     }
+    if (reservation.kind === "pending-confirmation") {
+      res.status(202).json({ alreadyUnlocked: false, pendingConfirmation: true, url: null, sessionId: reservation.sessionId });
+      return;
+    }
     if (reservation.kind === "checkout") {
       res.status(200).json({ alreadyUnlocked: false, url: reservation.url, sessionId: reservation.sessionId });
       return;
@@ -948,8 +961,11 @@ export function createBillingRouter(options: BillingRouterOptions = {}) {
 
     const persisted = await prisma.qrTemplatePurchase.findUnique({ where: { id: reservation.purchaseId } });
     if (!persisted) throw new AppError(500, "QR_TEMPLATE_PURCHASE_MISSING", "The QR template purchase could not be saved");
-    res.status(200).json({
-      alreadyUnlocked: persisted.status === "paid",
+    const unlocked = persisted.status === "paid" && persisted.unlockedAt !== null;
+    const awaitingConfirmation = persisted.status === "paid" && persisted.unlockedAt === null;
+    res.status(awaitingConfirmation ? 202 : 200).json({
+      alreadyUnlocked: unlocked,
+      pendingConfirmation: awaitingConfirmation,
       url: persisted.status === "paid" ? null : session.url,
       sessionId: session.id,
     });
