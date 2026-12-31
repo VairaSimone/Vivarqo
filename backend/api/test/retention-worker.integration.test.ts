@@ -186,6 +186,37 @@ describe.skipIf(!enabled)("Privacy retention and shared authentication rate limi
     });
     retainedCommercialIds.push(openQrWithdrawal.id);
 
+    // A terminally handled withdrawal must no longer hold its QR purchase past retention.
+    const completedQrPurchase = await prisma.qrTemplatePurchase.create({
+      data: {
+        userId: null,
+        templateId: "registry",
+        status: "withdrawal_requested",
+        amountTotal: 149,
+        currency: "eur",
+        retentionExpiresAt: past,
+      },
+      select: { id: true },
+    });
+    retainedCommercialIds.push(completedQrPurchase.id);
+    const completedQrWithdrawal = await prisma.consumerWithdrawal.create({
+      data: {
+        userId: null,
+        contractType: "qr_template",
+        contractReference: completedQrPurchase.id,
+        contractDescription: "Registry QR layout",
+        contractConcludedAt: past,
+        requesterName: "Completed withdrawal fixture",
+        confirmationEmail: "completed-withdrawal@example.com",
+        declarationText: "I exercise my right of withdrawal.",
+        submittedAt: past,
+        retentionExpiresAt: past,
+        status: "completed",
+      },
+      select: { id: true },
+    });
+    retainedCommercialIds.push(completedQrWithdrawal.id);
+
     const subscriptionContract = await prisma.subscriptionContract.create({
       data: {
         userId: null,
@@ -230,15 +261,17 @@ describe.skipIf(!enabled)("Privacy retention and shared authentication rate limi
     retainedCommercialIds.push(processingPremiumWithdrawal.id);
 
     const summary = await cleanupExpiredPrivateData(now);
-    expect(summary.expiredQrPurchases).toBe(1);
+    expect(summary.expiredQrPurchases).toBe(2);
     expect(summary.expiredTermsAcceptances).toBe(1);
-    expect(summary.expiredConsumerWithdrawals).toBe(1);
+    expect(summary.expiredConsumerWithdrawals).toBe(2);
     expect(summary.expiredSubscriptionContracts).toBe(1);
     expect(await prisma.qrTemplatePurchase.findUnique({ where: { id: purchase.id } })).toBeNull();
     expect(await prisma.termsAcceptance.findUnique({ where: { id: acceptance.id } })).toBeNull();
     expect(await prisma.consumerWithdrawal.findUnique({ where: { id: withdrawal.id } })).toBeNull();
     expect(await prisma.subscriptionContract.findUnique({ where: { id: subscriptionContract.id } })).toBeNull();
     expect(await prisma.qrTemplatePurchase.findUniqueOrThrow({ where: { id: disputed.id } })).toMatchObject({ status: "disputed" });
+    expect(await prisma.qrTemplatePurchase.findUnique({ where: { id: completedQrPurchase.id } })).toBeNull();
+    expect(await prisma.consumerWithdrawal.findUnique({ where: { id: completedQrWithdrawal.id } })).toBeNull();
 
     // A received QR withdrawal keeps both its declaration and its underlying purchase.
     expect(await prisma.consumerWithdrawal.findUniqueOrThrow({ where: { id: openQrWithdrawal.id } })).toMatchObject({ status: "received" });
