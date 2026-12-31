@@ -7,6 +7,7 @@ import { PostgresRateLimitStore } from "../src/middleware/postgres-rate-limit-st
 const enabled = process.env.RUN_DB_INTEGRATION === "true";
 const userIds: string[] = [];
 const retainedCommercialIds: string[] = [];
+const retainedSubscriptionContractIds: string[] = [];
 
 function hash(value: string): string {
   return createHash("sha256").update(value).digest("hex");
@@ -21,6 +22,9 @@ describe.skipIf(!enabled)("Privacy retention and shared authentication rate limi
       await prisma.qrTemplatePurchase.deleteMany({ where: { id: { in: retainedCommercialIds } } });
       await prisma.termsAcceptance.deleteMany({ where: { id: { in: retainedCommercialIds } } });
       await prisma.consumerWithdrawal.deleteMany({ where: { id: { in: retainedCommercialIds } } });
+    }
+    if (retainedSubscriptionContractIds.length) {
+      await prisma.subscriptionContract.deleteMany({ where: { id: { in: retainedSubscriptionContractIds } } });
     }
     if (userIds.length) await prisma.user.deleteMany({ where: { id: { in: userIds } } });
     await prisma.$disconnect();
@@ -152,13 +156,28 @@ describe.skipIf(!enabled)("Privacy retention and shared authentication rate limi
     });
     retainedCommercialIds.push(withdrawal.id);
 
+    const subscriptionContract = await prisma.subscriptionContract.create({
+      data: {
+        userId: null,
+        stripeCustomerId: "cus_retention_" + randomUUID(),
+        stripeSubscriptionId: "sub_retention_" + randomUUID(),
+        status: "canceled",
+        contractConcludedAt: past,
+        retentionExpiresAt: past,
+      },
+      select: { id: true },
+    });
+    retainedSubscriptionContractIds.push(subscriptionContract.id);
+
     const summary = await cleanupExpiredPrivateData(now);
     expect(summary.expiredQrPurchases).toBe(1);
     expect(summary.expiredTermsAcceptances).toBe(1);
     expect(summary.expiredConsumerWithdrawals).toBe(1);
+    expect(summary.expiredSubscriptionContracts).toBe(1);
     expect(await prisma.qrTemplatePurchase.findUnique({ where: { id: purchase.id } })).toBeNull();
     expect(await prisma.termsAcceptance.findUnique({ where: { id: acceptance.id } })).toBeNull();
     expect(await prisma.consumerWithdrawal.findUnique({ where: { id: withdrawal.id } })).toBeNull();
+    expect(await prisma.subscriptionContract.findUnique({ where: { id: subscriptionContract.id } })).toBeNull();
     expect(await prisma.qrTemplatePurchase.findUniqueOrThrow({ where: { id: disputed.id } })).toMatchObject({ status: "disputed" });
   });
 
