@@ -150,11 +150,41 @@ describe.skipIf(!enabled)("Privacy retention and shared authentication rate limi
         declarationText: "Withdrawal retention fixture",
         submittedAt: past,
         retentionExpiresAt: past,
-        status: "received",
+        status: "completed",
       },
       select: { id: true },
     });
     retainedCommercialIds.push(withdrawal.id);
+
+    const heldQrPurchase = await prisma.qrTemplatePurchase.create({
+      data: {
+        userId: null,
+        templateId: "botanical",
+        status: "paid",
+        amountTotal: 199,
+        currency: "eur",
+        retentionExpiresAt: past,
+      },
+      select: { id: true },
+    });
+    retainedCommercialIds.push(heldQrPurchase.id);
+    const openQrWithdrawal = await prisma.consumerWithdrawal.create({
+      data: {
+        userId: null,
+        contractType: "qr_template",
+        contractReference: heldQrPurchase.id,
+        contractDescription: "Botanical QR layout",
+        contractConcludedAt: past,
+        requesterName: "Pending withdrawal fixture",
+        confirmationEmail: "pending-withdrawal@example.com",
+        declarationText: "I exercise my right of withdrawal.",
+        submittedAt: past,
+        retentionExpiresAt: past,
+        status: "received",
+      },
+      select: { id: true },
+    });
+    retainedCommercialIds.push(openQrWithdrawal.id);
 
     const subscriptionContract = await prisma.subscriptionContract.create({
       data: {
@@ -169,6 +199,36 @@ describe.skipIf(!enabled)("Privacy retention and shared authentication rate limi
     });
     retainedSubscriptionContractIds.push(subscriptionContract.id);
 
+    const heldSubscriptionContract = await prisma.subscriptionContract.create({
+      data: {
+        userId: null,
+        stripeCustomerId: "cus_pending_withdrawal_" + randomUUID(),
+        stripeSubscriptionId: "sub_pending_withdrawal_" + randomUUID(),
+        status: "canceled",
+        contractConcludedAt: past,
+        retentionExpiresAt: past,
+      },
+      select: { id: true, stripeSubscriptionId: true },
+    });
+    retainedSubscriptionContractIds.push(heldSubscriptionContract.id);
+    const processingPremiumWithdrawal = await prisma.consumerWithdrawal.create({
+      data: {
+        userId: null,
+        contractType: "premium_subscription",
+        contractReference: heldSubscriptionContract.stripeSubscriptionId,
+        contractDescription: "Vivarqo Premium subscription",
+        contractConcludedAt: past,
+        requesterName: "Processing withdrawal fixture",
+        confirmationEmail: "processing-withdrawal@example.com",
+        declarationText: "I exercise my right of withdrawal.",
+        submittedAt: past,
+        retentionExpiresAt: past,
+        status: "processing",
+      },
+      select: { id: true },
+    });
+    retainedCommercialIds.push(processingPremiumWithdrawal.id);
+
     const summary = await cleanupExpiredPrivateData(now);
     expect(summary.expiredQrPurchases).toBe(1);
     expect(summary.expiredTermsAcceptances).toBe(1);
@@ -179,6 +239,14 @@ describe.skipIf(!enabled)("Privacy retention and shared authentication rate limi
     expect(await prisma.consumerWithdrawal.findUnique({ where: { id: withdrawal.id } })).toBeNull();
     expect(await prisma.subscriptionContract.findUnique({ where: { id: subscriptionContract.id } })).toBeNull();
     expect(await prisma.qrTemplatePurchase.findUniqueOrThrow({ where: { id: disputed.id } })).toMatchObject({ status: "disputed" });
+
+    // A received QR withdrawal keeps both its declaration and its underlying purchase.
+    expect(await prisma.consumerWithdrawal.findUniqueOrThrow({ where: { id: openQrWithdrawal.id } })).toMatchObject({ status: "received" });
+    expect(await prisma.qrTemplatePurchase.findUniqueOrThrow({ where: { id: heldQrPurchase.id } })).toMatchObject({ status: "paid" });
+
+    // A withdrawal being processed also keeps its Premium declaration and contract.
+    expect(await prisma.consumerWithdrawal.findUniqueOrThrow({ where: { id: processingPremiumWithdrawal.id } })).toMatchObject({ status: "processing" });
+    expect(await prisma.subscriptionContract.findUniqueOrThrow({ where: { id: heldSubscriptionContract.id } })).toMatchObject({ status: "canceled" });
   });
 
   it("shares authentication counters between independent API-store instances", async () => {
