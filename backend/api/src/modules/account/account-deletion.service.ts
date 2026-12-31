@@ -55,6 +55,22 @@ export async function deleteUserAccount(userId: string, currentPassword: string)
   }
   if (!validPassword) throw new AppError(401, "INVALID_CREDENTIALS", "The current password is incorrect");
 
+  // Do not detach an in-flight one-time QR payment: a late Stripe completion
+  // would otherwise be unable to correlate the payment with its purchase row.
+  // The user can retry account deletion once the Checkout webhook has made the
+  // attempt terminal (paid, expired or failed).
+  const pendingQrCheckout = await prisma.qrTemplatePurchase.findFirst({
+    where: { userId, status: { in: ["creating", "pending"] } },
+    select: { id: true },
+  });
+  if (pendingQrCheckout) {
+    throw new AppError(
+      409,
+      "QR_CHECKOUT_IN_PROGRESS",
+      "Complete, cancel or let the pending QR checkout expire before deleting the account",
+    );
+  }
+
   const anonymizedEmail = `deleted+${userId}@accounts-deleted.invalid`;
   const unusablePasswordHash = await argon2.hash(randomBytes(64).toString("hex"), {
     type: argon2.argon2id,
@@ -193,6 +209,22 @@ export async function deleteUserAccount(userId: string, currentPassword: string)
     await tx.workspaceInvitation.deleteMany({ where: { ownerUserId: userId } });
     await tx.authToken.deleteMany({ where: { userId } });
     await tx.userSession.deleteMany({ where: { userId } });
+
+    // The durable subscription-contract history below is the retained commercial
+    // evidence. Remove the single current-entitlement row and its webhook inbox
+    // references so it is not left linked to the account tombstone.
+    const currentSubscription = await tx.subscription.findUnique({
+      where: { userId },
+      select: { stripeCustomerId: true, stripeSubscriptionId: true },
+    });
+    const webhookReferenceFilters = [
+      ...(currentSubscription?.stripeCustomerId ? [{ stripeCustomerId: currentSubscription.stripeCustomerId }] : []),
+      ...(currentSubscription?.stripeSubscriptionId ? [{ stripeSubscriptionId: currentSubscription.stripeSubscriptionId }] : []),
+    ];
+    if (webhookReferenceFilters.length) {
+      await tx.stripeWebhookEvent.deleteMany({ where: { OR: webhookReferenceFilters } });
+    }
+    await tx.subscription.deleteMany({ where: { userId } });
 
     // Detach legal/commercial evidence from the pseudonymised account record.
     // Keep only the transaction identifiers and declaration evidence required
