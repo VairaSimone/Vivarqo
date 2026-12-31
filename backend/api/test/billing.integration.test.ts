@@ -524,7 +524,7 @@ describe.skipIf(!enabled)("Stripe billing lifecycle with deterministic Test Mode
     expect(afterLateEvent.body.templates.find((item: { id: string }) => item.id === "classic").unlocked).toBe(false);
 
     const secondCheckout = await owner.agent.post("/api/v1/billing/qr-templates/classic/checkout")
-      .set("Origin", origin).set("X-CSRF-Token", owner.csrf).send({}).expect(200);
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf).send({ immediateSupplyConsent: true }).expect(200);
     expect(secondCheckout.body.url).toContain("checkout.stripe.com");
     expect(secondCheckout.body.sessionId).not.toBe(checkout.body.sessionId);
     expect(qrCheckoutBodies).toHaveLength(2);
@@ -596,7 +596,7 @@ describe.skipIf(!enabled)("Stripe billing lifecycle with deterministic Test Mode
     expect(afterLostDispute.body.templates.find((item: { id: string }) => item.id === "classic").unlocked).toBe(false);
     expect(afterLostDispute.body.purchases[0].status).toBe("dispute_lost");
     await owner.agent.post("/api/v1/billing/qr-templates/classic/checkout")
-      .set("Origin", origin).set("X-CSRF-Token", owner.csrf).send({}).expect(409);
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf).send({ immediateSupplyConsent: true }).expect(409);
     await sendEvent(owner.agent, secondPaymentEvent).expect(200);
     expect(qrCheckoutBodies).toHaveLength(2);
   });
