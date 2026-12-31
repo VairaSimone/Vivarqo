@@ -59,8 +59,9 @@
 - [x] Prezzi e quote confrontati con frontend, env e docs/billing.
 - [x] Termini e informativa descrivono i quattro modelli QR a pagamento, i prezzi una tantum, l'assenza di rinnovo e il legame dello sblocco all'account.
 - [ ] Verificare sul checkout reale che ogni ordine QR mostri chiaramente modello, prezzo totale, imposte applicabili, assenza di rinnovo e obbligo di pagamento prima della conferma.
-- [ ] Definire con il consulente fiscale il trattamento IVA, l'eventuale inclusione nei prezzi pubblicati, gli adempimenti e i documenti commerciali/fiscali per ogni acquisto QR; il codice attuale non configura Stripe Tax né un comportamento fiscale definitivo.
-- [x] Termini chiariscono che VAT/fiscalità devono essere verificati e non inventano inclusione/esclusione IVA.
+- [x] Per le operazioni territorialmente rilevanti in Italia coperte dal regime forfetario dichiarato dal gestore, i Termini chiariscono che non viene esercitata la rivalsa IVA: non è un'aliquota IVA dello 0% e il checkout non aggiunge una riga IVA nazionale.
+- [ ] Prima di abilitare vendite a consumatori stabiliti fuori dall'Italia, verificare qualificazione del template come contenuto/servizio digitale, luogo di imposizione, soglia UE applicabile, eventuale OSS e necessità di raccogliere/verificare il Paese del cliente; il checkout attuale non applica Stripe Tax né calcola IVA estera. Le vendite transfrontaliere restano bloccate fino alla verifica e all'adeguamento tecnico.
+- [ ] Verificare con il consulente fiscale gli adempimenti e i documenti fiscali/commerciali per gli acquisti QR: la ricevuta Stripe di pagamento non equivale automaticamente a fattura o documento commerciale italiano.
 - [x] Termini non dichiarano rinuncia automatica al recesso.
 - [ ] Verificare il checkout reale, dati fiscali, IVA, fatture e soggetto che incassa.
 - [ ] Valutare il D.Lgs. 206/2005, D.Lgs. 173/2021 e disciplina dei contenuti/servizi digitali per il modello B2C/B2B effettivo.
