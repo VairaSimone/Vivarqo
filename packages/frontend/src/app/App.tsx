@@ -278,7 +278,7 @@ export function App() {
     if (!user || options.persist === false) return;
     try {
       const result = await api.patch<{ user?: User }>("/account", { locale: nextLocale });
-      if (result.user) setUser(result.user);
+      if (result.user) setUser((current) => current ? { ...current, ...result.user } : current);
       else {
         const latest = await api.get<{ user: User }>("/auth/me");
         setUser(latest.user);
@@ -465,7 +465,7 @@ export function App() {
   else if (matches("/exports")) page = <DataTransferPage locale={locale} mode="export" account={{ displayName: user.displayName, email: user.email }} />;
   else if (matches("/admin/privacy-requests")) page = <PrivacyRequestsAdminPage locale={locale} navigate={navigate} />;
   else if (matches("/settings/categories")) page = <AccountCategoriesPage locale={locale} mode="settings" onComplete={() => navigate("/settings")} />;
-  else if (matches("/notifications") || matches("/settings") || matches("/billing")) page = <SettingsPage locale={locale} path={path} user={user} onLocaleChange={changeLocale} onUserUpdated={setUser} onThemeChange={setThemePreference}
+  else if (matches("/notifications") || matches("/settings") || matches("/billing")) page = <SettingsPage locale={locale} path={path} user={user} onLocaleChange={changeLocale} onUserUpdated={(nextUser) => setUser((current) => current ? { ...current, ...nextUser } : current)} onThemeChange={setThemePreference}
       onDisplayPreferencesChange={(next) => setDisplayPreferencesState((current) => ({ ...current, ...next, timezone: next.timezone ?? timezone }))}
       navigate={navigate} />;
   else page = <NotFoundState locale={locale} requestedPath={route} onNavigate={navigate} />;
