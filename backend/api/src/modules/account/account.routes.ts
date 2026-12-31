@@ -147,7 +147,16 @@ export function createAccountRouter(
       botanical: auth.locale === "en" ? "Botanical QR layout" : "Modello QR Botanica",
       registry: auth.locale === "en" ? "Registry QR layout" : "Modello QR Registro",
     };
-    const contracts = purchases.map((purchase) => {
+    const contracts: Array<{
+      contractType: "qr_template" | "premium_subscription";
+      contractReference: string;
+      contractDescription: string;
+      contractConcludedAt: Date;
+      state: string;
+      amountTotal: number | null;
+      currency: string | null;
+      withdrawal: typeof withdrawals[number] | null;
+    }> = purchases.map((purchase) => {
       const contractType = "qr_template" as const;
       const contractReference = purchase.id;
       const withdrawal = withdrawalByContract.get(contractType + ":" + contractReference) ?? null;
@@ -315,9 +324,12 @@ export function createAccountRouter(
             "Dichiarazione: " + declarationText,
             "Withdrawal record ID: " + created.id,
           ],
-          actionPath: "/admin/privacy-requests",
         });
-        const recipients = [...new Set([withdrawalContactEmail, ...privacyAdminEmails].filter(Boolean).map((value) => value.trim().toLowerCase()))];
+        const recipients = [...new Set(
+          [withdrawalContactEmail, ...privacyAdminEmails]
+            .filter((value): value is string => typeof value === "string" && value.trim().length > 0)
+            .map((value) => value.trim().toLowerCase()),
+        )];
         for (const recipient of recipients) {
           await queueEmailMessage(tx, {
             userId: auth.userId,
