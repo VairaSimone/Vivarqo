@@ -21,7 +21,16 @@ const QR_TEMPLATE_CATALOG = [
 function qrTemplateById(value: unknown) {
   return typeof value === "string" ? QR_TEMPLATE_CATALOG.find((item) => item.id === value) ?? null : null;
 }
-const qrTemplateCheckoutSchema = z.object({ returnPath: z.string().max(180).optional() });
+const QR_IMMEDIATE_SUPPLY_CONSENT_VERSION = "2026-12-31";
+function qrImmediateSupplyConsentText(english: boolean): string {
+  return english
+    ? "I expressly request that supply of the selected digital QR layout begin immediately, before the end of the withdrawal period. I acknowledge that, once supply begins and I have received confirmation of this contract and declaration on a durable medium, I lose my right of withdrawal for this digital content under Article 59(1)(o) of the Italian Consumer Code."
+    : "Chiedo espressamente che la fornitura del modello QR digitale selezionato inizi immediatamente, prima della scadenza del periodo di recesso. Riconosco che, una volta iniziata la fornitura e ricevuta la conferma di questo contratto e della presente dichiarazione su supporto durevole, perderò il diritto di recesso relativo a questo contenuto digitale ai sensi dell'art. 59, comma 1, lettera o), del Codice del consumo.";
+}
+const qrTemplateCheckoutSchema = z.object({
+  returnPath: z.string().max(180).optional(),
+  immediateSupplyConsent: z.literal(true),
+}).strict();
 const qrTemplateCheckoutStatusSchema = z.object({
   sessionId: z.string().min(10).max(128).regex(/^cs_[A-Za-z0-9_-]+$/),
 });
@@ -441,10 +450,18 @@ async function syncStripeEvent(tx: BillingTransaction, event: StripeEvent, price
       [
         "Hai acquistato il modello " + template.nameIt + " per " + amountIt + ".",
         "Riferimento pagamento: " + paymentReference + ". Il modello è ora disponibile sul tuo account.",
+        purchase.immediateSupplyConsentAt && purchase.immediateSupplyConsentText
+          ? "Consenso espresso all'avvio immediato registrato il " + purchase.immediateSupplyConsentAt.toISOString() + ": " + purchase.immediateSupplyConsentText
+          : "Per questo acquisto non risulta registrato un consenso espresso all'avvio immediato: non si presume la perdita del diritto di recesso.",
+        "Questa email conferma il contratto digitale, il contenuto acquistato, il prezzo, il pagamento e l'eventuale dichiarazione di consenso conservata da Vivarqo.",
       ],
       [
         "You purchased the " + template.nameEn + " layout for " + amountEn + ".",
         "Payment reference: " + paymentReference + ". The template is now available on your account.",
+        purchase.immediateSupplyConsentAt && purchase.immediateSupplyConsentText
+          ? "Express consent to immediate supply recorded at " + purchase.immediateSupplyConsentAt.toISOString() + ": " + purchase.immediateSupplyConsentText
+          : "No express consent to immediate supply is recorded for this purchase; no loss of the withdrawal right is presumed.",
+        "This email confirms the digital contract, the content purchased, the price, the payment and any consent declaration retained by Vivarqo.",
       ],
       eventCreatedAt,
     );
@@ -709,6 +726,8 @@ export function createBillingRouter(options: BillingRouterOptions = {}) {
     const returnPath = qrTemplateReturnPath(input.data.returnPath);
     const language = (req.get("accept-language") ?? "").toLowerCase().split(",")[0] ?? "";
     const english = language.startsWith("en");
+    const consentAt = new Date();
+    const consentText = qrImmediateSupplyConsentText(english);
 
     // Reserve the attempt and release PostgreSQL before making the Stripe call.
     // The row lock serializes concurrent requests without holding a transaction
@@ -730,6 +749,16 @@ export function createBillingRouter(options: BillingRouterOptions = {}) {
       const now = new Date();
       if (latest?.status === "pending") {
         if (latest.checkoutUrl && latest.expiresAt && latest.expiresAt > now) {
+          // Re-confirming the request is stored before returning the existing
+          // Checkout URL; no digital content is supplied until Stripe confirms payment.
+          await tx.qrTemplatePurchase.update({
+            where: { id: latest.id },
+            data: {
+              immediateSupplyConsentAt: consentAt,
+              immediateSupplyConsentVersion: QR_IMMEDIATE_SUPPLY_CONSENT_VERSION,
+              immediateSupplyConsentText: consentText,
+            },
+          });
           return { kind: "checkout" as const, url: latest.checkoutUrl, sessionId: latest.stripeCheckoutSessionId };
         }
         if (latest.checkoutUrl && latest.expiresAt && latest.expiresAt <= now) {
@@ -746,6 +775,14 @@ export function createBillingRouter(options: BillingRouterOptions = {}) {
           // Reissue the exact same Stripe request using the stable purchase ID
           // and stored return path. Stripe's idempotency key returns the same
           // session if the original response was lost on the network.
+          await tx.qrTemplatePurchase.update({
+            where: { id: latest.id },
+            data: {
+              immediateSupplyConsentAt: consentAt,
+              immediateSupplyConsentVersion: QR_IMMEDIATE_SUPPLY_CONSENT_VERSION,
+              immediateSupplyConsentText: consentText,
+            },
+          });
           return {
             kind: "create" as const,
             purchaseId: latest.id,
@@ -764,6 +801,9 @@ export function createBillingRouter(options: BillingRouterOptions = {}) {
           status: "creating",
           checkoutAttempt: 1,
           checkoutReturnPath: returnPath,
+          immediateSupplyConsentAt: consentAt,
+          immediateSupplyConsentVersion: QR_IMMEDIATE_SUPPLY_CONSENT_VERSION,
+          immediateSupplyConsentText: consentText,
           amountTotal: template.priceAmount,
           currency: "eur",
         },
