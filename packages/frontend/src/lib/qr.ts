@@ -446,6 +446,7 @@ export interface QrExpoFlyer {
   details: QrLabelDetails;
   visibleFields: readonly string[];
   publicDescription?: string | null;
+  photoAvailable?: boolean;
   photoUrl?: string | null;
 }
 
@@ -520,9 +521,11 @@ function safeExpoFlyer(flyer: QrExpoFlyer, locale: "it" | "en"): { qrUrl: URL; p
   if (name) fields.unshift({ label: locale === "it" ? "Nome" : "Name", value: name });
   return {
     qrUrl,
-    photoUrl: isAllowedExpoPhotoUrl(flyer.value, flyer.photoUrl, flyer.visibleFields)
-      ? new URL(flyer.photoUrl!, qrUrl.origin).href
-      : null,
+    photoUrl: flyer.photoAvailable === false
+      ? null
+      : isAllowedExpoPhotoUrl(flyer.value, flyer.photoUrl, flyer.visibleFields)
+        ? new URL(flyer.photoUrl!, qrUrl.origin).href
+        : null,
     fields,
     description: flyer.publicDescription?.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 1200) ?? "",
   };
