@@ -64,6 +64,7 @@ model User {
   financeBudgets          FinanceBudget[]
   financeRecurrences      FinanceRecurrence[]
   subscription            Subscription?
+  subscriptionContracts   SubscriptionContract[]
   qrTemplatePurchases      QrTemplatePurchase[]
   termsAcceptances         TermsAcceptance[]
   consumerWithdrawals      ConsumerWithdrawal[]
@@ -1329,6 +1330,29 @@ model Subscription {
   @@map("subscriptions")
 }
 
+
+model SubscriptionContract {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId                String?  @map("user_id") @db.Uuid
+  stripeCustomerId      String   @map("stripe_customer_id") @db.VarChar(128)
+  stripeSubscriptionId  String   @unique @map("stripe_subscription_id") @db.VarChar(128)
+  stripePriceId         String?  @map("stripe_price_id") @db.VarChar(128)
+  billingInterval       String?  @map("billing_interval") @db.VarChar(12)
+  status                String   @db.VarChar(32)
+  contractConcludedAt   DateTime @map("contract_concluded_at") @db.Timestamptz(6)
+  currentPeriodStart    DateTime? @map("current_period_start") @db.Timestamptz(6)
+  currentPeriodEnd      DateTime? @map("current_period_end") @db.Timestamptz(6)
+  cancelAtPeriodEnd     Boolean  @default(false) @map("cancel_at_period_end")
+  lastStripeEventCreatedAt DateTime? @map("last_stripe_event_created_at") @db.Timestamptz(6)
+  retentionExpiresAt    DateTime? @map("retention_expires_at") @db.Timestamptz(6)
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user                  User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  @@index([userId, contractConcludedAt(sort: Desc)], map: "subscription_contracts_user_concluded_idx")
+  @@index([retentionExpiresAt], map: "subscription_contracts_retention_idx")
+  @@index([stripeCustomerId], map: "subscription_contracts_customer_idx")
+  @@map("subscription_contracts")
+}
 
 model QrTemplatePurchase {
   id                      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
