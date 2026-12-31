@@ -17,6 +17,9 @@ export interface RetentionCleanupSummary {
   expiredRateLimitBuckets: number;
   failedExportDeletes: number;
   oldPushAttempts: number;
+  expiredQrPurchases: number;
+  expiredTermsAcceptances: number;
+  expiredConsumerWithdrawals: number;
   privateObjectDeletes: number;
   failedPrivateObjectDeletes: number;
 }
@@ -114,6 +117,72 @@ async function deleteExpiredRateLimitBuckets(now: Date): Promise<number> {
   return removedTotal;
 }
 
+async function deleteExpiredCommercialEvidence(now: Date): Promise<{
+  expiredQrPurchases: number;
+  expiredTermsAcceptances: number;
+  expiredConsumerWithdrawals: number;
+}> {
+  const result = {
+    expiredQrPurchases: 0,
+    expiredTermsAcceptances: 0,
+    expiredConsumerWithdrawals: 0,
+  };
+
+  const purchaseWhere = {
+    userId: null,
+    retentionExpiresAt: { lte: now },
+    status: { notIn: ["creating", "pending", "disputed", "withdrawal_requested"] },
+  };
+  for (let batch = 0; batch < MAX_DB_CLEANUP_BATCHES_PER_RUN; batch += 1) {
+    const candidates = await prisma.qrTemplatePurchase.findMany({
+      where: purchaseWhere,
+      select: { id: true },
+      orderBy: { retentionExpiresAt: "asc" },
+      take: DB_CLEANUP_BATCH_SIZE,
+    });
+    if (candidates.length === 0) break;
+    const removed = await prisma.qrTemplatePurchase.deleteMany({
+      where: { id: { in: candidates.map((row) => row.id) }, ...purchaseWhere },
+    });
+    result.expiredQrPurchases += removed.count;
+  }
+
+  const termsWhere = { userId: null, retentionExpiresAt: { lte: now } };
+  for (let batch = 0; batch < MAX_DB_CLEANUP_BATCHES_PER_RUN; batch += 1) {
+    const candidates = await prisma.termsAcceptance.findMany({
+      where: termsWhere,
+      select: { id: true },
+      orderBy: { retentionExpiresAt: "asc" },
+      take: DB_CLEANUP_BATCH_SIZE,
+    });
+    if (candidates.length === 0) break;
+    const removed = await prisma.termsAcceptance.deleteMany({
+      where: { id: { in: candidates.map((row) => row.id) }, ...termsWhere },
+    });
+    result.expiredTermsAcceptances += removed.count;
+  }
+
+  const withdrawalWhere = {
+    userId: null,
+    retentionExpiresAt: { lte: now },
+    status: { not: "processing" },
+  };
+  for (let batch = 0; batch < MAX_DB_CLEANUP_BATCHES_PER_RUN; batch += 1) {
+    const candidates = await prisma.consumerWithdrawal.findMany({
+      where: withdrawalWhere,
+      select: { id: true },
+      orderBy: { retentionExpiresAt: "asc" },
+      take: DB_CLEANUP_BATCH_SIZE,
+    });
+    if (candidates.length === 0) break;
+    const removed = await prisma.consumerWithdrawal.deleteMany({
+      where: { id: { in: candidates.map((row) => row.id) }, ...withdrawalWhere },
+    });
+    result.expiredConsumerWithdrawals += removed.count;
+  }
+  return result;
+}
+
 /**
  * Removes expired transient records in bounded batches. Expired export objects
  * are claimed before deletion; failed deletions remain retryable and a completed
@@ -135,6 +204,9 @@ export async function cleanupExpiredPrivateData(now = new Date()): Promise<Reten
     expiredRateLimitBuckets,
     failedExportDeletes: 0,
     oldPushAttempts: 0,
+    expiredQrPurchases: 0,
+    expiredTermsAcceptances: 0,
+    expiredConsumerWithdrawals: 0,
     privateObjectDeletes: 0,
     failedPrivateObjectDeletes: 0,
   };
@@ -227,6 +299,11 @@ export async function cleanupExpiredPrivateData(now = new Date()): Promise<Reten
   await prisma.privateObjectDeletionJob.deleteMany({
     where: { status: "completed", completedAt: { lt: completedPrivateObjectJobsCutoff } },
   });
+
+  const commercialEvidence = await deleteExpiredCommercialEvidence(now);
+  summary.expiredQrPurchases = commercialEvidence.expiredQrPurchases;
+  summary.expiredTermsAcceptances = commercialEvidence.expiredTermsAcceptances;
+  summary.expiredConsumerWithdrawals = commercialEvidence.expiredConsumerWithdrawals;
 
   return summary;
 }
