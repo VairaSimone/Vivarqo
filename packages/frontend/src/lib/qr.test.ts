@@ -133,6 +133,8 @@ describe("local QR encoder", () => {
     const photoUrl = "https://vivarqo.it/api/v1/public/animals/0123456789abcdefghijklmnopqrstuv/photo";
     expect(isPublicExpoQrValue(value)).toBe(true);
     expect(isPublicExpoQrValue("https://vivarqo.it/animals/qr/" + "A".repeat(32))).toBe(false);
+    expect(isPublicExpoQrValue("javascript://vivarqo.it/public/animals/" + "A".repeat(32))).toBe(false);
+    expect(isPublicExpoQrValue("https://user:pass@vivarqo.it/public/animals/" + "A".repeat(32))).toBe(false);
     expect(isAllowedExpoPhotoUrl(value, photoUrl, ["photo"])).toBe(true);
     expect(isAllowedExpoPhotoUrl(value, photoUrl, ["name"])).toBe(false);
     expect(isAllowedExpoPhotoUrl(value, "https://other.example/photo.jpg", ["photo"])).toBe(false);
