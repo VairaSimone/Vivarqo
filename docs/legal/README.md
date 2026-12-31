@@ -2,7 +2,7 @@
 
 **Revisione:** 31 dicembre 2026.
 
-Questa cartella raccoglie le pagine legali ufficiali del servizio e i documenti interni di governance privacy. L'informativa privacy, i Termini e la dichiarazione di accessibilità sono versionati e pubblicati nel prodotto. La Cookie Notice italiana e inglese è alla versione 1.1 e descrive Umami self-hosted e il consenso facoltativo alle statistiche. I testi informativi non costituiscono, da soli, parere legale, certificazione o attestazione generale di conformità.
+Questa cartella raccoglie le pagine legali ufficiali del servizio e i documenti interni di governance privacy. Alla revisione del 31 dicembre 2026, l'informativa privacy pubblicata è alla versione 1.1, i Termini alla versione 1.1 e la Cookie Notice alla versione 1.2; le pagine sono versionate e pubblicate nel prodotto. I testi informativi non costituiscono, da soli, parere legale, certificazione o attestazione generale di conformità.
 
 ## Pagine pubbliche
 
