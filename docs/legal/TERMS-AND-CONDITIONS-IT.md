@@ -16,7 +16,7 @@ Vivarqo è uno strumento organizzativo e di archiviazione. Non fornisce diagnosi
 
 ## 2. Account e uso consentito
 
-Per creare un account occorre indicare nome visualizzato, indirizzo email e password, accettare i presenti Termini e verificare l'indirizzo email. La registrazione non avvia un pagamento: l'eventuale acquisto Premium richiede una successiva conferma nel checkout Stripe.
+Per creare un account occorre indicare nome visualizzato, indirizzo email e password, accettare i presenti Termini e verificare l'indirizzo email. La registrazione non avvia un pagamento: l'eventuale acquisto Premium o di un modello QR richiede una successiva conferma nel checkout Stripe.
 
 L'utente deve mantenere riservate le credenziali, proteggere i dispositivi, aggiornare i dati e segnalare accessi non autorizzati. È vietato utilizzare il servizio per attività illecite, violare diritti di terzi, tentare accessi non autorizzati, interferire con sicurezza o disponibilità, caricare malware o contenuti di cui non si dispone dei diritti o delle autorizzazioni necessarie.
 
