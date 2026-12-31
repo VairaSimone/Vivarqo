@@ -33,6 +33,13 @@ const termsAcceptanceSchema = z.object({
   termsVersion: z.literal(CURRENT_TERMS_VERSION),
 }).strict();
 
+const consumerWithdrawalSchema = z.object({
+  contractType: z.enum(["qr_template", "premium_subscription"]),
+  contractReference: z.string().trim().min(1).max(128),
+  isConsumer: z.literal(true),
+  confirmIdentity: z.literal(true),
+}).strict();
+
 const preferencesPatchSchema = z.object({
   weightUnit: z.enum(["g", "kg", "oz", "lb"]).optional(),
   temperatureUnit: z.enum(["c", "f"]).optional(),
@@ -200,12 +207,7 @@ export function createAccountRouter(
 
   router.post("/withdrawals", requireSession, async (req, res) => {
     const auth = res.locals.auth as AuthContext;
-    const input = parseBody(z.object({
-      contractType: z.enum(["qr_template", "premium_subscription"]),
-      contractReference: z.string().trim().min(1).max(128),
-      isConsumer: z.literal(true),
-      confirmIdentity: z.literal(true),
-    }).strict(), req.body);
+    const input = parseBody(consumerWithdrawalSchema, req.body);
     if (!withdrawalContactEmail) {
       throw new AppError(503, "WITHDRAWAL_CONTACT_NOT_CONFIGURED", "Online withdrawal is temporarily unavailable; contact the published contractual address");
     }
