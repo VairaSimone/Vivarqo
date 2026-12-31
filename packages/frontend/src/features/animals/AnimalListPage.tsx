@@ -19,6 +19,7 @@ type AnimalIdentifierValues = { microchip: string; ring: string; cites: string; 
 type AnimalBulkQrResponseItem = {
   animalId: string; name: string; identifier: string | null; species: string | null; morph: string | null;
   sex: string | null; birthDate: string | null; path: string; visibleFields?: string[];
+  publicDescription?: string | null;
 };
 type AnimalBulkQrResponse = { kind: "internal" | "public"; items: AnimalBulkQrResponseItem[] };
 type AnimalBulkQrContext = { animalIds: string[]; kind: "internal" | "public" };
@@ -38,6 +39,7 @@ function mapAnimalBulkQrItems(items: AnimalBulkQrResponseItem[], locale: Locale)
       birthDate: item.birthDate ? formatDate(item.birthDate, locale) : null,
     },
     visibleFields: item.visibleFields,
+    publicDescription: item.publicDescription ?? null,
   }));
 }
 
