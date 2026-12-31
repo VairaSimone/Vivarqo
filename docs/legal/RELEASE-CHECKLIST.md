@@ -70,7 +70,8 @@
 - [ ] Verificare che il pulsante di conferma dell'ordine comunichi chiaramente l'obbligo di pagamento e che il consumatore riceva la conferma del contratto e le informazioni precontrattuali su supporto durevole.
 - [ ] Prima di abilitare l'avvio Premium immediato, raccogliere una richiesta espressa separata e versionata di avvio anticipato; conservare data, ora, versione e prova. Non confonderla con una rinuncia generalizzata al recesso.
 - [ ] Pubblicare prezzo totale per periodo di fatturazione comprensivo di imposte, rinnovo, durata, modalità di disdetta, caratteristiche, limiti offline, compatibilità e garanzia legale del servizio digitale.
-- [ ] Definire come comunicare modifiche ai Termini e quando richiedere nuova accettazione agli account esistenti; il codice attuale non lo implementa ancora.
+- [ ] Implementare un gate di nuova accettazione dei Termini 1.1 per gli account registrati prima del 31 dicembre 2026: il checkout QR attuale richiede una sessione autenticata ma non verifica la versione dei Termini accettata. Registrare versione, timestamp e prova dell'accettazione prima di consentire l'acquisto agli account esistenti.
+- [ ] Definire come comunicare modifiche ai Termini e quando richiedere nuova accettazione agli account esistenti per le future modifiche.
 - [ ] Verificare periodicamente la coerenza dei Termini, delle procedure di disdetta e recesso, dei rimborsi e delle responsabilità con i flussi effettivi del servizio.
 
 ## 6. Privacy operations e sicurezza
