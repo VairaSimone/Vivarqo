@@ -406,7 +406,7 @@ const messages = {
     billingPlanActive: "Current plan", billingUpgradeMonthly: "Upgrade to monthly Premium", billingUpgradeAnnual: "Upgrade to annual Premium",
     billingPlanNotConfigured: "This price is not configured on the server.",
     billingCheckoutUnavailable: "Checkout is unavailable: the Stripe configuration (prices and webhook) is incomplete.",
-    billingPriceDisclaimer: "Reference prices declared for Vivarqo: this page does not verify Stripe Live configuration or VAT treatment. Check the final amount, billing cadence, taxes and terms shown in Stripe Checkout before authorizing payment.",
+    billingPriceDisclaimer: "Reference prices for Italian transactions covered by the flat-rate scheme: VAT is not added as a separate charge. Stripe Live configuration and transactions with customers abroad have not been verified; check the checkout summary and terms before confirming.",
     billingDowngradeTitle: "What happens when returning to Free",
     billingDowngradeDescription: "At the end of the paid Premium period, the configured Free quotas apply again. Existing records are not automatically deleted; if you are over a quota, you cannot add more animals or documents until you are back within the limit.",
     billingPaymentsTitle: "Payments and invoices", billingPaymentsDescription: "Status synchronized from Stripe events and access to the portal linked to your customer record.",
