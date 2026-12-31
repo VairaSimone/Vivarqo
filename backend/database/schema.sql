@@ -724,7 +724,8 @@ CREATE UNIQUE INDEX qr_template_purchases_user_template_unique
      OR status = 'pending'
      OR status = 'paid'
      OR status = 'disputed'
-     OR status = 'dispute_lost';
+     OR status = 'dispute_lost'
+     OR status = 'withdrawal_requested';
 CREATE INDEX qr_template_purchases_user_template_created_idx
   ON qr_template_purchases(user_id, template_id, created_at DESC);
 CREATE UNIQUE INDEX qr_template_purchases_stripe_checkout_session_id_key
