@@ -161,6 +161,7 @@ export function createAccountRouter(
       breeder: auth.locale === "en" ? "Breeder QR layout" : "Modello QR Allevatore",
       botanical: auth.locale === "en" ? "Botanical QR layout" : "Modello QR Botanica",
       registry: auth.locale === "en" ? "Registry QR layout" : "Modello QR Registro",
+      expo: auth.locale === "en" ? "Fair / Expo QR flyer" : "Scheda QR Fiera / Expo",
     };
     const contracts: Array<{
       contractType: "qr_template" | "premium_subscription";
@@ -239,6 +240,7 @@ export function createAccountRouter(
             breeder: account.locale === "en" ? "Breeder QR layout" : "Modello QR Allevatore",
             botanical: account.locale === "en" ? "Botanical QR layout" : "Modello QR Botanica",
             registry: account.locale === "en" ? "Registry QR layout" : "Modello QR Registro",
+            expo: account.locale === "en" ? "Fair / Expo QR flyer" : "Scheda QR Fiera / Expo",
           };
           contractDescription = templateNames[purchase.templateId] ?? purchase.templateId;
           contractConcludedAt = purchase.paidAt ?? purchase.unlockedAt ?? purchase.createdAt;
