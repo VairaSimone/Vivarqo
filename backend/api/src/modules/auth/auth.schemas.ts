@@ -7,12 +7,14 @@ const passwordSchema = z.string().min(12).max(128).refine(
 );
 const tokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/, "Invalid token format");
 
+export const CURRENT_TERMS_VERSION = "2026-12-31" as const;
+
 export const registerSchema = z.object({
   displayName: z.string().trim().min(1).max(120),
   email: emailSchema,
   password: passwordSchema,
   termsAccepted: z.literal(true),
-  termsVersion: z.literal("2026-12-12"),
+  termsVersion: z.literal(CURRENT_TERMS_VERSION),
   locale: z.enum(["it", "en"]).optional(),
   // Carries the landing-page choice through email verification; it is an intent, not a payment.
   premiumBillingInterval: z.enum(["monthly", "annual"]).optional(),

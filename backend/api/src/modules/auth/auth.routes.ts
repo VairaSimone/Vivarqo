@@ -205,6 +205,7 @@ export function createAuthRouter(sender?: EmailSender) {
         locale: auth.locale,
         timezone: auth.timezone,
         emailVerifiedAt: auth.emailVerifiedAt,
+        termsVersion: auth.termsVersion,
       },
     });
   });

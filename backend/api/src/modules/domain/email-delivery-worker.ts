@@ -86,6 +86,16 @@ async function claimAttempt(now: Date, userId?: string): Promise<string | null> 
         OR (status = 'processing' AND attempted_at <= ${new Date(now.getTime() - CLAIM_LEASE_MS)})
       )
         AND (${userId ?? null}::uuid IS NULL OR user_id = ${userId ?? null}::uuid)
+        AND (
+          email_kind IS DISTINCT FROM 'qr_template_purchased'
+          OR EXISTS (
+            SELECT 1
+              FROM qr_template_purchases AS purchase
+             WHERE purchase.id::text = split_part(email_delivery_attempts.delivery_key, ':', 3)
+               AND purchase.user_id = email_delivery_attempts.user_id
+               AND purchase.status <> 'disputed'
+          )
+        )
       ORDER BY scheduled_at ASC, created_at ASC
       LIMIT 1 FOR UPDATE SKIP LOCKED
     )
@@ -110,12 +120,18 @@ async function scheduleRetry(
   now: Date,
   errorCode: string,
 ): Promise<"retried" | "failed"> {
-  if (attempt.attemptNumber >= MAX_ATTEMPTS) {
+  const durableContractConfirmation = attempt.emailKind === "qr_template_purchased"
+    || attempt.emailKind === "consumer_withdrawal_receipt";
+  if (!durableContractConfirmation && attempt.attemptNumber >= MAX_ATTEMPTS) {
     await markFailed(attempt.id, errorCode);
     return "failed";
   }
   const nextNumber = attempt.attemptNumber + 1;
-  const nextAttemptAt = new Date(now.getTime() + RETRY_DELAYS_MS[attempt.attemptNumber - 1]!);
+  // Contract confirmations are durable evidence, not optional notifications.
+  // Keep retrying these messages with a bounded six-hour interval rather than
+  // silently exhausting the generic notification retry budget.
+  const retryDelay = RETRY_DELAYS_MS[attempt.attemptNumber - 1] ?? (durableContractConfirmation ? 6 * 60 * 60_000 : RETRY_DELAYS_MS.at(-1)!);
+  const nextAttemptAt = new Date(now.getTime() + retryDelay);
   const changed = await prisma.$transaction(async (tx) => {
     const updated = await tx.emailDeliveryAttempt.updateMany({
       where: { id: attempt.id, status: "processing" },
@@ -182,6 +198,32 @@ async function processOne(now: Date, sender: EmailSender, userId?: string): Prom
   if (!attempt.user || attempt.user.deletedAt !== null || attempt.user.accountStatus !== "active") {
     await markFailed(id, "account_inactive");
     return "failed";
+  }
+
+  const qrPurchasePrefix = "qr-template:purchased:";
+  const qrPurchaseId = attempt.emailKind === "qr_template_purchased" && attempt.deliveryKey.startsWith(qrPurchasePrefix)
+    ? attempt.deliveryKey.slice(qrPurchasePrefix.length)
+    : null;
+  if (attempt.emailKind === "qr_template_purchased") {
+    if (!qrPurchaseId || !/^[0-9a-f-]{36}$/i.test(qrPurchaseId)) {
+      await markFailed(id, "qr_purchase_reference_invalid");
+      return "failed";
+    }
+    const eligiblePurchase = await prisma.qrTemplatePurchase.findFirst({
+      where: { id: qrPurchaseId, userId: attempt.userId },
+      select: { id: true, status: true },
+    });
+    if (eligiblePurchase?.status === "disputed") {
+      await prisma.emailDeliveryAttempt.updateMany({
+        where: { id, status: "processing" },
+        data: { status: "queued", scheduledAt: new Date(now.getTime() + 60_000), attemptedAt: null, errorCode: "qr_purchase_disputed" },
+      });
+      return "retried";
+    }
+    if (!eligiblePurchase || eligiblePurchase.status !== "paid") {
+      await markFailed(id, "qr_purchase_not_payable");
+      return "failed";
+    }
   }
 
   let message: { subject: string; html: string };
@@ -325,10 +367,40 @@ async function processOne(now: Date, sender: EmailSender, userId?: string): Prom
 
   try {
     await sender.send({ to: recipientEmail, subject: message.subject, html: message.html });
-    await prisma.emailDeliveryAttempt.updateMany({
-      where: { id, status: "processing" },
-      data: { status: "sent", sentAt: new Date(), errorCode: null, nextAttemptAt: null },
-    });
+    const sentAt = new Date();
+    if (qrPurchaseId) {
+      // A paid digital purchase is not downloadable until its contract
+      // confirmation has been accepted by the configured email provider.
+      // Commit the entitlement and outbox completion atomically after send().
+      const completed = await prisma.$transaction(async (tx) => {
+        const eligible = await tx.qrTemplatePurchase.findFirst({
+          where: { id: qrPurchaseId, userId: attempt.userId, status: "paid" },
+          select: { id: true, unlockedAt: true },
+        });
+        if (!eligible) return false;
+        if (!eligible.unlockedAt) {
+          const unlocked = await tx.qrTemplatePurchase.updateMany({
+            where: { id: qrPurchaseId, userId: attempt.userId, status: "paid", unlockedAt: null },
+            data: { unlockedAt: sentAt },
+          });
+          if (unlocked.count !== 1) return false;
+        }
+        const markedSent = await tx.emailDeliveryAttempt.updateMany({
+          where: { id, status: "processing" },
+          data: { status: "sent", sentAt, errorCode: null, nextAttemptAt: null },
+        });
+        return markedSent.count === 1;
+      });
+      if (!completed) {
+        await markFailed(id, "qr_purchase_no_longer_eligible");
+        return "failed";
+      }
+    } else {
+      await prisma.emailDeliveryAttempt.updateMany({
+        where: { id, status: "processing" },
+        data: { status: "sent", sentAt, errorCode: null, nextAttemptAt: null },
+      });
+    }
     return "sent";
   } catch {
     return scheduleRetry(context, now, "email_provider_error");

@@ -29,6 +29,7 @@ export interface AuthContext {
   locale: string;
   timezone: string;
   emailVerifiedAt: Date;
+  termsVersion: string | null;
   actorUserId?: string;
   workspaceOwnerId?: string;
   workspaceRole?: string;
@@ -94,6 +95,7 @@ export const loadOptionalSession: RequestHandler = async (req, res, next) => {
             locale: true,
             timezone: true,
             emailVerifiedAt: true,
+            termsVersion: true,
             deletedAt: true,
             accountStatus: true,
           },
@@ -158,6 +160,7 @@ export const loadOptionalSession: RequestHandler = async (req, res, next) => {
         locale: session.user.locale,
         timezone: session.user.timezone,
         emailVerifiedAt: session.user.emailVerifiedAt,
+        termsVersion: session.user.termsVersion,
       } satisfies AuthContext;
     }
 

@@ -1,8 +1,39 @@
 import { createHash } from "node:crypto";
+import jsQR from "jsqr";
 import { describe, expect, it } from "vitest";
-import { qrMatrix } from "./qr";
+import { createQrPrintDocumentHtml, getQrA4Layout, getQrPrintMetrics, qrMatrix, renderQrTemplateSvg } from "./qr";
+
+function decodeMatrix(value: string): string | null {
+  const matrix = qrMatrix(value);
+  const quiet = 4;
+  const scale = 8;
+  const side = (matrix.length + quiet * 2) * scale;
+  const rgba = new Uint8ClampedArray(side * side * 4);
+  for (let y = 0; y < side; y += 1) {
+    for (let x = 0; x < side; x += 1) {
+      const row = Math.floor(y / scale) - quiet;
+      const column = Math.floor(x / scale) - quiet;
+      const dark = row >= 0 && column >= 0 && row < matrix.length && column < matrix.length ? matrix[row]![column]! : false;
+      const offset = (y * side + x) * 4;
+      const channel = dark ? 0 : 255;
+      rgba[offset] = channel; rgba[offset + 1] = channel; rgba[offset + 2] = channel; rgba[offset + 3] = 255;
+    }
+  }
+  return jsQR(rgba, side, side, { inversionAttempts: "dontInvert" })?.data ?? null;
+}
 
 describe("local QR encoder", () => {
+  it("is independently decodable for versions 1 through 5 and realistic URL payloads", () => {
+    const fixtures = [
+      "A".repeat(17), "A".repeat(32), "A".repeat(53), "A".repeat(78), "A".repeat(106),
+      "https://vivarqo.it/animals/qr/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "https://vivarqo.it/public/animals/0123456789abcdefghijklmnopqrstuv",
+      "https://vivarqo.it/?q=a%26b%3Dc%2F%E2%9C%93",
+    ];
+    for (const value of fixtures) expect(decodeMatrix(value), value).toBe(value);
+  });
+
+
   it("creates valid-sized matrices for QR versions 1 through 5", () => {
     expect(qrMatrix("A")).toHaveLength(21);
     expect(qrMatrix("A".repeat(18))).toHaveLength(25);
@@ -48,5 +79,105 @@ describe("local QR encoder", () => {
 
   it("rejects values longer than the supported QR versions", () => {
     expect(() => qrMatrix("A".repeat(107))).toThrow("QR_VALUE_TOO_LONG");
+  });
+
+  it("renders a branded minimal print label and keeps the QR quiet zone", () => {
+    const svg = renderQrTemplateSvg("https://vivarqo.it/public/animals/0123456789abcdefghijklmnopqrstuv");
+    expect(svg).toContain("By Vivarqo.it");
+    expect(svg).toContain("ACCESSO CON ACCOUNT VIVARQO");
+    expect(svg).toContain('width="70mm" height="92mm"');
+    expect(svg).toContain("shape-rendering=\"crispEdges\"");
+    expect(svg).toContain("M");
+  });
+
+  it("prints only selected label fields and escapes user-entered values", () => {
+    const svg = renderQrTemplateSvg(
+      "https://vivarqo.it/animals/qr/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "breeder",
+      { name: "Boa <A>", species: "Boa constrictor", morph: "Anery", identifier: "B-001", sex: "Male" },
+      ["name", "species", "identifier"],
+      "it",
+    );
+    expect(svg).toContain("Boa &lt;A&gt;");
+    expect(svg).toContain("Boa constrictor");
+    expect(svg).toContain("B-001");
+    expect(svg).not.toContain("Anery");
+    expect(svg).not.toContain("Male");
+  });
+
+  it("supports distinct premium print layouts", () => {
+    const value = "https://vivarqo.it/public/animals/0123456789abcdefghijklmnopqrstuv";
+    const classic = renderQrTemplateSvg(value, "classic");
+    const botanical = renderQrTemplateSvg(value, "botanical");
+    const registry = renderQrTemplateSvg(value, "registry");
+    expect(classic).not.toBe(botanical);
+    expect(botanical).not.toBe(registry);
+    expect(registry).toContain("ANIMAL REGISTRY");
+  });
+
+  it("marks public and internal QR labels differently", () => {
+    const value = "https://vivarqo.it/public/animals/0123456789abcdefghijklmnopqrstuv";
+    const publicSvg = renderQrTemplateSvg(value, "classic", {}, [], "it", undefined, "public");
+    const internalSvg = renderQrTemplateSvg(value, "classic", {}, [], "it", undefined, "internal");
+    expect(publicSvg).toContain("SCHEDA PUBBLICA");
+    expect(publicSvg).toContain("Scansiona per aprire la scheda pubblica");
+    expect(internalSvg).toContain("ACCESSO CON ACCOUNT VIVARQO");
+    expect(internalSvg).not.toContain("SCHEDA PUBBLICA");
+  });
+
+  it("does not expose fields hidden from a public QR label", () => {
+    const svg = renderQrTemplateSvg(
+      "https://vivarqo.it/public/animals/0123456789abcdefghijklmnopqrstuv",
+      "classic",
+      { name: "Private specimen name", species: "Boa constrictor" },
+      ["species"],
+      "it",
+    );
+    expect(svg).toContain("Boa constrictor");
+    expect(svg).not.toContain("Private specimen name");
+  });
+});
+
+
+describe("QR print sizing", () => {
+  it("supports configurable physical label dimensions without changing the vector viewBox", () => {
+    const svg = renderQrTemplateSvg(
+      "https://vivarqo.it/animals/qr/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "classic",
+      {},
+      [],
+      "it",
+      { widthMm: 50, heightMm: 50 },
+    );
+    expect(svg).toContain('width="50mm" height="50mm"');
+    expect(svg).toContain('viewBox="0 0 700 920"');
+    expect(svg).toContain("By Vivarqo.it");
+  });
+
+  it("calculates a multi-label A4 layout for common physical sizes", () => {
+    expect(getQrA4Layout({ widthMm: 70, heightMm: 92 })).toMatchObject({
+      columns: 2, rows: 2, labelsPerPage: 4,
+    });
+    expect(getQrA4Layout({ widthMm: 50, heightMm: 50 }).labelsPerPage).toBe(12);
+    expect(() => getQrA4Layout({ widthMm: 20, heightMm: 50 })).toThrow("INVALID_QR_LABEL_SIZE");
+    expect(() => getQrA4Layout({ widthMm: 121, heightMm: 50 })).toThrow("INVALID_QR_LABEL_SIZE");
+  });
+
+  it("estimates printed QR module size so the UI can warn about tiny labels", () => {
+    expect(getQrPrintMetrics("A", { widthMm: 70, heightMm: 92 }).moduleSizeMm).toBeCloseTo(0.7);
+    expect(getQrPrintMetrics("A", { widthMm: 30, heightMm: 30 }).moduleSizeMm).toBeCloseTo(0.22826, 4);
+  });
+
+  it("centres A4 sheets, uses vector crop marks and gives exact-size print instructions", () => {
+    const html = createQrPrintDocumentHtml([
+      renderQrTemplateSvg("https://vivarqo.it/animals/qr/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "minimal", { name: "Alpha" }, ["name"]),
+      renderQrTemplateSvg("https://vivarqo.it/animals/qr/BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB", "minimal", { name: "Beta" }, ["name"]),
+    ], { widthMm: 70, heightMm: 92 }, "it");
+    expect(html).toContain("justify-content: center; align-content: center");
+    expect(html).toContain('class="crop-mark-layer"');
+    expect(html).toContain("Stampa a dimensioni reali (100%)");
+    expect(html).toContain("Alpha"); expect(html).toContain("Beta");
+    expect(html).not.toContain("linear-gradient");
+    expect(() => createQrPrintDocumentHtml([], { widthMm: 70, heightMm: 92 })).toThrow("INVALID_QR_PRINT_LABEL_COUNT");
   });
 });

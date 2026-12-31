@@ -38,6 +38,12 @@ Use Test Mode Price IDs and Test Mode credentials in staging. Use Live Mode IDs 
 Configure a Stripe webhook pointing to `/api/v1/webhooks/stripe` and subscribe to:
 
 - `checkout.session.completed`
+- `checkout.session.expired`
+- `checkout.session.async_payment_succeeded`
+- `checkout.session.async_payment_failed`
+- `charge.refunded`
+- `charge.dispute.created`
+- `charge.dispute.closed`
 - `customer.subscription.created`
 - `customer.subscription.updated`
 - `customer.subscription.deleted`
@@ -47,3 +53,18 @@ Configure a Stripe webhook pointing to `/api/v1/webhooks/stripe` and subscribe t
 Configure the Stripe Customer Portal so customers can update payment methods and cancel subscriptions. The application grants Premium only after a verified subscription event supplies a recognized Price ID and a valid paid-through period.
 
 The deployed API validates that both recurring Price IDs are configured. Checkout accepts only `monthly` or `annual`; it never accepts an arbitrary client-supplied Stripe Price ID.
+
+
+## QR print templates — one-time purchases
+
+The Minimal QR download is free and includes the "By Vivarqo.it" signature. Additional print layouts are sold as one-time purchases through Stripe Checkout (EUR, card payment): Classic €1.49, Breeder €1.99, Botanical €1.99 and Registry €1.49. Prices are defined server-side in the QR template catalogue; the browser never chooses a Stripe amount or Price ID.
+
+A paid template is unlocked for the purchasing account only after a signed Stripe webhook confirms a paid one-time Checkout session whose account, template, currency and amount match the server catalogue. The whitelisted `qr_template_kind=public` return context restores the public-share QR; arbitrary return query parameters are rejected. The browser redirect never grants access; after returning, the client queries the authenticated `checkout-status` endpoint and reopens the QR picker. The return URL preserves whether checkout started from the internal QR or the public-share QR; public returns reload the existing share URL and its field allowlist rather than switching to an internal QR. When webhook delivery is delayed, the UI stays in a processing state and keeps polling instead of claiming success.
+
+Every attempt is stored as a separate purchase row. The account purchase history includes pending, paid, expired, failed, refunded and disputed records. A full refund (`charge.refunded`) revokes the associated unlock; partial refunds do not. The refunded template can be purchased again. A new dispute (`charge.dispute.created`) suspends the associated entitlement; `charge.dispute.closed` restores it when the merchant wins, or revokes it when the dispute is lost. Enable these events on the Stripe webhook in addition to all Checkout and subscription/invoice events.
+
+After a paid webhook, Vivarqo queues a transactional confirmation email through its existing email outbox, including template, amount and payment reference, provided the account email is verified. The Checkout PaymentIntent also receives `receipt_email`; Stripe's successful-payment receipt setting must be enabled in the Stripe Dashboard for Stripe to send its own receipt. Delivery of Vivarqo emails remains subject to the configured email provider/outbox worker.
+
+**Tax / VAT treatment for Italian transactions.** The operator has stated that they apply the Italian *regime forfetario*. For transactions territorially relevant in Italy and covered by that regime, VAT is not charged to the customer as a separate VAT amount; this is not a reduced 0% VAT rate. The legal reference is Article 1(58)(a) of Law 190/2014 through 31 December 2026 and Article 234(1)(a) of Legislative Decree 117/2026 from 1 January 2027. Checkout charges the fixed EUR catalogue amount and does not use `automatic_tax` or Stripe Tax. **Important: the current QR Checkout does not collect or validate billing country and does not technically block purchases from consumers outside Italy.** No foreign VAT is calculated automatically. The QR offer is intended for transactions territorially relevant in Italy; do not market or accept cross-border consumer sales until the digital-supply classification, place-of-supply rules, applicable EU threshold/OSS obligations and technical country/tax controls have been checked with the tax adviser. Define the required fiscal document/receipt process separately; a Stripe payment receipt is not automatically an invoice or a certified Italian commercial receipt.
+
+QR labels are generated locally in the browser as vector SVG. The dialog supports custom dimensions from 30 × 30 mm to 120 × 120 mm and prints multiple labels on A4 with crop marks; the browser print dialog can save the output as PDF. This is a print layout, not a server-generated PDF document. Validate final sizes, margins, contrast and scan reliability with physical prints and the target printer/labels before commercial release. Public-share labels include only fields explicitly enabled in that public share; private notes, health records and location data are not included.

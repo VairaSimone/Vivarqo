@@ -5,6 +5,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { prisma } from "../src/db/prisma.js";
+import { dispatchEmailDeliveryBatch } from "../src/modules/domain/email-delivery-worker.js";
 
 const enabled = process.env.RUN_DB_INTEGRATION === "true";
 const origin = "http://localhost:5173";
@@ -23,12 +24,18 @@ function signature(rawBody: Buffer, secret: string, timestamp = Math.floor(Date.
 describe.skipIf(!enabled)("Stripe billing lifecycle with deterministic Test Mode contracts", () => {
   let app: Express;
   const checkoutPriceIds: string[] = [];
+  const qrCheckoutBodies: URLSearchParams[] = [];
   const stripeFetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
     expect(url.startsWith("https://api.stripe.com/v1/")).toBe(true);
     expect((init?.headers as Record<string, string>).Authorization).toBe(`Bearer ${fakeStripeSecret}`);
     if (url.endsWith("/checkout/sessions")) {
       const body = new URLSearchParams(String(init?.body ?? ""));
+      if (body.get("mode") === "payment" && body.get("metadata[purchase_type]") === "qr_template") {
+        qrCheckoutBodies.push(body);
+        const id = "cs_test_qr_" + randomUUID();
+        return new Response(JSON.stringify({ id, url: "https://checkout.stripe.com/c/pay/" + id }), { status: 200, headers: { "content-type": "application/json" } });
+      }
       checkoutPriceIds.push(body.get("line_items[0][price]") ?? "");
     }
     const result = url.endsWith("/checkout/sessions")
@@ -40,6 +47,7 @@ describe.skipIf(!enabled)("Stripe billing lifecycle with deterministic Test Mode
   beforeAll(() => {
     app = createApp({
       checkDatabase: async () => undefined,
+      privacyContactEmail: "privacy@example.com",
       billing: {
         secretKey: fakeStripeSecret,
         webhookSecret,
@@ -163,6 +171,17 @@ describe.skipIf(!enabled)("Stripe billing lifecycle with deterministic Test Mode
     expect(period.stripePriceId).toBe("price_test_vivarqo");
     expect(period.cancelAtPeriodEnd).toBe(true);
     expect(period.currentPeriodEnd?.getTime()).toBe((baseTime + 2_592_000) * 1000);
+    const contractHistory = await prisma.subscriptionContract.findUniqueOrThrow({
+      where: { stripeSubscriptionId: "sub_test_vivarqo" },
+    });
+    expect(contractHistory).toMatchObject({
+      userId: owner.userId,
+      stripeCustomerId: "cus_test_vivarqo",
+      stripeSubscriptionId: "sub_test_vivarqo",
+      status: "active",
+      billingInterval: "monthly",
+    });
+    expect(contractHistory.contractConcludedAt).toBeInstanceOf(Date);
 
     // Stripe does not guarantee event ordering. A distinct, delayed Checkout event
     // must not overwrite the active subscription data already synchronized above.
@@ -315,6 +334,41 @@ describe.skipIf(!enabled)("Stripe billing lifecycle with deterministic Test Mode
     await sendEvent(owner.agent, lateSubscriptionUpdate).expect(200);
     expect((await prisma.subscription.findUniqueOrThrow({ where: { userId: owner.userId } })).status).toBe("canceled");
     expect(stripeFetch).toHaveBeenCalledTimes(2);
+
+    // Re-subscribing creates a new contract without overwriting the old one.
+    await sendEvent(owner.agent, {
+      id: `evt_vivarqo_resubscribe_checkout_${randomUUID()}`,
+      type: "checkout.session.completed",
+      data: { object: {
+        id: "cs_test_resubscribe",
+        client_reference_id: owner.userId,
+        customer: "cus_test_vivarqo",
+        subscription: "sub_test_vivarqo_2",
+        metadata: { user_id: owner.userId, plan: "annual" },
+      } },
+    }).expect(200);
+    await sendEvent(owner.agent, {
+      id: `evt_vivarqo_resubscribe_active_${randomUUID()}`,
+      type: "customer.subscription.updated",
+      data: { object: {
+        id: "sub_test_vivarqo_2",
+        customer: "cus_test_vivarqo",
+        metadata: { user_id: owner.userId, plan: "annual" },
+        status: "active",
+        current_period_start: baseTime,
+        current_period_end: baseTime + 31_536_000,
+        cancel_at_period_end: false,
+        items: { data: [{ price: { id: "price_test_vivarqo_annual" } }] },
+      } },
+    }).expect(200);
+    const contracts = await owner.agent.get("/api/v1/account/withdrawals/contracts").expect(200);
+    const premiumContracts = contracts.body.contracts.filter((item: { contractType: string }) => item.contractType === "premium_subscription");
+    // The scenario also delivered a delayed deletion event for an older Stripe
+    // subscription. It must remain in the durable contract history without
+    // replacing or reviving the current subscription.
+    expect(premiumContracts).toHaveLength(3);
+    expect(premiumContracts.map((item: { contractReference: string }) => item.contractReference))
+      .toEqual(expect.arrayContaining(["sub_test_vivarqo", "sub_old_vivarqo", "sub_test_vivarqo_2"]));
   });
 
   it("replays an invoice failure delivered before checkout and subscription events", async () => {
@@ -396,6 +450,226 @@ describe.skipIf(!enabled)("Stripe billing lifecycle with deterministic Test Mode
     const recovered = await prisma.subscription.findUniqueOrThrow({ where: { userId: owner.userId } });
     expect(recovered.status).toBe("active");
     expect(recovered.lastStripeEventCreatedAt?.getTime()).toBe((baseTime + 22) * 1000);
+  });
+
+
+  it("supports QR purchases, purchase history, refunds and payment disputes", async () => {
+    const owner = await account();
+    const before = await owner.agent.get("/api/v1/billing/qr-templates").expect(200);
+    expect(before.body.templates.find((item: { id: string }) => item.id === "minimal")).toMatchObject({ unlocked: true, priceAmount: 0 });
+    expect(before.body.templates.find((item: { id: string }) => item.id === "classic")).toMatchObject({ unlocked: false, priceAmount: 149 });
+
+    const missingConsent = await owner.agent.post("/api/v1/billing/qr-templates/classic/checkout")
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+      .send({ returnPath: `/animals/${owner.userId}?qr_template_kind=public`, immediateSupplyConsent: "yes" }).expect(400);
+    expect(missingConsent.body.code).toBe("INVALID_QR_TEMPLATE_CHECKOUT");
+
+    const checkout = await owner.agent.post("/api/v1/billing/qr-templates/classic/checkout")
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+      .send({ returnPath: `/animals/${owner.userId}?qr_template_kind=public`, immediateSupplyConsent: true }).expect(200);
+    expect(checkout.body.url).toContain("checkout.stripe.com");
+    expect(checkout.body.sessionId).toBeTruthy();
+    const pendingStatus = await owner.agent.get(
+      "/api/v1/billing/qr-templates/checkout-status?sessionId=" + encodeURIComponent(checkout.body.sessionId),
+    ).expect(200);
+    expect(pendingStatus.body).toMatchObject({ templateId: "classic", status: "pending", unlockedAt: null });
+    const retryCheckout = await owner.agent.post("/api/v1/billing/qr-templates/classic/checkout")
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+      .send({ returnPath: `/animals/${owner.userId}?qr_template_kind=public`, immediateSupplyConsent: true }).expect(200);
+    expect(retryCheckout.body.sessionId).toBe(checkout.body.sessionId);
+    const checkoutBody = qrCheckoutBodies.at(-1)!;
+    expect(checkoutBody.get("success_url")).toContain(`/animals/${owner.userId}?qr_template_kind=public&qr_template_checkout=success&session_id={CHECKOUT_SESSION_ID}`);
+    expect(checkoutBody.get("cancel_url")).toContain(`/animals/${owner.userId}?qr_template_kind=public&qr_template_checkout=cancelled`);
+    expect(checkoutBody.get("payment_intent_data[receipt_email]")).toMatch(/billing-.*@example\.com/);
+    expect(checkoutBody.get("mode")).toBe("payment");
+    const consentedPurchase = await prisma.qrTemplatePurchase.findFirstOrThrow({ where: { userId: owner.userId, templateId: "classic" } });
+    expect(consentedPurchase.immediateSupplyConsentAt).toBeInstanceOf(Date);
+    expect(consentedPurchase.immediateSupplyConsentVersion).toBe("2026-12-31");
+    expect(consentedPurchase.immediateSupplyConsentText).toContain("Chiedo espressamente");
+    expect(checkoutBody.get("line_items[0][price_data][currency]")).toBe("eur");
+    expect(checkoutBody.get("line_items[0][price_data][unit_amount]")).toBe("149");
+    expect(checkoutBody.get("metadata[purchase_type]")).toBe("qr_template");
+    expect(checkoutBody.get("metadata[user_id]")).toBe(owner.userId);
+    expect(checkoutBody.get("metadata[template_id]")).toBe("classic");
+    expect(checkoutBody.get("metadata[purchase_id]")).toMatch(/^[0-9a-f-]{36}$/i);
+    expect(checkoutBody.get("payment_intent_data[metadata][purchase_id]")).toBe(checkoutBody.get("metadata[purchase_id]"));
+
+    const paymentEvent = {
+      id: `evt_vivarqo_qr_${randomUUID()}`,
+      type: "checkout.session.completed",
+      data: { object: {
+        id: checkout.body.sessionId, mode: "payment", client_reference_id: owner.userId,
+        payment_status: "paid", currency: "eur", amount_total: 149,
+        payment_intent: "pi_test_qr_" + randomUUID(),
+        metadata: { purchase_type: "qr_template", user_id: owner.userId, template_id: "classic" },
+      } },
+    };
+    const wrongAmountEvent = {
+      ...paymentEvent,
+      id: `evt_vivarqo_qr_wrong_${randomUUID()}`,
+      data: { object: { ...paymentEvent.data.object, amount_total: 148 } },
+    };
+    await sendEvent(owner.agent, wrongAmountEvent).expect(200);
+    const stillLocked = await owner.agent.get("/api/v1/billing/qr-templates").expect(200);
+    expect(stillLocked.body.templates.find((item: { id: string }) => item.id === "classic").unlocked).toBe(false);
+
+    await sendEvent(owner.agent, paymentEvent).expect(200);
+    const afterPayment = await owner.agent.get("/api/v1/billing/qr-templates").expect(200);
+    expect(afterPayment.body.templates.find((item: { id: string }) => item.id === "classic")).toMatchObject({ unlocked: false, priceAmount: 149 });
+    expect(afterPayment.body.purchases).toHaveLength(1);
+    expect(afterPayment.body.purchases[0]).toMatchObject({
+      templateId: "classic", status: "paid", amountTotal: 149, currency: "eur",
+    });
+    const purchaseEmails = await prisma.emailDeliveryAttempt.findMany({
+      where: { userId: owner.userId, emailKind: "qr_template_purchased" },
+    });
+    expect(purchaseEmails).toHaveLength(1);
+    expect(purchaseEmails[0]).toMatchObject({ recipientEmail: expect.stringMatching(/@example\.com$/) });
+    const sentSubjects: string[] = [];
+    await dispatchEmailDeliveryBatch(new Date(), { async send(message) { sentSubjects.push(message.subject); } }, owner.userId);
+    expect(sentSubjects).toContain("Acquisto template QR completato");
+    const unlockedAfterConfirmation = await owner.agent.get("/api/v1/billing/qr-templates").expect(200);
+    expect(unlockedAfterConfirmation.body.templates.find((item: { id: string }) => item.id === "classic").unlocked).toBe(true);
+    const sentPurchaseEmail = await prisma.emailDeliveryAttempt.findUniqueOrThrow({ where: { id: purchaseEmails[0]!.id } });
+    expect(sentPurchaseEmail.status).toBe("sent");
+
+    const paidStatus = await owner.agent.get(
+      "/api/v1/billing/qr-templates/checkout-status?sessionId=" + encodeURIComponent(checkout.body.sessionId),
+    ).expect(200);
+    expect(paidStatus.body).toMatchObject({ templateId: "classic", status: "paid" });
+
+    // A partial refund must leave the template unlocked.
+    await sendEvent(owner.agent, {
+      id: `evt_vivarqo_qr_partial_refund_${randomUUID()}`,
+      type: "charge.refunded",
+      data: { object: {
+        id: "ch_test_qr_partial_" + randomUUID(),
+        payment_intent: paymentEvent.data.object.payment_intent,
+        amount: 149,
+        amount_refunded: 25,
+        refunded: false,
+      } },
+    }).expect(200);
+    const afterPartialRefund = await owner.agent.get("/api/v1/billing/qr-templates").expect(200);
+    expect(afterPartialRefund.body.templates.find((item: { id: string }) => item.id === "classic").unlocked).toBe(true);
+    expect(afterPartialRefund.body.purchases[0].status).toBe("paid");
+
+    // A full refund removes the entitlement but keeps the original transaction
+    // in the account's purchase history and permits a fresh one-time purchase.
+    await sendEvent(owner.agent, {
+      id: `evt_vivarqo_qr_refund_${randomUUID()}`,
+      type: "charge.refunded",
+      data: { object: {
+        id: "ch_test_qr_" + randomUUID(),
+        payment_intent: paymentEvent.data.object.payment_intent,
+        amount: 149,
+        amount_refunded: 149,
+        refunded: true,
+      } },
+    }).expect(200);
+    const afterRefund = await owner.agent.get("/api/v1/billing/qr-templates").expect(200);
+    expect(afterRefund.body.templates.find((item: { id: string }) => item.id === "classic").unlocked).toBe(false);
+    expect(afterRefund.body.purchases[0]).toMatchObject({ status: "refunded" });
+    // A delayed duplicate checkout event must never restore a refunded entitlement.
+    await sendEvent(owner.agent, {
+      ...paymentEvent,
+      id: `evt_vivarqo_qr_late_completed_${randomUUID()}`,
+    }).expect(200);
+    const afterLateEvent = await owner.agent.get("/api/v1/billing/qr-templates").expect(200);
+    expect(afterLateEvent.body.templates.find((item: { id: string }) => item.id === "classic").unlocked).toBe(false);
+
+    const secondCheckout = await owner.agent.post("/api/v1/billing/qr-templates/classic/checkout")
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf).send({ immediateSupplyConsent: true }).expect(200);
+    expect(secondCheckout.body.url).toContain("checkout.stripe.com");
+    expect(secondCheckout.body.sessionId).not.toBe(checkout.body.sessionId);
+    expect(qrCheckoutBodies).toHaveLength(2);
+
+    const secondPaymentEvent = {
+      id: `evt_vivarqo_qr_second_${randomUUID()}`,
+      type: "checkout.session.completed",
+      data: { object: {
+        id: secondCheckout.body.sessionId,
+        mode: "payment",
+        client_reference_id: owner.userId,
+        payment_status: "paid",
+        currency: "eur",
+        amount_total: 149,
+        payment_intent: "pi_test_qr_second_" + randomUUID(),
+        metadata: { purchase_type: "qr_template", user_id: owner.userId, template_id: "classic" },
+      } },
+    };
+    await sendEvent(owner.agent, secondPaymentEvent).expect(200);
+
+    // Disputes suspend access until Stripe reports a final outcome.
+    await sendEvent(owner.agent, {
+      id: `evt_vivarqo_qr_dispute_${randomUUID()}`,
+      type: "charge.dispute.created",
+      data: { object: {
+        id: "dp_test_qr_" + randomUUID(),
+        payment_intent: secondPaymentEvent.data.object.payment_intent,
+        status: "needs_response",
+      } },
+    }).expect(200);
+    const duringDispute = await owner.agent.get("/api/v1/billing/qr-templates").expect(200);
+    expect(duringDispute.body.templates.find((item: { id: string }) => item.id === "classic").unlocked).toBe(false);
+    expect(duringDispute.body.purchases[0]).toMatchObject({ status: "disputed" });
+
+    await sendEvent(owner.agent, {
+      id: `evt_vivarqo_qr_dispute_won_${randomUUID()}`,
+      type: "charge.dispute.closed",
+      data: { object: {
+        id: "dp_test_qr_closed_" + randomUUID(),
+        payment_intent: secondPaymentEvent.data.object.payment_intent,
+        status: "won",
+      } },
+    }).expect(200);
+    await dispatchEmailDeliveryBatch(new Date(), { async send() {} }, owner.userId);
+    const afterDispute = await owner.agent.get("/api/v1/billing/qr-templates").expect(200);
+    expect(afterDispute.body.templates.find((item: { id: string }) => item.id === "classic").unlocked).toBe(true);
+    expect(afterDispute.body.purchases).toHaveLength(2);
+    expect(afterDispute.body.purchases[0]).toMatchObject({ status: "paid" });
+    expect(afterDispute.body.purchases[1]).toMatchObject({ status: "refunded" });
+
+    await sendEvent(owner.agent, {
+      id: `evt_vivarqo_qr_dispute_lost_open_${randomUUID()}`,
+      type: "charge.dispute.created",
+      data: { object: {
+        id: "dp_test_qr_lost_" + randomUUID(),
+        payment_intent: secondPaymentEvent.data.object.payment_intent,
+        status: "needs_response",
+      } },
+    }).expect(200);
+    await sendEvent(owner.agent, {
+      id: `evt_vivarqo_qr_dispute_lost_close_${randomUUID()}`,
+      type: "charge.dispute.closed",
+      data: { object: {
+        id: "dp_test_qr_lost_closed_" + randomUUID(),
+        payment_intent: secondPaymentEvent.data.object.payment_intent,
+        status: "lost",
+      } },
+    }).expect(200);
+    const afterLostDispute = await owner.agent.get("/api/v1/billing/qr-templates").expect(200);
+    expect(afterLostDispute.body.templates.find((item: { id: string }) => item.id === "classic").unlocked).toBe(false);
+    expect(afterLostDispute.body.purchases[0].status).toBe("dispute_lost");
+    await owner.agent.post("/api/v1/billing/qr-templates/classic/checkout")
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf).send({ immediateSupplyConsent: true }).expect(409);
+    await sendEvent(owner.agent, secondPaymentEvent).expect(200);
+    expect(qrCheckoutBodies).toHaveLength(2);
+
+    // Consent is genuinely optional: a consumer may buy while retaining the
+    // statutory withdrawal right; the database must not manufacture evidence.
+    const noConsentOwner = await account();
+    await noConsentOwner.agent.post("/api/v1/billing/qr-templates/registry/checkout")
+      .set("Origin", origin).set("X-CSRF-Token", noConsentOwner.csrf)
+      .send({}).expect(200);
+    const noConsentPurchase = await prisma.qrTemplatePurchase.findFirstOrThrow({
+      where: { userId: noConsentOwner.userId, templateId: "registry" },
+    });
+    expect(noConsentPurchase).toMatchObject({
+      immediateSupplyConsentAt: null,
+      immediateSupplyConsentVersion: null,
+      immediateSupplyConsentText: null,
+    });
   });
 
   it("rejects expired and invalid webhook signatures without persisting the event", async () => {

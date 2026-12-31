@@ -126,6 +126,7 @@ describe.skipIf(!integrationEnabled)("Animals and care records PostgreSQL integr
       await prisma.weightMeasurement.deleteMany({ where: { animalId: { in: animalIds } } });
       await prisma.shedRecord.deleteMany({ where: { animalId: { in: animalIds } } });
       await prisma.animalNote.deleteMany({ where: { animalId: { in: animalIds } } });
+      await prisma.publicShare.deleteMany({ where: { userId: { in: userIds } } });
       await prisma.importJob.deleteMany({ where: { userId: { in: userIds } } });
       await prisma.auditEvent.deleteMany({ where: { userId: { in: userIds } } });
       await prisma.animal.deleteMany({ where: { userId: { in: userIds } } });
@@ -170,6 +171,56 @@ describe.skipIf(!integrationEnabled)("Animals and care records PostgreSQL integr
     expect(result.status).toBe(201);
     return result.body.animal as { id: string; name: string; identifier: string };
   }
+
+  it("prints batches of internal or public QR labels without crossing account boundaries", async () => {
+    const owner=await account();
+    const other=await account();
+    const first=await createAnimal(owner,"QR batch alpha");
+    const second=await createAnimal(owner,"QR batch beta");
+    const foreign=await createAnimal(other,"QR batch foreign");
+
+    const internal=await owner.agent.post("/api/v1/animals/qr/bulk")
+      .set("Origin",origin).set("X-CSRF-Token",owner.csrf)
+      .send({animalIds:[first.id,second.id],kind:"internal"}).expect(200);
+    expect(internal.body).toMatchObject({kind:"internal"});
+    expect(internal.body.items).toHaveLength(2);
+    expect(internal.body.items.map((item:{animalId:string})=>item.animalId)).toEqual([first.id,second.id]);
+    expect(internal.body.items.map((item:{path:string})=>item.path)).toEqual([
+      expect.stringMatching(/^\/animals\/qr\/[A-Za-z0-9_-]{32}$/),
+      expect.stringMatching(/^\/animals\/qr\/[A-Za-z0-9_-]{32}$/),
+    ]);
+    expect(internal.body.items[0].path).not.toBe(internal.body.items[1].path);
+    expect(await prisma.animal.count({where:{id:{in:[first.id,second.id]},qrToken:{not:null}}})).toBe(2);
+
+    await owner.agent.post("/api/v1/animals/qr/bulk")
+      .set("Origin",origin).set("X-CSRF-Token",owner.csrf)
+      .send({animalIds:[first.id,first.id]}).expect(400);
+    await other.agent.post("/api/v1/animals/qr/bulk")
+      .set("Origin",origin).set("X-CSRF-Token",other.csrf)
+      .send({animalIds:[first.id,foreign.id]}).expect(404);
+    await owner.agent.post("/api/v1/animals/qr/bulk")
+      .set("Origin",origin).set("X-CSRF-Token",owner.csrf)
+      .send({animalIds:[first.id,second.id],kind:"public"}).expect(409)
+      .expect((response)=>expect(response.body.code).toBe("PUBLIC_QR_UNAVAILABLE"));
+
+    await prisma.publicShare.create({data:{
+      userId:owner.userId,animalId:first.id,slug:"qr-bulk-"+randomUUID().replace(/-/g,""),
+      isEnabled:true,visibleFields:["name","species"]
+    }});
+    await prisma.publicShare.create({data:{
+      userId:owner.userId,animalId:second.id,slug:"qr-bulk-"+randomUUID().replace(/-/g,""),
+      isEnabled:true,visibleFields:["name"]
+    }});
+    const publicBatch=await owner.agent.post("/api/v1/animals/qr/bulk")
+      .set("Origin",origin).set("X-CSRF-Token",owner.csrf)
+      .send({animalIds:[first.id,second.id],kind:"public"}).expect(200);
+    expect(publicBatch.body.items[0].path).toMatch(/^\/public\/animals\//);
+    expect(publicBatch.body.items[0].visibleFields).toEqual(["name","species"]);
+    expect(publicBatch.body.items[1].visibleFields).toEqual(["name"]);
+    expect(publicBatch.body.items[0]).not.toHaveProperty("notes");
+    expect(publicBatch.body.items[0]).not.toHaveProperty("healthRecords");
+    expect(publicBatch.body.items[0]).not.toHaveProperty("location");
+  });
 
   it("omits internal BigInt photo storage metadata from animal list and detail responses", async () => {
     const owner = await account();

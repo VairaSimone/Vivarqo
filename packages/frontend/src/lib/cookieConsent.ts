@@ -11,7 +11,7 @@ export const OPTIONAL_COOKIE_SERVICES: readonly OptionalCookieService[] = [
     category: "analytics",
   },
 ];
-export const COOKIE_POLICY_VERSION = "1.1";
+export const COOKIE_POLICY_VERSION = "1.2";
 const STORAGE_KEY = "vivarqo:cookie-preferences";
 export const OPEN_COOKIE_PREFERENCES_EVENT = "vivarqo:open-cookie-preferences";
 export const COOKIE_PREFERENCES_CHANGED_EVENT = "vivarqo:cookie-preferences-changed";

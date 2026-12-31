@@ -1,0 +1,77 @@
+.consumer-withdrawal-explainer {
+  margin: 0 0 16px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.consumer-withdrawal-contracts {
+  display: grid;
+  gap: 10px;
+}
+.consumer-withdrawal-contract {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+}
+.consumer-withdrawal-contract-copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.consumer-withdrawal-contract-copy strong {
+  color: var(--text-primary);
+}
+.consumer-withdrawal-contract-copy span,
+.consumer-withdrawal-contract-copy small {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.consumer-withdrawal-contract-copy small {
+  opacity: .85;
+}
+.consumer-withdrawal-confirmation {
+  display: grid;
+  gap: 16px;
+}
+.consumer-withdrawal-confirmation dl {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+}
+.consumer-withdrawal-confirmation dl div {
+  display: grid;
+  gap: 3px;
+}
+.consumer-withdrawal-confirmation dt {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.consumer-withdrawal-confirmation dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.consumer-withdrawal-confirm-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.consumer-withdrawal-confirm-label input {
+  flex: 0 0 auto;
+  margin-top: 3px;
+}
+@media (max-width: 600px) {
+  .consumer-withdrawal-contract {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

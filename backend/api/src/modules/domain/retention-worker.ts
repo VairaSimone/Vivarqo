@@ -17,6 +17,10 @@ export interface RetentionCleanupSummary {
   expiredRateLimitBuckets: number;
   failedExportDeletes: number;
   oldPushAttempts: number;
+  expiredQrPurchases: number;
+  expiredTermsAcceptances: number;
+  expiredConsumerWithdrawals: number;
+  expiredSubscriptionContracts: number;
   privateObjectDeletes: number;
   failedPrivateObjectDeletes: number;
 }
@@ -114,6 +118,131 @@ async function deleteExpiredRateLimitBuckets(now: Date): Promise<number> {
   return removedTotal;
 }
 
+async function deleteExpiredCommercialEvidence(now: Date): Promise<{
+  expiredQrPurchases: number;
+  expiredTermsAcceptances: number;
+  expiredConsumerWithdrawals: number;
+  expiredSubscriptionContracts: number;
+}> {
+  const result = {
+    expiredQrPurchases: 0,
+    expiredTermsAcceptances: 0,
+    expiredConsumerWithdrawals: 0,
+    expiredSubscriptionContracts: 0,
+  };
+
+  // Keep the purchase row while an online withdrawal declaration is still
+  // awaiting operator handling. Use one DELETE statement with NOT EXISTS so a
+  // concurrent declaration cannot be inserted between candidate selection and
+  // deletion of its underlying commercial evidence.
+  for (let batch = 0; batch < MAX_DB_CLEANUP_BATCHES_PER_RUN; batch += 1) {
+    const removed = await prisma.$executeRaw`
+      DELETE FROM qr_template_purchases AS purchase
+      WHERE purchase.id IN (
+        SELECT candidate.id
+          FROM qr_template_purchases AS candidate
+         WHERE candidate.user_id IS NULL
+           AND candidate.retention_expires_at <= ${now}
+           AND candidate.status NOT IN ('creating', 'pending', 'disputed')
+           AND NOT EXISTS (
+             SELECT 1
+               FROM consumer_withdrawals AS withdrawal
+              WHERE withdrawal.contract_type = 'qr_template'
+                AND withdrawal.contract_reference = candidate.id::text
+                AND withdrawal.status IN ('received', 'processing')
+           )
+         ORDER BY candidate.retention_expires_at ASC, candidate.id ASC
+         LIMIT ${DB_CLEANUP_BATCH_SIZE}
+      )
+        AND purchase.user_id IS NULL
+        AND purchase.retention_expires_at <= ${now}
+        AND purchase.status NOT IN ('creating', 'pending', 'disputed')
+        AND NOT EXISTS (
+          SELECT 1
+            FROM consumer_withdrawals AS withdrawal
+           WHERE withdrawal.contract_type = 'qr_template'
+             AND withdrawal.contract_reference = purchase.id::text
+             AND withdrawal.status IN ('received', 'processing')
+        )
+    `;
+    result.expiredQrPurchases += removed;
+    if (removed < DB_CLEANUP_BATCH_SIZE) break;
+  }
+
+  const termsWhere = { userId: null, retentionExpiresAt: { lte: now } };
+  for (let batch = 0; batch < MAX_DB_CLEANUP_BATCHES_PER_RUN; batch += 1) {
+    const candidates = await prisma.termsAcceptance.findMany({
+      where: termsWhere,
+      select: { id: true },
+      orderBy: { retentionExpiresAt: "asc" },
+      take: DB_CLEANUP_BATCH_SIZE,
+    });
+    if (candidates.length === 0) break;
+    const removed = await prisma.termsAcceptance.deleteMany({
+      where: { id: { in: candidates.map((row) => row.id) }, ...termsWhere },
+    });
+    result.expiredTermsAcceptances += removed.count;
+  }
+
+  // A received declaration is also still outstanding: only terminally
+  // handled declarations may expire. Processing is protected for the same
+  // reason while an operator is working on it.
+  const withdrawalWhere = {
+    userId: null,
+    retentionExpiresAt: { lte: now },
+    status: { notIn: ["received", "processing"] },
+  };
+  for (let batch = 0; batch < MAX_DB_CLEANUP_BATCHES_PER_RUN; batch += 1) {
+    const candidates = await prisma.consumerWithdrawal.findMany({
+      where: withdrawalWhere,
+      select: { id: true },
+      orderBy: { retentionExpiresAt: "asc" },
+      take: DB_CLEANUP_BATCH_SIZE,
+    });
+    if (candidates.length === 0) break;
+    const removed = await prisma.consumerWithdrawal.deleteMany({
+      where: { id: { in: candidates.map((row) => row.id) }, ...withdrawalWhere },
+    });
+    result.expiredConsumerWithdrawals += removed.count;
+  }
+
+  // Preserve the subscription contract row while its withdrawal declaration
+  // remains open. As above, the NOT EXISTS guard is part of the DELETE statement
+  // itself to avoid a select-then-delete race.
+  for (let batch = 0; batch < MAX_DB_CLEANUP_BATCHES_PER_RUN; batch += 1) {
+    const removed = await prisma.$executeRaw`
+      DELETE FROM subscription_contracts AS contract
+      WHERE contract.id IN (
+        SELECT candidate.id
+          FROM subscription_contracts AS candidate
+         WHERE candidate.user_id IS NULL
+           AND candidate.retention_expires_at <= ${now}
+           AND NOT EXISTS (
+             SELECT 1
+               FROM consumer_withdrawals AS withdrawal
+              WHERE withdrawal.contract_type = 'premium_subscription'
+                AND withdrawal.contract_reference = candidate.stripe_subscription_id
+                AND withdrawal.status IN ('received', 'processing')
+           )
+         ORDER BY candidate.retention_expires_at ASC, candidate.id ASC
+         LIMIT ${DB_CLEANUP_BATCH_SIZE}
+      )
+        AND contract.user_id IS NULL
+        AND contract.retention_expires_at <= ${now}
+        AND NOT EXISTS (
+          SELECT 1
+            FROM consumer_withdrawals AS withdrawal
+           WHERE withdrawal.contract_type = 'premium_subscription'
+             AND withdrawal.contract_reference = contract.stripe_subscription_id
+             AND withdrawal.status IN ('received', 'processing')
+        )
+    `;
+    result.expiredSubscriptionContracts += removed;
+    if (removed < DB_CLEANUP_BATCH_SIZE) break;
+  }
+  return result;
+}
+
 /**
  * Removes expired transient records in bounded batches. Expired export objects
  * are claimed before deletion; failed deletions remain retryable and a completed
@@ -135,6 +264,10 @@ export async function cleanupExpiredPrivateData(now = new Date()): Promise<Reten
     expiredRateLimitBuckets,
     failedExportDeletes: 0,
     oldPushAttempts: 0,
+    expiredQrPurchases: 0,
+    expiredTermsAcceptances: 0,
+    expiredConsumerWithdrawals: 0,
+    expiredSubscriptionContracts: 0,
     privateObjectDeletes: 0,
     failedPrivateObjectDeletes: 0,
   };
@@ -227,6 +360,12 @@ export async function cleanupExpiredPrivateData(now = new Date()): Promise<Reten
   await prisma.privateObjectDeletionJob.deleteMany({
     where: { status: "completed", completedAt: { lt: completedPrivateObjectJobsCutoff } },
   });
+
+  const commercialEvidence = await deleteExpiredCommercialEvidence(now);
+  summary.expiredQrPurchases = commercialEvidence.expiredQrPurchases;
+  summary.expiredTermsAcceptances = commercialEvidence.expiredTermsAcceptances;
+  summary.expiredConsumerWithdrawals = commercialEvidence.expiredConsumerWithdrawals;
+  summary.expiredSubscriptionContracts = commercialEvidence.expiredSubscriptionContracts;
 
   return summary;
 }

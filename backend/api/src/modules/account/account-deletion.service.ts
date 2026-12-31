@@ -38,6 +38,13 @@ async function cancelStripeSubscription(userId: string): Promise<void> {
     throw providerError();
   }
   await response.body?.cancel().catch(() => undefined);
+  // Persist the provider-confirmed terminal state before the current entitlement
+  // row is deleted below. The historical contract is the retained commercial
+  // evidence and must not keep an obsolete "active" status after account erasure.
+  await prisma.subscriptionContract.updateMany({
+    where: { stripeSubscriptionId: subscription.stripeSubscriptionId },
+    data: { status: "canceled" },
+  });
 }
 
 export async function deleteUserAccount(userId: string, currentPassword: string): Promise<void> {
@@ -54,6 +61,36 @@ export async function deleteUserAccount(userId: string, currentPassword: string)
     validPassword = false;
   }
   if (!validPassword) throw new AppError(401, "INVALID_CREDENTIALS", "The current password is incorrect");
+
+  // Do not detach an in-flight one-time QR payment: a late Stripe completion
+  // would otherwise be unable to correlate the payment with its purchase row.
+  // The user can retry account deletion once the Checkout webhook has made the
+  // attempt terminal (paid, expired or failed).
+  const pendingQrCheckout = await prisma.qrTemplatePurchase.findFirst({
+    where: { userId, status: { in: ["creating", "pending"] } },
+    select: { id: true },
+  });
+  if (pendingQrCheckout) {
+    throw new AppError(
+      409,
+      "QR_CHECKOUT_IN_PROGRESS",
+      "Complete, cancel or let the pending QR checkout expire before deleting the account",
+    );
+  }
+
+  // Do not erase the verified mailbox or cascade-delete its outbox confirmation
+  // while a paid QR digital supply is waiting for the durable-medium email.
+  const pendingQrConfirmation = await prisma.qrTemplatePurchase.findFirst({
+    where: { userId, status: "paid", unlockedAt: null },
+    select: { id: true },
+  });
+  if (pendingQrConfirmation) {
+    throw new AppError(
+      409,
+      "QR_CONFIRMATION_IN_PROGRESS",
+      "Wait for the QR purchase confirmation email and template unlock before deleting the account",
+    );
+  }
 
   const anonymizedEmail = `deleted+${userId}@accounts-deleted.invalid`;
   const unusablePasswordHash = await argon2.hash(randomBytes(64).toString("hex"), {
@@ -193,6 +230,51 @@ export async function deleteUserAccount(userId: string, currentPassword: string)
     await tx.workspaceInvitation.deleteMany({ where: { ownerUserId: userId } });
     await tx.authToken.deleteMany({ where: { userId } });
     await tx.userSession.deleteMany({ where: { userId } });
+
+    // The durable subscription-contract history below is the retained commercial
+    // evidence. Remove the single current-entitlement row and its webhook inbox
+    // references so it is not left linked to the account tombstone.
+    const currentSubscription = await tx.subscription.findUnique({
+      where: { userId },
+      select: { stripeCustomerId: true, stripeSubscriptionId: true },
+    });
+    const webhookReferenceFilters = [
+      ...(currentSubscription?.stripeCustomerId ? [{ stripeCustomerId: currentSubscription.stripeCustomerId }] : []),
+      ...(currentSubscription?.stripeSubscriptionId ? [{ stripeSubscriptionId: currentSubscription.stripeSubscriptionId }] : []),
+    ];
+    if (webhookReferenceFilters.length) {
+      await tx.stripeWebhookEvent.deleteMany({ where: { OR: webhookReferenceFilters } });
+    }
+    await tx.subscription.deleteMany({ where: { userId } });
+
+    // Detach legal/commercial evidence from the pseudonymised account record.
+    // Keep only the transaction identifiers and declaration evidence required
+    // for the approved retention window; clear transient Checkout return data.
+    const commercialRetentionUntil = new Date(now);
+    commercialRetentionUntil.setUTCFullYear(commercialRetentionUntil.getUTCFullYear() + 10);
+    await Promise.all([
+      tx.qrTemplatePurchase.updateMany({
+        where: { userId },
+        data: {
+          userId: null,
+          checkoutUrl: null,
+          checkoutReturnPath: null,
+          retentionExpiresAt: commercialRetentionUntil,
+        },
+      }),
+      tx.termsAcceptance.updateMany({
+        where: { userId },
+        data: { userId: null, retentionExpiresAt: commercialRetentionUntil },
+      }),
+      tx.consumerWithdrawal.updateMany({
+        where: { userId },
+        data: { userId: null, retentionExpiresAt: commercialRetentionUntil },
+      }),
+      tx.subscriptionContract.updateMany({
+        where: { userId },
+        data: { userId: null, retentionExpiresAt: commercialRetentionUntil },
+      }),
+    ]);
 
     const updated = await tx.user.updateMany({
       where: { id: userId, deletedAt: null },

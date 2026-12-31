@@ -131,19 +131,21 @@ describe("support and legal publication readiness", () => {
 
   it("publishes the privacy notice as a final document with controller identity and IONOS hosting", () => {
     const privacyNotice = read("../../docs/legal/PRIVACY-NOTICE-IT.md");
-    expect(legal).toContain('privacy: "1.0"');
+    expect(legal).toContain('privacy: "1.1"');
     expect(legal).toContain("Simone Vaira");
     expect(legal).toContain("13308020018");
     expect(legal).toContain("simonevaira@postecertifica.it");
     expect(legal).toContain("IONOS SE");
     expect(legal).not.toContain("legal-draft-notice");
     expect(legal).not.toContain("In revisione · non efficace");
-    expect(privacyNotice).toContain("**Versione:** 1.0");
+    expect(privacyNotice).toContain("**Versione:** 1.1");
     expect(privacyNotice).not.toContain("bozza");
     expect(privacyNotice).toContain("IONOS SE");
     expect(privacyNotice).toContain("Stripe Checkout");
     expect(privacyNotice).toContain("Brevo");
     expect(privacyNotice).toContain("365 giorni");
+    expect(privacyNotice).toContain("PaymentIntent");
+    expect(privacyNotice).toContain("acquisti una tantum");
   });
 
 
@@ -154,22 +156,28 @@ describe("support and legal publication readiness", () => {
     const authSchema = read("../../backend/api/src/modules/auth/auth.schemas.ts");
     const termsSection = legal.split("    terms: [")[1]?.split("    accessibility: [")[0] ?? "";
 
-    expect(legal).toContain('terms: "1.0"');
+    expect(legal).toContain('terms: "1.1"');
     expect(legal).not.toContain("legal-draft-notice");
     expect(termsSection).not.toMatch(/bozza|draft|review|in revisione|non efficace|under review/i);
-    expect(termsIt).toContain("**Versione:** 1.0");
+    expect(termsIt).toContain("**Versione:** 1.1");
     expect(termsIt).toContain("Simone Vaira");
     expect(termsIt).toContain("13308020018");
     expect(termsIt).toContain("4,99 €/mese");
     expect(termsIt).toContain("49,99 €/anno");
     expect(termsIt).toContain("diritto di recesso");
+    expect(termsIt).toContain("Allevatore 1,99 €");
+    expect(termsIt).toContain("pagamento una tantum");
+    expect(termsIt).toContain("consenso all'avvio immediato");
+    expect(termsIt).toContain("Conferma recesso");
+    expect(termsEn).toContain("Breeder €1.99");
     expect(termsIt).not.toMatch(/bozza|draft|review|in revisione|non efficace/i);
-    expect(termsEn).toContain("**Version:** 1.0");
+    expect(termsEn).toContain("**Version:** 1.1");
     expect(termsEn).toContain("Simone Vaira");
     expect(termsEn).toContain("right of withdrawal");
     expect(termsEn).not.toMatch(/draft|review|under review|not effective/i);
-    expect(authPage).toContain('termsVersion: "2026-12-12"');
-    expect(authSchema).toContain('termsVersion: z.literal("2026-12-12")');
+    expect(authPage).toContain('termsVersion: "2026-12-31"');
+    expect(authSchema).toContain("termsVersion: z.literal(CURRENT_TERMS_VERSION)");
+    expect(authSchema).toContain('CURRENT_TERMS_VERSION = "2026-12-31"');
   });
 
   it("publishes all public legal documents without draft banners or review states", () => {
@@ -188,10 +196,10 @@ describe("support and legal publication readiness", () => {
     expect(legal).not.toContain("In revisione · non efficace");
     expect(legal).not.toContain("Under review · not effective");
     expect(accessibilitySection).not.toMatch(/bozza|draft|review|in revisione|non efficace|under review/i);
-    expect(legal).toContain('privacy: "1.0"');
-    expect(legal).toContain('terms: "1.0"');
+    expect(legal).toContain('privacy: "1.1"');
+    expect(legal).toContain('terms: "1.1"');
     expect(legal).toContain('accessibility: "1.0"');
-    expect(legal).toContain('cookies: "1.1"');
+    expect(legal).toContain('cookies: "1.2"');
     expect(legal).toContain("Dichiarazione del gestore sulle caratteristiche di accessibilità");
 
     expect(accessibilityIt).toContain("# Dichiarazione di accessibilità — Vivarqo");
@@ -210,7 +218,7 @@ describe("support and legal publication readiness", () => {
     expect(accessibilityEn).not.toMatch(/draft|review|under review|not effective/i);
 
     expect(cookieNoticeIt).toContain("# Informativa sui cookie e tecnologie simili");
-    expect(cookieNoticeIt).toContain("**Versione:** 1.1");
+    expect(cookieNoticeIt).toContain("**Versione:** 1.2");
     expect(cookieNoticeIt).toContain("Umami");
     expect(cookieNoticeIt).toContain("revocare");
     expect(cookieNoticeIt).toContain("Non vengono inviati nome, email");
@@ -221,13 +229,15 @@ describe("support and legal publication readiness", () => {
     expect(cookieNoticeIt).not.toContain("service worker");
 
     expect(cookieNoticeEn).toContain("# Cookies and similar technologies notice");
-    expect(cookieNoticeEn).toContain("**Version:** 1.1");
+    expect(cookieNoticeEn).toContain("**Version:** 1.2");
     expect(cookieNoticeEn).toContain("Umami");
     expect(cookieNoticeEn).toContain("does not automatically delete data already collected");
+    expect(legal).toContain("365 giorni");
+    expect(legal).not.toContain("non è impostata una cancellazione automatica");
     expect(cookieNoticeEn).not.toContain("OPTIONAL_COOKIE_SERVICES");
     expect(cookieNoticeEn).not.toContain("__Host-vivarqo_session");
     expect(cookieNoticeEn).not.toContain("X-CSRF-Token");
-    expect(consent).toContain('COOKIE_POLICY_VERSION = "1.1"');
+    expect(consent).toContain('COOKIE_POLICY_VERSION = "1.2"');
     expect(consent).toContain('id: "umami-analytics"');
     expect(consent).toContain("COOKIE_PREFERENCES_CHANGED_EVENT");
   });

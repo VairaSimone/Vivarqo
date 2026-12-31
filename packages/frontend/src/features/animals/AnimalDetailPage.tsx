@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { parseFeedingSessionsResponse } from "@vivarqo/contracts/care";
 import type { FeedingEntryDto, FeedingSessionDto, FeedingSessionsResponseDto } from "@vivarqo/contracts/care";
 import { api, ApiError } from "../../lib/api";
-import { downloadQrSvg, qrMatrix } from "../../lib/qr";
+import { qrMatrix } from "../../lib/qr";
+import { QrTemplateDialog } from "./QrTemplateDialog";
 import { dateForInput, dateTimeInputToUtc, dateTimeInputValue, formatDate, formatDateTime, formatWeight, getArray, getString, gramsToWeight, queryString, todayDate, weightToGrams, weightUnitLabel } from "../../lib/domain";
 import type { Locale } from "../../lib/domain";
 import type { AnimalDto, AnimalNoteDto, AnimalDocumentDto, CareRecordDto, GeneticTraitDto, PublicShareDto, ShedDto, WeightDto } from "@vivarqo/contracts/animals";
@@ -46,6 +47,17 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
   const animalResource = useResource<{ animal: AnimalDto }>(`/animals/${encodeURIComponent(id)}`);
   const [tab, setTab] = useState("overview");
   const [internalQrBusy, setInternalQrBusy] = useState(false);
+  const [qrCheckoutReturn, setQrCheckoutReturn] = useState<{
+    status: "success" | "cancelled";
+    sessionId: string | null;
+    kind: "internal" | "public";
+  } | null>(null);
+  const [qrTemplateRequest, setQrTemplateRequest] = useState<{
+    value: string; filename: string; visibleFields?: string[];
+    kind: "internal" | "public";
+    checkoutSessionId?: string | null; checkoutReturnStatus?: "success" | "cancelled" | null;
+  } | null>(null);
+  const processedCheckoutReturnForIdRef = useRef<string | null>(null);
   const [dossierOpen, setDossierOpen] = useState(false);
   const [recordKind, setRecordKind] = useState<"weight" | "shed" | "note" | null>(null);
   const [recordEdit, setRecordEdit] = useState<CareRecordDto | null>(null);
@@ -70,6 +82,8 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
     performedAt: "", outcome: "ate", foodType: "", foodSize: "", foodWeightG: "", preyState: "unknown", inventoryItemId: "", inventoryQuantity: "", notes: "",
   });
   const { toast, show } = useToast();
+  const showToastRef = useRef(show);
+  showToastRef.current = show;
   const animal = animalResource.data?.animal;
   const summaryWeights = useResource<{ weights: WeightDto[]; pagination?: { total: number } }>(animal ? `/animals/${id}/weights?page=1&pageSize=1` : null);
   const summaryFeedings = useResource<FeedingSessionsResponseDto>(animal ? "/feeding-sessions" + queryString({ animalId: id, page: 1, pageSize: 1 }) : null, parseFeedingSessionsResponse);
@@ -93,10 +107,99 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
   } | null }>(animal?.category === "birds" && tab === "overview" ? `/birds/${encodeURIComponent(id)}/profile` : null);
 
   useEffect(() => {
-    setTab("overview");
+    // React Strict Mode replays mount effects in development. Process a Stripe
+    // return once per animal so the generic tab reset cannot overwrite the
+    // public-share tab after the URL has already been cleaned up.
+    if (processedCheckoutReturnForIdRef.current === id) return;
+    processedCheckoutReturnForIdRef.current = id;
+
     setFeedingPage(1);
     setFeedingEditEntry(null);
+
+    const currentUrl = new URL(window.location.href);
+    const checkoutStatus = currentUrl.searchParams.get("qr_template_checkout");
+    if (checkoutStatus !== "success" && checkoutStatus !== "cancelled") {
+      setTab("overview");
+      setQrCheckoutReturn(null);
+      return;
+    }
+
+    const sessionId = currentUrl.searchParams.get("session_id");
+    const kind = currentUrl.searchParams.get("qr_template_kind") === "public" ? "public" : "internal";
+    currentUrl.searchParams.delete("qr_template_checkout");
+    currentUrl.searchParams.delete("session_id");
+    currentUrl.searchParams.delete("qr_template_kind");
+    window.history.replaceState(
+      window.history.state,
+      "",
+      currentUrl.pathname + currentUrl.search + currentUrl.hash,
+    );
+    setTab(kind === "public" ? "share" : "overview");
+    setQrCheckoutReturn({
+      status: checkoutStatus,
+      sessionId: checkoutStatus === "success" ? sessionId : null,
+      kind,
+    });
   }, [id]);
+
+  useEffect(() => {
+    if (!qrCheckoutReturn || !animal) return;
+    const checkoutReturn = qrCheckoutReturn;
+
+    if (checkoutReturn.kind === "public") {
+      // The public share resource is fetched after the tab is restored. Reuse
+      // its current URL and allowlist instead of switching to the internal QR.
+      if (tab !== "share" || share.loading || (!share.data && !share.error)) return;
+      const publicShare = share.data?.share;
+      if (share.error || !publicShare?.isEnabled || !publicShare.url) {
+        showToastRef.current(
+          share.error?.message ??
+          (locale === "it"
+            ? "La scheda pubblica non è più disponibile. Riapri il QR dalla sezione Condivisione."
+            : "The public profile is no longer available. Reopen its QR from the Sharing section."),
+          "warning",
+        );
+        setQrCheckoutReturn(null);
+        return;
+      }
+      setQrTemplateRequest({
+        value: publicShare.url,
+        filename: "vivarqo-public-" + id + ".svg",
+        visibleFields: publicShare.visibleFields,
+        kind: "public",
+        checkoutSessionId: checkoutReturn.sessionId,
+        checkoutReturnStatus: checkoutReturn.status,
+      });
+      setQrCheckoutReturn(null);
+      return;
+    }
+
+    let active = true;
+    setInternalQrBusy(true);
+    api.get<{ path: string }>(`/animals/${encodeURIComponent(id)}/internal-qr`)
+      .then((result) => {
+        if (!active) return;
+        setQrTemplateRequest({
+          value: window.location.origin + result.path,
+          filename: "vivarqo-internal-" + id + ".svg",
+          kind: "internal",
+          checkoutSessionId: checkoutReturn.sessionId,
+          checkoutReturnStatus: checkoutReturn.status,
+        });
+        setQrCheckoutReturn(null);
+      })
+      .catch((reason) => {
+        if (!active) return;
+        showToastRef.current(reason instanceof ApiError ? reason.message : (locale === "it" ? "Impossibile riaprire il selettore QR dopo il pagamento." : "Could not reopen the QR selector after payment."));
+        setQrCheckoutReturn(null);
+      })
+      .finally(() => { if (active) setInternalQrBusy(false); });
+    return () => { active = false; };
+  }, [
+    qrCheckoutReturn, animal?.id, id, locale, tab,
+    share.loading, share.error, share.data?.share?.id, share.data?.share?.url,
+    JSON.stringify(share.data?.share?.visibleFields ?? []), share.data?.share?.isEnabled,
+  ]);
 
   useEffect(() => {
     const totalPages = feedings.data?.pagination.totalPages;
@@ -514,8 +617,8 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
     setInternalQrBusy(true);
     try {
       const result = await api.get<{ path: string }>(`/animals/${encodeURIComponent(id)}/internal-qr`);
-      downloadQrSvg(window.location.origin + result.path, "vivarqo-internal-" + id + ".svg");
-      show(locale === "it" ? "QR interno scaricato." : "Internal QR downloaded.");
+      setQrTemplateRequest({ value: window.location.origin + result.path, filename: "vivarqo-internal-" + id + ".svg", kind: "internal" });
+      show(locale === "it" ? "Scegli un modello per il QR da stampare." : "Choose a print template for this QR code.");
     } catch (reason) {
       show(reason instanceof ApiError ? reason.message : t("operationFailed"));
     } finally {
@@ -872,7 +975,7 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
 
     {tab === "share" && <section className="animal-share-section">
       <div className="animal-share-back"><Button size="sm" variant="secondary" onClick={() => setTab("overview")}><Icon name="arrow-left" size={14} />{locale === "it" ? "Torna alla scheda" : "Back to profile"}</Button></div>
-      <PublicSharePanel animalId={id} animalName={animalName} locale={locale} hasPhoto={Boolean(getString(animal, "photoUrl"))} resource={share.data?.share ?? null} reload={share.reload} show={show} />
+      <PublicSharePanel animalId={id} animalName={animalName} locale={locale} hasPhoto={Boolean(getString(animal, "photoUrl"))} resource={share.data?.share ?? null} reload={share.reload} show={show} onOpenQrTemplates={(value, filename, visibleFields) => setQrTemplateRequest({ value, filename, visibleFields, kind: "public" })} />
     </section>}
     {hatchlingCareModal && <Modal title={locale === "it" ? "Prime cure del piccolo" : "Hatchling care milestones"} onClose={() => setHatchlingCareModal(false)}>
       <form className="form-stack" onSubmit={saveHatchlingCare}>
@@ -977,6 +1080,26 @@ export function AnimalDetailPage({ id, locale, navigate }: { id: string; locale:
       onClose={() => setDossierOpen(false)}
       onManagePublicShare={() => { setDossierOpen(false); setTab("share"); }}
     />}
+    {qrTemplateRequest && animal && <QrTemplateDialog
+      open={true}
+      onClose={() => setQrTemplateRequest(null)}
+      value={qrTemplateRequest.value}
+      filename={qrTemplateRequest.filename}
+      details={{
+        name: animal.name,
+        identifier: animal.identifier,
+        species: animal.species,
+        morph: animal.morph,
+        sex: t(animal.sex),
+        birthDate: animal.birthDate ? formatDate(animal.birthDate, locale) : null,
+      }}
+      visibleFields={qrTemplateRequest.visibleFields}
+      qrVisibility={qrTemplateRequest.kind === "public" ? "public" : "internal"}
+      locale={locale}
+      returnPath={`/animals/${encodeURIComponent(id)}${qrTemplateRequest.kind === "public" ? "?qr_template_kind=public" : ""}`}
+      checkoutSessionId={qrTemplateRequest.checkoutSessionId}
+      checkoutReturnStatus={qrTemplateRequest.checkoutReturnStatus}
+    />}
     {toast}
   </div>;
 }
@@ -997,7 +1120,7 @@ function RecordList({ records, kind, locale, onEdit, onDelete, readOnly = false,
   return <div className="record-list">{records.map((record) => <div className="record-row" key={getString(record, "id")}><div><strong>{kind === "weight" ? formatAnimalWeight(Number(getString(record, "weightG")), locale, category) : kind === "shed" ? getString(record, "outcome") : getString(record, "title") || getString(record, "category")}</strong><small>{formatDate(kind === "weight" ? getString(record, "measuredAt") : getString(record, "occurredAt"), locale)}</small>{kind === "note" && <p>{getString(record, "body")}</p>}</div>{!readOnly && <div className="row-actions"><IconButton label={translate(locale, "edit")} onClick={() => onEdit(record)}><Icon name="edit" size={15} /></IconButton><IconButton label={translate(locale, "delete")} onClick={() => onDelete(record)}><Icon name="trash" size={15} /></IconButton></div>}</div>)}</div>;
 }
 
-function PublicSharePanel({ animalId, animalName, locale, hasPhoto, resource, reload, show }: { animalId: string; animalName: string; locale: Locale; hasPhoto: boolean; resource: PublicShareDto | null; reload: () => void; show: (message: string) => void }) {
+function PublicSharePanel({ animalId, animalName, locale, hasPhoto, resource, reload, show, onOpenQrTemplates }: { animalId: string; animalName: string; locale: Locale; hasPhoto: boolean; resource: PublicShareDto | null; reload: () => void; show: (message: string) => void; onOpenQrTemplates: (value: string, filename: string, visibleFields: string[]) => void }) {
   const t = (key: string) => translate(locale, key);
   const share = resource;
   const visible = share?.visibleFields ?? ["name", "species", "morph"];
@@ -1050,7 +1173,7 @@ function PublicSharePanel({ animalId, animalName, locale, hasPhoto, resource, re
     {url && qr && <div className="qr-share">
       <div><strong>{locale === "it" ? "QR code della scheda" : "Profile QR code"}</strong>
         <small>{locale === "it" ? "Generato localmente nel browser, senza servizi esterni." : "Generated locally in your browser, without external services."}</small>
-        <Button size="sm" variant="secondary" onClick={() => downloadQrSvg(url, "vivarqo-" + animalId + ".svg")}><Icon name="download" size={14} />{locale === "it" ? "Scarica QR SVG" : "Download QR SVG"}</Button>
+        <Button size="sm" variant="secondary" onClick={() => onOpenQrTemplates(url, "vivarqo-" + animalId + ".svg", visible)}><Icon name="download" size={14} />{locale === "it" ? "Personalizza e scarica" : "Choose print template"}</Button>
       </div>
       <svg className="share-qr" viewBox={"0 0 " + (qr.length + 8) + " " + (qr.length + 8)} role="img" aria-label={locale === "it" ? "Codice QR scheda animale" : "Animal profile QR code"} shapeRendering="crispEdges">
         <rect width={qr.length + 8} height={qr.length + 8} fill="#fff" />

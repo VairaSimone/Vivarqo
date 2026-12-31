@@ -1,7 +1,7 @@
 # Terms and Conditions — Vivarqo
 
-**Version:** 1.0  
-**Last updated:** 12 December 2026
+**Version:** 1.1  
+**Last updated:** 31 December 2026
 
 ## 1. Operator and service
 
@@ -16,7 +16,7 @@ Vivarqo is an organisational and record-keeping tool. It does not provide veteri
 
 ## 2. Accounts and permitted use
 
-To create an account, users provide a display name, email address and password, accept these Terms and verify their email address. Registration does not initiate a payment: any Premium purchase requires a separate confirmation in Stripe Checkout.
+To create an account, users provide a display name, email address and password, accept these Terms and verify their email address. Registration does not initiate a payment: any Premium subscription or QR layout purchase requires a separate confirmation in Stripe Checkout.
 
 Users must keep credentials confidential, protect their devices, keep account details current and report unauthorised access. Users must not use the service unlawfully, infringe third-party rights, attempt unauthorised access, interfere with security or availability, upload malware or upload content for which they lack the required rights or permissions.
 
@@ -30,13 +30,17 @@ Users remain responsible for record accuracy, permissions relating to uploaded d
 | Premium monthly | €4.99/month | No numerical animal or document limit; 2 GiB of private storage; up to 2 additional active collaborators |
 | Premium annual | €49.99/year | Same Premium quotas as the monthly plan |
 
-Prices are expressed in euros. Stripe Checkout displays the plan, billing interval and total amount payable before the user confirms the purchase. No separate activation fee applies. Discounts or promotions apply only when expressly shown in the order summary.
+Subscription plan prices are expressed in euros. Stripe Checkout displays the plan, billing interval and total amount before confirmation. No separate activation fee applies. Discounts or promotions apply only when expressly shown in the order summary.
 
-The checkout currently used does not provide a free trial. Plan limits may be updated prospectively; changes do not apply retroactively to periods already paid and are communicated through appropriate means in accordance with applicable law.
+Graphic QR label layouts are also available for separate one-time purchase: Minimal is free; Classic costs €1.49, Breeder €1.99, Botanical €1.99 and Registry €1.49. These purchases are not subscriptions, do not renew and do not require a Premium plan. After Stripe confirms payment and the contractual confirmation has been sent on a durable medium to the verified email address, the layout is permanently unlocked for the purchasing account. The unlock is not transferable to another account. A full refund or a lost payment dispute revokes the unlock; access may be suspended while a dispute is open. These technical entitlement effects do not limit mandatory withdrawal, refund or conformity rights.
+
+The operator states that they apply the Italian flat-rate tax scheme (regime forfetario). For transactions territorially relevant in Italy and covered by that scheme, the operator does not charge VAT to the customer as a separate VAT charge. This is not a reduced 0% VAT rate; it is the treatment applicable to a taxpayer under the flat-rate scheme. Until 31 December 2026, the reference is Article 1(58)(a) of Law 190/2014; from 1 January 2027, the reference is Article 234(1)(a) of Legislative Decree 117/2026. The QR template amounts shown are therefore one-time prices for transactions territorially relevant in Italy and covered by the scheme. For sales to consumers established in other countries, especially automatically supplied digital content or services, the place of taxation and any VAT obligations depend on the applicable EU and national rules, including relevant thresholds and any schemes such as the One Stop Shop (OSS). The current QR Checkout does not collect or verify the billing country, restrict purchases to Italy, or use Stripe Tax: purchases by consumers abroad are therefore not technically blocked, and any foreign VAT is not calculated automatically. The QR templates are offered for transactions territorially relevant in Italy; before accepting or promoting sales to consumers in other countries, the operator must verify the applicable tax treatment and adapt Checkout.
+
+The current Premium subscription checkout does not provide a free trial. Plan limits may be updated prospectively; changes do not apply retroactively to periods already paid and are communicated through appropriate means in accordance with applicable law.
 
 ## 4. Payments, renewals and cancellation
 
-Payments are handled through **Stripe Checkout**. Full card details and payment instruments are collected and processed by Stripe under its own terms; they are not stored in Vivarqo's application database.
+Payments are handled through **Stripe Checkout**. Full card details and payment instruments are collected and processed by Stripe under its own terms; they are not stored in Vivarqo's application database. QR layout purchases are one-time charges, separate from the Premium subscription, and do not renew automatically.
 
 Premium subscriptions renew automatically at the selected interval until cancelled. Users can manage their payment method and request cancellation through the Stripe billing portal, accessible from the application's Subscription area.
 
@@ -46,11 +50,13 @@ Cancellation prevents subsequent renewals according to the effective date confir
 
 ## 5. Withdrawal, refunds and conformity
 
-Where the user acts as a consumer and the Premium contract is concluded at a distance, the withdrawal rights under the Italian Consumer Code apply. The ordinary period is 14 days from contract conclusion, except where the law provides a different or more favourable period.
+Where the user acts as a consumer and concludes a distance contract for a Premium plan or a digital QR layout, the withdrawal rights under the Italian Consumer Code apply, subject to the specific statutory exceptions. The ordinary period is 14 days from contract conclusion, except where the law provides a different or more favourable period.
 
-Withdrawal may be communicated without giving a reason through an explicit and unequivocal statement sent to **simonevaira@postecertifica.it** or to the email address shown in the contact details. The statutory model withdrawal form may be used, but it is not the only valid method.
+The online withdrawal function is available in the application's **Subscription** area. For the listed contracts (QR layout purchases and recorded Premium contracts), users can select a contract and use the **“Withdraw from this contract here”** action. A subsequent screen summarises the contract and identity details and requires a separate confirmation through **“Confirm withdrawal”**. The form requires the user to declare that they are acting as a consumer, confirm their name and verified email address, and submit an unequivocal statement identifying the selected contract. The system records the declaration text and submission date and time, then queues an email receipt on a durable medium containing the essential elements of the declaration and its date and time. This function does not prevent withdrawal through other valid means, including a declaration sent to **simonevaira@postecertifica.it** or the email address shown in the contact details. The statutory model withdrawal form may also be used, but it is not the only valid method.
 
-Starting performance during the withdrawal period is subject to the statutory conditions. Where required, the consumer must expressly request that performance begin before the period expires. If the consumer subsequently withdraws, a proportionate amount for the service already supplied may be due only in the cases and under the conditions established by law. Registration, access to the service or payment alone does not automatically waive the right of withdrawal.
+For digital content supplied without a tangible medium, any exception to the right of withdrawal may apply only where all statutory conditions are met, including the consumer's prior express consent to begin supply during the withdrawal period, express acknowledgement of the loss of the right and the trader's confirmation on a durable medium. For QR layout purchases, consent to immediate supply is separate, express and optional: users may complete the purchase without giving it. Where consent has not been recorded, payment, unlocking or access to the layout alone is not treated as a loss of the withdrawal right. Where consent is given, Vivarqo retains its version, the exact text shown at checkout and its date and time. After payment is confirmed, the backend sends a contractual confirmation on a durable medium containing the layout, price, payment and consent declaration; the layout is not made available until the email provider has accepted the confirmation for sending. The statutory exception remains subject to all legal conditions, including supply actually beginning and confirmation being provided on a durable medium. For Premium subscriptions and other digital services, early performance and any proportionate amount are governed by their specific statutory conditions; QR-layout consent does not automatically extend to those services.
+
+Submitting the online declaration is not the same as cancelling future renewals and does not, by itself, mean that a refund has already been paid. The declaration is recorded and handled for the consequential steps required by applicable law.
 
 Consumers retain the statutory conformity guarantees applicable to digital services and, where the legal conditions are met, the remedies provided by law, including bringing the service into conformity, a price reduction and termination. Nothing in these Terms limits mandatory consumer rights or excludes liability that cannot legally be excluded.
 
@@ -58,7 +64,7 @@ Consumers retain the statutory conformity guarantees applicable to digital servi
 
 Users retain rights in uploaded data, documents and images. They grant the operator a limited, non-exclusive and non-transferable licence to store, process, technically reproduce and make those materials available only as necessary to provide requested features, perform backups and ensure security and support. The licence ends when content is deleted, subject to backups and legally required retention.
 
-Workspace documents and data are private by default. Public profiles are enabled voluntarily and show only fields selected by the user. Anyone with the link can view the shared information; the link may be copied or forwarded. Revocation prevents further access through Vivarqo but cannot remove copies or screenshots already obtained by third parties.
+Workspace documents and data are private by default. Public profiles are enabled voluntarily and show only fields selected by the user. A public QR code printed on a label leads to the public profile and makes the selected fields available to anyone who scans it. The link and printed code may be copied, photographed or forwarded. Revocation prevents further access through Vivarqo but cannot retrieve labels already printed or remove copies or screenshots already obtained by third parties.
 
 Users represent that they are entitled to upload and share the content and remain responsible for permissions, record accuracy and duties relating to animals and their activities.
 
@@ -76,7 +82,7 @@ Support is available through the public Help Center form and, for signed-in user
 
 The operator may restrict or suspend access where necessary to protect security, prevent abuse, address a breach of these Terms or comply with a legal obligation. Measures are proportionate to the circumstances and reasons are communicated to the user where permitted and where doing so does not compromise security or investigations.
 
-Users may stop using the service and request account deletion through settings. The deletion procedure first attempts to cancel the Stripe subscription and does not treat deletion as complete if that operation fails. When the flow completes successfully, workspace data and files are removed from primary systems; backups and legally required retention follow their respective periods.
+Users may stop using the service and request account deletion through settings. The deletion procedure first attempts to cancel the Stripe subscription and does not treat deletion as complete if that operation fails. When the flow completes successfully, workspace data, sessions and files are removed from primary systems. Minimum evidence of QR purchases, Terms acceptance, withdrawal declarations and Premium contracts is detached from the account, its identifier and the tombstone; temporary Checkout URLs and return paths are cleared. This minimised evidence is retained for a technical maximum of ten years from account deletion and is then removed by the retention worker. The period and individual fields retained must still be confirmed against the specific accounting, tax and legal-claims obligations that apply. Backup copies follow their own rotation and deletion cycles.
 
 Account deletion does not automatically cancel payment obligations already accrued or erase documents the operator must retain by law. Any amounts already due remain subject to applicable law and to the withdrawal, refund and conformity rights available to the user.
 

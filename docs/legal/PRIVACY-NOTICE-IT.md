@@ -1,7 +1,7 @@
 # Informativa sul trattamento dei dati personali — Vivarqo
 
-**Versione:** 1.0  
-**Ultimo aggiornamento:** 12 dicembre 2026
+**Versione:** 1.1  
+**Ultimo aggiornamento:** 31 dicembre 2026
 
 ## 1. Titolare del trattamento e contatti
 
@@ -27,7 +27,8 @@ Il cliente deve disporre di una base giuridica valida, fornire agli interessati 
 - **Workspace:** schede di animali e altri soggetti gestiti, identificativi, specie, morfologia, genealogia, sesso, date, cure, alimentazioni, pesi, mute, informazioni sulla salute degli animali, riproduzione, incubazione, acquari, voliere, inventario, attività, promemoria, note, dati economici e informazioni sui collaboratori. Le informazioni sulla salute degli animali non costituiscono, di per sé, dati relativi alla salute di una persona.
 - **Documenti e media:** file PDF e immagini JPEG, PNG e WebP, fotografie, nome originale, dimensione, categoria, note, scadenze e metadati di archiviazione. I file privati sono conservati nello spazio di archiviazione associato al server IONOS; il database contiene i relativi riferimenti e metadati.
 - **Condivisioni pubbliche:** quando l’utente attiva un collegamento pubblico a una scheda animale, il sistema può rendere visibili, secondo i campi selezionati dall’utente, nome, specie, morfologia, sesso, data di nascita, fotografia e descrizione. La pagina è accessibile a chiunque disponga del collegamento e la condivisione può essere revocata dall’utente.
-- **Pagamenti e assistenza:** identificativi cliente e abbonamento Stripe, piano, stato e periodo di fatturazione; nome, email, categoria e contenuto dei messaggi inviati attraverso i moduli di assistenza; richieste privacy, stato della pratica e cronologia delle comunicazioni. I dati completi della carta sono gestiti dal checkout del fornitore di pagamento e non sono previsti nel database applicativo.
+- **Pagamenti, acquisti e assistenza:** identificativi cliente e abbonamento Stripe, piano, stato e periodo di fatturazione; per gli acquisti una tantum dei modelli QR, identificativo del modello, importo e valuta, identificativi della sessione Checkout e del PaymentIntent Stripe, stato dell'operazione (inclusi pagamento in attesa, completato, scaduto, fallito, rimborsato o contestato), date degli eventi e riferimenti necessari a gestire rimborsi e contestazioni. Sono inoltre trattati l'indirizzo email e i dati minimi inclusi nelle comunicazioni di conferma dell'acquisto. Rientrano in questa categoria anche nome, email, categoria e contenuto dei messaggi inviati attraverso i moduli di assistenza, nonché richieste privacy, stato della pratica e cronologia delle comunicazioni. I dati completi della carta sono gestiti dal checkout del fornitore di pagamento e non sono memorizzati nel database applicativo.
+- **Accettazioni e dichiarazioni contrattuali dei consumatori:** versione, fonte e data/ora di accettazione dei Termini; per gli acquisti QR, modello e acquisto collegato, eventuale dichiarazione separata di richiesta di fornitura immediata e riconoscimento della perdita del recesso, testo esatto/versione e data/ora; per il recesso online, tipo e riferimento del contratto, descrizione e data di conclusione, nome dichiarato, email verificata, testo della dichiarazione, data/ora server, stato della pratica e riferimenti della ricevuta e delle comunicazioni al gestore. La dichiarazione relativa alla fornitura immediata è una dichiarazione prevista dalla disciplina dei consumatori, non il consenso GDPR alle statistiche o al marketing.
 - **Notifiche e dati tecnici:** endpoint delle notifiche push, chiavi tecniche necessarie alla consegna cifrata, preferenze, categorie e tentativi di consegna; user-agent, informazioni sul browser e dispositivo, timestamp, identificativi di richiesta, eventi di sicurezza e dati diagnostici. Gli indirizzi IP possono essere trattati nei log tecnici dell’infrastruttura; nelle sessioni applicative il valore utilizzato è sottoposto a HMAC.
 - **Statistiche facoltative:** se l’utente presta il consenso, Umami riceve dati relativi alle sole pagine pubbliche autorizzate, titolo della pagina, referrer limitato all’origine (e al percorso per collegamenti interni), parametri UTM ammessi ed eventi selezionati del percorso di registrazione con il solo piano scelto. L’indirizzo IP e lo User-Agent sono elaborati per generare un identificativo pseudonimo con rotazione giornaliera. Non vengono inviati nome, email, identificativo account, dati del workspace o informazioni sugli animali.
 
@@ -36,8 +37,10 @@ Il cliente deve disporre di una base giuridica valida, fornire agli interessati 
 | Finalità | Base giuridica |
 |---|---|
 | Registrazione, verifica email, autenticazione, account, workspace e funzioni richieste | Esecuzione del contratto o misure precontrattuali richieste dall’interessato, art. 6(1)(b) GDPR |
-| Pagamenti, abbonamenti e gestione dei rinnovi | Esecuzione del contratto, art. 6(1)(b) GDPR |
+| Pagamenti, abbonamenti e acquisti una tantum dei modelli QR | Esecuzione del contratto, art. 6(1)(b) GDPR |
+| Gestione delle dichiarazioni online di recesso e delle prove di accettazione/fornitura digitale | Esecuzione del contratto, art. 6(1)(b); obbligo legale, art. 6(1)(c), e tutela dei diritti, art. 6(1)(f), quando applicabili e nei limiti necessari |
 | Fatturazione e obblighi amministrativi, fiscali e contabili | Obbligo legale, art. 6(1)(c) GDPR |
+| Prevenzione e gestione di frodi, contestazioni di pagamento e tutela dei diritti | Legittimo interesse del titolare, art. 6(1)(f) GDPR, nei limiti del necessario e previo bilanciamento |
 | Sicurezza, prevenzione degli abusi, protezione degli account, gestione incidenti e continuità del servizio | Legittimo interesse del titolare, art. 6(1)(f) GDPR |
 | Assistenza e gestione delle richieste privacy | Esecuzione del contratto, obbligo legale o legittimo interesse alla gestione documentata delle richieste, secondo il caso |
 | Notifiche push richieste dall’utente | Erogazione della funzione richiesta e preferenze espresse dall’utente, oltre all’autorizzazione tecnica del browser/dispositivo |
@@ -55,13 +58,13 @@ L’utente deve inserire soltanto dati che è autorizzato a trattare e deve evit
 
 La funzione di condivisione consente all’utente di generare un collegamento pubblico a una scheda animale e di scegliere quali campi mostrare. Chiunque possieda il collegamento può consultare i dati selezionati senza autenticarsi. Le pagine condivise sono contrassegnate per non essere indicizzate dai motori di ricerca, ma tale impostazione non garantisce riservatezza né impedisce a chi riceve il collegamento di copiarlo o inoltrarlo.
 
-L’utente che attiva la condivisione è responsabile della scelta dei dati pubblicati e deve verificare di avere titolo e base giuridica per renderli accessibili. Può disattivare il collegamento dalle funzioni di gestione delle condivisioni.
+L’utente che attiva la condivisione è responsabile della scelta dei dati pubblicati e deve verificare di avere titolo e base giuridica per renderli accessibili. Può disattivare il collegamento dalle funzioni di gestione delle condivisioni. Il collegamento può essere rappresentato anche da un codice QR stampato su un'etichetta: chiunque scansioni il codice può raggiungere la stessa pagina pubblica e consultare i campi abilitati dall'utente. La stampa e la distribuzione fisica dell'etichetta non rendono privata la condivisione.
 
 ## 7. Destinatari e fornitori di servizi
 
 Il fornitore dell’infrastruttura VPS e dell’hosting applicativo è **IONOS SE**. Sull’infrastruttura IONOS sono ospitati i container applicativi, il database PostgreSQL, i file privati, il servizio Umami e i backup Restic configurati. La località fisica del server dipende dal datacenter associato al servizio IONOS acquistato dal titolare.
 
-Per i pagamenti e gli abbonamenti Vivarqo utilizza **Stripe Checkout** e il portale di gestione degli abbonamenti. I dati inseriti nella procedura ospitata da Stripe sono trattati secondo le informative e le condizioni di quel servizio. Il ruolo privacy di Stripe può variare in base alla specifica operazione e alle finalità perseguite.
+Per gli abbonamenti e per gli acquisti una tantum dei modelli QR Vivarqo utilizza **Stripe Checkout**; per la gestione degli abbonamenti è disponibile anche il portale Stripe. Stripe riceve i dati necessari alla sessione di pagamento, alla verifica dell'incasso e, se abilitati, alla gestione di ricevute, rimborsi e contestazioni. I dati inseriti nella procedura ospitata da Stripe sono trattati secondo le informative e le condizioni di quel servizio. Il ruolo privacy di Stripe può variare in base alla specifica operazione e alle finalità perseguite.
 
 Le email transazionali (ad esempio verifica dell’indirizzo email, recupero dell’accesso e comunicazioni di servizio) sono inviate tramite il provider configurato per l’infrastruttura Vivarqo: **Brevo** nella configurazione predefinita del deployment; il software supporta anche **Resend** se selezionato. Il provider riceve i dati necessari all’invio, quali indirizzo email, mittente, oggetto e contenuto del messaggio.
 
@@ -91,6 +94,7 @@ L’interessato può chiedere al titolare ulteriori informazioni sui fornitori, 
 - **Backup applicativi Restic:** retention configurata di 7 snapshot giornalieri, 5 settimanali e 12 mensili. I backup sono cifrati e conservati sullo stesso server IONOS, nello stesso filesystem della VPS; non costituiscono una copia off-site. I dati cancellati dai sistemi principali possono rimanere nei backup fino alla scadenza o sostituzione degli snapshot.
 - **Richieste privacy:** per il tempo necessario alla loro gestione, alla dimostrazione delle attività svolte e alla tutela dei diritti del titolare e degli interessati.
 - **Log tecnici e di sicurezza:** secondo le esigenze di sicurezza, diagnosi e continuità del servizio e le impostazioni di rotazione dell’infrastruttura.
+- **Evidenze commerciali e contrattuali (acquisti QR, accettazioni dei Termini, dichiarazioni di recesso e contratti Premium):** durante il rapporto sono conservati i dati minimi necessari a verificare il contratto, l'accettazione, il pagamento e la gestione di rimborsi, contestazioni e diritti contrattuali. Quando l'account viene cancellato, tali evidenze sono scollegate dall'account e dal tombstone; per gli acquisti QR vengono eliminati anche URL temporanei di Checkout e percorsi di ritorno. Il codice del branch applica una scadenza tecnica di dieci anni dalla cancellazione dell'account e il worker elimina i record scollegati alla scadenza. Tale durata è un limite tecnico prudenziale da verificare rispetto agli obblighi contabili, fiscali e di tutela dei diritti effettivamente applicabili; non significa che ogni identificativo tecnico Stripe debba essere conservato per dieci anni. Le dichiarazioni di recesso in stato `received` o `processing` e i relativi contratti QR/Premium restano conservati oltre la scadenza finché la pratica non passa a uno stato terminale.
 - **Dati contabili e fiscali:** per i periodi previsti dalla normativa applicabile.
 
 ## 10. Diritti degli interessati
@@ -103,9 +107,9 @@ Il titolare può chiedere informazioni aggiuntive strettamente necessarie a veri
 
 ## 11. Cancellazione dell’account e dei dati
 
-La cancellazione dell’account richiede l’autenticazione con la password corrente e una conferma esplicita. Il backend tenta prima di annullare l’abbonamento Stripe; se il provider non conferma l’annullamento, la procedura viene interrotta. La procedura rimuove quindi i file privati e i principali record gestionali, le sessioni, i token, le notifiche, le iscrizioni push e i riferimenti ai documenti.
+La cancellazione dell’account richiede l’autenticazione con la password corrente e una conferma esplicita. Il backend tenta prima di annullare l’abbonamento Stripe; se il provider non conferma l’annullamento, la procedura viene interrotta. La procedura rimuove quindi i file privati e i principali record gestionali, le sessioni, i token, le notifiche, le iscrizioni push e i riferimenti ai documenti. Le evidenze minime di acquisto QR, accettazione dei Termini, dichiarazioni di recesso e contratti Premium vengono scollegate dall'account e dal tombstone; per gli acquisti QR vengono cancellati anche URL temporanei di Checkout e percorsi di ritorno. Il codice del branch imposta una scadenza tecnica di dieci anni dalla cancellazione dell'account e il worker elimina i record scollegati alla scadenza. La durata e i singoli campi da mantenere devono essere confermati rispetto agli specifici obblighi contabili, fiscali e di tutela dei diritti applicabili. Il record utente pseudonimizzato (tombstone) non ha ancora una scadenza automatica documentata.
 
-Al termine, il record dell’account viene sostituito con un identificativo tecnico pseudonimizzato. Se la cancellazione dei file o l’annullamento dell’abbonamento non riescono, la procedura non è considerata completata e deve essere ripetuta o gestita tramite assistenza.
+Se la cancellazione dei file o l’annullamento dell’abbonamento non riescono, la procedura non è considerata completata e deve essere ripetuta o gestita tramite assistenza.
 
 La cancellazione dai sistemi principali non modifica immediatamente i backup già creati né gli archivi autonomi dei fornitori. Le copie di backup seguono i termini di conservazione indicati sopra; i dati che devono essere mantenuti per obblighi fiscali, contabili o per la tutela di diritti possono essere conservati per il periodo strettamente necessario.
 

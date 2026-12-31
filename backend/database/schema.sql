@@ -555,7 +555,7 @@ CREATE TABLE finance_entries (
 );
 
 -- ---------------------------------------------------------------------------
--- 8. Abbonamenti, webhook e audit
+-- 8. Abbonamenti, webhook, acquisti QR una tantum e audit
 -- ---------------------------------------------------------------------------
 CREATE TABLE subscriptions (
     id                      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -577,6 +577,30 @@ CREATE TABLE subscriptions (
     )
 );
 
+CREATE TABLE subscription_contracts (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE,
+    stripe_customer_id VARCHAR(128) NOT NULL,
+    stripe_subscription_id VARCHAR(128) NOT NULL UNIQUE,
+    stripe_price_id VARCHAR(128),
+    billing_interval VARCHAR(12) CHECK (billing_interval IS NULL OR billing_interval IN ('monthly', 'annual')),
+    status VARCHAR(32) NOT NULL,
+    contract_concluded_at TIMESTAMPTZ(6) NOT NULL,
+    current_period_start TIMESTAMPTZ(6),
+    current_period_end TIMESTAMPTZ(6),
+    cancel_at_period_end BOOLEAN NOT NULL DEFAULT FALSE,
+    last_stripe_event_created_at TIMESTAMPTZ(6),
+    retention_expires_at TIMESTAMPTZ(6),
+    created_at TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX subscription_contracts_user_concluded_idx
+  ON subscription_contracts(user_id, contract_concluded_at DESC);
+CREATE INDEX subscription_contracts_retention_idx
+  ON subscription_contracts(retention_expires_at);
+CREATE INDEX subscription_contracts_customer_idx
+  ON subscription_contracts(stripe_customer_id);
+
 CREATE TABLE stripe_webhook_events (
     id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     stripe_event_id     VARCHAR(128) NOT NULL UNIQUE,
@@ -589,6 +613,77 @@ CREATE TABLE stripe_webhook_events (
                         CHECK (result IN ('pending', 'processed', 'failed', 'ignored')),
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE TABLE qr_template_purchases (
+    id                      UUID NOT NULL DEFAULT gen_random_uuid(),
+    user_id                 UUID,
+    template_id             VARCHAR(48) NOT NULL,
+    status                  VARCHAR(20) NOT NULL DEFAULT 'pending',
+    checkout_attempt        INTEGER NOT NULL DEFAULT 0,
+    stripe_checkout_session_id VARCHAR(128),
+    stripe_payment_intent_id VARCHAR(128),
+    checkout_url             TEXT,
+    checkout_return_path     VARCHAR(180),
+    immediate_supply_consent_at TIMESTAMPTZ(6),
+    immediate_supply_consent_version VARCHAR(40),
+    immediate_supply_consent_text TEXT,
+    billing_country          CHAR(2),
+    retention_expires_at     TIMESTAMPTZ(6),
+    amount_total             INTEGER,
+    currency                 VARCHAR(3),
+    expires_at               TIMESTAMPTZ(6),
+    paid_at                  TIMESTAMPTZ(6),
+    unlocked_at              TIMESTAMPTZ(6),
+    created_at               TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at               TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT qr_template_purchases_pkey PRIMARY KEY (id),
+    CONSTRAINT qr_template_purchases_user_id_fkey
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT qr_template_purchases_status_check
+      CHECK (status IN ('creating', 'pending', 'paid', 'expired', 'failed', 'refunded', 'disputed', 'dispute_lost', 'withdrawal_requested'))
+);
+
+-- Keep existing databases aligned with the baseline schema as well as fresh installs.
+ALTER TABLE qr_template_purchases
+  ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ(6);
+
+CREATE TABLE terms_acceptances (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id     UUID REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE,
+    terms_version VARCHAR(32) NOT NULL,
+    source      VARCHAR(32) NOT NULL,
+    accepted_at TIMESTAMPTZ(6) NOT NULL,
+    retention_expires_at TIMESTAMPTZ(6),
+    created_at  TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX terms_acceptances_user_accepted_idx ON terms_acceptances(user_id, accepted_at DESC);
+
+CREATE TABLE consumer_withdrawals (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE,
+    contract_type VARCHAR(32) NOT NULL CHECK (contract_type IN ('qr_template', 'premium_subscription')),
+    contract_reference VARCHAR(128) NOT NULL,
+    contract_description VARCHAR(240) NOT NULL,
+    contract_concluded_at TIMESTAMPTZ(6) NOT NULL,
+    requester_name VARCHAR(120) NOT NULL,
+    confirmation_email CITEXT NOT NULL,
+    declaration_text TEXT NOT NULL,
+    submitted_at TIMESTAMPTZ(6) NOT NULL,
+    status VARCHAR(24) NOT NULL DEFAULT 'received'
+      CHECK (status IN ('received', 'processing', 'refunded', 'completed', 'rejected')),
+    handled_at TIMESTAMPTZ(6),
+    handling_note TEXT,
+    retention_expires_at TIMESTAMPTZ(6) NOT NULL,
+    created_at TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE UNIQUE INDEX consumer_withdrawals_user_contract_key ON consumer_withdrawals(user_id, contract_type, contract_reference);
+CREATE INDEX consumer_withdrawals_user_submitted_idx ON consumer_withdrawals(user_id, submitted_at DESC);
+CREATE INDEX consumer_withdrawals_status_submitted_idx ON consumer_withdrawals(status, submitted_at DESC);
+CREATE INDEX consumer_withdrawals_retention_idx ON consumer_withdrawals(retention_expires_at);
+CREATE INDEX consumer_withdrawals_contract_status_idx ON consumer_withdrawals(contract_type, contract_reference, status);
+CREATE INDEX terms_acceptances_retention_idx ON terms_acceptances(retention_expires_at);
+CREATE INDEX qr_template_purchases_retention_idx ON qr_template_purchases(retention_expires_at);
 
 CREATE TABLE audit_events (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -629,6 +724,23 @@ CREATE UNIQUE INDEX tasks_one_open_per_reminder_rule_idx ON tasks (reminder_rule
 CREATE INDEX push_subscriptions_user_idx ON push_subscriptions (user_id);
 CREATE INDEX notifications_user_created_idx ON notifications (user_id, created_at DESC);
 CREATE INDEX stripe_webhook_events_pending_idx ON stripe_webhook_events (result, event_type, stripe_customer_id, stripe_subscription_id, stripe_event_created_at) WHERE result = 'pending';
+CREATE UNIQUE INDEX qr_template_purchases_user_template_unique
+  ON qr_template_purchases(user_id, template_id)
+  WHERE status = 'creating'
+     OR status = 'pending'
+     OR status = 'paid'
+     OR status = 'disputed'
+     OR status = 'dispute_lost'
+     OR status = 'withdrawal_requested';
+CREATE INDEX qr_template_purchases_user_template_created_idx
+  ON qr_template_purchases(user_id, template_id, created_at DESC);
+CREATE UNIQUE INDEX qr_template_purchases_stripe_checkout_session_id_key
+  ON qr_template_purchases(stripe_checkout_session_id);
+CREATE UNIQUE INDEX qr_template_purchases_stripe_payment_intent_id_key
+  ON qr_template_purchases(stripe_payment_intent_id);
+CREATE INDEX qr_template_purchases_user_status_idx
+  ON qr_template_purchases(user_id, status);
+
 CREATE INDEX notifications_user_unread_idx ON notifications (user_id, created_at DESC) WHERE read_at IS NULL;
 CREATE INDEX notifications_user_category_target_idx ON notifications (user_id, category, target_path);
 CREATE INDEX reproduction_cycles_user_status_started_idx ON reproduction_cycles (user_id, status, started_on DESC);

@@ -4777,6 +4777,91 @@ paths:
                 $ref: '#/components/schemas/BillingCheckoutResponse'
         '503':
           $ref: '#/components/responses/Error'
+  /api/v1/billing/qr-templates:
+    get:
+      operationId: listBillingQrTemplates
+      tags: [Billing]
+      summary: Elenca i template QR disponibili e quelli sbloccati dall'account
+      responses:
+        '200':
+          description: Catalogo dei modelli QR con prezzo e stato di sblocco.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingQrTemplateCatalogueResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+  /api/v1/billing/qr-templates/checkout-status:
+    get:
+      operationId: getBillingQrTemplateCheckoutStatus
+      tags: [Billing]
+      summary: Legge lo stato server-side di un pagamento QR dopo il ritorno da Stripe
+      parameters:
+        - name: sessionId
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 10
+            maxLength: 128
+            pattern: '^cs_[A-Za-z0-9_-]+$'
+      responses:
+        '200':
+          description: Stato dell'acquisto associato alla sessione e all'account autenticato.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [templateId, status, updatedAt, unlockedAt]
+                properties:
+                  templateId: { type: string, enum: [classic, breeder, botanical, registry] }
+                  status: { type: string, enum: [creating, pending, paid, expired, failed, refunded, disputed, dispute_lost] }
+                  updatedAt: { type: string, format: date-time }
+                  unlockedAt: { type: [string, 'null'], format: date-time }
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /api/v1/billing/qr-templates/{templateId}/checkout:
+    post:
+      operationId: createBillingQrTemplateCheckout
+      tags: [Billing]
+      summary: Crea un pagamento una tantum per sbloccare un template QR in modo permanente
+      parameters:
+        - name: templateId
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [classic, breeder, botanical, registry]
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/domain/billing.routes.ts
+          symbol: qrTemplateCheckoutSchema
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BillingQrTemplateCheckoutRequest'
+      responses:
+        '200':
+          description: URL Stripe Checkout oppure conferma di template già sbloccato.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingQrTemplateCheckoutResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '502':
+          $ref: '#/components/responses/Error'
   /api/v1/billing/portal:
     post:
       operationId: createBillingPortal
@@ -4871,6 +4956,185 @@ paths:
               schema:
                 $ref: '#/components/schemas/AccountPreferencesResponse'
         '400':
+          $ref: '#/components/responses/Error'
+  /api/v1/account/terms-acceptance:
+    post:
+      operationId: acceptCurrentAccountTerms
+      tags: [Account]
+      summary: Registra la nuova accettazione dei Termini
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/account/account.routes.ts
+          symbol: termsAcceptanceSchema
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [accepted, termsVersion]
+              properties:
+                accepted:
+                  type: boolean
+                  const: true
+                termsVersion:
+                  type: string
+                  const: '2026-12-31'
+      responses:
+        '200':
+          description: Accettazione registrata con data e ora.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accepted, termsVersion, acceptedAt]
+                properties:
+                  accepted:
+                    type: boolean
+                    const: true
+                  termsVersion:
+                    type: string
+                    const: '2026-12-31'
+                  acceptedAt:
+                    type: string
+                    format: date-time
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /api/v1/account/withdrawals/contracts:
+    get:
+      operationId: listConsumerWithdrawalContracts
+      tags: [Account]
+      summary: Elenca i contratti disponibili per l'esercizio online del recesso
+      responses:
+        '200':
+          description: Identità verificata e contratti dell'account con stato di eventuali dichiarazioni già inviate.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [identity, contracts]
+                properties:
+                  identity:
+                    type: object
+                    required: [name, email]
+                    properties:
+                      name:
+                        type: string
+                      email:
+                        type: string
+                        format: email
+                  contracts:
+                    type: array
+                    items:
+                      type: object
+                      required: [contractType, contractReference, contractDescription, contractConcludedAt, state, amountTotal, currency, withdrawal]
+                      properties:
+                        contractType:
+                          type: string
+                          enum: [qr_template, premium_subscription]
+                        contractReference:
+                          type: string
+                        contractDescription:
+                          type: string
+                        contractConcludedAt:
+                          type: string
+                          format: date-time
+                        state:
+                          type: string
+                        amountTotal:
+                          type: [integer, "null"]
+                          description: Importo in centesimi di euro, null per contratti Premium.
+                        currency:
+                          type: [string, "null"]
+                        withdrawal:
+                          type: [object, "null"]
+                          required: [id, status, submittedAt]
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                            status:
+                              type: string
+                              enum: [received, processing, refunded, completed, rejected]
+                            submittedAt:
+                              type: string
+                              format: date-time
+        '401':
+          $ref: '#/components/responses/Error'
+  /api/v1/account/withdrawals:
+    post:
+      operationId: submitConsumerWithdrawal
+      tags: [Account]
+      summary: Trasmette una dichiarazione online di recesso
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/account/account.routes.ts
+          symbol: consumerWithdrawalSchema
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [contractType, contractReference, isConsumer, confirmIdentity]
+              properties:
+                contractType:
+                  type: string
+                  enum: [qr_template, premium_subscription]
+                contractReference:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+                isConsumer:
+                  type: boolean
+                  const: true
+                confirmIdentity:
+                  type: boolean
+                  const: true
+      responses:
+        '202':
+          description: Dichiarazione registrata; la ricevuta email su supporto durevole è stata accodata.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [withdrawal]
+                properties:
+                  withdrawal:
+                    type: object
+                    required: [id, status, submittedAt, confirmationEmail, contractDescription]
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      status:
+                        type: string
+                        enum: [received, processing, refunded, completed, rejected]
+                      submittedAt:
+                        type: string
+                        format: date-time
+                      confirmationEmail:
+                        type: string
+                        format: email
+                      contractDescription:
+                        type: string
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
           $ref: '#/components/responses/Error'
   /api/v1/reproduction-cycles/{id}/clutches:
     get:
@@ -5557,6 +5821,69 @@ paths:
           content:
             application/json:
               schema: { type: object, required: [moves], properties: { moves: { type: array, items: { type: object } } } }
+  /api/v1/animals/qr/bulk:
+    post:
+      operationId: createAnimalQrBulk
+      tags: [Animals]
+      summary: Genera o recupera in blocco i QR degli animali selezionati
+      description: Accetta solo animali attivi dell'account autenticato. Per kind=public tutte le schede devono avere una condivisione attiva e non revocata; in risposta vengono restituiti esclusivamente i campi della relativa allowlist. Per kind=internal vengono creati o recuperati token privati distinti.
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/animals/animal-management.routes.ts
+          symbol: bulkQrSchema
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [animalIds]
+              properties:
+                animalIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  uniqueItems: true
+                  items: { type: string, format: uuid }
+                kind:
+                  type: string
+                  enum: [internal, public]
+                  default: internal
+      responses:
+        '200':
+          description: QR ordinati come gli ID richiesti.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [kind, items]
+                properties:
+                  kind: { type: string, enum: [internal, public] }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [animalId, name, path]
+                      properties:
+                        animalId: { type: string, format: uuid }
+                        name: { type: string }
+                        identifier: { type: [string, 'null'] }
+                        species: { type: [string, 'null'] }
+                        morph: { type: [string, 'null'] }
+                        sex: { type: [string, 'null'] }
+                        birthDate: { type: [string, 'null'], format: date-time }
+                        path: { type: string }
+                        visibleFields:
+                          type: array
+                          items: { type: string }
+        '400':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
   /api/v1/animals/{id}/internal-qr:
     parameters:
       - $ref: '#/components/parameters/Id'
@@ -14330,6 +14657,73 @@ components:
           },
           "ready": {
             "type": "boolean"
+          }
+        }
+      }
+    BillingQrTemplateCheckoutRequest:
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "returnPath": {
+            "type": "string",
+            "maxLength": 180,
+            "pattern": "^/(?:billing|animals/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?:\\\\?qr_template_kind=public)?)$"
+          }
+        }
+      }
+    BillingQrTemplateCheckoutResponse:
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["alreadyUnlocked", "url", "sessionId"],
+        "properties": {
+          "alreadyUnlocked": { "type": "boolean" },
+          "url": { "type": ["string", "null"], "format": "uri" },
+          "sessionId": { "type": ["string", "null"] }
+        }
+      }
+    BillingQrTemplateCatalogueResponse:
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["templates", "purchases"],
+        "properties": {
+          "templates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "name", "description", "priceAmount", "currency", "unlocked", "unlockedAt"],
+              "properties": {
+                "id": { "type": "string", "enum": ["minimal", "classic", "breeder", "botanical", "registry"] },
+                "name": { "type": "string" },
+                "description": { "type": "string" },
+                "priceAmount": { "type": "integer", "minimum": 0 },
+                "currency": { "type": "string", "const": "EUR" },
+                "unlocked": { "type": "boolean" },
+                "unlockedAt": { "type": ["string", "null"], "format": "date-time" }
+              }
+            }
+          },
+          "purchases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "templateId", "templateName", "status", "amountTotal", "currency", "createdAt", "unlockedAt", "paymentReference"],
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "templateId": { "type": "string", "enum": ["minimal", "classic", "breeder", "botanical", "registry"] },
+                "templateName": { "type": "string" },
+                "status": { "type": "string", "enum": ["creating", "pending", "paid", "expired", "failed", "refunded", "disputed", "dispute_lost"] },
+                "amountTotal": { "type": ["integer", "null"], "minimum": 0 },
+                "currency": { "type": ["string", "null"] },
+                "createdAt": { "type": "string", "format": "date-time" },
+                "unlockedAt": { "type": ["string", "null"], "format": "date-time" },
+                "paymentReference": { "type": ["string", "null"] }
+              }
+            }
           }
         }
       }

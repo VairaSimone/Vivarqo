@@ -1,7 +1,7 @@
 # Privacy Notice — Vivarqo
 
-**Version:** 1.0  
-**Last updated:** 12 December 2026
+**Version:** 1.1  
+**Last updated:** 31 December 2026
 
 ## 1. Data controller and contact details
 
@@ -27,7 +27,8 @@ The customer must have a valid legal basis, provide individuals with the require
 - **Workspace data:** animal and managed-subject profiles, identifiers, species, morphology, lineage, sex, dates, care, feeding, weights, sheds, animal-health information, breeding, incubation, aquariums, aviaries, inventory, activities, reminders, notes, financial entries and collaborator information. Animal-health information is not, in itself, human health data.
 - **Documents and media:** PDF files and JPEG, PNG and WebP images, photographs, original filenames, file sizes, categories, notes, expiry dates and storage metadata. Private files are stored in the storage space associated with the IONOS server; the database contains the related references and metadata.
 - **Public sharing:** when a user enables a public link to an animal profile, the system may display, according to the fields selected by the user, the animal's name, species, morph, sex, date of birth, photograph and description. The page is accessible to anyone who has the link, and the user can revoke the share.
-- **Payments and support:** Stripe customer and subscription identifiers, plan, status and billing period; name, email address, category and contents of messages submitted through support forms; privacy requests, case status and communication history. Full card details are handled by the payment provider's checkout and are not intended to be stored in the application database.
+- **Payments, purchases and support:** Stripe customer and subscription identifiers, plan, status and billing period; for one-time QR layout purchases, the layout identifier, amount and currency, Stripe Checkout Session and PaymentIntent identifiers, transaction status (including pending, paid, expired, failed, refunded or disputed), event dates and references needed to handle refunds and disputes. The email address and the minimum information included in purchase-confirmation communications are also processed. This category also includes names, email addresses, categories and message contents submitted through support forms, as well as privacy requests, case status and communication history. Full card details are handled by the payment provider's checkout and are not stored in the application database.
+- **Consumer contract acceptances and declarations:** the version, source and date/time of Terms acceptance; for QR purchases, the linked layout and purchase, any separate request for immediate supply and acknowledgement of loss of withdrawal rights, its exact text/version and timestamp; for online withdrawal, the contract type and reference, description and conclusion date, declared name, verified email, declaration text, server timestamp, case status and receipt/operator communication references. The immediate-supply declaration is a consumer-law declaration, not GDPR consent for analytics or marketing.
 - **Notifications and technical data:** push-notification endpoints, technical keys required for encrypted delivery, preferences, categories and delivery attempts; User-Agent, browser and device information, timestamps, request identifiers, security events and diagnostic data. IP addresses may be processed in infrastructure logs; in application session records, the value used is HMAC-hashed.
 - **Optional analytics:** if the user gives consent, Umami receives information about approved public pages only, page title, referrer limited to the origin (and path for internal links), approved UTM parameters and selected registration events containing only the selected plan. The IP address and User-Agent are processed to generate a pseudonymous identifier that rotates daily. Name, email, account identifier, workspace data and animal information are not sent.
 
@@ -36,8 +37,10 @@ The customer must have a valid legal basis, provide individuals with the require
 | Purpose | Legal basis |
 |---|---|
 | Registration, email verification, authentication, accounts, workspaces and requested features | Performance of a contract or pre-contractual steps requested by the individual, Article 6(1)(b) GDPR |
-| Payments, subscriptions and renewals | Performance of a contract, Article 6(1)(b) GDPR |
+| Payments, subscriptions and one-time QR layout purchases | Performance of a contract, Article 6(1)(b) GDPR |
+| Online withdrawal declarations and digital-supply/Terms acceptance evidence | Performance of a contract, Article 6(1)(b); legal obligation, Article 6(1)(c), and establishment/exercise/defence of legal claims, Article 6(1)(f), where applicable and limited to what is necessary |
 | Invoicing and administrative, tax and accounting obligations | Legal obligation, Article 6(1)(c) GDPR |
+| Fraud prevention, payment-dispute handling and the establishment, exercise or defence of legal claims | Controller's legitimate interests, Article 6(1)(f) GDPR, limited to what is necessary and subject to balancing |
 | Security, abuse prevention, account protection, incident management and service continuity | Controller's legitimate interests, Article 6(1)(f) GDPR |
 | Support and privacy requests | Contract performance, legal obligation or legitimate interests in documented request handling, as applicable |
 | Push notifications requested by the user | Delivery of the requested feature and user preferences, together with browser/device permission |
@@ -55,13 +58,13 @@ Users must enter only data they are authorised to process and should avoid enter
 
 The sharing feature allows users to create a public link to an animal profile and choose which fields to display. Anyone with the link can view the selected data without signing in. Shared pages are marked not to be indexed by search engines, but this setting does not guarantee confidentiality or prevent recipients from copying or forwarding the link.
 
-The user who enables sharing is responsible for selecting the published data and must ensure that they are entitled and have a legal basis to make those data accessible. The link can be disabled through the sharing-management features.
+The user who enables sharing is responsible for selecting the published data and must ensure that they are entitled and have a legal basis to make those data accessible. The link can be disabled through the sharing-management features. The link may also be represented by a QR code printed on a label: anyone scanning that code can reach the same public page and view the fields enabled by the user. Printing and physically distributing the label do not make the share private.
 
 ## 7. Recipients and service providers
 
 The VPS infrastructure and application hosting provider is **IONOS SE**. Application containers, the PostgreSQL database, private files, the Umami service and configured Restic backups are hosted on IONOS infrastructure. The physical server location depends on the data centre associated with the IONOS service purchased by the controller.
 
-For payments and subscriptions, Vivarqo uses **Stripe Checkout** and the subscription-management portal. Data entered into the Stripe-hosted flow are processed under that service's notices and terms. Stripe's privacy role may vary according to the specific operation and purposes involved.
+For subscriptions and one-time QR layout purchases, Vivarqo uses **Stripe Checkout**; the Stripe portal is also available for subscription management. Stripe receives the data needed to create the payment session, verify payment and, where enabled, handle receipts, refunds and disputes. Data entered into the Stripe-hosted flow are processed under that service's notices and terms. Stripe's privacy role may vary according to the specific operation and purposes involved.
 
 Transactional emails (such as email verification, account recovery and service communications) are sent through the provider configured for Vivarqo: **Brevo** in the deployment's default configuration; the software also supports **Resend** if selected. The provider receives the data needed to send the message, such as email address, sender, subject and message content.
 
@@ -91,6 +94,7 @@ Individuals may ask the controller for further information about providers, proc
 - **Application Restic backups:** configured retention of 7 daily, 5 weekly and 12 monthly snapshots. Backups are encrypted and stored on the same IONOS server and VPS filesystem; they are not an off-site copy. Data deleted from primary systems may remain in backups until the snapshots expire or are replaced.
 - **Privacy requests:** for as long as necessary to handle them, demonstrate the actions taken and protect the rights of the controller and individuals.
 - **Technical and security logs:** according to security, diagnostic and service-continuity needs and the infrastructure's log-rotation settings.
+- **Commercial and contractual evidence (QR purchases, Terms acceptances, withdrawal declarations and Premium contracts):** while the relationship is active, minimum information needed to verify the contract, acceptance, payment and handling of refunds, disputes and contractual rights is retained. When an account is deleted, this evidence is detached from the account and tombstone; temporary Checkout URLs and return paths are also cleared from QR purchase records. The branch applies a technical expiry of ten years from account deletion and the worker removes detached rows after that expiry. This is a conservative technical limit that must be checked against the accounting, tax and legal-claims obligations that actually apply; it does not mean every Stripe technical identifier must be retained for ten years. Withdrawal declarations with status `received` or `processing` and their related QR/Premium contract records remain retained beyond expiry until the case reaches a terminal status.
 - **Accounting and tax data:** for the periods required by applicable law.
 
 ## 10. Data-subject rights
@@ -103,9 +107,9 @@ Where there are reasonable doubts, the controller may request additional informa
 
 ## 11. Account and data deletion
 
-Account deletion requires authentication with the current password and explicit confirmation. The backend first attempts to cancel the Stripe subscription; if the provider does not confirm cancellation, the procedure is stopped. The procedure then removes private files and the main management records, sessions, tokens, notifications, push subscriptions and document references.
+Account deletion requires authentication with the current password and explicit confirmation. The backend first attempts to cancel the Stripe subscription; if the provider does not confirm cancellation, the procedure is stopped. The procedure then removes private files and the main management records, sessions, tokens, notifications, push subscriptions and document references. Minimum evidence of QR purchases, Terms acceptance, withdrawal declarations and Premium contracts is detached from the account and tombstone; temporary Checkout URLs and return paths are also cleared from QR purchase records. The branch applies a technical expiry of ten years from account deletion and the worker removes detached rows after that expiry. The period and individual fields retained must be confirmed against the specific accounting, tax and legal-claims obligations that apply. The pseudonymised user record (tombstone) does not yet have a documented automatic expiry.
 
-At the end of the procedure, the account record is replaced with a pseudonymised technical identifier. If file deletion or subscription cancellation fails, the procedure is not considered complete and must be retried or handled through support.
+If file deletion or subscription cancellation fails, the procedure is not considered complete and must be retried or handled through support.
 
 Deletion from primary systems does not immediately modify existing backups or independent provider archives. Backup copies follow the retention periods stated above; data that must be retained for tax, accounting or legal-claim purposes may be kept for the strictly necessary period.
 

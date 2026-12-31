@@ -25,6 +25,7 @@ const ctx=(r:{locals:Record<string,unknown>})=>r.locals.auth as AuthContext;
 const locSchema=z.object({kind:z.enum(kinds),name:z.string().trim().min(1).max(120),parentId:uuid.nullable().optional(),sortOrder:z.number().int().min(-10000).max(10000).default(0),environmentProfile:environmentProfileSchema.nullable().optional()}).strict();
 const locationPatchSchema=z.object({name:z.string().trim().min(1).max(120).optional(),sortOrder:z.number().int().min(-10000).max(10000).optional(),isActive:z.boolean().optional(),environmentProfile:environmentProfileSchema.nullable().optional()}).strict();
 const moveSchema=z.object({animalIds:z.array(uuid).min(1).max(500),toLocationId:uuid.nullable(),movedAt:z.string().datetime({offset:true}).optional(),reason:z.string().trim().max(500).nullable().optional()}).strict();
+const bulkQrSchema=z.object({animalIds:z.array(uuid).min(1).max(500),kind:z.enum(["internal","public"]).default("internal")}).strict();
 const savedFilterSchema=z.object({name:z.string().trim().min(1).max(80),filters:z.record(z.string(),z.unknown()).default({})}).strict();
 const transferSchema=z.object({type:z.enum(["sale","gift","breeder_transfer"]),recipientName:z.string().trim().min(1).max(160),recipientEmail:z.string().trim().email().max(254).nullable().optional(),recipientBreeder:z.string().trim().max(160).nullable().optional(),transferredAt:z.string().datetime({offset:true}),priceCents:z.number().int().nonnegative().max(100000000).nullable().optional(),notes:z.string().trim().max(5000).nullable().optional()}).strict();
 export function createAnimalManagementRouter(){
@@ -35,6 +36,54 @@ export function createAnimalManagementRouter(){
  router.delete("/animals/locations/:id",requireSession,async(q,s)=>{const a=ctx(s),locationId=getId(q.params.id),l=await prisma.animalLocation.findFirst({where:{id:locationId,userId:a.userId},include:{_count:{select:{children:true,animals:true}}}});if(!l)throw new AppError(404,"LOCATION_NOT_FOUND","Location not found");if(l._count.children||l._count.animals)throw new AppError(409,"LOCATION_NOT_EMPTY","Move its animals and child locations first");await prisma.animalLocation.delete({where:{id:locationId}});s.status(204).send();});
  router.post("/animals/move",requireSession,async(q,s)=>{const a=ctx(s),v=parse(moveSchema,q.body);if(new Set(v.animalIds).size!==v.animalIds.length)throw new AppError(400,"DUPLICATE_ANIMALS","Duplicate IDs");if(v.toLocationId){const target=await prisma.animalLocation.findFirst({where:{id:v.toLocationId,userId:a.userId},include:{parent:{include:{parent:{include:{parent:true}}}}}});if(!target)throw new AppError(404,"LOCATION_NOT_FOUND","Destination not found");const nodes=[target,target.parent,target.parent?.parent,target.parent?.parent?.parent].filter(Boolean) as Array<{isActive:boolean}>;if(nodes.some(node=>!node.isActive))throw new AppError(409,"LOCATION_INACTIVE","Destination or one of its parent locations is inactive");}const count=await prisma.$transaction(async tx=>{const animals=await tx.animal.findMany({where:{id:{in:v.animalIds},userId:a.userId,status:"active"},select:{id:true,locationId:true,category:true}});if(animals.length!==v.animalIds.length)throw new AppError(404,"ANIMALS_NOT_FOUND","One or more active animals were not found");if(v.toLocationId){const target=await tx.animalLocation.findFirst({where:{id:v.toLocationId,userId:a.userId},include:{parent:{include:{parent:{include:{parent:true}}}}}});if(!target)throw new AppError(404,"LOCATION_NOT_FOUND","Destination not found");const nodes=[target,target.parent,target.parent?.parent,target.parent?.parent?.parent].filter(Boolean) as Array<{kind:string;isActive:boolean}>;if(nodes.some(node=>!node.isActive))throw new AppError(409,"LOCATION_INACTIVE","Destination or one of its parent locations is inactive");const chain=nodes.reverse().map(node=>node.kind).join("/");const allowedByCategory:Record<string,string[]>={reptiles:["room","room/rack","room/rack/shelf","room/rack/shelf/container"],birds:["structure","structure/aviary","structure/aviary/cage"],fish:["room","room/aquarium","room/aquarium/tank"],dogs_cats:["home","home/room","home/area"]};if(animals.some(animal=>!(allowedByCategory[animal.category]??[]).includes(chain)))throw new AppError(400,"INVALID_LOCATION_HIERARCHY","Destination does not match every selected animal category");}await tx.animalLocationMove.createMany({data:animals.map(x=>({userId:a.userId,animalId:x.id,fromLocationId:x.locationId,toLocationId:v.toLocationId,movedAt:v.movedAt?new Date(v.movedAt):new Date(),reason:v.reason??null}))});await tx.animal.updateMany({where:{id:{in:v.animalIds},userId:a.userId},data:{locationId:v.toLocationId}});return animals.length;},{isolationLevel:"Serializable"});s.json({movedCount:count});});
  router.get("/animals/:id/location-history",requireSession,async(q,s)=>{const a=ctx(s),animalId=getId(q.params.id);if(!await prisma.animal.findFirst({where:{id:animalId,userId:a.userId},select:{id:true}}))throw new AppError(404,"ANIMAL_NOT_FOUND","Animal not found");const moves=await prisma.animalLocationMove.findMany({where:{animalId,userId:a.userId},orderBy:{movedAt:"desc"},take:200,include:{fromLocation:true,toLocation:true}});s.json({moves});});
+ router.post("/animals/qr/bulk",requireSession,async(q,s)=>{
+  const a=ctx(s),v=parse(bulkQrSchema,q.body);
+  if(new Set(v.animalIds).size!==v.animalIds.length)throw new AppError(400,"DUPLICATE_ANIMALS","Duplicate animal IDs are not allowed");
+  const items=await prisma.$transaction(async tx=>{
+    const animals=await tx.animal.findMany({
+      where:{id:{in:v.animalIds},userId:a.userId,status:"active"},
+      select:{
+        id:true,name:true,identifier:true,species:true,morph:true,sex:true,birthDate:true,qrToken:true,
+        publicShare:{select:{slug:true,isEnabled:true,revokedAt:true,visibleFields:true}}
+      }
+    });
+    if(animals.length!==v.animalIds.length)throw new AppError(404,"ANIMALS_NOT_FOUND","One or more active animals were not found");
+    if(v.kind==="public"){
+      const unavailable=animals.filter(animal=>!animal.publicShare||!animal.publicShare.isEnabled||animal.publicShare.revokedAt!==null||!animal.publicShare.slug);
+      if(unavailable.length)throw new AppError(409,"PUBLIC_QR_UNAVAILABLE","A public QR can be printed only for animals with an active public profile",{animalIds:unavailable.map(animal=>animal.id)});
+    }
+    const tokens=new Map<string,string>();
+    if(v.kind==="internal"){
+      for(const animal of animals){
+        let token=animal.qrToken;
+        if(!token){
+          const candidate=randomBytes(24).toString("base64url");
+          const updated=await tx.animal.updateMany({where:{id:animal.id,userId:a.userId,qrToken:null},data:{qrToken:candidate}});
+          if(updated.count===1)token=candidate;
+          else token=(await tx.animal.findFirst({where:{id:animal.id,userId:a.userId},select:{qrToken:true}}))?.qrToken??null;
+        }
+        if(!token)throw new AppError(409,"QR_TOKEN_UNAVAILABLE","An internal QR token could not be created");
+        tokens.set(animal.id,token);
+      }
+    }
+    const byId=new Map(animals.map(animal=>[animal.id,animal]));
+    return v.animalIds.map(animalId=>{
+      const animal=byId.get(animalId)!;
+      const share=animal.publicShare;
+      const visibleFields=share&&Array.isArray(share.visibleFields)
+        ? share.visibleFields.filter((field):field is string=>typeof field==="string")
+        : [];
+      return {
+        animalId:animal.id,name:animal.name,identifier:animal.identifier,species:animal.species,morph:animal.morph,
+        sex:animal.sex,birthDate:animal.birthDate,
+        path:v.kind==="public"?"/public/animals/"+share!.slug:"/animals/qr/"+tokens.get(animal.id),
+        ...(v.kind==="public"?{visibleFields}: {})
+      };
+    });
+  },{maxWait:5000,timeout:15000});
+  s.setHeader("Cache-Control","private, no-store");
+  s.status(200).json({kind:v.kind,items});
+ });
  router.get("/animals/:id/internal-qr",requireSession,async(q,s)=>{const a=ctx(s),animalId=getId(q.params.id);let animal=await prisma.animal.findFirst({where:{id:animalId,userId:a.userId},select:{id:true,qrToken:true}});if(!animal)throw new AppError(404,"ANIMAL_NOT_FOUND","Animal not found");if(!animal.qrToken){const token=randomBytes(24).toString("base64url");try{animal=await prisma.animal.update({where:{id:animalId},data:{qrToken:token},select:{id:true,qrToken:true}});}catch{animal=await prisma.animal.findFirst({where:{id:animalId,userId:a.userId},select:{id:true,qrToken:true}});}}s.json({animalId:animal!.id,token:animal!.qrToken,path:"/animals/qr/"+animal!.qrToken});});
  router.get("/animals/qr/:token",requireSession,async(q,s)=>{const a=ctx(s),token=typeof q.params.token==="string"?q.params.token:"";if(!/^[A-Za-z0-9_-]{32}$/.test(token))throw new AppError(404,"ANIMAL_NOT_FOUND","Animal not found");const animal=await prisma.animal.findFirst({where:{qrToken:token,userId:a.userId},select:{id:true,name:true,identifier:true,species:true,morph:true,sex:true,status:true,location:{select:{id:true,name:true,kind:true,parent:{select:{name:true,kind:true,parent:{select:{name:true,kind:true}}}}}}}});if(!animal)throw new AppError(404,"ANIMAL_NOT_FOUND","Animal not found");s.json({animal});});
  router.get("/animals/filters",requireSession,async(_q,s)=>{const a=ctx(s);s.json({filters:await prisma.savedAnimalFilter.findMany({where:{userId:a.userId},orderBy:{updatedAt:"desc"}})});});

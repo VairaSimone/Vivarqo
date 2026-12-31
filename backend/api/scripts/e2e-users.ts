@@ -1,6 +1,7 @@
 import argon2 from "argon2";
 import { env } from "../src/config/env.js";
 import { prisma } from "../src/db/prisma.js";
+import { CURRENT_TERMS_VERSION } from "../src/modules/auth/auth.schemas.js";
 
 const databaseName = new URL(env.DATABASE_URL).pathname.replace(/^\//, "");
 if (env.NODE_ENV !== "test" || !/(test|e2e)/i.test(databaseName)) {
@@ -107,6 +108,7 @@ try {
     process.stdout.write("E2E accounts and dependent records cleaned.\\n");
   } else {
     const passwordHash = await argon2.hash(password);
+    const termsAcceptedAt = new Date();
     await prisma.user.createMany({
       data: accounts.map((account) => ({
         ...account,
@@ -114,6 +116,8 @@ try {
         locale: "it",
         timezone: "Europe/Rome",
         emailVerifiedAt: new Date(),
+        termsAcceptedAt,
+        termsVersion: CURRENT_TERMS_VERSION,
         accountStatus: "active",
       })),
     });
@@ -123,6 +127,17 @@ try {
     const users = await prisma.user.findMany({
       where: { email: { in: accounts.map((account) => account.email) } },
       select: { id: true },
+    });
+    // E2E identities represent already-onboarded users. Seed both the current
+    // account snapshot and its durable acceptance evidence so the application Terms
+    // re-acceptance gate remains enabled during browser tests.
+    await prisma.termsAcceptance.createMany({
+      data: users.map((user) => ({
+        userId: user.id,
+        termsVersion: CURRENT_TERMS_VERSION,
+        source: "registration",
+        acceptedAt: termsAcceptedAt,
+      })),
     });
     await prisma.accountConfiguration.createMany({
       data: users.map((user) => ({

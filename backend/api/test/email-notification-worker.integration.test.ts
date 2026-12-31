@@ -14,6 +14,7 @@ describe.skipIf(!enabled)("Email notification delivery worker", () => {
   afterAll(async () => {
     if (userIds.length) {
       await prisma.emailDeliveryAttempt.deleteMany({ where: { userId: { in: userIds } } });
+      await prisma.qrTemplatePurchase.deleteMany({ where: { userId: { in: userIds } } });
       await prisma.notification.deleteMany({ where: { userId: { in: userIds } } });
       await prisma.notificationPreferences.deleteMany({ where: { userId: { in: userIds } } });
       await prisma.user.deleteMany({ where: { id: { in: userIds } } });
@@ -72,6 +73,48 @@ describe.skipIf(!enabled)("Email notification delivery worker", () => {
     expect((await prisma.emailDeliveryAttempt.findUniqueOrThrow({ where: { id: attempt.id } })).status).toBe("sent");
   });
 
+  it("grants a paid QR template only after its durable-medium confirmation email is accepted", async () => {
+    const user = await createUser();
+    const purchase = await prisma.qrTemplatePurchase.create({
+      data: { userId: user.id, templateId: "classic", status: "paid", amountTotal: 149, currency: "eur" },
+    });
+    await prisma.$transaction((tx) => queueEmailMessage(tx, {
+      userId: user.id,
+      to: user.email,
+      deliveryKey: "qr-template:purchased:" + purchase.id,
+      emailKind: "qr_template_purchased",
+      message: { subject: "QR purchase confirmation", html: "<p>Contract confirmation</p>" },
+    }));
+    expect((await prisma.qrTemplatePurchase.findUniqueOrThrow({ where: { id: purchase.id } })).unlockedAt).toBeNull();
+    const sent: string[] = [];
+    const result = await dispatchEmailDeliveryBatch(new Date(), { async send(message) { sent.push(message.subject); } }, user.id);
+    expect(result).toEqual({ processed: 1, sent: 1, retried: 0, failed: 0 });
+    expect(sent).toEqual(["QR purchase confirmation"]);
+    const unlocked = await prisma.qrTemplatePurchase.findUniqueOrThrow({ where: { id: purchase.id } });
+    expect(unlocked.unlockedAt).toBeInstanceOf(Date);
+    const attempt = await prisma.emailDeliveryAttempt.findFirstOrThrow({ where: { userId: user.id, emailKind: "qr_template_purchased" } });
+    expect(attempt.status).toBe("sent");
+  });
+
+  it("keeps a paid QR template locked when the durable-medium email provider fails", async () => {
+    const user = await createUser();
+    const purchase = await prisma.qrTemplatePurchase.create({
+      data: { userId: user.id, templateId: "botanical", status: "paid", amountTotal: 199, currency: "eur" },
+    });
+    await prisma.$transaction((tx) => queueEmailMessage(tx, {
+      userId: user.id,
+      to: user.email,
+      deliveryKey: "qr-template:purchased:" + purchase.id,
+      emailKind: "qr_template_purchased",
+      message: { subject: "QR purchase confirmation", html: "<p>Contract confirmation</p>" },
+    }));
+    const result = await dispatchEmailDeliveryBatch(new Date(), { async send() { throw new Error("provider unavailable"); } }, user.id);
+    expect(result).toEqual({ processed: 1, sent: 0, retried: 1, failed: 0 });
+    const stillLocked = await prisma.qrTemplatePurchase.findUniqueOrThrow({ where: { id: purchase.id } });
+    expect(stillLocked.unlockedAt).toBeNull();
+    const original = await prisma.emailDeliveryAttempt.findFirstOrThrow({ where: { userId: user.id, deliveryKey: "qr-template:purchased:" + purchase.id, attemptNumber: 1 } });
+    expect(original.status).toBe("retry_scheduled");
+  });
   it("suppresses optional service emails after the operational email preference is disabled", async () => {
     const user = await createUser();
     await prisma.notificationPreferences.create({
