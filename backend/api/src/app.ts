@@ -136,6 +136,8 @@ export function createApp(dependencies: AppDependencies = {}): Express {
       (req.method === "GET" && route === "/auth/me") ||
       (req.method === "POST" && route === "/auth/logout") ||
       (req.method === "POST" && route === "/account/terms-acceptance") ||
+      (req.method === "GET" && route === "/account/withdrawals/contracts") ||
+      (req.method === "POST" && route === "/account/withdrawals") ||
       (req.method === "DELETE" && route === "/account") ||
       route === "/privacy-requests" || route.startsWith("/privacy-requests/") ||
       route === "/exports" || route.startsWith("/exports/") ||
