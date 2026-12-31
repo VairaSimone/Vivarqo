@@ -1,7 +1,7 @@
 # Termini e condizioni di utilizzo — Vivarqo
 
-**Versione:** 1.0  
-**Ultimo aggiornamento:** 12 dicembre 2026
+**Versione:** 1.1  
+**Ultimo aggiornamento:** 31 dicembre 2026
 
 ## 1. Gestore e servizio
 
@@ -30,13 +30,17 @@ L'utente resta responsabile della correttezza dei registri, delle autorizzazioni
 | Premium mensile | 4,99 €/mese | Nessun limite numerico su animali e documenti; 2 GiB di spazio privato; fino a 2 collaboratori aggiuntivi attivi |
 | Premium annuale | 49,99 €/anno | Le stesse quote Premium del piano mensile |
 
-I prezzi sono espressi in euro. Il riepilogo del checkout Stripe indica il piano, il periodo di fatturazione e l'importo complessivo da pagare prima che l'utente confermi l'acquisto. Non sono previsti costi di attivazione separati. Eventuali sconti o promozioni sono applicati soltanto quando risultano espressamente indicati nel riepilogo dell'ordine.
+I prezzi dei piani sono espressi in euro. Il riepilogo del checkout Stripe indica il piano, il periodo di fatturazione e l'importo complessivo prima della conferma. Non sono previsti costi di attivazione separati. Eventuali sconti o promozioni sono applicati soltanto quando indicati nel riepilogo dell'ordine.
 
-Il checkout attualmente utilizzato non prevede un periodo di prova gratuito. I limiti dei piani possono essere aggiornati per il futuro; le modifiche non incidono retroattivamente sui periodi già pagati e sono comunicate con modalità adeguate, nel rispetto della normativa applicabile.
+Sono inoltre disponibili modelli grafici per la stampa delle etichette QR, acquistabili separatamente con pagamento una tantum: Minimal è gratuito; Classica costa 1,49 €, Allevatore 1,99 €, Botanica 1,99 € e Registro 1,49 €. Questi acquisti non sono abbonamenti, non si rinnovano e non richiedono un piano Premium. Dopo la conferma del pagamento da parte di Stripe, il modello viene sbloccato in modo permanente per l'account che ha effettuato l'acquisto. Lo sblocco non è trasferibile a un altro account. In caso di rimborso integrale o di contestazione persa, lo sblocco viene revocato; durante una contestazione aperta può essere sospeso. Gli effetti tecnici dello sblocco non limitano i diritti inderogabili al recesso, al rimborso e alla conformità.
+
+Gli importi del catalogo QR sono espressi in euro. Il trattamento IVA e l'eventuale inclusione dell'imposta non sono ancora determinati dalla configurazione tecnica: prima dell'attivazione delle vendite, il checkout deve mostrare il prezzo totale dovuto, comprensivo delle imposte applicabili e degli eventuali costi aggiuntivi, secondo la disciplina pertinente. Non si deve presumere che gli importi qui indicati siano già stati validati come IVA inclusa o esclusa.
+
+Il checkout attualmente utilizzato per i piani Premium non prevede un periodo di prova gratuito. I limiti dei piani possono essere aggiornati per il futuro; le modifiche non incidono retroattivamente sui periodi già pagati e sono comunicate con modalità adeguate, nel rispetto della normativa applicabile.
 
 ## 4. Pagamenti, rinnovi e disdetta
 
-I pagamenti sono gestiti tramite **Stripe Checkout**. I dati completi della carta e gli strumenti di pagamento sono raccolti e trattati da Stripe secondo le proprie condizioni; non sono memorizzati nel database applicativo di Vivarqo.
+I pagamenti sono gestiti tramite **Stripe Checkout**. I dati completi della carta e gli strumenti di pagamento sono raccolti e trattati da Stripe secondo le proprie condizioni; non sono memorizzati nel database applicativo di Vivarqo. Gli acquisti dei modelli QR sono addebiti una tantum, separati dall'abbonamento Premium, e non comportano rinnovi automatici.
 
 Gli abbonamenti Premium si rinnovano automaticamente alla periodicità selezionata fino alla disdetta. L'utente può gestire il metodo di pagamento e richiedere la cancellazione tramite il portale di fatturazione Stripe, raggiungibile dall'area Abbonamento dell'applicazione.
 
@@ -46,11 +50,11 @@ La disdetta impedisce i rinnovi successivi secondo la data di efficacia conferma
 
 ## 5. Diritto di recesso, rimborsi e conformità
 
-Quando l'utente agisce come consumatore e il contratto Premium è concluso a distanza, si applica il diritto di recesso previsto dal Codice del consumo. Il termine ordinario è di 14 giorni dalla conclusione del contratto, salvi i casi in cui la legge preveda un termine diverso o più favorevole.
+Quando l'utente agisce come consumatore e conclude a distanza un contratto per il piano Premium o per un modello QR digitale, si applica il diritto di recesso previsto dal Codice del consumo, salvo le eccezioni specifiche previste dalla legge. Il termine ordinario è di 14 giorni dalla conclusione del contratto, salvi i casi in cui la legge preveda un termine diverso o più favorevole.
 
 Il recesso può essere comunicato senza indicare una motivazione mediante una dichiarazione esplicita e inequivocabile inviata alla PEC **simonevaira@postecertifica.it** o al recapito email indicato nei contatti. È possibile utilizzare il modulo tipo di recesso previsto dalla normativa, senza che ciò costituisca l'unico mezzo valido.
 
-L'avvio della prestazione durante il periodo di recesso è soggetto alle condizioni previste dalla legge. Quando richiesto, il consumatore deve formulare una richiesta espressa di iniziare la prestazione prima della scadenza del termine. Se esercita successivamente il recesso, può essere dovuto un importo proporzionale alla parte di servizio già fornita, esclusivamente nei casi e alle condizioni stabiliti dalla normativa. La sola registrazione, l'accesso al servizio o il pagamento non comportano una rinuncia automatica al diritto di recesso.
+Per i contenuti digitali forniti senza supporto materiale, l'eventuale eccezione al diritto di recesso può operare soltanto quando ricorrono tutte le condizioni previste dalla legge, tra cui il previo consenso espresso del consumatore all'avvio della fornitura durante il periodo di recesso, il riconoscimento espresso della perdita del diritto e la conferma del professionista su supporto durevole. Il flusso QR attualmente implementato non raccoglie una dichiarazione separata con tale consenso e riconoscimento: pertanto non si presume che il consumatore abbia perso il diritto di recesso per il solo fatto che il pagamento sia stato eseguito o il modello sia stato sbloccato. Per i contratti di servizi, l'avvio anticipato e gli eventuali importi proporzionali sono disciplinati dalle specifiche condizioni di legge. La registrazione, l'accesso al servizio o il pagamento da soli non comportano una rinuncia automatica al diritto di recesso.
 
 Il consumatore conserva le garanzie legali di conformità applicabili ai servizi digitali e, quando ne ricorrono i presupposti, i rimedi previsti dalla legge, inclusi il ripristino della conformità, la riduzione del prezzo e la risoluzione del contratto. Nessuna disposizione dei presenti Termini limita diritti inderogabili del consumatore o esclude responsabilità che non possono essere escluse per legge.
 
@@ -58,7 +62,7 @@ Il consumatore conserva le garanzie legali di conformità applicabili ai servizi
 
 L'utente mantiene i diritti sui dati, documenti e immagini caricati. Concede al gestore una licenza limitata, non esclusiva e non trasferibile a conservare, elaborare, riprodurre tecnicamente e rendere disponibili tali contenuti nella sola misura necessaria a erogare le funzioni richieste, eseguire backup e garantire sicurezza e assistenza. La licenza termina quando i contenuti vengono cancellati, fatti salvi i backup e gli obblighi di conservazione previsti dalla legge.
 
-I documenti e i dati del workspace restano privati per impostazione predefinita. Le schede pubbliche sono attivate volontariamente e mostrano soltanto i campi selezionati dall'utente. Chiunque possieda il collegamento può consultare le informazioni condivise; il link può essere copiato o inoltrato. La revoca impedisce ulteriori accessi tramite Vivarqo, ma non elimina copie o screenshot già ottenuti da terzi.
+I documenti e i dati del workspace restano privati per impostazione predefinita. Le schede pubbliche sono attivate volontariamente e mostrano soltanto i campi selezionati dall'utente. Il QR pubblico stampato su un'etichetta conduce alla scheda pubblica e rende accessibili i campi selezionati a chiunque scansioni il codice. Il link e il codice stampato possono essere copiati, fotografati o inoltrati. La revoca impedisce ulteriori accessi tramite Vivarqo, ma non permette di recuperare etichette già stampate né elimina copie o screenshot già ottenuti da terzi.
 
 L'utente dichiara di avere il diritto di caricare e condividere i contenuti e si assume la responsabilità delle autorizzazioni, dell'esattezza dei registri e degli obblighi relativi agli animali e alla propria attività.
 
@@ -76,7 +80,7 @@ Per assistenza è disponibile il modulo pubblico del Centro assistenza e, per gl
 
 Il gestore può limitare o sospendere l'accesso quando necessario per proteggere la sicurezza, prevenire abusi, gestire una violazione dei presenti Termini o adempiere un obbligo di legge. Le misure sono proporzionate alla situazione e le ragioni vengono comunicate all'utente quando ciò è consentito e non compromette la sicurezza o gli accertamenti.
 
-L'utente può cessare l'utilizzo del servizio e richiedere la cancellazione dell'account dalle impostazioni. La procedura di cancellazione tenta prima di annullare l'abbonamento Stripe e, se l'operazione non riesce, non considera completata la cancellazione. Quando il flusso termina correttamente, i dati gestionali e i file vengono rimossi dai sistemi principali; backup e conservazioni imposte dalla legge seguono i rispettivi tempi.
+L'utente può cessare l'utilizzo del servizio e richiedere la cancellazione dell'account dalle impostazioni. La procedura di cancellazione tenta prima di annullare l'abbonamento Stripe e, se l'operazione non riesce, non considera completata la cancellazione. Quando il flusso termina correttamente, i dati gestionali e i file vengono rimossi dai sistemi principali; i record degli acquisti QR e i relativi riferimenti di pagamento non sono eliminati da questo flusso e possono restare associati al record utente pseudonimizzato per lo storico transazionale e gli obblighi applicabili. La loro retention specifica deve essere definita e attuata; backup e conservazioni imposte dalla legge seguono i rispettivi tempi.
 
 La cancellazione dell'account non annulla automaticamente obblighi di pagamento già maturati né elimina documenti che il gestore debba conservare per obbligo legale. Gli eventuali importi già dovuti restano soggetti alla normativa applicabile e ai diritti di recesso, rimborso e conformità riconosciuti all'utente.
 
