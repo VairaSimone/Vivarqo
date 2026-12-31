@@ -1373,6 +1373,7 @@ model QrTemplatePurchase {
   amountTotal             Int?      @map("amount_total")
   currency                String?   @db.VarChar(3)
   expiresAt               DateTime? @map("expires_at") @db.Timestamptz(6)
+  paidAt                  DateTime? @map("paid_at") @db.Timestamptz(6)
   unlockedAt              DateTime? @map("unlocked_at") @db.Timestamptz(6)
   createdAt               DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt               DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
