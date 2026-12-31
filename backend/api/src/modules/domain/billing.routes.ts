@@ -304,8 +304,11 @@ async function syncStripeEvent(tx: BillingTransaction, event: StripeEvent, price
     const contractStatus = eventType === "customer.subscription.deleted" ? "canceled" : normalizedStatus(object.status);
     const contractWatermark = await tx.subscriptionContract.findUnique({
       where: { stripeSubscriptionId },
-      select: { lastStripeEventCreatedAt: true },
+      select: { lastStripeEventCreatedAt: true, status: true },
     });
+    // A deleted Stripe subscription is terminal. Do not let a delayed update
+    // event revive its historical contract, even if its timestamp is later.
+    if (contractWatermark?.status === "canceled" && eventType !== "customer.subscription.deleted") return false;
     // Preserve a durable, one-row-per-Stripe-contract history even when this is
     // no longer the account's current subscription. Events are ordered per
     // contract, not just against the single entitlement row.
