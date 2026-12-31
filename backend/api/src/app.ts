@@ -15,7 +15,8 @@ import { createAuthRouter } from "./modules/auth/auth.routes.js";
 import { createCollaboratorRouter } from "./modules/auth/collaborators.routes.js";
 import { createWorkspaceAccessGuard } from "./modules/auth/workspace-access.js";
 import { createOnboardingRouter } from "./modules/onboarding/onboarding.routes.js";
-import { loadOptionalSession } from "./modules/auth/session.js";
+import { loadOptionalSession, type AuthContext } from "./modules/auth/session.js";
+import { CURRENT_TERMS_VERSION } from "./modules/auth/auth.schemas.js";
 import { createAccountRouter } from "./modules/account/account.routes.js";
 import { createPrivacyRequestsRouter } from "./modules/account/privacy-requests.routes.js";
 import { createFeedbackRouter } from "./modules/feedback/feedback.routes.js";
@@ -121,6 +122,35 @@ export function createApp(dependencies: AppDependencies = {}): Express {
   // Validate browser intent before touching a server-side session.
   app.use("/api/v1", csrfProtection);
   app.use("/api/v1", loadOptionalSession);
+  // Existing accounts must accept the current Terms before using protected
+  // product APIs. Keep authentication, erasure, data access and this endpoint
+  // available so the user is never locked out of mandatory account rights.
+  app.use("/api/v1", (req, res, next) => {
+    const auth = res.locals.auth as AuthContext | undefined;
+    if (!auth || auth.termsVersion === CURRENT_TERMS_VERSION) {
+      next();
+      return;
+    }
+    const route = req.path;
+    const allowed =
+      (req.method === "GET" && route === "/auth/me") ||
+      (req.method === "POST" && route === "/auth/logout") ||
+      (req.method === "POST" && route === "/account/terms-acceptance") ||
+      (req.method === "DELETE" && route === "/account") ||
+      route === "/privacy-requests" || route.startsWith("/privacy-requests/") ||
+      route === "/exports" || route.startsWith("/exports/") ||
+      route === "/account/export" || route.startsWith("/account/export/");
+    if (allowed) {
+      next();
+      return;
+    }
+    next(new AppError(
+      409,
+      "TERMS_REACCEPTANCE_REQUIRED",
+      "Accept the current Terms and Conditions to continue",
+      { requiredTermsVersion: CURRENT_TERMS_VERSION },
+    ));
+  });
 
   // Shared PostgreSQL counters: authenticated traffic is keyed by account,
   // while anonymous traffic stays IP-limited. Public VPN egress IPs therefore
@@ -136,7 +166,11 @@ export function createApp(dependencies: AppDependencies = {}): Express {
   app.use("/api/v1", animalDomainAccessGuard);
   app.use("/api/v1", subscriptionAccessGuard);
   app.use("/api/v1/auth", createAuthRouter(dependencies.emailSender));
-  app.use("/api/v1/account", createAccountRouter(dependencies.emailSender));
+  app.use("/api/v1/account", createAccountRouter(
+    dependencies.emailSender,
+    dependencies.privacyContactEmail === undefined ? env.PRIVACY_CONTACT_EMAIL ?? null : dependencies.privacyContactEmail,
+    dependencies.privacyAdminEmails ?? env.PRIVACY_ADMIN_EMAILS,
+  ));
   app.use("/api/v1/privacy-requests", createPrivacyRequestsRouter(
     dependencies.privacyAdminEmails,
     dependencies.privacyContactEmail === undefined ? env.PRIVACY_CONTACT_EMAIL ?? null : dependencies.privacyContactEmail,
