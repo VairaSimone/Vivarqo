@@ -469,6 +469,17 @@ function publicAnimalQrUrl(value: string): URL | null {
   }
 }
 
+export function isPublicExpoQrValue(value: string): boolean {
+  return publicAnimalQrUrl(value) !== null;
+}
+
+export function getPublicExpoPhotoUrl(value: string, visibleFields: readonly string[] = []): string | null {
+  const qrUrl = publicAnimalQrUrl(value);
+  if (!qrUrl || !visibleFields.includes("photo")) return null;
+  const slug = qrUrl.pathname.split("/").at(-1);
+  return new URL(`/api/v1/public/animals/${slug}/photo`, qrUrl.origin).href;
+}
+
 /** A photo is accepted only from the public photo endpoint belonging to the QR's own public share. */
 export function isAllowedExpoPhotoUrl(value: string, photoUrl?: string | null, visibleFields: readonly string[] = []): boolean {
   if (!visibleFields.includes("photo") || !photoUrl) return false;
@@ -512,7 +523,7 @@ function safeExpoFlyer(flyer: QrExpoFlyer): { qrUrl: URL; photoUrl: string | nul
       ? new URL(flyer.photoUrl!, qrUrl.origin).href
       : null,
     fields,
-    description: flyer.publicDescription?.trim().slice(0, 1200) ?? "",
+    description: flyer.publicDescription?.replace(/[\\u0000-\\u001f\\u007f]/g, " ").trim().slice(0, 1200) ?? "",
   };
 }
 
