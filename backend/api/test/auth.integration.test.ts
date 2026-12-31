@@ -20,7 +20,7 @@ describe.skipIf(!integrationEnabled)("Authentication and account integration", (
   let app: Express;
 
   beforeAll(() => {
-    app = createApp({ checkDatabase: async () => undefined, emailSender: sender, privacyContactEmail: "privacy@example.com" });
+    app = createApp({ checkDatabase: async () => undefined, emailSender: sender, privacyContactEmail: "privacy@example.com", enforceTermsReacceptance: true });
   });
 
   async function deliverPendingEmails(email: string): Promise<void> {
