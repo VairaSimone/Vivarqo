@@ -67,6 +67,15 @@ describe("authentication experience contract", () => {
     expect(billing).toContain('setPendingAction({ type: "checkout", plan: requestedCheckoutPlan })');
   });
 
+  it("uses the backend-required Terms version so a stale frontend still shows the acceptance gate", () => {
+    const authRoutes = read("../../backend/api/src/modules/auth/auth.routes.ts");
+    expect(authRoutes).toContain("requiredTermsVersion: CURRENT_TERMS_VERSION");
+    expect(app).toContain("requiredTermsVersion?: string | null");
+    expect(app).toContain("function hasAcceptedCurrentTerms(user: User): boolean");
+    expect(app).toContain("user.requiredTermsVersion ?? CURRENT_TERMS_VERSION");
+    expect(app).toContain("!hasAcceptedCurrentTerms(result.user)");
+  });
+
   it("makes feature guides and the public support form available without an account", () => {
     expect(landing).toContain('href="/help"');
     expect(app).toContain('routeOnly(path) === "/help"');

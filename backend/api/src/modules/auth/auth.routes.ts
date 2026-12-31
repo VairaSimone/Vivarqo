@@ -16,6 +16,7 @@ import {
   registerSchema,
   resetPasswordSchema,
   verifyEmailSchema,
+  CURRENT_TERMS_VERSION,
 } from "./auth.schemas.js";
 import {
   authenticate,
@@ -206,6 +207,7 @@ export function createAuthRouter(sender?: EmailSender) {
         timezone: auth.timezone,
         emailVerifiedAt: auth.emailVerifiedAt,
         termsVersion: auth.termsVersion,
+        requiredTermsVersion: CURRENT_TERMS_VERSION,
       },
     });
   });

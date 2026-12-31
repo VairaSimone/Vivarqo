@@ -10534,6 +10534,15 @@ components:
               "null"
             ],
             "format": "date-time"
+          },
+          "termsVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requiredTermsVersion": {
+            "type": "string"
           }
         }
       }

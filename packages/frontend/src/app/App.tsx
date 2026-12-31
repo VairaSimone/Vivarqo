@@ -40,7 +40,11 @@ import { Alert, Button, Icon, LoadingState, NotFoundState } from "../components/
 
 const CURRENT_TERMS_VERSION = "2026-12-31";
 
-type User = { id: string; displayName: string; email: string; locale: Locale; timezone: string; emailVerifiedAt: string | null; termsVersion?: string | null };
+type User = { id: string; displayName: string; email: string; locale: Locale; timezone: string; emailVerifiedAt: string | null; termsVersion?: string | null; requiredTermsVersion?: string | null };
+
+function hasAcceptedCurrentTerms(user: User): boolean {
+  return user.termsVersion === (user.requiredTermsVersion ?? CURRENT_TERMS_VERSION);
+}
 type AccountPreferences = { preferences: Record<string, unknown> };
 const pendingBillingPlanKey = "vivarqo:pending-billing-plan";
 
@@ -105,7 +109,7 @@ export function App() {
   const isPublic = isPublicPath(path);
   const authRoute = authMode(path);
   const timezone = user?.timezone || "Europe/Rome";
-  const termsAcceptanceRequired = Boolean(user && user.termsVersion !== CURRENT_TERMS_VERSION);
+  const termsAcceptanceRequired = Boolean(user && !hasAcceptedCurrentTerms(user));
   const accountPrefs = useResource<AccountPreferences>(user && !termsAcceptanceRequired ? "/account/preferences" : null);
   const notifications = useResource<{ unreadCount: number }>(user && !termsAcceptanceRequired ? "/notifications?page=1&pageSize=1&unreadOnly=true" : null);
 
@@ -160,7 +164,7 @@ export function App() {
     api.get<{ user: User }>("/auth/me").then(async (result) => {
       if (!active) return;
       setUser(result.user);
-      if (result.user.termsVersion !== CURRENT_TERMS_VERSION) return;
+      if (!hasAcceptedCurrentTerms(result.user)) return;
       const configuration = await api.get<{ categories: string[]; configuredAt: string | null }>("/onboarding/configuration");
       if (!active) return;
       const selectedPlan = readPendingBillingPlan(fallbackPlan);
@@ -196,7 +200,7 @@ export function App() {
       setLocale(result.user.locale === "en" ? "en" : "it");
       setAuthError("");
       setTermsError("");
-      if (result.user.termsVersion !== CURRENT_TERMS_VERSION) return;
+      if (!hasAcceptedCurrentTerms(result.user)) return;
       try {
         const configuration = await api.get<{ categories: string[]; configuredAt: string | null }>("/onboarding/configuration");
         if (!active) return;
@@ -224,7 +228,7 @@ export function App() {
     try {
       await api.post("/account/terms-acceptance", {
         accepted: true,
-        termsVersion: CURRENT_TERMS_VERSION,
+        termsVersion: user.requiredTermsVersion ?? CURRENT_TERMS_VERSION,
       });
       const result = await api.get<{ user: User }>("/auth/me");
       setUser(result.user);
@@ -274,7 +278,7 @@ export function App() {
     if (!user || options.persist === false) return;
     try {
       const result = await api.patch<{ user?: User }>("/account", { locale: nextLocale });
-      if (result.user) setUser(result.user);
+      if (result.user) setUser((current) => current ? { ...current, ...result.user } : current);
       else {
         const latest = await api.get<{ user: User }>("/auth/me");
         setUser(latest.user);
@@ -305,7 +309,7 @@ export function App() {
       const result = await api.get<{ user: User }>("/auth/me");
       setUser(result.user);
       setLocale(result.user.locale === "en" ? "en" : "it");
-      if (result.user.termsVersion !== CURRENT_TERMS_VERSION) {
+      if (!hasAcceptedCurrentTerms(result.user)) {
         setTermsAccepted(false);
         setTermsError("");
         return;
@@ -461,7 +465,7 @@ export function App() {
   else if (matches("/exports")) page = <DataTransferPage locale={locale} mode="export" account={{ displayName: user.displayName, email: user.email }} />;
   else if (matches("/admin/privacy-requests")) page = <PrivacyRequestsAdminPage locale={locale} navigate={navigate} />;
   else if (matches("/settings/categories")) page = <AccountCategoriesPage locale={locale} mode="settings" onComplete={() => navigate("/settings")} />;
-  else if (matches("/notifications") || matches("/settings") || matches("/billing")) page = <SettingsPage locale={locale} path={path} user={user} onLocaleChange={changeLocale} onUserUpdated={setUser} onThemeChange={setThemePreference}
+  else if (matches("/notifications") || matches("/settings") || matches("/billing")) page = <SettingsPage locale={locale} path={path} user={user} onLocaleChange={changeLocale} onUserUpdated={(nextUser) => setUser((current) => current ? { ...current, ...nextUser } : current)} onThemeChange={setThemePreference}
       onDisplayPreferencesChange={(next) => setDisplayPreferencesState((current) => ({ ...current, ...next, timezone: next.timezone ?? timezone }))}
       navigate={navigate} />;
   else page = <NotFoundState locale={locale} requestedPath={route} onNavigate={navigate} />;
