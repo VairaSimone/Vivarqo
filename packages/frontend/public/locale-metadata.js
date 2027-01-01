@@ -1,5 +1,7 @@
 (() => {
-  const locale = (navigator.language || "").toLowerCase().startsWith("en") ? "en" : "it";
+  const path = window.location.pathname;
+  const queryLocale = new URLSearchParams(window.location.search).get("locale");
+  const locale = /^\\/en(?:\\/|$)/.test(path) || queryLocale === "en" ? "en" : "it";
   const values = locale === "en" ? {
     title: "Vivarqo — Animal Breeding and Care Management",
     description: "Manage animal profiles, feeding, care, breeding, tasks and documents in one workspace with Vivarqo.",
@@ -25,11 +27,6 @@
   setMeta('meta[property="og:title"]', values.socialTitle);
   setMeta('meta[property="og:description"]', values.socialDescription);
   setMeta('meta[property="og:locale"]', values.socialLocale);
-  let manifest = document.head.querySelector('link[rel="manifest"]');
-  if (!manifest) {
-    manifest = document.createElement("link");
-    manifest.rel = "manifest";
-    document.head.appendChild(manifest);
-  }
-  manifest.href = values.manifest;
+  const manifest = document.head.querySelector('link[rel="manifest"]');
+  if (manifest) manifest.href = values.manifest;
 })();
