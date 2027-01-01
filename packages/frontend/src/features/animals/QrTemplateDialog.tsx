@@ -482,7 +482,18 @@ export function QrTemplateDialog({
         <div className="qr-template-grid">
           {templates.map((template) => {
             let thumb = "";
-            try { thumb = renderQrTemplateSvg(value, template.id, details, [], locale, DEFAULT_QR_LABEL_SIZE, qrVisibility); } catch { /* The full preview remains disabled for an oversized QR value. */ }
+            try {
+              thumb = renderQrTemplateSvg(
+                value,
+                template.id,
+                details,
+                availableFields.map((field) => field.id),
+                locale,
+                DEFAULT_QR_LABEL_SIZE,
+                qrVisibility,
+                getDefaultQrLabelCustomization(qrVisibility),
+              );
+            } catch { /* The full preview remains disabled for an oversized QR value. */ }
             const src = thumb ? "data:image/svg+xml;charset=utf-8," + encodeURIComponent(thumb) : "";
             return <button
               type="button"
