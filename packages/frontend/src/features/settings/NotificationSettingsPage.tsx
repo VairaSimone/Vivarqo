@@ -166,7 +166,7 @@ const copy: Record<Locale, Copy> = {
     title: "Notification preferences",
     description: "Manage the in-app notification centre, Web Push and email separately. Email reminders are sent to your verified account address.",
     preferences: "Preferences",
-    preferencesDescription: "Choose what is saved in the app and which categories can generate alerts.",
+    preferencesDescription: "All channels and categories are enabled by default. You can turn any of them off at any time.",
     inApp: "Notification centre",
     inAppDescription: "Save alerts in Vivarqo's in-app inbox, available from the application.",
     push: "Push notifications",
