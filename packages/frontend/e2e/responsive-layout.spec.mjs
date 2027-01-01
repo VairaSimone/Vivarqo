@@ -15,7 +15,7 @@ async function signIn(page) {
   await page.getByRole("button", { name: "Accedi" }).click();
   const response = await loginResponse;
   expect(response.status(), `E2E login failed: ${await response.text()}`).toBe(200);
-  await page.waitForURL(/\\/today(?:\\?.*)?$/);
+  await page.waitForURL(/\/today(?:\?.*)?$/);
   await dismissFirstVisitOverlays(page);
   await expect(page.getByRole("heading", { name: "Oggi", exact: true })).toBeVisible();
 }
