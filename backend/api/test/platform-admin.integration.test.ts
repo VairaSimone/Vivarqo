@@ -118,6 +118,11 @@ describe.skipIf(!integrationEnabled)("Platform administrator support console", (
     expect(refreshedTarget.status).toBe(200);
     expect(refreshedTarget.body.user.isPlatformAdmin).toBe(true);
 
+    const collaborators = await target.agent.get("/api/v1/collaborators");
+    expect(collaborators.status).toBe(200);
+    expect(collaborators.body.premiumEnabled).toBe(true);
+    expect(collaborators.body.collaboratorLimit).toBeNull();
+
     const subscription = await target.agent.get("/api/v1/billing/subscription");
     expect(subscription.status).toBe(200);
     expect(subscription.body.entitlements).toMatchObject({
@@ -170,9 +175,12 @@ describe.skipIf(!integrationEnabled)("Platform administrator support console", (
     const invalidatedSession = await target.agent.get("/api/v1/auth/me");
     expect(invalidatedSession.status).toBe(401);
 
-    const deniedLogin = await request.agent(app)
+    const blockedLoginAgent = request.agent(app);
+    const blockedLoginCsrf = await blockedLoginAgent.get("/api/v1/auth/csrf");
+    const deniedLogin = await blockedLoginAgent
       .post("/api/v1/auth/login")
       .set("Origin", origin)
+      .set("X-CSRF-Token", blockedLoginCsrf.body.csrfToken as string)
       .send({ email: testEmails[1], password });
     expect(deniedLogin.status).toBe(401);
 
