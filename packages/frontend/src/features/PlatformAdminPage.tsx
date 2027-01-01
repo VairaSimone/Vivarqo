@@ -110,6 +110,12 @@ type UserListResponse = {
   pagination: { page: number; pageSize: number; total: number; totalPages: number };
 };
 
+type SupportAnimalDossier = {
+  animal: Record<string, unknown>;
+  records: Record<string, unknown>;
+  limits: { recordsPerSection: number };
+};
+
 type PendingAction = {
   kind: "grant-admin" | "revoke-admin" | "block" | "unblock";
   user: SupportUser;
@@ -148,6 +154,55 @@ function RecentSection({ title, children, empty }: { title: string; children: Re
   </Panel>;
 }
 
+function supportFieldLabel(key: string): string {
+  return key
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/_/g, " ")
+    .replace(/^./, (value) => value.toUpperCase());
+}
+
+function supportValue(value: unknown, locale: Locale): string {
+  if (value === null || value === undefined || value === "") return "—";
+  if (typeof value === "boolean") return value ? (locale === "it" ? "Sì" : "Yes") : (locale === "it" ? "No" : "No");
+  if (typeof value === "string" || typeof value === "number") return String(value);
+  try {
+    const serialized = JSON.stringify(value);
+    return serialized.length > 360 ? serialized.slice(0, 357) + "…" : serialized;
+  } catch {
+    return String(value);
+  }
+}
+
+function AnimalRecordSection({ title, items, locale, limit }: {
+  title: string;
+  items: Record<string, unknown>[];
+  locale: Locale;
+  limit: number;
+}) {
+  if (items.length === 0) return null;
+  return <section className="platform-admin-dossier-section">
+    <h4>{title} <span>{items.length === limit ? (locale === "it" ? "· ultimi 100" : "· latest 100") : "· " + items.length}</span></h4>
+    <div className="platform-admin-dossier-records">
+      {items.map((record, index) => {
+        const primary = record.title ?? record.name ?? record.traitName ?? record.identifierType ?? record.eventType ?? record.measurementType ?? record.kind;
+        const entries = Object.entries(record).filter(([key, value]) =>
+          !["id", "animalId", "userId", "cycleId", "createdAt", "updatedAt"].includes(key) &&
+          value !== null && value !== undefined && value !== ""
+        );
+        return <article className="platform-admin-dossier-record" key={String(record.id ?? index)}>
+          <strong>{primary === undefined ? (locale === "it" ? "Registrazione" : "Record") : supportValue(primary, locale)}</strong>
+          <dl>
+            {entries.map(([key, value]) => <div key={key}>
+              <dt>{supportFieldLabel(key)}</dt>
+              <dd>{supportValue(value, locale)}</dd>
+            </div>)}
+          </dl>
+        </article>;
+      })}
+    </div>
+  </section>;
+}
+
 export function PlatformAdminPage({ locale }: { locale: Locale }) {
   const t = (key: string) => translate(locale, key);
   const english = locale === "en";
@@ -161,6 +216,10 @@ export function PlatformAdminPage({ locale }: { locale: Locale }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<SupportDetail | null>(null);
   const [animalPage, setAnimalPage] = useState(1);
+  const [selectedAnimalId, setSelectedAnimalId] = useState<string | null>(null);
+  const [animalDossier, setAnimalDossier] = useState<SupportAnimalDossier | null>(null);
+  const [animalDossierBusy, setAnimalDossierBusy] = useState(false);
+  const [animalDossierError, setAnimalDossierError] = useState("");
   const [detailBusy, setDetailBusy] = useState(false);
   const [detailError, setDetailError] = useState("");
   const [reloadList, setReloadList] = useState(0);
@@ -204,6 +263,13 @@ export function PlatformAdminPage({ locale }: { locale: Locale }) {
   }, [page, query, status, reloadList, english]);
 
   useEffect(() => {
+    setAnimalPage(1);
+    setSelectedAnimalId(null);
+    setAnimalDossier(null);
+    setAnimalDossierError("");
+  }, [selectedId]);
+
+  useEffect(() => {
     if (!selectedId) {
       setDetail(null);
       return;
@@ -225,6 +291,34 @@ export function PlatformAdminPage({ locale }: { locale: Locale }) {
       });
     return () => controller.abort();
   }, [selectedId, reloadDetail, animalPage, english]);
+
+  useEffect(() => {
+    if (!selectedId || !selectedAnimalId) {
+      setAnimalDossier(null);
+      return;
+    }
+    const controller = new AbortController();
+    setAnimalDossierBusy(true);
+    setAnimalDossierError("");
+    api.get<SupportAnimalDossier>(
+      "/admin/users/" + encodeURIComponent(selectedId) + "/animals/" + encodeURIComponent(selectedAnimalId),
+      { signal: controller.signal },
+    )
+      .then((response) => {
+        if (!controller.signal.aborted) setAnimalDossier(response);
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        setAnimalDossier(null);
+        setAnimalDossierError(error instanceof ApiError
+          ? error.message
+          : (english ? "Could not load the animal dossier." : "Impossibile caricare il dossier dell'animale."));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setAnimalDossierBusy(false);
+      });
+    return () => controller.abort();
+  }, [selectedId, selectedAnimalId, english]);
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -453,7 +547,7 @@ export function PlatformAdminPage({ locale }: { locale: Locale }) {
             : <div className="platform-admin-table-wrap"><table className="platform-admin-table">
                 <thead><tr>
                   <th>{english ? "Animal" : "Animale"}</th><th>{english ? "Species / morph" : "Specie / morph"}</th>
-                  <th>{english ? "Status" : "Stato"}</th><th>{english ? "Records" : "Registri"}</th>
+                  <th>{english ? "Status" : "Stato"}</th><th>{english ? "Records" : "Registri"}</th><th>{english ? "Support" : "Supporto"}</th>
                 </tr></thead>
                 <tbody>{detail!.animals.map((animal) => (
                   <tr key={animal.id}>
@@ -464,6 +558,11 @@ export function PlatformAdminPage({ locale }: { locale: Locale }) {
                       <small>{animal._count.feedingEntries} {english ? "feedings" : "pasti"} · {animal._count.weightMeasurements} {english ? "weights" : "pesi"} · {animal._count.healthRecords} {english ? "health" : "sanitari"}</small>
                       <small>{animal._count.documents} {english ? "documents" : "documenti"} · {animal._count.tasks} {english ? "tasks" : "attività"}</small>
                     </td>
+                    <td><Button size="sm" variant="secondary" onClick={() => setSelectedAnimalId((current) => current === animal.id ? null : animal.id)}>
+                      {selectedAnimalId === animal.id
+                        ? (english ? "Close dossier" : "Chiudi dossier")
+                        : (english ? "Open dossier" : "Apri dossier")}
+                    </Button></td>
                   </tr>
                 ))}</tbody>
               </table></div>}
@@ -477,6 +576,58 @@ export function PlatformAdminPage({ locale }: { locale: Locale }) {
             </div>
           </div>}
         </Panel>
+
+        {animalDossierBusy && <Panel><LoadingState /></Panel>}
+        {animalDossierError && <Alert tone="danger">{animalDossierError}</Alert>}
+        {animalDossier && selectedAnimalId && <Panel className="platform-admin-dossier-panel">
+          <PanelHeader
+            title={supportValue(animalDossier.animal.name, locale)}
+            description={supportValue(animalDossier.animal.species, locale) + (animalDossier.animal.morph ? " · " + supportValue(animalDossier.animal.morph, locale) : "")}
+            action={<Button size="sm" variant="secondary" onClick={() => setSelectedAnimalId(null)}>{english ? "Close dossier" : "Chiudi dossier"}</Button>}
+          />
+          <div className="platform-admin-dossier-summary">
+            {["identifier", "sex", "status", "birthDate", "locationLabel", "originPlace", "previousBreeder"].map((key) => (
+              animalDossier.animal[key] !== null && animalDossier.animal[key] !== undefined && animalDossier.animal[key] !== "" &&
+              <InfoLine key={key} label={supportFieldLabel(key)} value={supportValue(animalDossier.animal[key], locale)} />
+            ))}
+            {typeof animalDossier.animal.notes === "string" && animalDossier.animal.notes && <p>{animalDossier.animal.notes}</p>}
+            {typeof animalDossier.animal.geneticsNotes === "string" && animalDossier.animal.geneticsNotes && <p>{animalDossier.animal.geneticsNotes}</p>}
+          </div>
+          <div className="platform-admin-dossier-grid">
+            {([
+              ["identifiers", english ? "Identifiers" : "Identificativi"],
+              ["measurements", english ? "Measurements" : "Misurazioni"],
+              ["feedings", english ? "Feeding history" : "Storico alimentazioni"],
+              ["weights", english ? "Weight history" : "Storico pesi"],
+              ["sheds", english ? "Shedding history" : "Mute"],
+              ["notes", english ? "Animal notes" : "Note animale"],
+              ["healthRecords", english ? "Health records" : "Registri sanitari"],
+              ["tasks", english ? "Tasks" : "Attività"],
+              ["documents", english ? "Documents" : "Documenti"],
+              ["financeEntries", english ? "Finance entries" : "Movimenti economici"],
+              ["reproductiveEvents", english ? "Reproductive events" : "Eventi riproduttivi"],
+              ["reproductionCycles", english ? "Reproduction cycles" : "Cicli riproduttivi"],
+              ["geneticTraits", english ? "Genetic traits" : "Caratteri genetici"],
+              ["geneticHistory", english ? "Genetic history" : "Storico genetico"],
+              ["customFields", english ? "Custom fields" : "Campi personalizzati"],
+              ["locationMoves", english ? "Location history" : "Storico spostamenti"],
+              ["transfers", english ? "Transfers" : "Cessioni e trasferimenti"],
+              ["companionCare", english ? "Care records" : "Registri di cura"],
+              ["companionLogs", english ? "Care log" : "Diario di cura"],
+              ["birdProfile", english ? "Bird profile" : "Profilo volatile"],
+              ["hatchlingCare", english ? "Hatchling care" : "Cura neonato"],
+            ] as const).map(([key, title]) => {
+              const value = animalDossier.records[key];
+              const items = Array.isArray(value)
+                ? value as Record<string, unknown>[]
+                : value && typeof value === "object" ? [value as Record<string, unknown>] : [];
+              return <AnimalRecordSection key={key} title={title} items={items} locale={locale} limit={animalDossier.limits.recordsPerSection} />;
+            })}
+          </div>
+          <p className="platform-admin-muted">{english
+            ? "Only the latest 100 records per section are shown. Document metadata is visible; private files and storage keys are not."
+            : "Sono mostrati al massimo gli ultimi 100 record per sezione. I metadati dei documenti sono visibili; file privati e chiavi di storage non vengono esposti."}</p>
+        </Panel>}
 
         <div className="platform-admin-recent-grid">
           <RecentSection title={english ? "Recent feedings" : "Alimentazioni recenti"} empty={recent.feedings.length === 0}>
