@@ -1,11 +1,12 @@
 (() => {
   const path = window.location.pathname;
   const queryLocale = new URLSearchParams(window.location.search).get("locale");
-  const locale = /^\\/en(?:\\/|$)/.test(path) || queryLocale === "en" ? "en" : "it";
+  const isEnglishPath = path === "/en" || path.startsWith("/en/");
+  const locale = isEnglishPath || queryLocale === "en" ? "en" : "it";
   const values = locale === "en" ? {
-    title: "Vivarqo — Animal breeding and care management",
+    title: "Vivarqo — Animal breeding and care management software",
     description: "Manage reptiles, fish, birds, dogs and cats with animal profiles, feeding, care, breeding, reminders and documents in Vivarqo.",
-    socialTitle: "Vivarqo — Less admin. More control.",
+    socialTitle: "Vivarqo — Less paperwork. More control.",
     socialDescription: "Manage animal profiles, feeding, care, breeding and daily tasks in one place.",
     socialLocale: "en_GB",
     manifest: "/manifest.en.webmanifest"
