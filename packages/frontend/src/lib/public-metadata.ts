@@ -69,7 +69,7 @@ function normalizedPath(pathname: string): string {
 
 function localizedUrl(locale: Locale, route: string): string {
   const prefix = locale === "en" ? "/en" : "";
-  return PUBLIC_SITE_ORIGIN + prefix + (route === "/" ? "/" : route);
+  return PUBLIC_SITE_ORIGIN + prefix + (route === "/" ? "/" : route + "/");
 }
 
 export function publicMetadataForLocale(
