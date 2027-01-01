@@ -13,6 +13,11 @@ const pageSchema = z.object({
   status: z.enum(["all", "active", "blocked"]).default("all"),
 }).strict();
 
+const animalPageSchema = z.object({
+  animalsPage: z.coerce.number().int().min(1).max(100_000).default(1),
+  animalsPageSize: z.coerce.number().int().min(1).max(100).default(50),
+}).strict();
+
 const roleSchema = z.object({
   isPlatformAdmin: z.boolean(),
 }).strict();
@@ -145,6 +150,16 @@ export function createPlatformAdminRouter() {
   router.get("/users/:id", async (req, res) => {
     const auth = res.locals.auth as AuthContext;
     const userId = routeUserId(req.params.id);
+    const parsedAnimalPage = animalPageSchema.safeParse(req.query);
+    if (!parsedAnimalPage.success) {
+      throw new AppError(400, "VALIDATION_ERROR", "Invalid animal pagination", {
+        issues: parsedAnimalPage.error.issues.map((issue) => ({
+          path: issue.path.map(String).join("."),
+          message: issue.message,
+        })),
+      });
+    }
+    const { animalsPage, animalsPageSize } = parsedAnimalPage.data;
     const user = await prisma.user.findFirst({
       where: { id: userId, deletedAt: null },
       select: {
@@ -185,11 +200,12 @@ export function createPlatformAdminRouter() {
     });
     if (!user) throw new AppError(404, "USER_NOT_FOUND", "User not found");
 
-    const [animals, feedings, weights, healthRecords, tasks, documents, financeEntries, inventoryItems, qrPurchases] = await Promise.all([
+    const [animals, animalsTotal, feedings, weights, healthRecords, tasks, documents, financeEntries, inventoryItems, qrPurchases] = await Promise.all([
       prisma.animal.findMany({
         where: { userId },
         orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
-        take: 100,
+        skip: (animalsPage - 1) * animalsPageSize,
+        take: animalsPageSize,
         select: {
           id: true,
           name: true,
@@ -236,6 +252,7 @@ export function createPlatformAdminRouter() {
           },
         },
       }),
+      prisma.animal.count({ where: { userId } }),
       prisma.feedingEntry.findMany({
         where: { animal: { is: { userId } } },
         orderBy: { createdAt: "desc" },
@@ -328,12 +345,18 @@ export function createPlatformAdminRouter() {
         entityType: "user",
         entityId: userId,
         requestId: requestIdFromResponse(res),
-        metadata: { animalCount: animals.length },
+        metadata: { animalCount: animals.length, animalsPage, animalsPageSize },
       },
     });
     res.status(200).json({
       user,
       animals: safeAnimals,
+      animalsPagination: {
+        page: animalsPage,
+        pageSize: animalsPageSize,
+        total: animalsTotal,
+        totalPages: Math.ceil(animalsTotal / animalsPageSize),
+      },
       recent: {
         feedings,
         weights,
