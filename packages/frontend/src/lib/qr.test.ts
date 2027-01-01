@@ -123,6 +123,7 @@ describe("local QR encoder", () => {
     expect(new Set(layouts).size).toBe(ids.length);
     expect(layouts[4]).toContain("TERRA");
     expect(layouts[5]).toContain("AQUATIC COLLECTION");
+    expect(layouts[5]).not.toContain("M58 800C");
     expect(layouts[6]).toContain("NOCTURNE / EDITION");
     expect(layouts[7]).toContain("SPECIMEN / DATA CARD");
     expect(layouts[8]).toContain("FIELD ARCHIVE");
@@ -235,7 +236,6 @@ describe("local QR encoder", () => {
     const value = "https://vivarqo.it/public/animals/0123456789abcdefghijklmnopqrstuv";
     const publicSvg = renderQrTemplateSvg(
       value, "classic", {}, [], "it", undefined, "public",
-      getDefaultQrLabelCustomization("public"),
     );
     const internalSvg = renderQrTemplateSvg(
       value, "classic", {}, [], "it", undefined, "internal",
@@ -243,8 +243,11 @@ describe("local QR encoder", () => {
     );
     expect(publicSvg).not.toContain("SCHEDA PUBBLICA");
     expect(publicSvg).not.toContain("Scansiona per aprire la scheda pubblica");
+    expect(publicSvg).not.toContain("ANIMAL LABEL");
     expect(publicSvg).not.toContain("ACCESSO CON ACCOUNT VIVARQO");
     expect(publicSvg).not.toContain("By Vivarqo.it");
+    expect(publicSvg).toContain('font-size="40"');
+    expect(publicSvg).toContain('transform="translate(');
     expect(internalSvg).toContain("ACCESSO CON ACCOUNT VIVARQO");
     expect(internalSvg).toContain("Scansiona e accedi a Vivarqo per consultare la scheda");
   });
@@ -270,6 +273,14 @@ describe("local QR encoder", () => {
       expect(svg, templateId).not.toContain("SCHEDA PUBBLICA");
       expect(svg, templateId).not.toContain("Scansiona per aprire la scheda pubblica");
       expect(svg, templateId).not.toContain("By Vivarqo.it");
+      expect(svg, templateId).not.toContain("BREEDER SERIES");
+      expect(svg, templateId).not.toContain("FIELD NOTES");
+      expect(svg, templateId).not.toContain("ANIMAL REGISTRY");
+      expect(svg, templateId).not.toContain("AQUATIC COLLECTION");
+      expect(svg, templateId).not.toContain("NOCTURNE / EDITION");
+      expect(svg, templateId).not.toContain("SPECIMEN / DATA CARD");
+      expect(svg, templateId).not.toContain("FIELD ARCHIVE");
+      expect(svg, templateId).not.toContain("FAIR DISPLAY");
     }
   });
 
