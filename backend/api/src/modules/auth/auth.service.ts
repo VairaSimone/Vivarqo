@@ -105,6 +105,7 @@ export async function registerAccount(
           termsVersion: input.termsVersion,
         },
       });
+      await tx.notificationPreferences.create({ data: { userId: user.id } });
       await tx.termsAcceptance.create({
         data: { userId: user.id, termsVersion: input.termsVersion, source: "registration", acceptedAt: now },
       });
