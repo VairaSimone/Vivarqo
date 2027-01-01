@@ -24,3 +24,12 @@ WHERE created_at = updated_at
   AND categories = '{}'::jsonb
   AND quiet_hours_start IS NULL
   AND quiet_hours_end IS NULL;
+
+-- Existing active accounts without a preferences row have never made a
+-- channel choice. Give them the same defaults as new registrations.
+INSERT INTO notification_preferences (user_id)
+SELECT id
+FROM users
+WHERE deleted_at IS NULL
+  AND account_status = 'active'
+ON CONFLICT (user_id) DO NOTHING;
