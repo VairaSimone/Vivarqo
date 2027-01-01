@@ -20,7 +20,7 @@ The post-deploy IndexNow step is best-effort: a temporary IndexNow outage must n
 
 ## URL indexing policy
 
-- The public landing page, help centre and legal documents are indexable and listed in the sitemap.
+- The public landing page, help centre and legal documents are indexable. The sitemap is generated during the frontend build from the same public-route registry used to pre-render those pages, in both languages.
 - Localized public URLs use `/en/` for English and the root path for Italian.
 - Authentication, account, billing and workspace routes are excluded from the sitemap and receive `noindex,nofollow`.
 - Public animal-share links also receive `noindex,nofollow` and are intentionally excluded from the sitemap. A share link is public for people who have it, but should not automatically expose owner-managed animal information to search engines.
@@ -28,4 +28,4 @@ The post-deploy IndexNow step is best-effort: a temporary IndexNow outage must n
 
 ## Important
 
-Do not add private dashboard routes or per-user animal-share URLs to the sitemap. When a new public marketing/help/legal page is introduced, add both language URLs to `packages/frontend/public/sitemap.xml`, add its route-specific metadata to `packages/frontend/src/lib/public-metadata.ts`, and add a test for its indexability.
+Do not add private dashboard routes or per-user animal-share URLs to the sitemap. When a new public marketing/help/legal page is introduced, add it to `publicRoutes` in `packages/frontend/scripts/build-seo.mjs`, add its route-specific metadata to `packages/frontend/src/lib/public-metadata.ts`, and add a test for its indexability. The build then emits the sitemap automatically.
