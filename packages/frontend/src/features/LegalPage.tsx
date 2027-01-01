@@ -638,15 +638,15 @@ export function LegalPage({ path, locale, navigate }: {
   return (
     <main className="legal-page">
       <header className="legal-header">
-        <a className="legal-brand" href="/login" aria-label="Vivarqo">
+        <a className="legal-brand" href={it ? "/login" : "/en/login"} aria-label="Vivarqo">
           <span className="brand-mark" aria-hidden="true">V</span>
           <strong>Vivarqo</strong>
         </a>
         <div className="legal-header-actions">
-          <button className="btn btn-secondary btn-sm" type="button" onClick={() => navigate("/login")}>
+          <button className="btn btn-secondary btn-sm" type="button" onClick={() => navigate(it ? "/login" : "/en/login")}>
             {it ? "Accedi" : "Sign in"}
           </button>
-          <button className="btn btn-primary btn-sm" type="button" onClick={() => navigate("/register")}>
+          <button className="btn btn-primary btn-sm" type="button" onClick={() => navigate(it ? "/register" : "/en/register")}>
             {it ? "Crea account" : "Create account"}
           </button>
         </div>
@@ -714,7 +714,7 @@ export function LegalPage({ path, locale, navigate }: {
         <span>Vivarqo · 2026</span>
         <nav aria-label={it ? "Altri documenti legali" : "Other legal documents"}>
           {documentPaths.map((document) => (
-            <a key={document.path} href={document.path} aria-current={document.kind === kind ? "page" : undefined}>
+            <a key={document.path} href={(it ? "" : "/en") + document.path + "/"} aria-current={document.kind === kind ? "page" : undefined}>
               {document.label[locale]}
             </a>
           ))}
