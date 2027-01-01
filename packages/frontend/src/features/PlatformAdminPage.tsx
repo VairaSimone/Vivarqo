@@ -91,6 +91,7 @@ type SupportAnimal = {
 type SupportDetail = {
   user: SupportUser;
   animals: SupportAnimal[];
+  animalsPagination: { page: number; pageSize: number; total: number; totalPages: number };
   recent: {
     feedings: Array<{ id: string; animalId: string; outcome: string; foodType: string | null; foodSize: string | null; foodWeightG: string | null; preyState: string; notes: string | null; createdAt: string; animal: { name: string } }>;
     weights: Array<{ id: string; animalId: string; measuredAt: string; weightG: string; notes: string | null; animal: { name: string } }>;
@@ -159,6 +160,7 @@ export function PlatformAdminPage({ locale }: { locale: Locale }) {
   const [listError, setListError] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<SupportDetail | null>(null);
+  const [animalPage, setAnimalPage] = useState(1);
   const [detailBusy, setDetailBusy] = useState(false);
   const [detailError, setDetailError] = useState("");
   const [reloadList, setReloadList] = useState(0);
@@ -183,9 +185,13 @@ export function PlatformAdminPage({ locale }: { locale: Locale }) {
       .then((response) => {
         if (controller.signal.aborted) return;
         setList(response);
-        setSelectedId((current) => current && response.users.some((user) => user.id === current)
-          ? current
-          : response.users[0]?.id ?? null);
+        setSelectedId((current) => {
+          const next = current && response.users.some((user) => user.id === current)
+            ? current
+            : response.users[0]?.id ?? null;
+          if (next !== current) setAnimalPage(1);
+          return next;
+        });
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
@@ -205,7 +211,7 @@ export function PlatformAdminPage({ locale }: { locale: Locale }) {
     const controller = new AbortController();
     setDetailBusy(true);
     setDetailError("");
-    api.get<SupportDetail>("/admin/users/" + encodeURIComponent(selectedId), { signal: controller.signal })
+    api.get<SupportDetail>("/admin/users/" + encodeURIComponent(selectedId) + "?animalsPage=" + animalPage + "&animalsPageSize=50", { signal: controller.signal })
       .then((response) => {
         if (!controller.signal.aborted) setDetail(response);
       })
@@ -218,7 +224,7 @@ export function PlatformAdminPage({ locale }: { locale: Locale }) {
         if (!controller.signal.aborted) setDetailBusy(false);
       });
     return () => controller.abort();
-  }, [selectedId, reloadDetail, english]);
+  }, [selectedId, reloadDetail, animalPage, english]);
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -363,7 +369,7 @@ export function PlatformAdminPage({ locale }: { locale: Locale }) {
               type="button"
               key={account.id}
               className={"platform-admin-user-row" + (selectedId === account.id ? " is-selected" : "")}
-              onClick={() => setSelectedId(account.id)}
+              onClick={() => { setSelectedId(account.id); setAnimalPage(1); }}
             >
               <span className="platform-admin-user-main">
                 <strong>{account.displayName}</strong>
@@ -436,7 +442,12 @@ export function PlatformAdminPage({ locale }: { locale: Locale }) {
         </Panel>
 
         <Panel>
-          <PanelHeader title={english ? "Animal profiles" : "Schede animali"} description={english ? "Up to 100 most recently updated profiles." : "Fino a 100 schede aggiornate più di recente."} />
+          <PanelHeader
+            title={english ? "Animal profiles" : "Schede animali"}
+            description={english
+              ? `${numberText(detail.animalsPagination.total, locale)} profiles · page ${detail.animalsPagination.page} of ${Math.max(1, detail.animalsPagination.totalPages)}`
+              : `${numberText(detail.animalsPagination.total, locale)} schede · pagina ${detail.animalsPagination.page} di ${Math.max(1, detail.animalsPagination.totalPages)}`}
+          />
           {detail?.animals.length === 0
             ? <p className="platform-admin-muted">{english ? "No animal profiles." : "Nessuna scheda animale."}</p>
             : <div className="platform-admin-table-wrap"><table className="platform-admin-table">
@@ -456,6 +467,15 @@ export function PlatformAdminPage({ locale }: { locale: Locale }) {
                   </tr>
                 ))}</tbody>
               </table></div>}
+          {detail.animalsPagination.totalPages > 1 && <div className="platform-admin-pagination">
+            <span>{english
+              ? `Showing ${numberText(detail.animals.length, locale)} of ${numberText(detail.animalsPagination.total, locale)} animals`
+              : `Visualizzati ${numberText(detail.animals.length, locale)} di ${numberText(detail.animalsPagination.total, locale)} animali`}</span>
+            <div>
+              <Button size="sm" variant="secondary" disabled={animalPage <= 1 || detailBusy} onClick={() => setAnimalPage((value) => Math.max(1, value - 1))}>{english ? "Previous animals" : "Animali precedenti"}</Button>
+              <Button size="sm" variant="secondary" disabled={animalPage >= detail.animalsPagination.totalPages || detailBusy} onClick={() => setAnimalPage((value) => value + 1)}>{english ? "Next animals" : "Altri animali"}</Button>
+            </div>
+          </div>}
         </Panel>
 
         <div className="platform-admin-recent-grid">
