@@ -1,0 +1,157 @@
+/* Cross-screen mobile guardrails.
+   Keep the page inside the visual viewport, let intentional scrollers scroll,
+   and reserve the physical display cutouts for system UI. */
+
+@media (max-width: 760px) {
+  html,
+  body,
+  #root {
+    width: 100%;
+    max-width: 100%;
+    min-width: 320px;
+  }
+
+  body,
+  .app-shell {
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  /* Later visual-polish files used a shorthand that overrode the earlier
+     safe-area height. Keep the header below the notch / Dynamic Island. */
+  .topbar {
+    box-sizing: border-box;
+    min-height: calc(64px + env(safe-area-inset-top));
+    padding:
+      max(8px, env(safe-area-inset-top))
+      max(10px, env(safe-area-inset-right))
+      8px
+      max(10px, env(safe-area-inset-left));
+  }
+
+  /* The drawer is already reachable from the bottom navigation's "More" item. */
+  .mobile-menu-button {
+    display: none !important;
+  }
+
+  .mobile-bottom-nav {
+    box-sizing: border-box;
+    min-height: calc(64px + env(safe-area-inset-bottom));
+    padding:
+      6px
+      max(8px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom))
+      max(8px, env(safe-area-inset-left));
+  }
+
+  .main-column,
+  .sidebar-collapsed .main-column,
+  .page-content,
+  .page-stack,
+  .page-header,
+  .panel,
+  .panel-header,
+  .form-stack,
+  .form-grid,
+  .detail-grid,
+  .settings-grid,
+  .page-actions,
+  .inline-actions,
+  .list-toolbar,
+  .list-toolbar-filters,
+  .dashboard-grid,
+  .metric-grid {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .main-column {
+    min-height: 100dvh;
+  }
+
+  .page-content > *,
+  .page-stack > *,
+  .panel > *,
+  .panel-header > *,
+  .page-header > * {
+    min-width: 0;
+  }
+
+  .page-actions,
+  .inline-actions {
+    flex-wrap: wrap;
+  }
+
+  fieldset {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  img,
+  video,
+  canvas,
+  picture {
+    max-width: 100%;
+  }
+
+  pre {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="reset"]),
+  select,
+  textarea {
+    box-sizing: border-box;
+    max-width: 100%;
+    min-width: 0;
+    font-size: max(16px, var(--font-control-size, 16px));
+  }
+
+  .table-wrap,
+  .tabs-line,
+  .animal-status-tabs,
+  .animal-section-tabs,
+  .cycle-detail-tabs,
+  .clutch-detail-tabs,
+  .finance-tabs {
+    max-width: 100%;
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .mobile-bottom-nav button {
+    min-width: 0;
+    min-height: 48px;
+  }
+}
+
+@media (max-width: 390px) {
+  .topbar {
+    gap: 4px;
+  }
+
+  .topbar-actions {
+    min-width: 0;
+    max-width: 100%;
+    gap: 3px;
+  }
+
+  .page-content {
+    padding-inline: max(9px, env(safe-area-inset-left)) max(9px, env(safe-area-inset-right));
+  }
+
+  .page-header,
+  .panel-header {
+    gap: 10px;
+  }
+
+  .page-actions > .btn,
+  .inline-actions > .btn {
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
