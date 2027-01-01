@@ -706,15 +706,6 @@ export function createNotificationRouter() {
       const pushCount = await prisma.pushSubscription.count({ where: { userId: auth.userId } });
       if (pushCount === 0) throw new AppError(409, "PUSH_SUBSCRIPTION_REQUIRED", "Register a browser push subscription before enabling web push");
     }
-    if (input.emailEnabled === true) {
-      const user = await prisma.user.findUnique({
-        where: { id: auth.userId },
-        select: { emailVerifiedAt: true },
-      });
-      if (!user?.emailVerifiedAt) {
-        throw new AppError(409, "EMAIL_VERIFICATION_REQUIRED", "Verify your account email before enabling email reminders");
-      }
-    }
     const currentPreferences = input.emailEnabled !== undefined
       ? await prisma.notificationPreferences.findUnique({
           where: { userId: auth.userId },
