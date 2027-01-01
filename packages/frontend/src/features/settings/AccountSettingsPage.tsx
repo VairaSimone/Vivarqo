@@ -293,6 +293,12 @@ export function AccountSettingsPage({ locale, user, onLocaleChange, onUserUpdate
     { value: "danger-zone", label: t("dangerSection") }
   ];
 
+  const quickLinks = [
+    { href: "/billing", label: t("subscription") },
+    { href: "/settings/collaborators", label: locale === "it" ? "Collaboratori" : "Collaborators" },
+    { href: "/settings/notifications", label: t("notificationPreferences") }
+  ];
+
   // The API only creates authenticated sessions after email verification.
   // A missing field during a rolling frontend/backend deployment must not
   // produce a misleading "status unavailable" badge for an authenticated user.
@@ -328,9 +334,9 @@ export function AccountSettingsPage({ locale, user, onLocaleChange, onUserUpdate
 
         <div className="account-settings-shortcuts">
           <span>{t("quickLinks")}</span>
-          <a href="/billing">{t("subscription")}</a>
-          <a href="/settings/collaborators">{locale === "it" ? "Collaboratori" : "Collaborators"}</a>
-          <a href="/settings/notifications">{t("notificationPreferences")}</a>
+          {quickLinks.map((link) => (
+            <a href={link.href} key={link.href}>{link.label}</a>
+          ))}
         </div>
       </aside>
 
@@ -341,6 +347,12 @@ export function AccountSettingsPage({ locale, user, onLocaleChange, onUserUpdate
               {sectionOptions.map((section) => <option value={section.value} key={section.value}>{section.label}</option>)}
             </Select>
           </Field>
+          <nav className="account-settings-shortcuts account-settings-mobile-shortcuts" aria-label={t("quickLinks")}>
+            <span>{t("quickLinks")}</span>
+            {quickLinks.map((link) => (
+              <a href={link.href} key={link.href}>{link.label}</a>
+            ))}
+          </nav>
         </div>
 
         <section id="profile" className="account-settings-section">
