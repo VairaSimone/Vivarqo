@@ -1043,7 +1043,7 @@ describe.skipIf(!integrationEnabled)("Animals and care records PostgreSQL integr
     ]));
 
     await owner.agent
-      .delete(`/api/v1/reminder-rules/${rule.id}`)
+      .delete(`/api/v1/tasks/reminder-rules/${rule.id}`)
       .set("Origin", origin)
       .set("X-CSRF-Token", owner.csrf)
       .expect(200);
