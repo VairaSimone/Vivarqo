@@ -158,11 +158,8 @@
 .qr-expo-preview-facts small { color: #718078; font-size: 7px; font-weight: 750; text-transform: uppercase; }
 .qr-expo-preview-facts strong { color: #263d34; font-size: 9px; overflow-wrap: anywhere; }
 .qr-expo-preview-details > p { display: -webkit-box; margin: 0; overflow: hidden; color: #3c5047; font-size: 8px; line-height: 1.35; -webkit-box-orient: vertical; -webkit-line-clamp: 5; }
-.qr-expo-preview-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 8px; border-radius: 6px; background: #e8eee8; }
-.qr-expo-preview-footer > div { display: grid; gap: 3px; min-width: 0; }
-.qr-expo-preview-footer small { color: #62756b; font-size: 7px; font-weight: 800; letter-spacing: .1em; }
-.qr-expo-preview-footer strong { color: #183a34; font-size: 10px; }
-.qr-expo-preview-footer img { display: block; flex: 0 0 58px; width: 58px; height: 58px; padding: 2px; border-radius: 3px; background: #fff; }
+.qr-expo-preview-footer { display: flex; align-items: center; justify-content: center; padding: 7px; border-radius: 6px; background: #e8eee8; }
+.qr-expo-preview-footer img { display: block; width: 58px; height: 58px; padding: 2px; border-radius: 3px; background: #fff; }
 .qr-template-expo-controls { display: grid; gap: 9px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
 .qr-template-expo-controls label { display: grid; gap: 5px; max-width: 260px; color: var(--text); font-size: 13px; font-weight: 650; }
 .qr-template-expo-controls select { width: 100%; min-height: 42px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; }
