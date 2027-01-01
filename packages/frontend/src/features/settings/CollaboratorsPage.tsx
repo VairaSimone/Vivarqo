@@ -34,7 +34,7 @@ type Data = {
   workspaces: Workspace[];
   activeWorkspaceOwnerId: string | null;
   premiumEnabled: boolean;
-  collaboratorLimit: number;
+  collaboratorLimit: number | null;
   collaboratorSlotsUsed: number;
   activity: CollaborationActivity[];
   taskCounts: TaskCount[];
@@ -353,7 +353,7 @@ export function CollaboratorsPage({ locale, navigate }: { locale: Locale; naviga
       setError(c.inviteValidation);
       return;
     }
-    if (data.collaboratorSlotsUsed >= data.collaboratorLimit) {
+    if (data.collaboratorLimit !== null && data.collaboratorSlotsUsed >= data.collaboratorLimit) {
       setError(c.collaboratorLimitReached);
       return;
     }
@@ -538,13 +538,15 @@ export function CollaboratorsPage({ locale, navigate }: { locale: Locale; naviga
 
       <Panel>
         <PanelHeader title={c.inviteTitle} description={c.inviteDescription} />
-        <p className="muted-note">{c.collaboratorCapacity.replace("{used}", String(data.collaboratorSlotsUsed)).replace("{limit}", String(data.collaboratorLimit))}</p>
+        <p className="muted-note">{data.collaboratorLimit === null
+          ? (locale === "it" ? "Posti collaboratore illimitati per l'amministratore piattaforma." : "Unlimited collaborator seats for platform administrators.")
+          : c.collaboratorCapacity.replace("{used}", String(data.collaboratorSlotsUsed)).replace("{limit}", String(data.collaboratorLimit))}</p>
         {!data.premiumEnabled ? (
           <Alert tone="warning">
             <span>{c.premiumRequired}</span>
             <Button size="sm" variant="secondary" onClick={() => navigate("/billing")}>{c.billingCta}</Button>
           </Alert>
-        ) : data.collaboratorSlotsUsed >= data.collaboratorLimit ? (
+        ) : data.collaboratorLimit !== null && data.collaboratorSlotsUsed >= data.collaboratorLimit ? (
           <Alert tone="warning">{c.collaboratorLimitReached}</Alert>
         ) : (
           <form className="collaborator-invite-form" onSubmit={(event) => void invite(event)}>
