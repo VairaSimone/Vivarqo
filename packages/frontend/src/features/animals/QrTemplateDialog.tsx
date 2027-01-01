@@ -76,6 +76,7 @@ function QrExpoPreview({
   publicDescription,
   photoUrl,
   qrCodeSrc,
+  compact = false,
 }: {
   locale: Locale;
   details: QrLabelDetails;
@@ -83,6 +84,7 @@ function QrExpoPreview({
   publicDescription?: string | null;
   photoUrl?: string | null;
   qrCodeSrc: string;
+  compact?: boolean;
 }) {
   const english = locale === "en";
   const facts = FIELD_OPTIONS
@@ -91,7 +93,7 @@ function QrExpoPreview({
   const title = visibleFields.includes("name") && details.name?.trim()
     ? details.name.trim()
     : (english ? "Animal profile" : "Scheda animale");
-  return <article className="qr-expo-preview-card">
+  return <article className={"qr-expo-preview-card" + (compact ? " is-compact" : "")}>
     <header className="qr-expo-preview-header">
       <small>{english ? "EXHIBIT PROFILE" : "SCHEDA ESPOSITIVA"}</small>
       <strong>{title}</strong>
@@ -482,18 +484,20 @@ export function QrTemplateDialog({
         <div className="qr-template-grid">
           {templates.map((template) => {
             let thumb = "";
-            try {
-              thumb = renderQrTemplateSvg(
-                value,
-                template.id,
-                details,
-                availableFields.map((field) => field.id),
-                locale,
-                DEFAULT_QR_LABEL_SIZE,
-                qrVisibility,
-                getDefaultQrLabelCustomization(qrVisibility),
-              );
-            } catch { /* The full preview remains disabled for an oversized QR value. */ }
+            if (template.id !== "expo") {
+              try {
+                thumb = renderQrTemplateSvg(
+                  value,
+                  template.id,
+                  details,
+                  availableFields.map((field) => field.id),
+                  locale,
+                  DEFAULT_QR_LABEL_SIZE,
+                  qrVisibility,
+                  getDefaultQrLabelCustomization(qrVisibility),
+                );
+              } catch { /* The full preview remains disabled for an oversized QR value. */ }
+            }
             const src = thumb ? "data:image/svg+xml;charset=utf-8," + encodeURIComponent(thumb) : "";
             return <button
               type="button"
@@ -502,7 +506,19 @@ export function QrTemplateDialog({
               aria-pressed={selectedId === template.id}
               onClick={() => { setSelectedId(template.id); setImmediateSupplyConsentAccepted(false); }}
             >
-              <span className="qr-template-thumb">{src && <img src={src} alt="" loading="lazy" />}</span>
+              <span className={"qr-template-thumb" + (template.id === "expo" ? " qr-template-thumb-expo" : "")}>
+                {template.id === "expo"
+                  ? <QrExpoPreview
+                      compact
+                      locale={locale}
+                      details={expoPreviewItem.details}
+                      visibleFields={expoPreviewFields}
+                      publicDescription={expoPreviewItem.publicDescription ?? publicDescription}
+                      photoUrl={expoPreviewPhoto}
+                      qrCodeSrc={expoPreviewQrSrc}
+                    />
+                  : src && <img src={src} alt="" loading="lazy" />}
+              </span>
               <span className="qr-template-choice-copy">
                 <strong>{template.name}</strong>
                 <small>{template.description}</small>
