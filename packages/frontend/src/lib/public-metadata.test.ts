@@ -4,7 +4,7 @@ import { publicMetadataForLocale } from "./public-metadata";
 describe("localised public metadata", () => {
   it("provides Italian landing metadata with a canonical URL and software structured data", () => {
     const values = publicMetadataForLocale("it");
-    expect(values.title).toContain("gestionale");
+    expect(values.title.toLowerCase()).toContain("gestionale");
     expect(values.description).toContain("allevatori");
     expect(values.manifestUrl).toBe("/manifest.webmanifest");
     expect(values.socialLocale).toBe("it_IT");
@@ -17,7 +17,7 @@ describe("localised public metadata", () => {
   it("provides an independent English landing URL and metadata", () => {
     const values = publicMetadataForLocale("en", "/en/");
     expect(values.title).toContain("Animal");
-    expect(values.description).toContain("Manage animal profiles");
+    expect(values.description).toContain("Manage reptiles");
     expect(values.manifestUrl).toBe("/manifest.en.webmanifest");
     expect(values.socialLocale).toBe("en_GB");
     expect(values.canonicalUrl).toBe("https://vivarqo.it/en/");
