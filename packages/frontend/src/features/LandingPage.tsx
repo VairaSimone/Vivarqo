@@ -289,7 +289,7 @@ export function LandingPage({ locale, onNavigate, onLocaleChange }: {
             <a href="#categorie">{c.nav.categories}</a>
             <a href="#prezzi">{c.nav.pricing}</a>
             <a href="#faq">{c.nav.faq}</a>
-            <a href={english ? "/en/help" : "/help"}>{c.nav.help}</a>
+            <a href={english ? "/en/help/" : "/help/"}>{c.nav.help}</a>
           </nav>
           <div className="lp-header-actions">
             <button type="button" className="lp-language" onClick={() => onLocaleChange(english ? "it" : "en")} aria-label={english ? "Switch to Italian" : "Passa all'inglese"}>
@@ -401,7 +401,7 @@ export function LandingPage({ locale, onNavigate, onLocaleChange }: {
             ))}
           </div>
           <p className="lp-category-note">{english ? "Choose only the categories you need. You can change your selection later in account settings." : "Seleziona soltanto le categorie che ti servono. Potrai modificare la scelta in seguito dalle impostazioni dell'account."}</p>
-          <a className="lp-secondary-link lp-category-details-link" href={english ? "/en/help" : "/help"}>{english ? "Explore the help centre and feature guides" : "Consulta il Centro assistenza e le guide alle funzionalità"}<Icon name="arrow" size={15} /></a>
+          <a className="lp-secondary-link lp-category-details-link" href={english ? "/en/help/" : "/help/"}>{english ? "Explore the help centre and feature guides" : "Consulta il Centro assistenza e le guide alle funzionalità"}<Icon name="arrow" size={15} /></a>
         </div>
       </section>
 
@@ -494,8 +494,8 @@ export function LandingPage({ locale, onNavigate, onLocaleChange }: {
               <p>{c.footer.tagline}</p>
             </div>
             <div className="lp-footer-column"><strong>{c.footer.product}</strong><a href="#funzioni">{c.nav.features}</a><a href="#categorie">{c.nav.categories}</a><a href="#prezzi">{c.nav.pricing}</a></div>
-            <div className="lp-footer-column"><strong>{c.footer.resources}</strong><a href="#faq">{c.nav.faq}</a><a href={english ? "/en/help" : "/help"}>{c.footer.help}</a><a href={english ? "/en/help#contatti" : "/help#contatti"}>{c.footer.contact}</a><button type="button" onClick={() => onNavigate("/register?plan=free")}>{c.nav.signUp}</button><button type="button" onClick={() => onNavigate("/login")}>{c.nav.signIn}</button></div>
-            <div className="lp-footer-column"><strong>{c.footer.legal}</strong><a href={english ? "/en/legal/privacy" : "/legal/privacy"}>{english ? "Privacy notice" : "Privacy"}</a><a href={english ? "/en/legal/cookies" : "/legal/cookies"}>{english ? "Cookie notice" : "Cookie"}</a><a href={english ? "/en/legal/terms" : "/legal/terms"}>{english ? "Terms and conditions" : "Termini e condizioni"}</a><a href={english ? "/en/legal/accessibility" : "/legal/accessibility"}>{english ? "Accessibility" : "Accessibilità"}</a></div>
+            <div className="lp-footer-column"><strong>{c.footer.resources}</strong><a href="#faq">{c.nav.faq}</a><a href={english ? "/en/help/" : "/help/"}>{c.footer.help}</a><a href={english ? "/en/help/#contatti" : "/help/#contatti"}>{c.footer.contact}</a><button type="button" onClick={() => onNavigate("/register?plan=free")}>{c.nav.signUp}</button><button type="button" onClick={() => onNavigate("/login")}>{c.nav.signIn}</button></div>
+            <div className="lp-footer-column"><strong>{c.footer.legal}</strong><a href={english ? "/en/legal/privacy/" : "/legal/privacy/"}>{english ? "Privacy notice" : "Privacy"}</a><a href={english ? "/en/legal/cookies/" : "/legal/cookies/"}>{english ? "Cookie notice" : "Cookie"}</a><a href={english ? "/en/legal/terms/" : "/legal/terms/"}>{english ? "Terms and conditions" : "Termini e condizioni"}</a><a href={english ? "/en/legal/accessibility/" : "/legal/accessibility/"}>{english ? "Accessibility" : "Accessibilità"}</a></div>
           </div>
           <div className="lp-footer-bottom"><span>© {new Date().getFullYear()} Vivarqo. {c.footer.rights}</span><button type="button" onClick={() => onLocaleChange(english ? "it" : "en")}><Icon name="globe" size={15} />{english ? "English · Switch to Italian" : "Italiano · Switch to English"}</button></div>
         </div>
