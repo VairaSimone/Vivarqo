@@ -84,7 +84,7 @@ export function publicMetadataForLocale(
     : route === "/help"
       ? helpMetadata[locale]
       : legalMetadata[route]?.[locale];
-  const indexable = !authenticated && Boolean(pathCopy) && !animalShare;
+  const indexable = Boolean(pathCopy) && !animalShare && !(authenticated && route === "/");
   const title = pathCopy?.title ?? (animalShare
     ? (locale === "it" ? "Scheda animale condivisa | Vivarqo" : "Shared animal profile | Vivarqo")
     : "Vivarqo");
