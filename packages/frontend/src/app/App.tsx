@@ -75,11 +75,21 @@ function currentPath(): string {
   return window.location.pathname + window.location.search;
 }
 function routeOnly(path: string): string {
-  return path.split("?")[0] || "/";
+  const pathname = path.split(/[?#]/, 1)[0] || "/";
+  const withoutLocale = pathname.replace(/^\/(?:it|en)(?=\/|$)/, "");
+  return withoutLocale || "/";
+}
+function initialLocale(): Locale {
+  const pathname = window.location.pathname;
+  if (/^\/en(?:\/|$)/.test(pathname)) return "en";
+  if (/^\/it(?:\/|$)/.test(pathname)) return "it";
+  const queryLocale = new URLSearchParams(window.location.search).get("locale");
+  if (queryLocale === "en" || queryLocale === "it") return queryLocale;
+  return routeOnly(pathname) === "/" ? "it" : browserLocale();
 }
 function isPublicPath(path: string): boolean {
   const route = routeOnly(path);
-  return route.startsWith("/public/animals/") || ["/legal/privacy", "/legal/cookies", "/legal/terms", "/legal/accessibility"].includes(route);
+  return route.startsWith("/public/animals/") || route === "/help" || ["/legal/privacy", "/legal/cookies", "/legal/terms", "/legal/accessibility"].includes(route);
 }
 function authMode(path: string): "login" | "register" | "forgot" | "reset" | "verify" | "resend" | null {
   const route = routeOnly(path);
@@ -94,7 +104,7 @@ function authMode(path: string): "login" | "register" | "forgot" | "reset" | "ve
 
 export function App() {
   const [path, setPath] = useState(currentPath);
-  const [locale, setLocale] = useState<Locale>(browserLocale());
+  const [locale, setLocale] = useState<Locale>(initialLocale);
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [authError, setAuthError] = useState("");
@@ -149,8 +159,8 @@ export function App() {
 
   useEffect(() => {
     setApiLocale(locale);
-    applyPublicMetadata(locale);
-  }, [locale]);
+    applyPublicMetadata(locale, document, path, Boolean(user));
+  }, [locale, path, user]);
 
   useEffect(() => {
     const sync = () => syncUmamiPageview(path);
@@ -401,6 +411,7 @@ export function App() {
   if (isPublic) {
     const route = routeOnly(path);
     if (route.startsWith("/legal/")) return withCookieBanner(<Suspense fallback={<div className="app-boot" role="status"><LoadingState /></div>}><LegalPage path={route} locale={locale} navigate={navigate} /></Suspense>);
+    if (route === "/help") return withCookieBanner(<Suspense fallback={<div className="app-boot" role="status"><LoadingState /></div>}><HelpCenterPage locale={locale} navigate={navigate} publicMode /></Suspense>);
     const slug = route.split("/").filter(Boolean).at(-1) ?? "";
     return withCookieBanner(<Suspense fallback={<div className="app-boot" role="status"><LoadingState /></div>}><PublicAnimalPage slug={slug} locale={locale} /></Suspense>);
   }
@@ -427,9 +438,17 @@ export function App() {
             const plan = requested === "monthly" || requested === "annual" ? requested : "free";
             trackUmamiEvent("signup_cta_clicked", { plan });
           }
-          navigate(target);
+          const [targetPath, targetQuery = ""] = target.split("?");
+          const params = new URLSearchParams(targetQuery);
+          if (locale === "en") params.set("locale", "en");
+          else params.delete("locale");
+          const query = params.toString();
+          navigate(query ? targetPath + "?" + query : targetPath);
         }}
-        onLocaleChange={setLocale}
+        onLocaleChange={(nextLocale) => {
+          setLocale(nextLocale);
+          navigate(nextLocale === "en" ? "/en/" : "/");
+        }}
       />
     </Suspense>);
   }
