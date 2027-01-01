@@ -148,6 +148,41 @@
   }
 }
 
+/* A phone in landscape can be wider than the mobile breakpoint while
+   still using a cutout-aware, touch-first viewport. Keep the tablet rail
+   and sticky header clear of the left/right/top system areas. */
+@media (min-width: 761px) and (max-width: 1024px) and (max-height: 500px) {
+  .sidebar,
+  .sidebar-collapsed .sidebar {
+    width: calc(76px + env(safe-area-inset-left));
+    padding:
+      max(10px, env(safe-area-inset-top))
+      10px
+      max(10px, env(safe-area-inset-bottom))
+      max(10px, env(safe-area-inset-left));
+  }
+
+  .main-column,
+  .sidebar-collapsed .main-column {
+    margin-left: calc(76px + env(safe-area-inset-left));
+    min-width: 0;
+  }
+
+  .topbar {
+    box-sizing: border-box;
+    min-height: calc(64px + env(safe-area-inset-top));
+    padding:
+      max(8px, env(safe-area-inset-top))
+      max(18px, env(safe-area-inset-right))
+      8px
+      max(18px, env(safe-area-inset-left));
+  }
+
+  .page-content {
+    padding-right: max(18px, env(safe-area-inset-right));
+  }
+}
+
 @media (max-width: 390px) {
   .topbar {
     gap: 4px;
