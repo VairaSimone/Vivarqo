@@ -195,7 +195,16 @@ async function processOne(now: Date, sender: EmailSender, userId?: string): Prom
     authTokenId: attempt.authTokenId,
   };
 
-  if (!attempt.user || attempt.user.deletedAt !== null || attempt.user.accountStatus !== "active") {
+  const isAccountDeletionConfirmation = Boolean(
+    attempt.user &&
+    attempt.emailKind === "account_deletion_completed" &&
+    attempt.deliveryKey === "account-deletion:completed:" + attempt.userId &&
+    attempt.user.deletedAt !== null &&
+    attempt.user.accountStatus === "deleted" &&
+    attempt.recipientEmail &&
+    attempt.recipientEmail.toLowerCase() !== attempt.user.email.toLowerCase()
+  );
+  if (!attempt.user || ((attempt.user.deletedAt !== null || attempt.user.accountStatus !== "active") && !isAccountDeletionConfirmation)) {
     await markFailed(id, "account_inactive");
     return "failed";
   }
@@ -334,6 +343,37 @@ async function processOne(now: Date, sender: EmailSender, userId?: string): Prom
         ["active", "trialing"].includes(subscription.status)
       ) {
         await markFailed(id, "premium_access_restored");
+        return "failed";
+      }
+    }
+    if (attempt.emailKind === "billing_past_due_reminder") {
+      const keyParts = attempt.deliveryKey.split(":");
+      const stage = keyParts[2];
+      const subscriptionId = keyParts[3];
+      const pastDueSinceMs = Number(keyParts[4]);
+      const subscription = subscriptionId && Number.isSafeInteger(pastDueSinceMs)
+        ? await prisma.subscription.findUnique({
+            where: { id: subscriptionId },
+            select: { status: true, premiumAccessLostAt: true, pastDueSince: true, currentPeriodEnd: true },
+          })
+        : null;
+      const suspensionAt = subscription?.currentPeriodEnd
+        ? new Date(subscription.currentPeriodEnd.getTime() + env.BILLING_PAST_DUE_GRACE_DAYS * 86_400_000)
+        : null;
+      const withinFinalWindow = suspensionAt !== null && suspensionAt.getTime() > now.getTime() &&
+        suspensionAt.getTime() <= now.getTime() + 48 * 60 * 60 * 1000;
+      const expectedStage = withinFinalWindow ? "final" : "initial";
+      if (
+        !subscription ||
+        subscription.status !== "past_due" ||
+        subscription.premiumAccessLostAt !== null ||
+        !subscription.pastDueSince ||
+        subscription.pastDueSince.getTime() !== pastDueSinceMs ||
+        !suspensionAt ||
+        suspensionAt.getTime() <= now.getTime() ||
+        stage !== expectedStage
+      ) {
+        await markFailed(id, "billing_past_due_reminder_obsolete");
         return "failed";
       }
     }
