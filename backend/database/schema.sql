@@ -29,6 +29,7 @@ CREATE TABLE users (
     timezone            VARCHAR(64) NOT NULL DEFAULT 'Europe/Rome',
     email_verified_at   TIMESTAMPTZ,
     account_status      VARCHAR(20) NOT NULL DEFAULT 'active',
+    is_platform_admin   BOOLEAN NOT NULL DEFAULT false,
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     deleted_at          TIMESTAMPTZ
@@ -699,6 +700,7 @@ CREATE TABLE audit_events (
 -- ---------------------------------------------------------------------------
 -- 9. Indici per filtri, cronologie e chiavi esterne
 -- ---------------------------------------------------------------------------
+CREATE INDEX users_platform_admin_status_idx ON users (is_platform_admin, account_status) WHERE deleted_at IS NULL;
 CREATE INDEX user_sessions_user_expires_idx ON user_sessions (user_id, expires_at);
 CREATE INDEX user_sessions_expires_idx ON user_sessions (expires_at);
 CREATE INDEX auth_tokens_user_type_expires_idx ON auth_tokens (user_id, token_type, expires_at);
