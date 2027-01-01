@@ -1326,6 +1326,7 @@ model Subscription {
   currentPeriodEnd     DateTime? @map("current_period_end") @db.Timestamptz(6)
   cancelAtPeriodEnd    Boolean   @default(false) @map("cancel_at_period_end")
   premiumAccessLostAt  DateTime? @map("premium_access_lost_at") @db.Timestamptz(6)
+  pastDueSince         DateTime? @map("past_due_since") @db.Timestamptz(6)
   lastStripeEventCreatedAt DateTime? @map("last_stripe_event_created_at") @db.Timestamptz(6)
   createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt            DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
