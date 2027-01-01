@@ -220,11 +220,6 @@ export function PlatformAdminPage({ locale }: { locale: Locale }) {
     return () => controller.abort();
   }, [selectedId, reloadDetail, english]);
 
-  const selectedSummary = useMemo(
-    () => list?.users.find((user) => user.id === selectedId) ?? null,
-    [list?.users, selectedId],
-  );
-
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPage(1);
