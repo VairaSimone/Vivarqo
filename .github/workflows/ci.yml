@@ -148,6 +148,11 @@ jobs:
         run: pnpm typecheck:frontend
       - name: Test frontend helpers
         run: pnpm test:frontend
+      - name: Syntax-check SEO metadata and IndexNow scripts
+        run: |
+          node --check packages/frontend/public/locale-metadata.js
+          node --check packages/frontend/scripts/build-seo.mjs
+          node --check scripts/submit-indexnow.mjs
       - name: Build frontend
         run: pnpm build:frontend
       - name: Syntax-check Dev Manager
