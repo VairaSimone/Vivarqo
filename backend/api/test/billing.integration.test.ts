@@ -4,8 +4,11 @@ import type { Express } from "express";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
+import { env } from "../src/config/env.js";
 import { prisma } from "../src/db/prisma.js";
+import { decryptEmailMessage } from "../src/modules/auth/email-outbox.js";
 import { dispatchEmailDeliveryBatch } from "../src/modules/domain/email-delivery-worker.js";
+import { dispatchBillingPastDueReminders } from "../src/modules/domain/notification-worker.js";
 
 const enabled = process.env.RUN_DB_INTEGRATION === "true";
 const origin = "http://localhost:5173";
@@ -183,6 +186,41 @@ describe.skipIf(!enabled)("Stripe billing lifecycle with deterministic Test Mode
     });
     expect(contractHistory.contractConcludedAt).toBeInstanceOf(Date);
 
+    const recurringInvoice = {
+      id: `evt_vivarqo_renewal_${randomUUID()}`,
+      type: "invoice.paid",
+      data: { object: {
+        id: "in_test_recurring_renewal",
+        customer: "cus_test_vivarqo",
+        subscription: "sub_test_vivarqo",
+        billing_reason: "subscription_cycle",
+        amount_paid: 1499,
+        currency: "eur",
+        number: "INV-RENEWAL-001",
+        period_start: baseTime,
+        period_end: baseTime + 2_592_000,
+        hosted_invoice_url: "https://invoice.stripe.com/i/test_recurring",
+        invoice_pdf: "https://files.stripe.com/links/test_recurring.pdf",
+        status_transitions: { paid_at: baseTime + 3 },
+      } },
+    };
+    await sendEvent(owner.agent, recurringInvoice).expect(200);
+    const recurringReceipts = await prisma.emailDeliveryAttempt.findMany({
+      where: { userId: owner.userId, emailKind: "billing_recurring_payment_succeeded" },
+    });
+    expect(recurringReceipts).toHaveLength(1);
+    const recurringReceipt = decryptEmailMessage(recurringReceipts[0]!.encryptedMessage!);
+    expect(recurringReceipt.subject).toBe("Pagamento Vivarqo ricevuto");
+    expect(recurringReceipt.html).toContain("Premium mensile");
+    expect(recurringReceipt.html).toContain("15,00");
+    expect(recurringReceipt.html).toContain("INV-RENEWAL-001");
+    expect(recurringReceipt.html).toContain("https://invoice.stripe.com/i/test_recurring");
+    expect(recurringReceipt.html).toContain("https://files.stripe.com/links/test_recurring.pdf");
+    await sendEvent(owner.agent, recurringInvoice).expect(200);
+    expect(await prisma.emailDeliveryAttempt.count({
+      where: { userId: owner.userId, emailKind: "billing_recurring_payment_succeeded" },
+    })).toBe(1);
+
     // Stripe does not guarantee event ordering. A distinct, delayed Checkout event
     // must not overwrite the active subscription data already synchronized above.
     const lateCheckoutEvent = {
@@ -210,6 +248,23 @@ describe.skipIf(!enabled)("Stripe billing lifecycle with deterministic Test Mode
     await sendEvent(owner.agent, failedEvent).expect(200);
     expect((await prisma.subscription.findUniqueOrThrow({ where: { userId: owner.userId } })).status).toBe("past_due");
     const failedEventCreated = lastEventCreated;
+    const pastDueSubscription = await prisma.subscription.findUniqueOrThrow({ where: { userId: owner.userId } });
+    expect(pastDueSubscription.pastDueSince?.getTime()).toBe(failedEventCreated * 1000);
+
+    const firstReminderAt = new Date(pastDueSubscription.pastDueSince!.getTime() + 3 * 86_400_000 + 1_000);
+    expect(await dispatchBillingPastDueReminders(firstReminderAt, owner.userId)).toBe(1);
+    const suspensionAt = new Date(
+      pastDueSubscription.currentPeriodEnd!.getTime() + env.BILLING_PAST_DUE_GRACE_DAYS * 86_400_000,
+    );
+    const finalReminderAt = new Date(suspensionAt.getTime() - 48 * 60 * 60 * 1000 + 1_000);
+    expect(await dispatchBillingPastDueReminders(finalReminderAt, owner.userId)).toBe(1);
+    const queuedPastDueReminders = await prisma.emailDeliveryAttempt.findMany({
+      where: { userId: owner.userId, emailKind: "billing_past_due_reminder" },
+      orderBy: { createdAt: "asc" },
+    });
+    expect(queuedPastDueReminders).toHaveLength(2);
+    expect(queuedPastDueReminders[0]!.deliveryKey).toContain(":initial:");
+    expect(queuedPastDueReminders[1]!.deliveryKey).toContain(":final:");
 
     const stalePaidInvoiceForCurrentSubscription = {
       id: `evt_vivarqo_${randomUUID()}`,
@@ -273,6 +328,19 @@ describe.skipIf(!enabled)("Stripe billing lifecycle with deterministic Test Mode
     const paidAgain = await prisma.subscription.findUniqueOrThrow({ where: { userId: owner.userId } });
     expect(paidAgain.status).toBe("active");
     expect(paidAgain.cancelAtPeriodEnd).toBe(true);
+    expect(paidAgain.pastDueSince).toBeNull();
+
+    const emailSubjectsAfterRecovery: string[] = [];
+    await dispatchEmailDeliveryBatch(new Date(), {
+      async send(message) { emailSubjectsAfterRecovery.push(message.subject); },
+    }, owner.userId);
+    expect(emailSubjectsAfterRecovery).not.toContain("Promemoria pagamento: azione richiesta");
+    expect(emailSubjectsAfterRecovery).not.toContain("Ultimo avviso: accesso Premium a rischio");
+    const obsoletePastDueReminders = await prisma.emailDeliveryAttempt.findMany({
+      where: { userId: owner.userId, emailKind: "billing_past_due_reminder" },
+    });
+    expect(obsoletePastDueReminders).toHaveLength(2);
+    expect(obsoletePastDueReminders.every((attempt) => attempt.status === "failed")).toBe(true);
 
     const staleFailureAfterPaid = {
       id: `evt_vivarqo_${randomUUID()}`,
