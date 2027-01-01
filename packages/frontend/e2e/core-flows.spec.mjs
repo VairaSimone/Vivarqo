@@ -158,9 +158,12 @@ test("WCAG 2.2 AA automated accessibility and keyboard interaction baseline", as
   await expect(cyclesTab).toHaveAttribute("aria-selected", "true");
   await expect(cyclesTab).toBeFocused();
 
-  // The mobile navigation drawer is keyboard-contained and restores focus on close.
+  // On mobile the drawer has a single entry point in the bottom navigation.
   await page.setViewportSize({ width: 390, height: 844 });
-  const menuTrigger = page.locator(".mobile-menu-button");
+  const topMenuTrigger = page.locator(".mobile-menu-button");
+  await expect(topMenuTrigger).toBeHidden();
+  const menuTrigger = page.locator(".mobile-bottom-nav").getByRole("button", { name: "Altro" });
+  await expect(menuTrigger).toBeVisible();
   await menuTrigger.click();
   const sidebarDialog = page.locator("#application-sidebar");
   await expect(sidebarDialog).toHaveAttribute("role", "dialog");
