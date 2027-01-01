@@ -128,8 +128,12 @@ describe.skipIf(!integrationEnabled)("Authentication and account integration", (
     const agent = request.agent(app);
     const account = await newAccount(agent);
 
+    const registeredUser = await prisma.user.findUniqueOrThrow({
+      where: { email: account.email },
+      select: { id: true },
+    });
     const initialNotifications = await prisma.notificationPreferences.findUniqueOrThrow({
-      where: { userId: account.userId },
+      where: { userId: registeredUser.id },
     });
     expect(initialNotifications).toMatchObject({
       inAppEnabled: true,
