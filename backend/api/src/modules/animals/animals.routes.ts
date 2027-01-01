@@ -1111,7 +1111,6 @@ export function createAnimalRouter() {
         { key: "breedingPairsAsMale", count: animal._count.breedingPairsAsMale },
         { key: "childrenAsMother", count: animal._count.childrenAsMother },
         { key: "childrenAsFather", count: animal._count.childrenAsFather },
-        { key: "publicShare", count: animal.publicShare ? 1 : 0 },
         { key: "hatchedEgg", count: animal.hatchedEgg ? 1 : 0 },
         { key: "companionLitterPuppy", count: animal.companionLitterPuppy ? 1 : 0 },
       ].filter((item) => item.count > 0);
