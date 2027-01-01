@@ -298,8 +298,8 @@ describe.skipIf(!integrationEnabled)("Self-service account deletion PostgreSQL i
     expect(deletionEmailSubjects).toContain("Account Vivarqo eliminato");
     expect(await prisma.emailDeliveryAttempt.findUniqueOrThrow({
       where: { id: deletionConfirmation.id },
-      select: { status: true },
-    })).toMatchObject({ status: "sent" });
+      select: { status: true, recipientEmail: true, encryptedMessage: true },
+    })).toMatchObject({ status: "sent", recipientEmail: null, encryptedMessage: null });
     const [detachedPurchase, detachedAcceptance, detachedWithdrawal, detachedSubscriptionContract] = await Promise.all([
       prisma.qrTemplatePurchase.findUniqueOrThrow({ where: { id: purchaseEvidence.id } }),
       prisma.termsAcceptance.findUniqueOrThrow({ where: { id: acceptanceEvidence.id } }),
