@@ -4,7 +4,9 @@ import type { Express } from "express";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
+import { decryptEmailMessage } from "../src/modules/auth/email-outbox.js";
 import { deletePrivateObject, readPrivateObject, storePrivateObject } from "../src/modules/domain/private-storage.js";
+import { dispatchEmailDeliveryBatch } from "../src/modules/domain/email-delivery-worker.js";
 import { dispatchPrivateObjectDeletionJobs } from "../src/modules/domain/private-object-deletion-worker.js";
 import { prisma } from "../src/db/prisma.js";
 
