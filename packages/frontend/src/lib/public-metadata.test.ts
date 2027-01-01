@@ -25,12 +25,12 @@ describe("localised public metadata", () => {
   });
 
   it("generates canonical and reciprocal alternates for localized legal pages", () => {
-    const italian = publicMetadataForLocale("it", "/legal/privacy");
-    const english = publicMetadataForLocale("en", "/en/legal/privacy");
-    expect(italian.canonicalUrl).toBe("https://vivarqo.it/legal/privacy");
-    expect(italian.englishAlternateUrl).toBe("https://vivarqo.it/en/legal/privacy");
-    expect(english.canonicalUrl).toBe("https://vivarqo.it/en/legal/privacy");
-    expect(english.italianAlternateUrl).toBe("https://vivarqo.it/legal/privacy");
+    const italian = publicMetadataForLocale("it", "/legal/privacy/");
+    const english = publicMetadataForLocale("en", "/en/legal/privacy/");
+    expect(italian.canonicalUrl).toBe("https://vivarqo.it/legal/privacy/");
+    expect(italian.englishAlternateUrl).toBe("https://vivarqo.it/en/legal/privacy/");
+    expect(english.canonicalUrl).toBe("https://vivarqo.it/en/legal/privacy/");
+    expect(english.italianAlternateUrl).toBe("https://vivarqo.it/legal/privacy/");
     expect(italian.indexable).toBe(true);
   });
 
