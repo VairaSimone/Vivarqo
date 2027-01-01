@@ -99,7 +99,7 @@ const copy: Record<Locale, Copy> = {
     title: "Preferenze notifiche",
     description: "Gestisci separatamente il Centro notifiche interno, Web Push ed email. I promemoria via email vengono inviati all'indirizzo verificato del tuo account.",
     preferences: "Preferenze",
-    preferencesDescription: "Decidi cosa viene registrato nell'app e quali categorie possono generare avvisi.",
+    preferencesDescription: "Tutti i canali e le categorie sono attivi per impostazione predefinita. Puoi disattivarli in qualsiasi momento.",
     inApp: "Centro notifiche",
     inAppDescription: "Salva gli avvisi nella inbox interna di Vivarqo, consultabile dall'app.",
     push: "Notifiche push",
