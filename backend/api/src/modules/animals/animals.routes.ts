@@ -1067,7 +1067,6 @@ export function createAnimalRouter() {
               shedRecords: true,
               notesHistory: true,
               reminderRules: true,
-              tasks: true,
               parentCyclesA: true,
               parentCyclesB: true,
               reproductiveEvents: true,
@@ -1089,13 +1088,25 @@ export function createAnimalRouter() {
       });
       if (!animal) throw new AppError(404, "ANIMAL_NOT_FOUND", "Animal not found");
 
+      // Tasks owned by a health/care record or document follow that record's
+      // lifecycle; only standalone animal tasks independently prevent deletion.
+      const standaloneTaskCount = await tx.task.count({
+        where: {
+          userId: auth.userId,
+          animalId: id,
+          companionCareRecordId: null,
+          healthRecordId: null,
+          documentId: null,
+        },
+      });
+
       const blockers = [
         { key: "feedingEntries", count: animal._count.feedingEntries },
         { key: "weightMeasurements", count: animal._count.weightMeasurements },
         { key: "shedRecords", count: animal._count.shedRecords },
         { key: "notesHistory", count: animal._count.notesHistory },
         { key: "reminderRules", count: animal._count.reminderRules },
-        { key: "tasks", count: animal._count.tasks },
+        { key: "tasks", count: standaloneTaskCount },
         { key: "parentCyclesA", count: animal._count.parentCyclesA },
         { key: "parentCyclesB", count: animal._count.parentCyclesB },
         { key: "reproductiveEvents", count: animal._count.reproductiveEvents },
