@@ -346,6 +346,27 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
     }
   }
 
+  async function removeReminder(rule: ReminderRuleWithAnimal) {
+    const confirmed = await requestConfirmation({
+      title: locale === "it" ? "Rimuovi regola promemoria" : "Remove reminder rule",
+      description: locale === "it"
+        ? <>Rimuovere <strong>{getString(rule, "title")}</strong>? La regola verrà disattivata e scollegata dall'animale. Le attività già registrate resteranno nello storico; quelle ancora aperte verranno ignorate.</>
+        : <>Remove <strong>{getString(rule, "title")}</strong>? The rule will be disabled and detached from the animal. Existing task history will be kept; open occurrences will be dismissed.</>,
+      confirmLabel: locale === "it" ? "Rimuovi regola" : "Remove rule",
+      cancelLabel: t("cancel"),
+      danger: true,
+    });
+    if (!confirmed) return;
+    try {
+      await api.delete(`/tasks/reminder-rules/${getString(rule, "id")}`);
+      reminders.reload();
+      tasks.reload();
+      show(locale === "it" ? "Regola rimossa e scollegata dall'animale." : "Reminder rule removed and detached from the animal.");
+    } catch (reason) {
+      show(reason instanceof ApiError ? reason.message : t("operationFailed"), "error");
+    }
+  }
+
   if (taskId && detail.loading && !detail.data) return <LoadingState />;
   if (taskId && (detail.error || !detail.data?.task)) return <ErrorState message={detail.error?.message ?? t("noRecords")} retry={detail.reload} />;
 
@@ -549,6 +570,9 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
                 <IconButton label={t("edit")} onClick={() => openReminder(rule)}><Icon name="edit" size={15} /></IconButton>
                 <Button size="sm" variant="secondary" onClick={() => void toggleReminder(rule)}>
                   {enabled ? (locale === "it" ? "Disattiva" : "Disable") : (locale === "it" ? "Riattiva" : "Enable")}
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => void removeReminder(rule)}>
+                  {locale === "it" ? "Rimuovi" : "Remove"}
                 </Button>
               </div>
             </article>;

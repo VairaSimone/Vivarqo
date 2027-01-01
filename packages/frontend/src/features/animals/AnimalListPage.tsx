@@ -71,6 +71,114 @@ type InitialReminderDraft = { id: string; title: string; category: string; inter
 const newInitialReminderDraft = (): InitialReminderDraft => ({ id: "reminder-" + Math.random().toString(36).slice(2) + Date.now().toString(36), title: "", category: "health", intervalDays: "30", nextDueAt: "" });
 type BulkAnimalRow = { rowId: string; name: string; species: string; speciesId: string; category: string; sex: string; morph: string; locationId: string; templateId: string; feedingIntervalDays: string; domainProfile: Record<string, unknown> };
 type AnimalListCountResponse = { pagination?: { total?: number } };
+
+type AnimalDeletionBlocker = { key: string; count: number };
+type AnimalDeletionIssue = { animalName: string; blockers: AnimalDeletionBlocker[] };
+const animalDeletionGuidance: Record<string, { it: { title: string; instruction: string }; en: { title: string; instruction: string } }> = {
+  feedingEntries: {
+    it: { title: "Registrazioni alimentari", instruction: "Apri la scheda dell'animale, sezione Alimentazione, ed elimina le registrazioni associate." },
+    en: { title: "Feeding records", instruction: "Open the animal profile, go to Feeding, and delete the linked records." },
+  },
+  weightMeasurements: {
+    it: { title: "Pesature", instruction: "Apri la scheda dell'animale e rimuovi i record di peso dallo storico." },
+    en: { title: "Weight records", instruction: "Open the animal profile and remove its weight records from the history." },
+  },
+  shedRecords: {
+    it: { title: "Mute", instruction: "Apri la scheda dell'animale, sezione Salute/Storico, ed elimina i record di muta." },
+    en: { title: "Shed records", instruction: "Open the animal profile, go to Health/History, and delete the shed records." },
+  },
+  notesHistory: {
+    it: { title: "Note dello storico", instruction: "Apri lo storico della scheda animale ed elimina le note collegate." },
+    en: { title: "History notes", instruction: "Open the animal profile history and delete the linked notes." },
+  },
+  reminderRules: {
+    it: { title: "Regole dei promemoria", instruction: "Apri Attività > Promemoria e premi Rimuovi sulla regola collegata. Le attività già registrate vengono conservate, mentre le occorrenze aperte vengono ignorate e scollegate dall'animale." },
+    en: { title: "Reminder rules", instruction: "Open Tasks > Reminders and choose Remove on the linked rule. Existing task history is retained; open occurrences are dismissed and detached from the animal." },
+  },
+  tasks: {
+    it: { title: "Attività", instruction: "Apri Attività, filtra per questo animale ed elimina le attività o rimuovi il collegamento all'animale. Per le attività ricorrenti, rimuovi prima la relativa regola." },
+    en: { title: "Tasks", instruction: "Open Tasks, filter by this animal, and delete the tasks or remove their animal association. For recurring tasks, remove the reminder rule first." },
+  },
+  parentCyclesA: {
+    it: { title: "Cicli riproduttivi (genitore A)", instruction: "Apri Riproduzione, modifica i cicli indicati e rimuovi l'associazione a questo animale come genitore A; in alternativa elimina il ciclo se creato per errore." },
+    en: { title: "Reproduction cycles (parent A)", instruction: "Open Reproduction, edit the linked cycles, and remove this animal as parent A, or delete a cycle created by mistake." },
+  },
+  parentCyclesB: {
+    it: { title: "Cicli riproduttivi (genitore B)", instruction: "Apri Riproduzione, modifica i cicli indicati e rimuovi l'associazione a questo animale come genitore B; in alternativa elimina il ciclo se creato per errore." },
+    en: { title: "Reproduction cycles (parent B)", instruction: "Open Reproduction, edit the linked cycles, and remove this animal as parent B, or delete a cycle created by mistake." },
+  },
+  reproductiveEvents: {
+    it: { title: "Eventi riproduttivi", instruction: "Apri Riproduzione ed elimina l'evento collegato oppure correggi l'animale associato." },
+    en: { title: "Reproductive events", instruction: "Open Reproduction and delete the linked event or correct its associated animal." },
+  },
+  documents: {
+    it: { title: "Documenti", instruction: "Apri i Documenti dell'animale e rimuovi i documenti collegati. Se un documento deve restare, scollega prima l'animale." },
+    en: { title: "Documents", instruction: "Open the animal's Documents and remove the linked documents. If a document must be kept, unlink the animal first." },
+  },
+  financeEntries: {
+    it: { title: "Movimenti finanziari", instruction: "Apri Finanze, individua i movimenti collegati e correggi o elimina l'associazione all'animale. Non cancellare registrazioni contabili da conservare: in quel caso archivia l'animale." },
+    en: { title: "Finance entries", instruction: "Open Finances, find the linked entries, and correct or remove their animal association. Do not delete accounting records that must be retained; archive the animal instead." },
+  },
+  geneticTraits: {
+    it: { title: "Caratteristiche genetiche", instruction: "Apri la sezione Genetica della scheda animale ed elimina le caratteristiche associate." },
+    en: { title: "Genetic traits", instruction: "Open the Genetics section of the animal profile and delete the linked traits." },
+  },
+  traitsAsSource: {
+    it: { title: "Caratteristiche che usano questo animale come fonte", instruction: "Apri le schede degli animali che riportano questo soggetto come fonte genetica e modifica o rimuovi quel riferimento." },
+    en: { title: "Traits sourced from this animal", instruction: "Open the profiles using this animal as a genetic source and edit or remove that reference." },
+  },
+  companionReproductionsAsFemale: {
+    it: { title: "Riproduzioni (femmina)", instruction: "Apri Riproduzione per cani e gatti, modifica o elimina le riproduzioni associate a questa femmina." },
+    en: { title: "Reproductions (female)", instruction: "Open dog and cat Reproduction, then edit or delete the reproductions linked to this female." },
+  },
+  companionReproductionsAsMale: {
+    it: { title: "Riproduzioni (maschio)", instruction: "Apri Riproduzione per cani e gatti, modifica o elimina le riproduzioni associate a questo maschio." },
+    en: { title: "Reproductions (male)", instruction: "Open dog and cat Reproduction, then edit or delete the reproductions linked to this male." },
+  },
+  transfers: {
+    it: { title: "Cessioni e trasferimenti", instruction: "È una registrazione storica di cessione/trasferimento e non va rimossa come un semplice collegamento. Per conservare la tracciabilità, archivia l'animale." },
+    en: { title: "Sales and transfers", instruction: "This is a historical sale/transfer record, not a disposable link. Keep the audit trail and archive the animal." },
+  },
+  healthRecords: {
+    it: { title: "Schede sanitarie", instruction: "Apri la sezione Salute della scheda animale ed elimina i trattamenti o i record sanitari associati." },
+    en: { title: "Health records", instruction: "Open the Health section of the animal profile and delete the linked treatments or health records." },
+  },
+  breedingPairsAsFemale: {
+    it: { title: "Coppie riproduttive (femmina)", instruction: "Apri la gestione delle coppie riproduttive e rimuovi questa femmina dalla coppia o elimina la coppia se errata." },
+    en: { title: "Breeding pairs (female)", instruction: "Open breeding-pair management and remove this female from the pair, or delete the pair if it is incorrect." },
+  },
+  breedingPairsAsMale: {
+    it: { title: "Coppie riproduttive (maschio)", instruction: "Apri la gestione delle coppie riproduttive e rimuovi questo maschio dalla coppia o elimina la coppia se errata." },
+    en: { title: "Breeding pairs (male)", instruction: "Open breeding-pair management and remove this male from the pair, or delete the pair if it is incorrect." },
+  },
+  childrenAsMother: {
+    it: { title: "Discendenti con questa madre", instruction: "Apri le schede dei discendenti e, in Modifica, svuota il campo Madre prima di riprovare." },
+    en: { title: "Offspring linked to this mother", instruction: "Open the offspring profiles and clear the Mother field in Edit before retrying." },
+  },
+  childrenAsFather: {
+    it: { title: "Discendenti con questo padre", instruction: "Apri le schede dei discendenti e, in Modifica, svuota il campo Padre prima di riprovare." },
+    en: { title: "Offspring linked to this father", instruction: "Open the offspring profiles and clear the Father field in Edit before retrying." },
+  },
+  publicShare: {
+    it: { title: "Condivisione pubblica", instruction: "Rimuovi la condivisione pubblica dalla scheda dell'animale." },
+    en: { title: "Public share", instruction: "Remove the public share from the animal profile." },
+  },
+  hatchedEgg: {
+    it: { title: "Uovo collegato", instruction: "Apri la covata in Riproduzione e scollega l'animale dal relativo uovo schiuso." },
+    en: { title: "Linked egg", instruction: "Open the clutch in Reproduction and unlink the animal from the hatched egg." },
+  },
+  companionLitterPuppy: {
+    it: { title: "Cucciolo collegato a una cucciolata", instruction: "Apri la cucciolata nella sezione Riproduzione e scollega la scheda animale dal cucciolo corrispondente." },
+    en: { title: "Puppy linked to a litter", instruction: "Open the litter in Reproduction and unlink the animal profile from the corresponding puppy." },
+  },
+};
+function animalDeletionCopy(key: string, locale: Locale) {
+  const item = animalDeletionGuidance[key];
+  return item ? item[locale === "it" ? "it" : "en"] : {
+    title: key,
+    instruction: locale === "it" ? "Apri il modulo che contiene il collegamento e rimuovilo prima di riprovare." : "Open the module containing this link and remove it before retrying.",
+  };
+}
 const newBulkAnimalRow = (category: string): BulkAnimalRow => ({
   rowId: "row-" + Math.random().toString(36).slice(2) + Date.now().toString(36),
   name: "", species: category === "dogs_cats" ? "Canis lupus familiaris" : "", speciesId: "", category,
@@ -253,6 +361,7 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const { toast, show } = useToast();
+  const [deletionIssue, setDeletionIssue] = useState<AnimalDeletionIssue | null>(null);
   const isCompanion = form.category === "dogs_cats";
   const companionType: CompanionType = form.domainProfile.animalType === "cat" ? "cat" : "dog";
   const selectedCategoryCard = animalCategoryCards.find((card) =>
@@ -1189,8 +1298,8 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
       : action === "restore"
         ? (locale === "it" ? `Ripristinare "${animal.name}"?` : `Restore "${animal.name}"?`)
         : (locale === "it"
-          ? `Eliminare definitivamente "${animal.name}"? È possibile solo se non esistono record o collegamenti. Se sono presenti alimentazioni, pesi, mute, note, attività, documenti o relazioni, l'eliminazione verrà rifiutata: in quel caso archivia l'animale.`
-          : `Permanently delete "${animal.name}"? This is allowed only when no records or links exist. Feedings, weights, sheds, notes, tasks, documents or relationships will block deletion; archive the animal instead.`);
+          ? `Eliminare definitivamente "${animal.name}"? Se esistono record da preservare o collegamenti ancora attivi, Vivarqo ti mostrerà quali sono e come rimuoverli prima di riprovare.`
+          : `Permanently delete "${animal.name}"? If records must be preserved or links are still active, Vivarqo will show exactly what is blocking deletion and how to remove the link.`);
     const confirmed = await requestConfirmation({
       title: action === "delete"
         ? (locale === "it" ? "Eliminazione definitiva animale" : "Permanently delete animal")
@@ -1215,9 +1324,18 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
       show(action === "archive" ? t("animalArchived") : action === "restore" ? t("animalRestored") : t("animalDeleted"));
     } catch (reason) {
       if (reason instanceof ApiError && reason.code === "ANIMAL_HAS_HISTORY") {
-        show(locale === "it"
-          ? "Eliminazione non consentita: l'animale ha record o collegamenti. Archivialo per conservare lo storico."
-          : "Deletion blocked: this animal has linked records or history. Archive it to preserve the data.");
+        const details = reason.details && typeof reason.details === "object"
+          ? reason.details as { blockers?: unknown }
+          : null;
+        const blockers = Array.isArray(details?.blockers)
+          ? details.blockers.filter((item): item is AnimalDeletionBlocker =>
+              typeof item === "object" && item !== null
+              && typeof (item as AnimalDeletionBlocker).key === "string"
+              && Number.isInteger((item as AnimalDeletionBlocker).count)
+              && (item as AnimalDeletionBlocker).count > 0)
+          : [];
+        if (blockers.length) setDeletionIssue({ animalName: animal.name, blockers });
+        else show(reason.message);
       } else {
         show(reason instanceof ApiError ? reason.message : t("operationFailed"));
       }
@@ -2248,6 +2366,35 @@ export function AnimalListPage({ locale, navigate, path }: { locale: Locale; nav
           </div>
         </div>
       </form>
+    </Modal>}
+    {deletionIssue && <Modal
+      title={locale === "it" ? "Impossibile eliminare l'animale" : "Animal cannot be deleted yet"}
+      onClose={() => setDeletionIssue(null)}
+    >
+      <div className="form-stack">
+        <Alert tone="danger">
+          {locale === "it"
+            ? <>La scheda di <strong>{deletionIssue.animalName}</strong> è collegata ai seguenti dati. Rimuovi o scollega ogni elemento indicato e poi riprova.</>
+            : <>The profile for <strong>{deletionIssue.animalName}</strong> is linked to the following data. Remove or unlink each item, then try again.</>}
+        </Alert>
+        <div className="animal-deletion-blocker-list">
+          {deletionIssue.blockers.map((blocker) => {
+            const copy = animalDeletionCopy(blocker.key, locale);
+            return <div className="animal-deletion-blocker" key={blocker.key}>
+              <strong>{blocker.count} × {copy.title}</strong>
+              <p>{copy.instruction}</p>
+            </div>;
+          })}
+        </div>
+        <p className="muted-note">
+          {locale === "it"
+            ? "Alcuni collegamenti sono dati storici non eliminabili senza perdere tracciabilità: in quel caso archivia l'animale. La posizione, gli identificativi e i dati tecnici eliminabili vengono invece rimossi insieme alla scheda."
+            : "Some links are historical records that should not be deleted because that would break traceability; archive the animal in those cases. Location, identifiers and technical data that can be safely removed are deleted with the profile."}
+        </p>
+        <div className="inline-actions">
+          <Button type="button" onClick={() => setDeletionIssue(null)}>{locale === "it" ? "Chiudi" : "Close"}</Button>
+        </div>
+      </div>
     </Modal>}
     {toast}
   </div>;

@@ -240,7 +240,7 @@ Categorie ammesse: `feeding`, `weighing`, `shed_check`, `cleaning`, `reproductio
 |---|---|---|
 | GET / POST | `/api/v1/tasks/reminder-rules` | Lista e crea regole ricorrenti |
 | PATCH | `/api/v1/tasks/reminder-rules/:id` | Aggiorna pianificazione, intervallo e attivazione |
-| DELETE | `/api/v1/tasks/reminder-rules/:id` | Disattiva la regola e chiude le occorrenze aperte come ignorate |
+| DELETE | `/api/v1/tasks/reminder-rules/:id` | Disattiva e scollega la regola dall'animale; ignora le occorrenze aperte e conserva lo storico delle attività |
 
 Creare una regola attiva genera la sua prima attività. Quando questa viene completata, la transazione conserva la vecchia attività completata, aggiorna la regola e crea la successiva occorrenza; le scadenze ricorrenti mantengono l’ora locale dell’account anche attraverso i cambi di ora legale. L’intervallo ammesso è da 1 a 3.650 giorni.
 

@@ -460,11 +460,21 @@ export function createTasksRouter() {
     if (!existing) throw new AppError(404, "REMINDER_RULE_NOT_FOUND", "Reminder rule not found");
     const rule = await prisma.$transaction(async (tx) => {
       await lockReminderRule(tx, auth.userId, id);
+      // Removing a reminder rule removes its association with the animal,
+      // not the occurrence history. Keep every occurrence, dismiss open ones,
+      // and detach all of them so the animal can be deleted independently.
       await tx.task.updateMany({
         where: { userId: auth.userId, reminderRuleId: id, status: "open" },
-        data: { status: "dismissed" },
+        data: { status: "dismissed", animalId: null },
       });
-      const disabled = await tx.reminderRule.update({ where: { id }, data: { isEnabled: false } });
+      await tx.task.updateMany({
+        where: { userId: auth.userId, reminderRuleId: id, status: { not: "open" } },
+        data: { animalId: null },
+      });
+      const disabled = await tx.reminderRule.update({
+        where: { id },
+        data: { isEnabled: false, animalId: null },
+      });
       await tx.auditEvent.create({
         data: { userId: auth.userId, action: "reminder_rule.disabled", entityType: "reminder_rule", entityId: id, requestId: requestId(res) },
       });
