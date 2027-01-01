@@ -3,15 +3,15 @@
   const queryLocale = new URLSearchParams(window.location.search).get("locale");
   const locale = /^\\/en(?:\\/|$)/.test(path) || queryLocale === "en" ? "en" : "it";
   const values = locale === "en" ? {
-    title: "Vivarqo — Animal Breeding and Care Management",
-    description: "Manage animal profiles, feeding, care, breeding, tasks and documents in one workspace with Vivarqo.",
+    title: "Vivarqo — Animal breeding and care management",
+    description: "Manage reptiles, fish, birds, dogs and cats with animal profiles, feeding, care, breeding, reminders and documents in Vivarqo.",
     socialTitle: "Vivarqo — Less admin. More control.",
     socialDescription: "Manage animal profiles, feeding, care, breeding and daily tasks in one place.",
     socialLocale: "en_GB",
     manifest: "/manifest.en.webmanifest"
   } : {
-    title: "Vivarqo — Il gestionale per chi alleva e gestisce animali",
-    description: "Vivarqo è il gestionale per allevatori e appassionati: organizza schede animali, alimentazioni, cure, riproduzione, attività e documenti in un unico spazio.",
+    title: "Vivarqo — Gestionale per allevatori e appassionati",
+    description: "Gestionale per allevatori e appassionati: gestisci rettili, pesci, uccelli, cani e gatti con schede, alimentazioni, cure, riproduzione e promemoria.",
     socialTitle: "Vivarqo — Meno fogli. Più controllo.",
     socialDescription: "Schede, alimentazioni, cure, riproduzioni e attività: organizza tutto in un unico spazio.",
     socialLocale: "it_IT",
