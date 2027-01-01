@@ -84,6 +84,7 @@ model User {
   animalCustomFieldValues AnimalCustomFieldValue[]
   animalTags              AnimalTag[]
   animalTagAssignments    AnimalTagAssignment[]
+  @@index([isPlatformAdmin, accountStatus], where: { deletedAt: null }, map: "users_platform_admin_status_idx")
   @@map("users")
 }
 
