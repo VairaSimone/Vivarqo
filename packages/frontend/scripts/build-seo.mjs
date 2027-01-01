@@ -127,7 +127,10 @@ function createPrivateAppShell(baseHtml) {
   html = setMeta(html, "name", "description", "Area applicativa riservata di Vivarqo.");
   html = setMeta(html, "property", "og:title", "Vivarqo");
   html = setMeta(html, "property", "og:description", "Area applicativa riservata di Vivarqo.");
-  html = html.replace("<title>__VIVARQO_TITLE__</title>", "<title>Vivarqo</title>");
+  const titleStart = html.indexOf("<title>");
+  const titleEnd = html.indexOf("</title>", titleStart);
+  if (titleStart < 0 || titleEnd < 0) throw new Error("Missing document title in private app shell");
+  html = html.slice(0, titleStart) + "<title>Vivarqo</title>" + html.slice(titleEnd + 8);
   html = removeElement(html, '<link rel="canonical"', ">");
   html = removeElement(html, '<link rel="alternate" hreflang="it"', ">");
   html = removeElement(html, '<link rel="alternate" hreflang="en"', ">");
@@ -207,7 +210,7 @@ try {
       const metadata = publicMetadataForLocale(locale, languageRoute);
       const markup = renderPublicRoute(route, locale);
       const pageHtml = applyPageMetadata(baseHtml, locale, metadata, markup);
-      const outputDirectory = resolve(distPath, locale === "en" ? "en" + route : route);
+      const outputDirectory = resolve(distPath, locale === "en" ? "en" + route : route.replace(/^\\/+/, ""));
       await mkdir(outputDirectory, { recursive: true });
       await writeFile(resolve(outputDirectory, "index.html"), pageHtml, "utf8");
       staticPages.push({ locale, route, html: pageHtml, metadata });
