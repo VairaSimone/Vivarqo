@@ -77,7 +77,8 @@ function currentPath(): string {
 function routeOnly(path: string): string {
   const pathname = path.split(/[?#]/, 1)[0] || "/";
   const withoutLocale = pathname.replace(/^\/(?:it|en)(?=\/|$)/, "");
-  return withoutLocale || "/";
+  const normalized = withoutLocale.length > 1 ? withoutLocale.replace(/\/$/, "") : withoutLocale;
+  return normalized || "/";
 }
 function initialLocale(): Locale {
   const pathname = window.location.pathname;
