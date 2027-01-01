@@ -998,7 +998,71 @@ describe.skipIf(!integrationEnabled)("Animals and care records PostgreSQL integr
     expect(stillOwned.body.items).toHaveLength(3);
   });
 
-  it("refuses permanent deletion when the animal has dependent care history", async () => {
+  it("allows permanent deletion of a newly created animal with no historical dependencies", async () => {
+    const owner = await account();
+    const animal = await createAnimal(owner, "Fresh animal deletion");
+    await owner.agent
+      .delete(`/api/v1/animals/${animal.id}`)
+      .set("Origin", origin)
+      .set("X-CSRF-Token", owner.csrf)
+      .expect(204);
+    expect(await prisma.animal.findFirst({ where: { id: animal.id, userId: owner.userId } })).toBeNull();
+  });
+
+  it("explains automatically-created reminder links and allows deletion after removing the rule", async () => {
+    const owner = await account();
+    const created = await owner.agent
+      .post("/api/v1/animals")
+      .set("Origin", origin)
+      .set("X-CSRF-Token", owner.csrf)
+      .send({
+        name: "Animal with initial reminder",
+        species: "Python regius",
+        category: "reptiles",
+        identifier: `reminder-${randomUUID()}`,
+        sex: "female",
+        domainProfile: { brumation: "not_applicable" },
+        initialReminders: [{ title: "Initial health check", category: "health", intervalDays: 30 }],
+      })
+      .expect(201);
+    const animalId = created.body.animal.id as string;
+    const rule = await prisma.reminderRule.findFirstOrThrow({
+      where: { userId: owner.userId, animalId },
+      select: { id: true },
+    });
+
+    const blocked = await owner.agent
+      .delete(`/api/v1/animals/${animalId}`)
+      .set("Origin", origin)
+      .set("X-CSRF-Token", owner.csrf)
+      .expect(409);
+    expect(blocked.body.code).toBe("ANIMAL_HAS_HISTORY");
+    expect(blocked.body.details.blockers).toEqual(expect.arrayContaining([
+      { key: "reminderRules", count: 1 },
+      { key: "tasks", count: 1 },
+    ]));
+
+    await owner.agent
+      .delete(`/api/v1/reminder-rules/${rule.id}`)
+      .set("Origin", origin)
+      .set("X-CSRF-Token", owner.csrf)
+      .expect(200);
+
+    const detachedRule = await prisma.reminderRule.findUniqueOrThrow({ where: { id: rule.id } });
+    expect(detachedRule.animalId).toBeNull();
+    const detachedTasks = await prisma.task.findMany({ where: { reminderRuleId: rule.id } });
+    expect(detachedTasks.length).toBeGreaterThan(0);
+    expect(detachedTasks.every((task) => task.animalId === null)).toBe(true);
+    expect(detachedTasks.every((task) => task.status !== "open")).toBe(true);
+
+    await owner.agent
+      .delete(`/api/v1/animals/${animalId}`)
+      .set("Origin", origin)
+      .set("X-CSRF-Token", owner.csrf)
+      .expect(204);
+  });
+
+  it("returns actionable details when historical care records prevent permanent deletion", async () => {
     const owner = await account();
     const animal = await createAnimal(owner, "History protected");
     await owner.agent
@@ -1013,6 +1077,9 @@ describe.skipIf(!integrationEnabled)("Animals and care records PostgreSQL integr
       .set("X-CSRF-Token", owner.csrf)
       .expect(409);
     expect(deletion.body.code).toBe("ANIMAL_HAS_HISTORY");
+    expect(deletion.body.details.blockers).toEqual([
+      { key: "weightMeasurements", count: 1 },
+    ]);
   });
 
   it("creates different weights for each animal in one atomic bulk request", async () => {
