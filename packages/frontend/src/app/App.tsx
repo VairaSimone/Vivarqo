@@ -33,7 +33,7 @@ const PlatformAdminPage = lazy(() => import("../features/PlatformAdminPage").the
 const ConsumerWithdrawalsPanel = lazy(() => import("../features/settings/ConsumerWithdrawalsPanel").then((module) => ({ default: module.ConsumerWithdrawalsPanel })));
 import type { DisplayPreferences, Locale, WeightUnit, TemperatureUnit, DateFormat } from "../lib/domain";
 import { setDisplayPreferences as applyDisplayPreferences } from "../lib/domain";
-import { browserLocale, translate } from "../lib/i18n";
+import { translate } from "../lib/i18n";
 import { applyPublicMetadata } from "../lib/public-metadata";
 import { getString } from "../lib/domain";
 import { normalizeThemePreference, type ThemePreference } from "../lib/theme-preference";
@@ -86,7 +86,7 @@ function initialLocale(): Locale {
   if (/^\/it(?:\/|$)/.test(pathname)) return "it";
   const queryLocale = new URLSearchParams(window.location.search).get("locale");
   if (queryLocale === "en" || queryLocale === "it") return queryLocale;
-  return routeOnly(pathname) === "/" ? "it" : browserLocale();
+  return "it";
 }
 function isPublicPath(path: string): boolean {
   const route = routeOnly(path);
