@@ -70,7 +70,7 @@ const requirePlatformAdmin: RequestHandler = async (_req, res, next) => {
 
 async function lockAndVerifyActor(tx: Prisma.TransactionClient, actorUserId: string): Promise<void> {
   // A single advisory lock makes the last-admin check serializable across API replicas.
-  await tx.$queryRaw`SELECT pg_advisory_xact_lock(18362712, 1)`;
+  await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(18362712, 1)`;
   const actor = await tx.user.findFirst({
     where: {
       id: actorUserId,
