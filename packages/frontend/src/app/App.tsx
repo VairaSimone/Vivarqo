@@ -90,7 +90,7 @@ function initialLocale(): Locale {
 }
 function isPublicPath(path: string): boolean {
   const route = routeOnly(path);
-  return route.startsWith("/public/animals/") || route === "/help" || ["/legal/privacy", "/legal/cookies", "/legal/terms", "/legal/accessibility"].includes(route);
+  return route.startsWith("/public/animals/") || ["/legal/privacy", "/legal/cookies", "/legal/terms", "/legal/accessibility"].includes(route);
 }
 function authMode(path: string): "login" | "register" | "forgot" | "reset" | "verify" | "resend" | null {
   const route = routeOnly(path);
