@@ -40,12 +40,12 @@ const legalMetadata: Record<string, Record<Locale, PathMetadata>> = {
 
 const homeMetadata: Record<Locale, PathMetadata> = {
   it: {
-    title: "Vivarqo — Il gestionale per allevatori e gestione animali",
-    description: "Vivarqo è il gestionale per allevatori e appassionati: organizza schede animali, alimentazioni, cure, riproduzione, attività e documenti in un unico spazio.",
+    title: "Vivarqo — Gestionale per allevatori e appassionati",
+    description: "Gestionale per allevatori e appassionati: gestisci rettili, pesci, uccelli, cani e gatti con schede, alimentazioni, cure, riproduzione e promemoria.",
   },
   en: {
     title: "Vivarqo — Animal breeding and care management software",
-    description: "Manage animal profiles, feeding, care, breeding, tasks and documents in one workspace with Vivarqo.",
+    description: "Manage reptiles, fish, birds, dogs and cats with animal profiles, feeding, care, breeding, reminders and documents in Vivarqo."
   },
 };
 
