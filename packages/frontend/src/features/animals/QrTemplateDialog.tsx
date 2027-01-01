@@ -93,7 +93,32 @@ function QrExpoPreview({
   const title = visibleFields.includes("name") && details.name?.trim()
     ? details.name.trim()
     : (english ? "Animal profile" : "Scheda animale");
-  return <article className={"qr-expo-preview-card" + (compact ? " is-compact" : "")}>
+  if (compact) {
+    return <span className="qr-expo-preview-card is-compact">
+      <span className="qr-expo-preview-header">
+        <small>{english ? "EXHIBIT PROFILE" : "SCHEDA ESPOSITIVA"}</small>
+        <strong>{title}</strong>
+        {visibleFields.includes("species") && details.species && <em>{details.species}</em>}
+      </span>
+      <span className="qr-expo-preview-main">
+        <span className="qr-expo-preview-photo">
+          {photoUrl
+            ? <img src={photoUrl} alt={title} />
+            : <span>{english ? "PHOTO" : "FOTO"}</span>}
+        </span>
+        <span className="qr-expo-preview-details">
+          <span className="qr-expo-preview-facts">
+            {facts.map((fact) => <span className="qr-expo-preview-fact" key={fact.label}><small>{fact.label}</small><strong>{fact.value}</strong></span>)}
+          </span>
+          {publicDescription?.trim() && <span className="qr-expo-preview-description">{publicDescription.trim()}</span>}
+        </span>
+      </span>
+      <span className="qr-expo-preview-footer">
+        {qrCodeSrc && <img src={qrCodeSrc} alt={english ? "Public QR code" : "QR code pubblico"} />}
+      </span>
+    </span>;
+  }
+  return <article className="qr-expo-preview-card">
     <header className="qr-expo-preview-header">
       <small>{english ? "EXHIBIT PROFILE" : "SCHEDA ESPOSITIVA"}</small>
       <strong>{title}</strong>
