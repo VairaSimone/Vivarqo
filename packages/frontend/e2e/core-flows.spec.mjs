@@ -372,11 +372,13 @@ test("real API authentication, CSRF, animal persistence, account isolation and r
   const permissionBeforePushSetup = await page.evaluate(() => Notification.permission);
   expect(["default", "denied", "granted"]).toContain(permissionBeforePushSetup);
   const pushToggle = page.getByRole("checkbox", { name: "Notifiche push", exact: true });
-  await expect(pushToggle).not.toBeChecked();
-  // The switch is controlled by the successful subscription flow; a failed setup must leave it off.
-  await pushToggle.click();
-  await expect(pushToggle).not.toBeChecked();
+  // The channel preference is enabled by default, but this test environment
+  // intentionally has no VAPID credentials and cannot register a real device.
+  await expect(pushToggle).toBeChecked();
+  await expect(page.getByText("Nessun browser registrato", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Collega questo browser", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("Web Push non è configurato sul server.");
+  await expect(pushToggle).toBeChecked();
   expect(await page.evaluate(() => Notification.permission)).toBe(permissionBeforePushSetup);
 
   await page.goto("/today");
