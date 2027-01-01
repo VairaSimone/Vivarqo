@@ -247,7 +247,12 @@ describe("local QR encoder", () => {
     expect(publicSvg).not.toContain("ACCESSO CON ACCOUNT VIVARQO");
     expect(publicSvg).not.toContain("By Vivarqo.it");
     expect(publicSvg).toContain('font-size="40"');
-    expect(publicSvg).toContain('transform="translate(');
+    expect(publicSvg).toMatch(/transform="translate\([^)]+ 460\)"/);
+    const publicSvgWithFooter = renderQrTemplateSvg(
+      value, "classic", {}, [], "it", undefined, "public",
+      { ...getDefaultQrLabelCustomization("public"), showGuidance: true },
+    );
+    expect(publicSvgWithFooter).toMatch(/transform="translate\([^)]+ 420\)"/);
     expect(internalSvg).toContain("ACCESSO CON ACCOUNT VIVARQO");
     expect(internalSvg).toContain("Scansiona e accedi a Vivarqo per consultare la scheda");
   });
