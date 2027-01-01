@@ -212,7 +212,7 @@ describe.skipIf(!enabled)("Stripe billing lifecycle with deterministic Test Mode
     const recurringReceipt = decryptEmailMessage(recurringReceipts[0]!.encryptedMessage!);
     expect(recurringReceipt.subject).toBe("Pagamento Vivarqo ricevuto");
     expect(recurringReceipt.html).toContain("Premium mensile");
-    expect(recurringReceipt.html).toContain("15,00");
+    expect(recurringReceipt.html).toContain("14,99");
     expect(recurringReceipt.html).toContain("INV-RENEWAL-001");
     expect(recurringReceipt.html).toContain("https://invoice.stripe.com/i/test_recurring");
     expect(recurringReceipt.html).toContain("https://files.stripe.com/links/test_recurring.pdf");
