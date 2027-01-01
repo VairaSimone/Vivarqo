@@ -146,6 +146,26 @@
     max-height: min(90dvh, 760px);
     overscroll-behavior: contain;
   }
+
+  /* Full-screen sheets and dialogs must also stay within cutout-safe bounds. */
+  .pwa-install-backdrop,
+  .onboarding-backdrop {
+    box-sizing: border-box;
+    padding:
+      max(12px, env(safe-area-inset-top))
+      max(12px, env(safe-area-inset-right))
+      max(12px, env(safe-area-inset-bottom))
+      max(12px, env(safe-area-inset-left));
+  }
+
+  .pwa-install-dialog,
+  .onboarding-dialog {
+    max-height: min(
+      90dvh,
+      calc(100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom)) - 24px)
+    );
+    min-height: 0;
+  }
 }
 
 /* A phone in landscape can be wider than the mobile breakpoint while
