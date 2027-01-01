@@ -124,7 +124,7 @@ export function createCollaboratorRouter(sender?: EmailSender, hasPremium: (owne
 
   router.get("/collaborators", requireSession, async (_req, res) => {
     const auth = res.locals.auth as AuthContext;
-    const [memberships, invitations, session, premiumEnabled] = await Promise.all([
+    const [memberships, invitations, session, premiumEnabled, platformAdmin] = await Promise.all([
       prisma.workspaceMembership.findMany({
         where: { ownerUserId: auth.userId, revokedAt: null },
         orderBy: { createdAt: "asc" },
@@ -137,6 +137,7 @@ export function createCollaboratorRouter(sender?: EmailSender, hasPremium: (owne
       }),
       prisma.userSession.findFirst({ where: { id: auth.sessionId, userId: auth.userId }, select: { activeWorkspaceOwnerId: true } }),
       hasPremium(auth.userId),
+      prisma.user.findUnique({ where: { id: auth.userId }, select: { isPlatformAdmin: true } }),
     ]);
     const workspaces = await prisma.workspaceMembership.findMany({
       where: { collaboratorUserId: auth.userId, revokedAt: null },
@@ -186,7 +187,7 @@ export function createCollaboratorRouter(sender?: EmailSender, hasPremium: (owne
       })),
       activeWorkspaceOwnerId: session?.activeWorkspaceOwnerId ?? null,
       premiumEnabled,
-      collaboratorLimit: env.BILLING_PREMIUM_MAX_COLLABORATORS,
+      collaboratorLimit: platformAdmin?.isPlatformAdmin === true ? null : env.BILLING_PREMIUM_MAX_COLLABORATORS,
       collaboratorSlotsUsed: memberships.length + invitations.length,
     });
   });
@@ -224,7 +225,12 @@ export function createCollaboratorRouter(sender?: EmailSender, hasPremium: (owne
             where: { ownerUserId: auth.userId, acceptedAt: null, revokedAt: null, expiresAt: { gt: now } },
           }),
         ]);
-        if (activeCount + pendingCount >= env.BILLING_PREMIUM_MAX_COLLABORATORS) {
+        const platformAdmin = await tx.user.findUnique({
+          where: { id: auth.userId },
+          select: { isPlatformAdmin: true },
+        });
+        if (platformAdmin?.isPlatformAdmin !== true &&
+            activeCount + pendingCount >= env.BILLING_PREMIUM_MAX_COLLABORATORS) {
           throwCollaboratorLimit(activeCount, pendingCount);
         }
         return tx.workspaceInvitation.create({
@@ -422,7 +428,11 @@ export function createCollaboratorRouter(sender?: EmailSender, hasPremium: (owne
             where: { ownerUserId: invitation.ownerUserId, acceptedAt: null, revokedAt: null, expiresAt: { gt: now } },
           }),
         ]);
-        if (activeCount >= env.BILLING_PREMIUM_MAX_COLLABORATORS) {
+        const owner = await tx.user.findUnique({
+          where: { id: invitation.ownerUserId },
+          select: { isPlatformAdmin: true },
+        });
+        if (owner?.isPlatformAdmin !== true && activeCount >= env.BILLING_PREMIUM_MAX_COLLABORATORS) {
           throwCollaboratorLimit(activeCount, pendingCount);
         }
       }
