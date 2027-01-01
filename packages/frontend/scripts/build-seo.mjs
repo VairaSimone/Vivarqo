@@ -38,7 +38,7 @@ function generateSitemap(publicMetadataForLocale) {
         '    <xhtml:link rel="alternate" hreflang="en" href="' + xmlEscape(metadata.englishAlternateUrl) + '" />',
         '    <xhtml:link rel="alternate" hreflang="x-default" href="' + xmlEscape(metadata.italianAlternateUrl) + '" />',
         "  </url>",
-      ].join("\\n");
+      ].join(String.fromCharCode(10));
     });
   });
   return [
@@ -47,7 +47,7 @@ function generateSitemap(publicMetadataForLocale) {
     ...entries,
     "</urlset>",
     "",
-  ].join("\\n");
+  ].join(String.fromCharCode(10));
 }
 
 function escapeAttribute(value) {
