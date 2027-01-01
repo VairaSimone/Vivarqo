@@ -39,6 +39,7 @@ describe("localised public metadata", () => {
     expect(publicMetadataForLocale("it", "/public/animals/share-token").indexable).toBe(false);
     expect(publicMetadataForLocale("it", "/public/animals/share-token").canonicalUrl).toBeNull();
     expect(publicMetadataForLocale("it", "/", true).indexable).toBe(false);
+    expect(publicMetadataForLocale("it", "/help", true).indexable).toBe(true);
   });
 
   it("uses the Italian root URL as the x-default locale target", () => {
