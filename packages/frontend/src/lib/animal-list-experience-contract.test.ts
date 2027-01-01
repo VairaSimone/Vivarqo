@@ -63,11 +63,16 @@ describe("animal list experience contract", () => {
     expect(page).toContain("selectedAnimalNames[id] ?? id");
   });
 
-  it("explains the backend deletion restriction and keeps archive as the history-safe alternative", () => {
+  it("explains exact animal-deletion blockers and how to remove their links", () => {
     expect(page).toContain("ANIMAL_HAS_HISTORY");
-    expect(page).toContain("archivia l'animale");
+    expect(page).toContain("animalDeletionGuidance");
+    expect(page).toContain("deletionIssue.blockers.map");
+    expect(page).toContain("rimuovi ogni elemento indicato");
     expect(routes).toContain('"ANIMAL_HAS_HISTORY"');
-    expect(routes).toContain("Archive it instead of deleting it");
+    expect(routes).toContain('key: "reminderRules"');
+    expect(routes).toContain('key: "transfers"');
+    expect(routes).toContain("tx.publicShare.deleteMany");
+    expect(routes).not.toContain("animal.originClutchId ? 1");
   });
 
   it("provides a full-screen mobile filter sheet and keeps batch-entry columns explicitly scrollable", () => {
