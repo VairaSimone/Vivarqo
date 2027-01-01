@@ -12,6 +12,44 @@ const bodyStart = "<!--VIVARQO_SEO_BODY_START-->";
 const bodyEnd = "<!--VIVARQO_SEO_BODY_END-->";
 const publicRoutes = ["/help", "/legal/privacy", "/legal/cookies", "/legal/terms", "/legal/accessibility"];
 
+function xmlEscape(value) {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&apos;");
+}
+
+function generateSitemap(publicMetadataForLocale) {
+  const routes = ["/", ...publicRoutes];
+  const entries = routes.flatMap((route) => {
+    const italianPath = route;
+    const englishPath = route === "/" ? "/en/" : "/en" + route + "/";
+    return ["it", "en"].map((locale) => {
+      const metadata = publicMetadataForLocale(locale, locale === "en" ? englishPath : italianPath);
+      if (!metadata.indexable || !metadata.canonicalUrl || !metadata.italianAlternateUrl || !metadata.englishAlternateUrl) {
+        throw new Error("Cannot include a non-indexable route in sitemap: " + locale + route);
+      }
+      return [
+        "  <url>",
+        "    <loc>" + xmlEscape(metadata.canonicalUrl) + "</loc>",
+        '    <xhtml:link rel="alternate" hreflang="it" href="' + xmlEscape(metadata.italianAlternateUrl) + '" />',
+        '    <xhtml:link rel="alternate" hreflang="en" href="' + xmlEscape(metadata.englishAlternateUrl) + '" />',
+        '    <xhtml:link rel="alternate" hreflang="x-default" href="' + xmlEscape(metadata.italianAlternateUrl) + '" />',
+        "  </url>",
+      ].join("\\n");
+    });
+  });
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">',
+    ...entries,
+    "</urlset>",
+    "",
+  ].join("\\n");
+}
+
 function escapeAttribute(value) {
   return String(value)
     .replaceAll("&", "&amp;")
@@ -220,11 +258,19 @@ try {
   const appHtml = createPrivateAppShell(baseHtml);
   await writeFile(resolve(distPath, "app.html"), appHtml, "utf8");
 
-  const sitemap = await readFile(resolve(distPath, "sitemap.xml"), "utf8");
+  const sitemap = generateSitemap(publicMetadataForLocale);
+  await writeFile(resolve(distPath, "sitemap.xml"), sitemap, "utf8");
   const robots = await readFile(resolve(distPath, "robots.txt"), "utf8");
   const indexNowKey = await readFile(resolve(distPath, "indexnow-key.txt"), "utf8");
+  const sitemapUrlCount = (sitemap.match(/<loc>/g) ?? []).length;
+  if (sitemapUrlCount !== (publicRoutes.length + 1) * 2) {
+    throw new Error("Generated sitemap has an unexpected number of public URLs");
+  }
   if (!sitemap.includes("https://vivarqo.it/") || !sitemap.includes("https://vivarqo.it/en/")) {
-    throw new Error("Sitemap does not contain both landing page locales");
+    throw new Error("Generated sitemap does not contain both landing page locales");
+  }
+  if (!sitemap.includes("https://vivarqo.it/en/legal/privacy/")) {
+    throw new Error("Generated sitemap is missing localized public routes");
   }
   if (!robots.includes("https://vivarqo.it/sitemap.xml")) throw new Error("robots.txt does not advertise sitemap.xml");
   if (!/^[a-f0-9]{32}$/.test(indexNowKey)) throw new Error("IndexNow key file is missing or malformed");
