@@ -229,8 +229,8 @@ try {
   if (!robots.includes("https://vivarqo.it/sitemap.xml")) throw new Error("robots.txt does not advertise sitemap.xml");
   if (!/^[a-f0-9]{32}$/.test(indexNowKey)) throw new Error("IndexNow key file is missing or malformed");
 
-  verifyOutput(baseHtml, "it", italianMetadata, "Meno fogli. Più controllo.");
-  verifyOutput(englishHtml, "en", englishMetadata, "Less paperwork. More control.");
+  verifyOutput(baseHtml, "it", italianMetadata, "Il gestionale per allevatori.");
+  verifyOutput(englishHtml, "en", englishMetadata, "Animal breeding and care.");
   for (const page of staticPages) {
     if (!page.html.includes('rel="canonical" href="' + page.metadata.canonicalUrl + '"')) {
       throw new Error("Missing route canonical for " + page.locale + page.route);
