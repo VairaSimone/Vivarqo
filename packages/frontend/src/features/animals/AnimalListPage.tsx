@@ -92,8 +92,8 @@ const animalDeletionGuidance: Record<string, { it: { title: string; instruction:
     en: { title: "History notes", instruction: "Open the animal profile history and delete the linked notes." },
   },
   reminderRules: {
-    it: { title: "Regole dei promemoria", instruction: "Apri Attività e promemoria, sezione Promemoria, e rimuovi la regola. Le occorrenze non gestite vengono scollegate dall'animale e conservate nello storico." },
-    en: { title: "Reminder rules", instruction: "Open Tasks and reminders, go to Reminders, and remove the rule. Unmanaged occurrences are detached from the animal and retained in history." },
+    it: { title: "Regole dei promemoria", instruction: "Apri Attività > Promemoria e premi Rimuovi sulla regola collegata. Le attività già registrate vengono conservate, mentre le occorrenze aperte vengono ignorate e scollegate dall'animale." },
+    en: { title: "Reminder rules", instruction: "Open Tasks > Reminders and choose Remove on the linked rule. Existing task history is retained; open occurrences are dismissed and detached from the animal." },
   },
   tasks: {
     it: { title: "Attività", instruction: "Apri Attività, filtra per questo animale ed elimina le attività o rimuovi il collegamento all'animale. Per le attività ricorrenti, rimuovi prima la relativa regola." },
