@@ -128,6 +128,17 @@ describe.skipIf(!integrationEnabled)("Authentication and account integration", (
     const agent = request.agent(app);
     const account = await newAccount(agent);
 
+    const initialNotifications = await prisma.notificationPreferences.findUniqueOrThrow({
+      where: { userId: account.userId },
+    });
+    expect(initialNotifications).toMatchObject({
+      inAppEnabled: true,
+      pushEnabled: true,
+      emailEnabled: true,
+      serviceEmailEnabled: true,
+    });
+    expect(initialNotifications.emailEnabledAt).toBeInstanceOf(Date);
+
     const verifiedUser = await prisma.user.findUnique({ where: { email: account.email } });
     expect(verifiedUser?.emailVerifiedAt).toBeInstanceOf(Date);
     expect(verifiedUser?.passwordHash.startsWith("$argon2id$")).toBe(true);
