@@ -355,3 +355,35 @@
     transition: none;
   }
 }
+
+.notification-push-register {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.notification-push-register small {
+  min-width: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.notification-push-register .btn {
+  flex: 0 0 auto;
+  min-height: 42px;
+}
+
+@media (max-width: 760px) {
+  .notification-push-register {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .notification-push-register .btn {
+    width: 100%;
+  }
+}

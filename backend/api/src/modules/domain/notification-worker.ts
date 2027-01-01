@@ -390,6 +390,100 @@ export async function dispatchDueTaskNotifications(now = new Date(), userId?: st
 
 
 /**
+ * Sends a first dunning reminder after three days and a final reminder within
+ * 48 hours of Premium suspension. A persistent past_due_since timestamp keeps
+ * the schedule stable across repeated Stripe subscription updates.
+ */
+export async function dispatchBillingPastDueReminders(now = new Date(), userId?: string): Promise<number> {
+  const firstReminderThreshold = new Date(now.getTime() - 3 * 86_400_000);
+  const finalReminderThreshold = new Date(now.getTime() + 48 * 60 * 60 * 1000);
+  return prisma.$transaction(async (tx) => {
+    const candidates = await tx.$queryRaw<Array<{
+      id: string;
+      userId: string;
+      email: string;
+      locale: string;
+      timezone: string;
+      pastDueSince: Date;
+      currentPeriodEnd: Date;
+    }>>`
+      SELECT s.id::text AS "id", s.user_id::text AS "userId",
+        u.email, u.locale, u.timezone,
+        s.past_due_since AS "pastDueSince",
+        s.current_period_end AS "currentPeriodEnd"
+      FROM subscriptions s
+      JOIN users u ON u.id = s.user_id
+      WHERE s.status = 'past_due'
+        AND s.premium_access_lost_at IS NULL
+        AND s.past_due_since IS NOT NULL
+        AND s.current_period_end IS NOT NULL
+        AND s.current_period_end + make_interval(days => ${env.BILLING_PAST_DUE_GRACE_DAYS}) > ${now}
+        AND (
+          s.past_due_since <= ${firstReminderThreshold}
+          OR s.current_period_end + make_interval(days => ${env.BILLING_PAST_DUE_GRACE_DAYS}) <= ${finalReminderThreshold}
+        )
+        AND u.deleted_at IS NULL
+        AND u.account_status = 'active'
+        AND u.email_verified_at IS NOT NULL
+        AND (${userId ?? null}::uuid IS NULL OR s.user_id = ${userId ?? null}::uuid)
+      ORDER BY s.past_due_since ASC, s.id ASC
+      LIMIT 100
+      FOR UPDATE OF s SKIP LOCKED
+    `;
+    let queued = 0;
+    for (const subscription of candidates) {
+      const suspensionAt = new Date(
+        subscription.currentPeriodEnd.getTime() + env.BILLING_PAST_DUE_GRACE_DAYS * 86_400_000,
+      );
+      const finalReminder = suspensionAt.getTime() <= finalReminderThreshold.getTime();
+      const stage = finalReminder ? "final" : "initial";
+      const english = subscription.locale === "en";
+      const suspensionLabel = formatEmailDate(suspensionAt, subscription.locale, subscription.timezone);
+      const nowLabel = formatEmailDate(now, subscription.locale, subscription.timezone);
+      const message = createBrandedEmail({
+        locale: subscription.locale,
+        title: english
+          ? (finalReminder ? "Final reminder: Premium access at risk" : "Payment reminder: action required")
+          : (finalReminder ? "Ultimo avviso: accesso Premium a rischio" : "Promemoria pagamento: azione richiesta"),
+        paragraphs: english
+          ? (finalReminder
+              ? [
+                  "Your Vivarqo subscription payment is still overdue.",
+                  "Premium access will be suspended on " + suspensionLabel + " unless the outstanding payment is completed.",
+                  "Open Billing to update your payment method and settle the payment. This reminder was generated on " + nowLabel + ".",
+                ]
+              : [
+                  "Your Vivarqo subscription payment has been overdue for at least three days.",
+                  "Update your payment method to avoid Premium suspension, currently scheduled for " + suspensionLabel + ".",
+                  "Open Billing to review the outstanding payment. This reminder was generated on " + nowLabel + ".",
+                ])
+          : (finalReminder
+              ? [
+                  "Il pagamento del tuo abbonamento Vivarqo risulta ancora insoluto.",
+                  "L'accesso Premium verrà sospeso il " + suspensionLabel + " se il pagamento non viene regolarizzato.",
+                  "Apri la sezione Abbonamento per aggiornare il metodo di pagamento e saldare l'importo. Questo avviso è stato generato il " + nowLabel + ".",
+                ]
+              : [
+                  "Il pagamento del tuo abbonamento Vivarqo risulta insoluto da almeno tre giorni.",
+                  "Aggiorna il metodo di pagamento per evitare la sospensione dell'accesso Premium, attualmente prevista per il " + suspensionLabel + ".",
+                  "Apri la sezione Abbonamento per controllare il pagamento in sospeso. Questo promemoria è stato generato il " + nowLabel + ".",
+                ]),
+        actionPath: "/billing",
+      });
+      const created = await queueEmailMessage(tx, {
+        userId: subscription.userId,
+        to: subscription.email,
+        deliveryKey: "billing:past-due-reminder:" + stage + ":" + subscription.id + ":" + subscription.pastDueSince.getTime(),
+        emailKind: "billing_past_due_reminder",
+        message,
+      });
+      if (created) queued += 1;
+    }
+    return queued;
+  });
+}
+
+/**
  * Detects the exact moment when a subscription stops granting Premium access.
  * The row lock and timestamp make this idempotent across worker replicas.
  */
@@ -610,9 +704,10 @@ export function startNotificationWorker(intervalMs = 60_000): () => void {
     try {
       const result = await dispatchDueTaskNotifications();
       const inventory = await dispatchInventoryNotifications();
+      const billingPastDueReminders = await dispatchBillingPastDueReminders();
       const premiumAccessLossEmails = await dispatchPremiumAccessLossEmails();
-      if (result.created || result.pushFailed || inventory.created || premiumAccessLossEmails) {
-        logger.info({ tasks: result, inventory, premiumAccessLossEmails }, "Notification worker finished");
+      if (result.created || result.pushFailed || inventory.created || billingPastDueReminders || premiumAccessLossEmails) {
+        logger.info({ tasks: result, inventory, billingPastDueReminders, premiumAccessLossEmails }, "Notification worker finished");
       }
     } catch (error) {
       logger.warn({ errorName: error instanceof Error ? error.name : "UnknownError" }, "Task reminder notification worker failed");

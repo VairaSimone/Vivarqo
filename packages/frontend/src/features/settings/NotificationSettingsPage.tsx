@@ -39,6 +39,8 @@ type Copy = {
   inAppDescription: string;
   push: string;
   pushDescription: string;
+  pushBrowserNote: string;
+  registerBrowser: string;
   email: string;
   emailDescription: string;
   emailVerificationRequired: string;
@@ -97,14 +99,16 @@ const copy: Record<Locale, Copy> = {
     title: "Preferenze notifiche",
     description: "Gestisci separatamente il Centro notifiche interno, Web Push ed email. I promemoria via email vengono inviati all'indirizzo verificato del tuo account.",
     preferences: "Preferenze",
-    preferencesDescription: "Decidi cosa viene registrato nell'app e quali categorie possono generare avvisi.",
+    preferencesDescription: "Tutti i canali e le categorie sono attivi per impostazione predefinita. Puoi disattivarli in qualsiasi momento.",
     inApp: "Centro notifiche",
     inAppDescription: "Salva gli avvisi nella inbox interna di Vivarqo, consultabile dall'app.",
     push: "Notifiche push",
-    pushDescription: "Ricevi avvisi sul browser o sul dispositivo anche quando Vivarqo non è aperto. La ricezione dipende dal servizio push, dal browser e dalle impostazioni del dispositivo.",
+    pushDescription: "Preferenza attiva per impostazione predefinita. Per ricevere gli avvisi su ciascun browser devi collegarlo una volta e autorizzare le notifiche.",
+    pushBrowserNote: "Il permesso del browser è richiesto separatamente su ogni dispositivo e non viene richiesto automaticamente.",
+    registerBrowser: "Collega questo browser",
     email: "Promemoria via email",
-    emailDescription: "Invia all'indirizzo verificato del tuo account i promemoria delle attività che raggiungono la scadenza da quando attivi l'opzione. Le attività già scadute non vengono inviate retroattivamente.",
-    emailVerificationRequired: "Per attivare i promemoria email devi prima verificare l'indirizzo del tuo account.",
+    emailDescription: "Invia all'indirizzo verificato del tuo account i promemoria delle attività quando raggiungono la scadenza. Le attività già scadute prima dell'attivazione non vengono inviate retroattivamente.",
+    emailVerificationRequired: "Verifica l'indirizzo del tuo account per poter ricevere i promemoria via email.",
     serviceEmail: "Email operative",
     serviceEmailDescription: "Ricevi aggiornamenti su inventario, collaboratori e importazioni/esportazioni. Le comunicazioni essenziali di sicurezza, pagamenti e privacy restano attive.",
     reminderMode: "Modalità promemoria",
@@ -162,14 +166,16 @@ const copy: Record<Locale, Copy> = {
     title: "Notification preferences",
     description: "Manage the in-app notification centre, Web Push and email separately. Email reminders are sent to your verified account address.",
     preferences: "Preferences",
-    preferencesDescription: "Choose what is saved in the app and which categories can generate alerts.",
+    preferencesDescription: "All channels and categories are enabled by default. You can turn any of them off at any time.",
     inApp: "Notification centre",
     inAppDescription: "Save alerts in Vivarqo's in-app inbox, available from the application.",
     push: "Push notifications",
-    pushDescription: "Receive alerts in your browser or on your device while Vivarqo is closed. Receipt depends on the push service, browser and device settings.",
+    pushDescription: "Enabled by default. To receive alerts in each browser, connect it once and grant notification permission.",
+    pushBrowserNote: "Browser permission is requested separately on each device and is never requested automatically.",
+    registerBrowser: "Connect this browser",
     email: "Email reminders",
-    emailDescription: "Send reminders to your verified account email address for tasks that become due after you enable this option. Already overdue tasks are not sent retroactively.",
-    emailVerificationRequired: "Verify your account email address before enabling email reminders.",
+    emailDescription: "Send task reminders to your verified account email address when they become due. Tasks that were already overdue before activation are not sent retroactively.",
+    emailVerificationRequired: "Verify your account email address to receive email reminders.",
     serviceEmail: "Service notifications by email",
     serviceEmailDescription: "Receive updates about inventory, collaborators and imports/exports. Essential security, billing and privacy messages remain enabled.",
     reminderMode: "Reminder mode",
@@ -280,9 +286,9 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
   const subscriptions = useResource<{ subscriptions: PushSubscriptionDto[] }>("/push-subscriptions");
   const [values, setValues] = useState<NotificationSettingsValues>({
     inAppEnabled: true,
-    pushEnabled: false,
-    emailEnabled: false,
-    serviceEmailEnabled: false,
+    pushEnabled: true,
+    emailEnabled: true,
+    serviceEmailEnabled: true,
     reminderMode: "digest",
     quietHoursStart: "",
     quietHoursEnd: "",
@@ -576,6 +582,21 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
                   />
                 </span>
               </label>
+
+              {values.pushEnabled && (
+                <div className="notification-push-register">
+                  <small>{text.pushBrowserNote}</small>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => void enablePush()}
+                    disabled={pushBusy || permissionUnsupported}
+                  >
+                    <Icon name="bell" size={16} />
+                    {text.registerBrowser}
+                  </Button>
+                </div>
+              )}
 
               <label className="notification-switch-row">
                 <span className="notification-switch-copy">

@@ -158,9 +158,12 @@ test("WCAG 2.2 AA automated accessibility and keyboard interaction baseline", as
   await expect(cyclesTab).toHaveAttribute("aria-selected", "true");
   await expect(cyclesTab).toBeFocused();
 
-  // The mobile navigation drawer is keyboard-contained and restores focus on close.
+  // On mobile the drawer has a single entry point in the bottom navigation.
   await page.setViewportSize({ width: 390, height: 844 });
-  const menuTrigger = page.locator(".mobile-menu-button");
+  const topMenuTrigger = page.locator(".mobile-menu-button");
+  await expect(topMenuTrigger).toBeHidden();
+  const menuTrigger = page.locator(".mobile-bottom-nav").getByRole("button", { name: "Altro" });
+  await expect(menuTrigger).toBeVisible();
   await menuTrigger.click();
   const sidebarDialog = page.locator("#application-sidebar");
   await expect(sidebarDialog).toHaveAttribute("role", "dialog");
@@ -369,11 +372,13 @@ test("real API authentication, CSRF, animal persistence, account isolation and r
   const permissionBeforePushSetup = await page.evaluate(() => Notification.permission);
   expect(["default", "denied", "granted"]).toContain(permissionBeforePushSetup);
   const pushToggle = page.getByRole("checkbox", { name: "Notifiche push", exact: true });
-  await expect(pushToggle).not.toBeChecked();
-  // The switch is controlled by the successful subscription flow; a failed setup must leave it off.
-  await pushToggle.click();
-  await expect(pushToggle).not.toBeChecked();
+  // The channel preference is enabled by default, but this test environment
+  // intentionally has no VAPID credentials and cannot register a real device.
+  await expect(pushToggle).toBeChecked();
+  await expect(page.getByText("Nessun browser registrato", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Collega questo browser", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("Web Push non è configurato sul server.");
+  await expect(pushToggle).toBeChecked();
   expect(await page.evaluate(() => Notification.permission)).toBe(permissionBeforePushSetup);
 
   await page.goto("/today");

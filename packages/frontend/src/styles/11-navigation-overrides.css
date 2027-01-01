@@ -71,7 +71,18 @@
   .tour-trigger { display: grid; place-items: center; width: 40px; min-width: 40px; padding: 0; }
 }
 @media (max-width: 760px) {
-  .topbar { gap: 6px; }
+  .topbar {
+    gap: 6px;
+    min-height: calc(58px + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) 15px 0;
+    box-sizing: border-box;
+  }
+
+  /* Mobile users open the navigation drawer from the bottom "More" item. */
+  .mobile-menu-button {
+    display: none;
+  }
+
   .topbar-context { display: flex; min-width: 0; flex: 1 1 auto; overflow: hidden; }
   .topbar-breadcrumb-section { overflow: hidden; text-overflow: ellipsis; }
   .topbar-breadcrumb-page { font-size: 12px; }

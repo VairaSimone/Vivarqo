@@ -271,10 +271,10 @@ CREATE TABLE notification_preferences (
     id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id             UUID NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
     in_app_enabled      BOOLEAN NOT NULL DEFAULT TRUE,
-    push_enabled        BOOLEAN NOT NULL DEFAULT FALSE,
-    email_enabled       BOOLEAN NOT NULL DEFAULT FALSE,
-    email_enabled_at    TIMESTAMPTZ,
-    service_email_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    push_enabled        BOOLEAN NOT NULL DEFAULT TRUE,
+    email_enabled       BOOLEAN NOT NULL DEFAULT TRUE,
+    email_enabled_at    TIMESTAMPTZ DEFAULT NOW(),
+    service_email_enabled BOOLEAN NOT NULL DEFAULT TRUE,
     reminder_mode       VARCHAR(20) NOT NULL DEFAULT 'digest',
     categories          JSONB NOT NULL DEFAULT '{}'::jsonb,
     quiet_hours_start   TIME,
@@ -570,6 +570,7 @@ CREATE TABLE subscriptions (
     current_period_end      TIMESTAMPTZ,
     cancel_at_period_end    BOOLEAN NOT NULL DEFAULT FALSE,
     premium_access_lost_at   TIMESTAMPTZ,
+    past_due_since          TIMESTAMPTZ,
     last_stripe_event_created_at TIMESTAMPTZ,
     created_at              TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at              TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -577,6 +578,10 @@ CREATE TABLE subscriptions (
         current_period_start IS NULL OR current_period_end IS NULL OR current_period_end >= current_period_start
     )
 );
+
+CREATE INDEX subscriptions_past_due_since_idx
+    ON subscriptions (past_due_since)
+    WHERE status = 'past_due' AND past_due_since IS NOT NULL;
 
 CREATE TABLE subscription_contracts (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

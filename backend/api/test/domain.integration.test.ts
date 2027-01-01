@@ -382,7 +382,14 @@ describe.skipIf(!enabled)("Remaining domain modules PostgreSQL integration", () 
       owner.agent.get("/api/v1/notification-preferences").expect(200),
     ]);
     expect(concurrentPreferences.every((response) => response.body.preferences.userId === owner.userId)).toBe(true);
-    expect(concurrentPreferences[0]!.body.preferences.reminderMode).toBe("digest");
+    expect(concurrentPreferences[0]!.body.preferences).toMatchObject({
+      inAppEnabled: true,
+      pushEnabled: true,
+      emailEnabled: true,
+      serviceEmailEnabled: true,
+      reminderMode: "digest",
+    });
+    expect(concurrentPreferences[0]!.body.preferences.emailEnabledAt).toBeTruthy();
     expect(concurrentPreferences[0]!.body.email.verified).toBe(true);
     expect(concurrentPreferences[0]!.body.email.address).toContain("@example.com");
 
@@ -461,6 +468,17 @@ describe.skipIf(!enabled)("Remaining domain modules PostgreSQL integration", () 
       .expect(200);
     expect(emailDisabled.body.preferences.emailEnabled).toBe(false);
     expect(emailDisabled.body.preferences.emailEnabledAt).toBeNull();
+
+    const allDisabled = await owner.agent.patch("/api/v1/notification-preferences")
+      .set("Origin", origin).set("X-CSRF-Token", owner.csrf)
+      .send({ inAppEnabled: false, pushEnabled: false, serviceEmailEnabled: false })
+      .expect(200);
+    expect(allDisabled.body.preferences).toMatchObject({
+      inAppEnabled: false,
+      pushEnabled: false,
+      emailEnabled: false,
+      serviceEmailEnabled: false,
+    });
   });
 
 

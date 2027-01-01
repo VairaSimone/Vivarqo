@@ -4,6 +4,7 @@ import { env } from "../../config/env.js";
 import { prisma } from "../../db/prisma.js";
 import { AppError } from "../../errors/app-error.js";
 import { enqueuePrivateObjectDeletions } from "../domain/private-object-deletion.js";
+import { createBrandedEmail, formatEmailDate, queueEmailMessage } from "../auth/email-outbox.js";
 
 function providerError(): AppError {
   return new AppError(503, "ACCOUNT_DELETION_BILLING_UNAVAILABLE", "The subscription could not be safely cancelled. Contact support before deleting the account.");
@@ -50,7 +51,7 @@ async function cancelStripeSubscription(userId: string): Promise<void> {
 export async function deleteUserAccount(userId: string, currentPassword: string): Promise<void> {
   const user = await prisma.user.findFirst({
     where: { id: userId, deletedAt: null, accountStatus: "active" },
-    select: { id: true, email: true, passwordHash: true },
+    select: { id: true, email: true, passwordHash: true, emailVerifiedAt: true, locale: true, timezone: true },
   });
   if (!user) throw new AppError(404, "ACCOUNT_NOT_FOUND", "Account not found");
 
@@ -193,6 +194,7 @@ export async function deleteUserAccount(userId: string, currentPassword: string)
       await tx.animalLocation.deleteMany({ where: { id: { in: leaves.map((leaf) => leaf.id) } } });
     }
     await tx.pushDeliveryAttempt.deleteMany({ where: { userId } });
+    await tx.emailDeliveryAttempt.deleteMany({ where: { userId } });
     await tx.notification.deleteMany({ where: { userId } });
     await tx.notificationPreferences.deleteMany({ where: { userId } });
     await tx.userPreference.deleteMany({ where: { userId } });
@@ -290,5 +292,35 @@ export async function deleteUserAccount(userId: string, currentPassword: string)
       },
     });
     if (updated.count !== 1) throw new AppError(409, "ACCOUNT_DELETION_CONFLICT", "Account deletion could not be completed because the account changed concurrently");
+
+    // The confirmation is queued atomically with the tombstone, but targets the
+    // previously verified mailbox because the account email is now anonymized.
+    if (user.emailVerifiedAt) {
+      const english = user.locale === "en";
+      const completedAt = formatEmailDate(now, user.locale, user.timezone);
+      await queueEmailMessage(tx, {
+        userId,
+        to: user.email,
+        deliveryKey: "account-deletion:completed:" + user.id,
+        emailKind: "account_deletion_completed",
+        message: createBrandedEmail({
+          locale: user.locale,
+          title: english ? "Vivarqo account deleted" : "Account Vivarqo eliminato",
+          paragraphs: english
+            ? [
+                "Your Vivarqo account was successfully deleted on " + completedAt + ". Access has been disabled and your account data has been removed or anonymized.",
+                "Private files and stored documents have been queued for physical deletion. This storage cleanup runs asynchronously after the account deletion has completed.",
+                "Some transaction, subscription, consent and withdrawal evidence is detached from your account and retained separately for the applicable legal period, currently up to 10 years.",
+                "This confirmation was sent to the email address verified on your account before deletion.",
+              ]
+            : [
+                "Il tuo account Vivarqo è stato eliminato correttamente il " + completedAt + ". L'accesso è stato disabilitato e i dati dell'account sono stati rimossi o anonimizzati.",
+                "I file privati e i documenti archiviati sono stati messi in coda per la cancellazione fisica. La pulizia dello spazio di archiviazione viene completata in modo asincrono dopo l'eliminazione dell'account.",
+                "Alcune evidenze relative a transazioni, abbonamento, consensi e richieste di recesso sono state separate dall'account e vengono conservate per il periodo legale applicabile, attualmente fino a 10 anni.",
+                "Questa conferma è stata inviata all'indirizzo email verificato associato all'account prima dell'eliminazione.",
+              ],
+        }),
+      });
+    }
   });
 }
