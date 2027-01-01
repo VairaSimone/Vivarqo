@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   createQrExpoPrintDocumentHtml,
   createQrPrintDocumentHtml,
+  getDefaultQrLabelCustomization,
   getQrA4Layout,
   getQrPrintMetrics,
   isAllowedExpoPhotoUrl,
@@ -120,7 +121,7 @@ describe("local QR encoder", () => {
     const ids = ["classic", "breeder", "botanical", "registry", "terracotta", "aquatic", "nocturne", "specimen", "vintage", "expo"] as const;
     const layouts = ids.map((id) => renderQrTemplateSvg(value, id));
     expect(new Set(layouts).size).toBe(ids.length);
-    expect(layouts[4]).toContain("TERRA / VIVARQO");
+    expect(layouts[4]).toContain("TERRA");
     expect(layouts[5]).toContain("AQUATIC COLLECTION");
     expect(layouts[6]).toContain("NOCTURNE / EDITION");
     expect(layouts[7]).toContain("SPECIMEN / DATA CARD");
@@ -165,7 +166,10 @@ describe("local QR encoder", () => {
     expect(html).toContain("Una descrizione &lt;sicura&gt; per la fiera.");
     expect(html).toContain(photoUrl);
     expect(html).not.toContain("PRIVATE-ID-001");
-    expect(html).toContain("SCANSIONA PER SAPERNE DI PIÙ");
+    expect(html).not.toContain("SCANSIONA PER SAPERNE DI PIÙ");
+    expect(html).not.toContain("Apri la scheda pubblica");
+    expect(html).not.toContain("By Vivarqo.it");
+    expect(html).toContain('class="qr-code"');
     expect(html).toContain("<svg");
   });
 
@@ -227,14 +231,46 @@ describe("local QR encoder", () => {
     expect(svg).toContain("Boa constrictor");
   });
 
-  it("marks public and internal QR labels differently", () => {
+  it("keeps sign-in guidance only on internal QR labels", () => {
     const value = "https://vivarqo.it/public/animals/0123456789abcdefghijklmnopqrstuv";
-    const publicSvg = renderQrTemplateSvg(value, "classic", {}, [], "it", undefined, "public");
-    const internalSvg = renderQrTemplateSvg(value, "classic", {}, [], "it", undefined, "internal");
-    expect(publicSvg).toContain("SCHEDA PUBBLICA");
-    expect(publicSvg).toContain("Scansiona per aprire la scheda pubblica");
+    const publicSvg = renderQrTemplateSvg(
+      value, "classic", {}, [], "it", undefined, "public",
+      getDefaultQrLabelCustomization("public"),
+    );
+    const internalSvg = renderQrTemplateSvg(
+      value, "classic", {}, [], "it", undefined, "internal",
+      getDefaultQrLabelCustomization("internal"),
+    );
+    expect(publicSvg).not.toContain("SCHEDA PUBBLICA");
+    expect(publicSvg).not.toContain("Scansiona per aprire la scheda pubblica");
+    expect(publicSvg).not.toContain("ACCESSO CON ACCOUNT VIVARQO");
+    expect(publicSvg).not.toContain("By Vivarqo.it");
     expect(internalSvg).toContain("ACCESSO CON ACCOUNT VIVARQO");
-    expect(internalSvg).not.toContain("SCHEDA PUBBLICA");
+    expect(internalSvg).toContain("Scansiona e accedi a Vivarqo per consultare la scheda");
+  });
+
+  it("applies the animal-first public layout to every QR template", () => {
+    const value = "https://vivarqo.it/public/animals/0123456789abcdefghijklmnopqrstuv";
+    const templateIds = [
+      "minimal", "classic", "breeder", "botanical", "registry", "terracotta",
+      "aquatic", "nocturne", "specimen", "vintage", "expo",
+    ] as const;
+    const details = { name: "Boa Aurora", species: "Boa constrictor", morph: "Hypo" };
+    const fields = ["name", "species", "morph"] as const;
+    const customization = getDefaultQrLabelCustomization("public");
+
+    for (const templateId of templateIds) {
+      const svg = renderQrTemplateSvg(
+        value, templateId, details, fields, "it", undefined, "public", customization,
+      );
+      expect(svg, templateId).toContain("Boa Aurora");
+      expect(svg, templateId).toContain("Boa constrictor");
+      expect(svg, templateId).not.toContain("ACCESSO CON ACCOUNT VIVARQO");
+      expect(svg, templateId).not.toContain("Scansiona e accedi a Vivarqo");
+      expect(svg, templateId).not.toContain("SCHEDA PUBBLICA");
+      expect(svg, templateId).not.toContain("Scansiona per aprire la scheda pubblica");
+      expect(svg, templateId).not.toContain("By Vivarqo.it");
+    }
   });
 
   it("does not expose fields hidden from a public QR label", () => {
