@@ -19,6 +19,7 @@ model User {
   termsAcceptedAt         DateTime?                 @map("terms_accepted_at") @db.Timestamptz(6)
   termsVersion            String?                   @map("terms_version") @db.VarChar(32)
   accountStatus           String                    @default("active") @map("account_status") @db.VarChar(20)
+  isPlatformAdmin         Boolean                   @default(false) @map("is_platform_admin")
   createdAt               DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt               DateTime                  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt               DateTime?                 @map("deleted_at") @db.Timestamptz(6)
@@ -83,6 +84,7 @@ model User {
   animalCustomFieldValues AnimalCustomFieldValue[]
   animalTags              AnimalTag[]
   animalTagAssignments    AnimalTagAssignment[]
+  @@index([isPlatformAdmin, accountStatus], where: { deletedAt: null }, map: "users_platform_admin_status_idx")
   @@map("users")
 }
 

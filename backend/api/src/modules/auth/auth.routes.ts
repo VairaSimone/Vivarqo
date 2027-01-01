@@ -208,6 +208,7 @@ export function createAuthRouter(sender?: EmailSender) {
         emailVerifiedAt: auth.emailVerifiedAt,
         termsVersion: auth.termsVersion,
         requiredTermsVersion: CURRENT_TERMS_VERSION,
+        isPlatformAdmin: auth.isPlatformAdmin === true,
       },
     });
   });

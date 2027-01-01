@@ -30,6 +30,7 @@ export interface AuthContext {
   timezone: string;
   emailVerifiedAt: Date;
   termsVersion: string | null;
+  isPlatformAdmin?: boolean;
   actorUserId?: string;
   workspaceOwnerId?: string;
   workspaceRole?: string;
@@ -98,6 +99,7 @@ export const loadOptionalSession: RequestHandler = async (req, res, next) => {
             termsVersion: true,
             deletedAt: true,
             accountStatus: true,
+            isPlatformAdmin: true,
           },
         },
       },
@@ -161,6 +163,7 @@ export const loadOptionalSession: RequestHandler = async (req, res, next) => {
         timezone: session.user.timezone,
         emailVerifiedAt: session.user.emailVerifiedAt,
         termsVersion: session.user.termsVersion,
+        isPlatformAdmin: session.user.isPlatformAdmin,
       } satisfies AuthContext;
     }
 

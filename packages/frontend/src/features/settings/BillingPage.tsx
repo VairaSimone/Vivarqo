@@ -113,10 +113,12 @@ export function BillingPage({ locale }: { locale: Locale }) {
     none: t("billingStatusNone")
   };
 
-  const currentPlan = entitlements?.plan === "paid"
-    ? entitlements.billingInterval === "annual" ? t("billingPremiumAnnual")
-      : entitlements.billingInterval === "monthly" ? t("billingPremiumMonthly") : "Premium"
-    : t("billingFree");
+  const currentPlan = entitlements?.isPlatformAdmin
+    ? (locale === "it" ? "Amministratore piattaforma" : "Platform administrator")
+    : entitlements?.plan === "paid"
+      ? entitlements.billingInterval === "annual" ? t("billingPremiumAnnual")
+        : entitlements.billingInterval === "monthly" ? t("billingPremiumMonthly") : "Premium"
+      : t("billingFree");
 
   const statusTone = status === "active" || status === "trialing"
     ? "success"
@@ -156,7 +158,7 @@ export function BillingPage({ locale }: { locale: Locale }) {
   const annualActive = entitlements?.plan === "paid" && entitlements.billingInterval === "annual";
 
   useEffect(() => {
-    if (!data || !requestedCheckoutPlan || autoPromptedPlan.current) return;
+    if (!data || entitlements?.isPlatformAdmin || !requestedCheckoutPlan || autoPromptedPlan.current) return;
     autoPromptedPlan.current = true;
     const available = requestedCheckoutPlan === "monthly" ? monthlyAvailable : annualAvailable;
     if (!hasActiveSubscription && available) {
@@ -167,7 +169,7 @@ export function BillingPage({ locale }: { locale: Locale }) {
     const url = new URL(window.location.href);
     url.searchParams.delete("plan");
     window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
-  }, [data, requestedCheckoutPlan, hasActiveSubscription, monthlyAvailable, annualAvailable]);
+  }, [data, entitlements?.isPlatformAdmin, requestedCheckoutPlan, hasActiveSubscription, monthlyAvailable, annualAvailable]);
 
   return <div className="page-stack billing-page">
     <PageHeader
@@ -200,12 +202,12 @@ export function BillingPage({ locale }: { locale: Locale }) {
             <span className="eyebrow">{t("billingCurrentPlan")}</span>
             <h2>{currentPlan}</h2>
           </div>
-          <Badge tone={entitlements.plan === "paid" ? "success" : "neutral"}>
-            {entitlements.plan === "paid" ? t("billingPremium") : t("billingFree")}
+          <Badge tone={entitlements.isPlatformAdmin ? "warning" : entitlements.plan === "paid" ? "success" : "neutral"}>
+            {entitlements.isPlatformAdmin ? (locale === "it" ? "Accesso admin" : "Admin access") : entitlements.plan === "paid" ? t("billingPremium") : t("billingFree")}
           </Badge>
         </div>
 
-        <div className="billing-current-state">
+        {!entitlements.isPlatformAdmin && <div className="billing-current-state">
           <div>
             <span>{t("billingSubscriptionStatus")}</span>
             <strong><Badge tone={statusTone}>{statusLabels[status] ?? status}</Badge></strong>
@@ -234,25 +236,29 @@ export function BillingPage({ locale }: { locale: Locale }) {
               <strong>{subscription?.cancelAtPeriodEnd ? t("billingRenewalDisabled") : t("billingRenewalExpected")}</strong>
             </div>
           )}
-        </div>
+        </div>}
 
-        {subscription?.cancelAtPeriodEnd && periodEnd && (
+        {entitlements.isPlatformAdmin && <Alert tone="success">{locale === "it"
+          ? "Il tuo account amministratore non richiede un abbonamento: animali, documenti e spazio sono illimitati e tutti i modelli QR sono sbloccati."
+          : "Your administrator account does not require a subscription: animals, documents and storage are unlimited, and every QR layout is unlocked."}</Alert>}
+
+        {!entitlements.isPlatformAdmin && subscription?.cancelAtPeriodEnd && periodEnd && (
           <Alert tone="warning">{t("billingCancellationEffect").replace("{date}", formatDate(periodEnd, locale))}</Alert>
         )}
-        {status === "past_due" && (
+        {!entitlements.isPlatformAdmin && status === "past_due" && (
           <Alert tone="warning">{t("billingPastDueHint")}</Alert>
         )}
-        {!subscription && (
+        {!entitlements.isPlatformAdmin && !subscription && (
           <p className="billing-current-note">{t("billingNoSubscriptionHint")}</p>
         )}
-        {subscription && !hasActiveSubscription && status !== "past_due" && (
+        {!entitlements.isPlatformAdmin && subscription && !hasActiveSubscription && status !== "past_due" && (
           <p className="billing-current-note">{t("billingInactiveHint")}</p>
         )}
       </Panel>
 
       <PlanUsageSummary locale={locale} />
 
-      <section className="billing-offers">
+      {!entitlements.isPlatformAdmin && <section className="billing-offers">
         <div className="billing-section-heading">
           <div>
             <span className="eyebrow">{t("billingAvailablePlans")}</span>
@@ -336,14 +342,14 @@ export function BillingPage({ locale }: { locale: Locale }) {
           <Alert tone="warning">{t("billingCheckoutUnavailable")}</Alert>
         )}
         <p className="billing-price-disclaimer">{t("billingPriceDisclaimer")}</p>
-      </section>
+      </section>}
 
       <Panel className="billing-downgrade-panel">
         <PanelHeader title={t("billingDowngradeTitle")} />
         <p>{t("billingDowngradeDescription")}</p>
       </Panel>
 
-      {data.portalAvailable && (
+      {!entitlements.isPlatformAdmin && data.portalAvailable && (
         <Panel className="billing-payments-panel">
           <PanelHeader
             title={t("billingPaymentsTitle")}

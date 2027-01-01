@@ -32,6 +32,24 @@ describe("billing entitlement policy", () => {
     }
   });
 
+  it("grants platform administrators unlimited entitlements without inventing a paid subscription", () => {
+    const result = resolveBillingEntitlements(null, policy, now, true);
+    expect(result).toMatchObject({
+      plan: "paid",
+      paidSubscription: false,
+      isPlatformAdmin: true,
+      accessAllowed: true,
+      billingInterval: null,
+      maxAnimals: null,
+      maxDocuments: null,
+      maxStorageBytes: null,
+      features: ["platformAdmin"],
+    });
+    expect(() => assertQuotaWithinLimit("animals", 10_000, 10_000, result.maxAnimals, result.plan)).not.toThrow();
+    expect(() => assertQuotaWithinLimit("documents", 10_000, 10_000, result.maxDocuments, result.plan)).not.toThrow();
+    expect(() => assertStorageWithinLimit(100_000_000_000n, 100_000_000_000n, result.maxStorageBytes, result.plan)).not.toThrow();
+  });
+
   it("keeps Premium storage finite while removing animal and document count quotas", () => {
     const result = resolveBillingEntitlements({
       status: "active",

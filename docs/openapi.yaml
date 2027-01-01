@@ -4752,6 +4752,154 @@ paths:
         '200': { description: Workspace selezionato nella sessione corrente. }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+  /api/v1/admin/users:
+    get:
+      operationId: listPlatformAdminUsers
+      tags: [Support]
+      summary: Elenca gli account della piattaforma per il team di supporto
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: pageSize
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 25 }
+        - name: q
+          in: query
+          schema: { type: string, maxLength: 120 }
+        - name: status
+          in: query
+          schema: { type: string, enum: [all, active, blocked], default: all }
+      responses:
+        '200':
+          description: Account paginati e statistiche di utilizzo essenziali.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformAdminUserListResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+  /api/v1/admin/users/{id}:
+    get:
+      operationId: getPlatformAdminUserSupportDetail
+      tags: [Support]
+      summary: Legge il dossier di supporto di un account e la pagina selezionata dei suoi animali
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - name: animalsPage
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: animalsPageSize
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+      responses:
+        '200':
+          description: Dati account, paginazione animali e registri recenti. L'accesso è registrato nell'audit log.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformAdminUserDetailResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /api/v1/admin/users/{id}/animals/{animalId}:
+    get:
+      operationId: getPlatformAdminAnimalSupportDossier
+      tags: [Support]
+      summary: Legge il dossier di un animale appartenente all'account indicato
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/AnimalId'
+      responses:
+        '200':
+          description: Profilo e registri collegati dell'animale. L'accesso è registrato nell'audit log; file e chiavi private non sono inclusi.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformAdminAnimalDossierResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /api/v1/admin/users/{id}/role:
+    patch:
+      operationId: updatePlatformAdminUserRole
+      tags: [Support]
+      summary: Assegna o revoca il ruolo di amministratore piattaforma
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/account/platform-admin.routes.ts
+          symbol: roleSchema
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformAdminRoleRequest'
+      responses:
+        '200':
+          description: Ruolo aggiornato e operazione registrata nell'audit log.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformAdminRoleResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /api/v1/admin/users/{id}/status:
+    patch:
+      operationId: updatePlatformAdminUserStatus
+      tags: [Support]
+      summary: Blocca o riattiva un account e revoca le sessioni quando viene bloccato
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/account/platform-admin.routes.ts
+          symbol: accountStatusSchema
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformAdminStatusRequest'
+      responses:
+        '200':
+          description: Stato account aggiornato e operazione registrata nell'audit log.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformAdminStatusResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
   /api/v1/billing/checkout:
     post:
       operationId: createBillingCheckout
@@ -10535,6 +10683,9 @@ components:
             ],
             "format": "date-time"
           },
+          "isPlatformAdmin": {
+            "type": "boolean"
+          },
           "termsVersion": {
             "type": [
               "string",
@@ -12490,6 +12641,7 @@ components:
         "required": [
           "plan",
           "paidSubscription",
+          "isPlatformAdmin",
           "accessMode",
           "accessAllowed",
           "status",
@@ -12515,6 +12667,9 @@ components:
             "enum": ["monthly", "annual", null]
           },
           "paidSubscription": {
+            "type": "boolean"
+          },
+          "isPlatformAdmin": {
             "type": "boolean"
           },
           "accessMode": {
@@ -14943,3 +15098,186 @@ components:
           items:
             type: object
             additionalProperties: true
+    PlatformAdminPagination:
+      type: object
+      additionalProperties: false
+      required: [page, pageSize, total, totalPages]
+      properties:
+        page: { type: integer, minimum: 1 }
+        pageSize: { type: integer, minimum: 1 }
+        total: { type: integer, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+    PlatformAdminUserSummary:
+      type: object
+      additionalProperties: true
+      required: [id, email, displayName, locale, timezone, emailVerifiedAt, accountStatus, isPlatformAdmin, createdAt, subscription, _count]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        displayName: { type: string }
+        locale: { type: string, enum: [it, en] }
+        timezone: { type: string }
+        emailVerifiedAt: { type: [string, "null"], format: date-time }
+        accountStatus: { type: string, enum: [active, blocked] }
+        isPlatformAdmin: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        subscription:
+          oneOf:
+            - type: object
+              additionalProperties: true
+              properties:
+                status: { type: string }
+                currentPeriodEnd: { type: [string, "null"], format: date-time }
+            - type: "null"
+        _count:
+          type: object
+          additionalProperties: true
+          properties:
+            animals: { type: integer }
+            documents: { type: integer }
+            tasks: { type: integer }
+            feedingSessions: { type: integer }
+            reproductionCycles: { type: integer }
+            inventoryItems: { type: integer }
+            financeEntries: { type: integer }
+    PlatformAdminSupportRecord:
+      type: object
+      additionalProperties: true
+    PlatformAdminUserListResponse:
+      type: object
+      additionalProperties: false
+      required: [actorUserId, users, pagination]
+      properties:
+        actorUserId: { type: string, format: uuid }
+        users:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlatformAdminUserSummary'
+        pagination:
+          $ref: '#/components/schemas/PlatformAdminPagination'
+    PlatformAdminUserDetailResponse:
+      type: object
+      additionalProperties: false
+      required: [user, animals, animalsPagination, recent]
+      properties:
+        user:
+          $ref: '#/components/schemas/PlatformAdminUserSummary'
+        animals:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+            required: [id, name, species, category, hasPhoto]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              species: { type: string }
+              category: { type: string }
+              hasPhoto: { type: boolean }
+        animalsPagination:
+          $ref: '#/components/schemas/PlatformAdminPagination'
+        recent:
+          type: object
+          additionalProperties: true
+          properties:
+            feedings: { type: array, items: { $ref: '#/components/schemas/PlatformAdminSupportRecord' } }
+            weights: { type: array, items: { $ref: '#/components/schemas/PlatformAdminSupportRecord' } }
+            healthRecords: { type: array, items: { $ref: '#/components/schemas/PlatformAdminSupportRecord' } }
+            tasks: { type: array, items: { $ref: '#/components/schemas/PlatformAdminSupportRecord' } }
+            documents: { type: array, items: { $ref: '#/components/schemas/PlatformAdminSupportRecord' } }
+            financeEntries: { type: array, items: { $ref: '#/components/schemas/PlatformAdminSupportRecord' } }
+            inventoryItems: { type: array, items: { $ref: '#/components/schemas/PlatformAdminSupportRecord' } }
+            qrPurchases: { type: array, items: { $ref: '#/components/schemas/PlatformAdminSupportRecord' } }
+    PlatformAdminAnimalDossierResponse:
+      type: object
+      additionalProperties: false
+      required: [animal, records, limits]
+      properties:
+        animal:
+          type: object
+          additionalProperties: true
+          required: [id, name, species, category]
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+            species: { type: string }
+            category: { type: string }
+        records:
+          type: object
+          additionalProperties: true
+          properties:
+            identifiers: { type: array, items: { $ref: '#/components/schemas/PlatformAdminSupportRecord' } }
+            measurements: { type: array, items: { $ref: '#/components/schemas/PlatformAdminSupportRecord' } }
+            feedings: { type: array, items: { $ref: '#/components/schemas/PlatformAdminSupportRecord' } }
+            weights: { type: array, items: { $ref: '#/components/schemas/PlatformAdminSupportRecord' } }
+            sheds: { type: array, items: { $ref: '#/components/schemas/PlatformAdminSupportRecord' } }
+            notes: { type: array, items: { $ref: '#/components/schemas/PlatformAdminSupportRecord' } }
+            healthRecords: { type: array, items: { $ref: '#/components/schemas/PlatformAdminSupportRecord' } }
+            tasks: { type: array, items: { $ref: '#/components/schemas/PlatformAdminSupportRecord' } }
+            documents: { type: array, items: { $ref: '#/components/schemas/PlatformAdminSupportRecord' } }
+            financeEntries: { type: array, items: { $ref: '#/components/schemas/PlatformAdminSupportRecord' } }
+            reproductiveEvents: { type: array, items: { $ref: '#/components/schemas/PlatformAdminSupportRecord' } }
+            reproductionCycles: { type: array, items: { $ref: '#/components/schemas/PlatformAdminSupportRecord' } }
+            geneticTraits: { type: array, items: { $ref: '#/components/schemas/PlatformAdminSupportRecord' } }
+            geneticHistory: { type: array, items: { $ref: '#/components/schemas/PlatformAdminSupportRecord' } }
+            customFields: { type: array, items: { $ref: '#/components/schemas/PlatformAdminSupportRecord' } }
+            locationMoves: { type: array, items: { $ref: '#/components/schemas/PlatformAdminSupportRecord' } }
+            transfers: { type: array, items: { $ref: '#/components/schemas/PlatformAdminSupportRecord' } }
+            companionCare: { type: array, items: { $ref: '#/components/schemas/PlatformAdminSupportRecord' } }
+            companionLogs: { type: array, items: { $ref: '#/components/schemas/PlatformAdminSupportRecord' } }
+            birdProfile:
+              oneOf:
+                - $ref: '#/components/schemas/PlatformAdminSupportRecord'
+                - type: "null"
+            hatchlingCare:
+              oneOf:
+                - $ref: '#/components/schemas/PlatformAdminSupportRecord'
+                - type: "null"
+        limits:
+          type: object
+          additionalProperties: false
+          required: [recordsPerSection]
+          properties:
+            recordsPerSection: { type: integer, minimum: 1 }
+    PlatformAdminRoleRequest:
+      type: object
+      additionalProperties: false
+      required: [isPlatformAdmin]
+      properties:
+        isPlatformAdmin: { type: boolean }
+    PlatformAdminRoleResponse:
+      type: object
+      additionalProperties: false
+      required: [user]
+      properties:
+        user:
+          type: object
+          additionalProperties: false
+          required: [id, email, displayName, isPlatformAdmin]
+          properties:
+            id: { type: string, format: uuid }
+            email: { type: string, format: email }
+            displayName: { type: string }
+            isPlatformAdmin: { type: boolean }
+    PlatformAdminStatusRequest:
+      type: object
+      additionalProperties: false
+      required: [accountStatus]
+      properties:
+        accountStatus: { type: string, enum: [active, blocked] }
+        reason: { type: string, maxLength: 500, default: ""}
+    PlatformAdminStatusResponse:
+      type: object
+      additionalProperties: false
+      required: [user]
+      properties:
+        user:
+          type: object
+          additionalProperties: false
+          required: [id, email, displayName, accountStatus, isPlatformAdmin]
+          properties:
+            id: { type: string, format: uuid }
+            email: { type: string, format: email }
+            displayName: { type: string }
+            accountStatus: { type: string, enum: [active, blocked] }
+            isPlatformAdmin: { type: boolean }

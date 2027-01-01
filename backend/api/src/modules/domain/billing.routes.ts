@@ -768,7 +768,7 @@ export function createBillingRouter(options: BillingRouterOptions = {}) {
           description: english ? item.descriptionEn : item.descriptionIt,
           priceAmount: item.priceAmount,
           currency: "EUR",
-          unlocked: item.priceAmount === 0 || Boolean(paidPurchase),
+          unlocked: auth.isPlatformAdmin === true || item.priceAmount === 0 || Boolean(paidPurchase),
           unlockedAt: paidPurchase?.unlockedAt ?? null,
         };
       }),
@@ -808,6 +808,10 @@ export function createBillingRouter(options: BillingRouterOptions = {}) {
     const auth = res.locals.auth as AuthContext;
     const template = qrTemplateById(req.params.templateId);
     if (!template || template.priceAmount <= 0) throw new AppError(404, "QR_TEMPLATE_NOT_PURCHASABLE", "The selected QR template is not available for purchase");
+    if (auth.isPlatformAdmin === true) {
+      res.status(200).json({ alreadyUnlocked: true, url: null, sessionId: null });
+      return;
+    }
     const input = qrTemplateCheckoutSchema.safeParse(req.body ?? {});
     if (!input.success) throw new AppError(400, "INVALID_QR_TEMPLATE_CHECKOUT", "The checkout request is invalid");
     const returnPath = qrTemplateReturnPath(input.data.returnPath);
@@ -981,6 +985,9 @@ export function createBillingRouter(options: BillingRouterOptions = {}) {
 
   router.post("/billing/checkout", requireSession, async (req, res) => {
     const auth = res.locals.auth as AuthContext;
+    if (auth.isPlatformAdmin === true) {
+      throw new AppError(403, "PLATFORM_ADMIN_BILLING_DISABLED", "Platform administrators do not need a subscription");
+    }
     const checkoutSchema = z.object({ plan: z.enum(["monthly", "annual"]).default("monthly") });
     const checkoutInput = checkoutSchema.safeParse(req.body ?? {});
     if (!checkoutInput.success) throw new AppError(400, "INVALID_BILLING_PLAN", "Choose a valid subscription period");
@@ -1009,6 +1016,9 @@ export function createBillingRouter(options: BillingRouterOptions = {}) {
 
   router.post("/billing/portal", requireSession, async (_req, res) => {
     const auth = res.locals.auth as AuthContext;
+    if (auth.isPlatformAdmin === true) {
+      throw new AppError(403, "PLATFORM_ADMIN_BILLING_DISABLED", "Platform administrators do not need a subscription");
+    }
     const subscription = await prisma.subscription.findUnique({ where: { userId: auth.userId } });
     if (!subscription?.stripeCustomerId) throw new AppError(409, "BILLING_CUSTOMER_MISSING", "No billing customer is associated with this account");
     const form = new URLSearchParams();

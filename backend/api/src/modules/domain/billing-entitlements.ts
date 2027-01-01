@@ -4,6 +4,7 @@ import type { BillingEntitlementsDto } from "@vivarqo/contracts/settings";
 import { env } from "../../config/env.js";
 import { prisma } from "../../db/prisma.js";
 import { AppError } from "../../errors/app-error.js";
+import type { AuthContext } from "../auth/session.js";
 import { assertQuotaWithinLimit, assertStorageWithinLimit, PlanLimitExceededError, resolveBillingEntitlements } from "./billing-policy.js";
 import { getPrivateObjectSize } from "./private-storage.js";
 
@@ -26,8 +27,12 @@ function policy(expectedPriceIds: readonly string[] = configuredPriceIds(), annu
 }
 
 export async function hasPaidSubscriptionEntitlement(userId: string): Promise<boolean> {
-  const subscription = await prisma.subscription.findUnique({ where: { userId }, select: subscriptionSelect });
-  return resolveBillingEntitlements(subscription, policy()).features.includes("paidSubscription");
+  const [user, subscription] = await Promise.all([
+    prisma.user.findUnique({ where: { id: userId }, select: { isPlatformAdmin: true } }),
+    prisma.subscription.findUnique({ where: { userId }, select: subscriptionSelect }),
+  ]);
+  const entitlements = resolveBillingEntitlements(subscription, policy(), new Date(), user?.isPlatformAdmin === true);
+  return entitlements.paidSubscription || entitlements.isPlatformAdmin;
 }
 
 type LegacyPhotoReference = { id: string; photoKey: string | null };
@@ -121,7 +126,8 @@ export async function getUserEntitlements(
   annualPriceId = env.STRIPE_PRICE_ANNUAL_ID,
 ): Promise<BillingEntitlementsDto> {
   await backfillLegacyPhotoSizes(userId);
-  const [subscription, animalsUsed, documentsUsed, documentsStorage, animalPhotoStorage, eggPhotoStorage] = await Promise.all([
+  const [user, subscription, animalsUsed, documentsUsed, documentsStorage, animalPhotoStorage, eggPhotoStorage] = await Promise.all([
+    prisma.user.findUnique({ where: { id: userId }, select: { isPlatformAdmin: true } }),
     prisma.subscription.findUnique({ where: { userId }, select: subscriptionSelect }),
     // Archived animals still consume a slot because their care history is retained.
     prisma.animal.count({ where: { userId } }),
@@ -137,7 +143,7 @@ export async function getUserEntitlements(
     (animalPhotoStorage._sum.photoSizeBytes ?? 0n) +
     (eggPhotoStorage._sum.photoSizeBytes ?? 0n);
   return {
-    ...resolveBillingEntitlements(subscription, policy(expectedPriceIds, annualPriceId)),
+    ...resolveBillingEntitlements(subscription, policy(expectedPriceIds, annualPriceId), new Date(), user?.isPlatformAdmin === true),
     animalsUsed, documentsUsed, storageBytesUsed: storageBytesUsed.toString(),
   };
 }
@@ -152,8 +158,11 @@ export async function lockPrivateStorageQuota(tx: Prisma.TransactionClient, user
   await lockQuota(tx, userId);
 }
 async function transactionEntitlements(tx: Prisma.TransactionClient, userId: string) {
-  const subscription = await tx.subscription.findUnique({ where: { userId }, select: subscriptionSelect });
-  return resolveBillingEntitlements(subscription, policy());
+  const [user, subscription] = await Promise.all([
+    tx.user.findUnique({ where: { id: userId }, select: { isPlatformAdmin: true } }),
+    tx.subscription.findUnique({ where: { userId }, select: subscriptionSelect }),
+  ]);
+  return resolveBillingEntitlements(subscription, policy(), new Date(), user?.isPlatformAdmin === true);
 }
 function quotaError(check: () => void) {
   try { check(); } catch (error) {
@@ -227,8 +236,9 @@ export const isSubscriptionAccessExempt = (path: string) =>
   path.startsWith("/companion-litter-puppies");
 export const subscriptionAccessGuard: RequestHandler = async (req, res, next) => {
   if (env.BILLING_ACCESS_MODE !== "subscription_required" || isSubscriptionAccessExempt(req.path)) { next(); return; }
-  const auth = res.locals.auth as { userId: string } | undefined;
+  const auth = res.locals.auth as AuthContext | undefined;
   if (!auth) { next(); return; } // Individual private routes still return their normal 401 response.
+  if (auth.isPlatformAdmin === true) { next(); return; }
   const subscription = await prisma.subscription.findUnique({ where: { userId: auth.userId }, select: subscriptionSelect });
   const entitlements = resolveBillingEntitlements(subscription, policy());
   if (!entitlements.accessAllowed) {

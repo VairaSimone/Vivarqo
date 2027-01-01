@@ -25,7 +25,7 @@ function isPwaInstalled(): boolean {
     && Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
   return standalone || iosStandalone;
 }
-type User = { displayName: string; email: string; locale: Locale };
+type User = { displayName: string; email: string; locale: Locale; isPlatformAdmin?: boolean };
 type TutorialStatus = "not_started" | "in_progress" | "interrupted" | "skipped" | "completed";
 type TutorialAction = "start" | "progress" | "interrupt" | "skip" | "complete";
 
@@ -114,7 +114,7 @@ function filterNavigationItem(item: NavItem, context: WorkspaceContext | null): 
     : { ...item, readOnly: true };
 }
 
-function groupsForCategories(categories: string[], context: WorkspaceContext | null): NavGroup[] {
+function groupsForCategories(categories: string[], context: WorkspaceContext | null, isPlatformAdmin = false): NavGroup[] {
   const has = (category: string) => categories.includes(category);
   const sharedWorkspace = !context || !context.isPersonalWorkspace;
   const filterItems = (items: NavItem[]) => items
@@ -159,6 +159,12 @@ function groupsForCategories(categories: string[], context: WorkspaceContext | n
       { path: "/settings", label: "navSettings", icon: "settings" },
     ] },
   ];
+  if (isPlatformAdmin) {
+    groups.push({
+      title: "navAdmin",
+      items: [{ path: "/admin/users", label: "navPlatformAdmin", icon: "shield" }],
+    });
+  }
   return groups.filter((group) => group.items.length > 0 || (group.resourceItems?.length ?? 0) > 0);
 }
 
@@ -169,7 +175,7 @@ const routeTitles: Record<string, string> = {
   "/reproduction-cycles": "navBreeding", "/clutches": "navBreeding", "/genetics": "navGenetics",
   "/inventory": "navInventory", "/documents": "navDocuments", "/finance": "navFinance",
   "/notifications": "navNotifications", "/imports": "navImports", "/exports": "navExports",
-  "/billing": "navBilling", "/qr-templates": "navQrTemplates", "/settings/categories": "navCategories", "/settings": "navSettings", "/admin/privacy-requests": "navPrivacyRequests", "/help": "navHelp"
+  "/billing": "navBilling", "/qr-templates": "navQrTemplates", "/settings/categories": "navCategories", "/settings": "navSettings", "/admin/users": "navPlatformAdmin", "/admin/privacy-requests": "navPrivacyRequests", "/help": "navHelp"
 };
 
 export function AppShell({ children, path, user, locale, onNavigate, onLocaleChange, onSignOut, unreadCount = 0 }: {
@@ -618,7 +624,7 @@ export function AppShell({ children, path, user, locale, onNavigate, onLocaleCha
         </div>
       )}
       <div className="nav-scroll">
-        {groupsForCategories(animalCategories, activeWorkspaceContext).map((group) => <div className="nav-section" key={group.title}>
+        {groupsForCategories(animalCategories, activeWorkspaceContext, user.isPlatformAdmin === true).map((group) => <div className="nav-section" key={group.title}>
           <span className="nav-caption">{t(group.title)}</span>
           {group.items.map(renderItem)}
           {group.resourceItems && group.resourceItems.length > 0 && (

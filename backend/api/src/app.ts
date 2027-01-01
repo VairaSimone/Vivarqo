@@ -19,6 +19,7 @@ import { loadOptionalSession, type AuthContext } from "./modules/auth/session.js
 import { CURRENT_TERMS_VERSION } from "./modules/auth/auth.schemas.js";
 import { createAccountRouter } from "./modules/account/account.routes.js";
 import { createPrivacyRequestsRouter } from "./modules/account/privacy-requests.routes.js";
+import { createPlatformAdminRouter } from "./modules/account/platform-admin.routes.js";
 import { createFeedbackRouter } from "./modules/feedback/feedback.routes.js";
 import type { EmailSender } from "./modules/auth/email-sender.js";
 import { createAnimalRouter } from "./modules/animals/animals.routes.js";
@@ -195,6 +196,7 @@ export function createApp(dependencies: AppDependencies = {}): Express {
     dependencies.privacyAdminEmails,
     dependencies.privacyContactEmail === undefined ? env.PRIVACY_CONTACT_EMAIL ?? null : dependencies.privacyContactEmail,
   ));
+  app.use("/api/v1/admin", createPlatformAdminRouter());
   app.use("/api/v1/feedback", createFeedbackRouter(
     dependencies.emailSender,
     dependencies.feedbackInboxEmail === undefined ? env.SUPPORT_INBOX_EMAIL ?? null : dependencies.feedbackInboxEmail,

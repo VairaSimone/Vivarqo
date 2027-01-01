@@ -36,7 +36,7 @@ export function PlanUsageSummary({ locale, compact = false, onNavigate }: { loca
     {percent !== null && <div className="plan-usage-track" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)}><span style={{ width: `${percent}%` }} /></div>}
   </div>;
   return <Panel className={compact ? "plan-usage-panel plan-usage-compact" : "plan-usage-panel"}>
-    <PanelHeader title={it ? "Utilizzo del piano" : "Plan usage"} action={<Badge tone={e.plan === "paid" ? "success" : "neutral"}>{e.plan === "paid" ? (it ? "Piano attivo" : "Paid plan") : "Free"}</Badge>} />
+    <PanelHeader title={it ? "Utilizzo del piano" : "Plan usage"} action={<Badge tone={e.isPlatformAdmin ? "warning" : e.plan === "paid" ? "success" : "neutral"}>{e.isPlatformAdmin ? (it ? "Admin piattaforma" : "Platform admin") : e.plan === "paid" ? (it ? "Piano attivo" : "Paid plan") : "Free"}</Badge>} />
     <div className="plan-usage-grid">
       {row(it ? "Animali" : "Animals", e.animalsUsed, e.maxAnimals, animalPct)}
       {row(it ? "Documenti" : "Documents", e.documentsUsed, e.maxDocuments, documentPct)}

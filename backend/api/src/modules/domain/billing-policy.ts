@@ -36,6 +36,7 @@ export function resolveBillingEntitlements(
   subscription: BillingSubscriptionState | null,
   policy: BillingPolicy,
   now = new Date(),
+  isPlatformAdmin = false,
 ) {
   const status = subscription?.status ?? null;
   const periodEnd = subscription?.currentPeriodEnd ?? null;
@@ -59,18 +60,22 @@ export function resolveBillingEntitlements(
   }
   const limit = (value: number): number | null => value > 0 ? value : null;
   return {
-    plan: paidSubscription ? "paid" as const : "free" as const,
+    plan: paidSubscription || isPlatformAdmin ? "paid" as const : "free" as const,
     billingInterval: paidSubscription && subscription?.stripePriceId === policy.annualPriceId ? "annual" as const
       : paidSubscription ? "monthly" as const : null,
     paidSubscription,
+    isPlatformAdmin,
     accessMode: policy.accessMode,
-    accessAllowed: policy.accessMode === "unrestricted" || paidSubscription,
+    accessAllowed: isPlatformAdmin || policy.accessMode === "unrestricted" || paidSubscription,
     status,
     gracePeriodEndsAt: gracePeriodEndsAt?.toISOString() ?? null,
-    maxAnimals: paidSubscription ? null : limit(policy.freeMaxAnimals),
-    maxDocuments: paidSubscription ? null : limit(policy.freeMaxDocuments),
-    maxStorageBytes: limit(paidSubscription ? policy.premiumMaxStorageBytes : policy.freeMaxStorageBytes),
-    features: paidSubscription ? ["paidSubscription"] : [],
+    maxAnimals: paidSubscription || isPlatformAdmin ? null : limit(policy.freeMaxAnimals),
+    maxDocuments: paidSubscription || isPlatformAdmin ? null : limit(policy.freeMaxDocuments),
+    maxStorageBytes: isPlatformAdmin ? null : limit(paidSubscription ? policy.premiumMaxStorageBytes : policy.freeMaxStorageBytes),
+    features: [
+      ...(paidSubscription ? ["paidSubscription"] : []),
+      ...(isPlatformAdmin ? ["platformAdmin"] : []),
+    ],
   };
 }
 export function assertQuotaWithinLimit(

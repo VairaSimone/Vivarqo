@@ -68,6 +68,7 @@ export interface BillingEntitlementsDto {
   plan: BillingPlan;
   billingInterval?: "monthly" | "annual" | null;
   paidSubscription: boolean;
+  isPlatformAdmin: boolean;
   accessMode: BillingAccessMode;
   accessAllowed: boolean;
   status: string | null;

@@ -1,0 +1,76 @@
+.platform-admin-page { min-width: 0; }
+.platform-admin-page .page-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+.platform-admin-page .page-heading > div { min-width: 0; }
+.platform-admin-page .page-heading h1 { margin: 4px 0 8px; }
+.platform-admin-page .page-heading p { max-width: 760px; margin: 0; color: var(--text-secondary); line-height: 1.5; }
+.platform-admin-users-panel, .platform-admin-account-panel { display: grid; gap: 14px; }
+.platform-admin-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(160px, 220px) auto; align-items: end; gap: 12px; }
+.platform-admin-filters label, .platform-admin-reason { display: grid; gap: 6px; min-width: 0; color: var(--text-secondary); font-size: 13px; font-weight: 650; }
+.platform-admin-filters .control { width: 100%; }
+.platform-admin-user-list { display: grid; gap: 6px; }
+.platform-admin-user-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-width: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); text-align: left; cursor: pointer; }
+.platform-admin-user-row:hover, .platform-admin-user-row.is-selected { border-color: var(--primary); background: color-mix(in srgb, var(--surface) 92%, var(--primary) 8%); }
+.platform-admin-user-main, .platform-admin-user-meta { display: grid; gap: 4px; min-width: 0; }
+.platform-admin-user-main small, .platform-admin-user-meta small { color: var(--text-secondary); overflow-wrap: anywhere; }
+.platform-admin-user-meta { grid-auto-flow: column; align-items: center; justify-content: end; }
+.platform-admin-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--text-secondary); font-size: 13px; }
+.platform-admin-pagination > div { display: flex; gap: 8px; }
+.platform-admin-detail-area { display: grid; gap: 16px; min-width: 0; }
+.platform-admin-status-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.platform-admin-account-info { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 18px; }
+.platform-admin-info-line { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.platform-admin-info-line span { color: var(--text-secondary); }
+.platform-admin-info-line strong { text-align: right; overflow-wrap: anywhere; }
+.platform-admin-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.platform-admin-reason textarea { width: 100%; }
+.platform-admin-muted { color: var(--text-secondary); }
+.platform-admin-table-wrap { width: 100%; overflow-x: auto; }
+.platform-admin-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.platform-admin-table th, .platform-admin-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.platform-admin-table th { color: var(--text-secondary); font-size: 11px; letter-spacing: .04em; text-transform: uppercase; }
+.platform-admin-table td small { display: block; margin-top: 3px; color: var(--text-secondary); line-height: 1.4; }
+.platform-admin-recent-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-width: 0; }
+.platform-admin-recent-card { min-width: 0; }
+.platform-admin-recent-list { display: grid; gap: 9px; }
+.platform-admin-record { display: grid; gap: 3px; min-width: 0; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.platform-admin-record:last-child { padding-bottom: 0; border-bottom: 0; }
+.platform-admin-record strong { font-size: 13px; overflow-wrap: anywhere; }
+.platform-admin-record small { color: var(--text-secondary); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.platform-admin-confirm-copy { display: grid; gap: 8px; line-height: 1.5; }
+.platform-admin-confirm-copy p { margin: 0; }
+@media (max-width: 900px) {
+  .platform-admin-user-meta { grid-auto-flow: row; justify-items: end; }
+}
+@media (max-width: 680px) {
+  .platform-admin-page .page-heading { align-items: stretch; flex-direction: column; }
+  .platform-admin-filters { grid-template-columns: minmax(0, 1fr); }
+  .platform-admin-filters button { width: 100%; }
+  .platform-admin-user-row { align-items: flex-start; flex-direction: column; }
+  .platform-admin-user-meta { grid-auto-flow: column; justify-content: start; justify-items: start; }
+  .platform-admin-account-info { grid-template-columns: minmax(0, 1fr); }
+  .platform-admin-recent-grid { grid-template-columns: minmax(0, 1fr); }
+  .platform-admin-pagination { align-items: stretch; flex-direction: column; }
+  .platform-admin-pagination > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .platform-admin-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .platform-admin-actions button { width: 100%; }
+}
+
+.platform-admin-dossier-panel { display: grid; gap: 14px; min-width: 0; }
+.platform-admin-dossier-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; }
+.platform-admin-dossier-summary > p { grid-column: 1 / -1; margin: 0; padding: 9px 11px; border-radius: 8px; background: var(--surface-subtle); color: var(--text-secondary); white-space: pre-wrap; overflow-wrap: anywhere; }
+.platform-admin-dossier-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-width: 0; }
+.platform-admin-dossier-section { min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 10px; }
+.platform-admin-dossier-section h4 { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 0 10px; font-size: 13px; }
+.platform-admin-dossier-section h4 span { color: var(--text-secondary); font-size: 11px; font-weight: 500; }
+.platform-admin-dossier-records { display: grid; gap: 9px; max-height: 420px; overflow: auto; }
+.platform-admin-dossier-record { display: grid; gap: 6px; min-width: 0; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.platform-admin-dossier-record:last-child { padding-bottom: 0; border-bottom: 0; }
+.platform-admin-dossier-record > strong { font-size: 12px; overflow-wrap: anywhere; }
+.platform-admin-dossier-record dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 10px; margin: 0; }
+.platform-admin-dossier-record dl > div { display: grid; gap: 2px; min-width: 0; }
+.platform-admin-dossier-record dt { color: var(--text-secondary); font-size: 10px; }
+.platform-admin-dossier-record dd { margin: 0; color: var(--text); font-size: 11px; overflow-wrap: anywhere; white-space: pre-wrap; }
+@media (max-width: 680px) {
+  .platform-admin-dossier-summary, .platform-admin-dossier-grid { grid-template-columns: minmax(0, 1fr); }
+  .platform-admin-dossier-record dl { grid-template-columns: minmax(0, 1fr); }
+}

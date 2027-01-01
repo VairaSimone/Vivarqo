@@ -29,6 +29,7 @@ const PublicAnimalPage = lazy(() => import("../features/PublicAnimalPage").then(
 const CompanionReproductionPage = lazy(() => import("../features/CompanionReproductionPage").then((module) => ({ default: module.CompanionReproductionPage })));
 const LegalPage = lazy(() => import("../features/LegalPage").then((module) => ({ default: module.LegalPage })));
 const PrivacyRequestsAdminPage = lazy(() => import("../features/settings/PrivacyRequestsAdminPage").then((module) => ({ default: module.PrivacyRequestsAdminPage })));
+const PlatformAdminPage = lazy(() => import("../features/PlatformAdminPage").then((module) => ({ default: module.PlatformAdminPage })));
 const ConsumerWithdrawalsPanel = lazy(() => import("../features/settings/ConsumerWithdrawalsPanel").then((module) => ({ default: module.ConsumerWithdrawalsPanel })));
 import type { DisplayPreferences, Locale, WeightUnit, TemperatureUnit, DateFormat } from "../lib/domain";
 import { setDisplayPreferences as applyDisplayPreferences } from "../lib/domain";
@@ -41,7 +42,7 @@ import { Alert, Button, Icon, LoadingState, NotFoundState } from "../components/
 
 const CURRENT_TERMS_VERSION = "2026-12-31-v1.2";
 
-type User = { id: string; displayName: string; email: string; locale: Locale; timezone: string; emailVerifiedAt: string | null; termsVersion?: string | null; requiredTermsVersion?: string | null };
+type User = { id: string; displayName: string; email: string; locale: Locale; timezone: string; emailVerifiedAt: string | null; isPlatformAdmin?: boolean; termsVersion?: string | null; requiredTermsVersion?: string | null };
 
 function hasAcceptedCurrentTerms(user: User): boolean {
   return user.termsVersion === (user.requiredTermsVersion ?? CURRENT_TERMS_VERSION);
@@ -465,6 +466,7 @@ export function App() {
   else if (matches("/help")) page = <HelpCenterPage locale={locale} navigate={navigate} />;
   else if (matches("/imports")) page = <DataTransferPage locale={locale} mode="import" />;
   else if (matches("/exports")) page = <DataTransferPage locale={locale} mode="export" account={{ displayName: user.displayName, email: user.email }} />;
+  else if (matches("/admin/users") && user.isPlatformAdmin) page = <PlatformAdminPage locale={locale} />;
   else if (matches("/admin/privacy-requests")) page = <PrivacyRequestsAdminPage locale={locale} navigate={navigate} />;
   else if (matches("/settings/categories")) page = <AccountCategoriesPage locale={locale} mode="settings" onComplete={() => navigate("/settings")} />;
   else if (matches("/notifications") || matches("/settings") || matches("/billing")) page = <SettingsPage locale={locale} path={path} user={user} onLocaleChange={changeLocale} onUserUpdated={(nextUser) => setUser((current) => current ? { ...current, ...nextUser } : current)} onThemeChange={setThemePreference}
