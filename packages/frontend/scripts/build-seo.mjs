@@ -210,7 +210,7 @@ try {
       const metadata = publicMetadataForLocale(locale, languageRoute);
       const markup = renderPublicRoute(route, locale);
       const pageHtml = applyPageMetadata(baseHtml, locale, metadata, markup);
-      const outputDirectory = resolve(distPath, locale === "en" ? "en" + route : route.replace(/^\\/+/, ""));
+      const outputDirectory = resolve(distPath, locale === "en" ? "en" + route : route.slice(1));
       await mkdir(outputDirectory, { recursive: true });
       await writeFile(resolve(outputDirectory, "index.html"), pageHtml, "utf8");
       staticPages.push({ locale, route, html: pageHtml, metadata });
