@@ -113,6 +113,7 @@ export function createBrandedEmail(input: {
   paragraphs: string[];
   actionPath?: string;
   actionLabel?: string;
+  links?: Array<{ label: string; url: string }>;
 }): EmailMessage {
   const english = input.locale === "en";
   const actionUrl = input.actionPath
@@ -125,6 +126,13 @@ export function createBrandedEmail(input: {
     ? '<p style="margin:22px 0"><a href="' + escapeHtml(actionUrl) + '" style="display:inline-block;padding:12px 18px;border-radius:8px;background:#315b43;color:#ffffff;text-decoration:none;font-weight:700">' +
       escapeHtml(input.actionLabel ?? (english ? "Open Vivarqo" : "Apri Vivarqo")) + "</a></p>"
     : "";
+  const links = (input.links ?? []).flatMap((link) => {
+    let url: URL;
+    try { url = new URL(link.url); } catch { return []; }
+    if (url.protocol !== "https:" || !(url.hostname === "stripe.com" || url.hostname.endsWith(".stripe.com"))) return [];
+    return ['<p style="margin:8px 0"><a href="' + escapeHtml(url.toString()) + '" style="color:#315b43;text-decoration:underline;font-weight:700">' +
+      escapeHtml(link.label) + "</a></p>"];
+  }).join("");
   return {
     subject: input.title.replace(/[\r\n\x00-\x1f\x7f]+/g, " ").slice(0, 180),
     html: [
@@ -132,7 +140,7 @@ export function createBrandedEmail(input: {
       '<main style="max-width:560px;margin:0 auto;padding:28px;background:#ffffff;border:1px solid #dfe6df;border-radius:12px">',
       '<p style="margin:0 0 16px;font-size:13px;font-weight:700;letter-spacing:.04em;color:#52735b">VIVARQO</p>',
       '<h1 style="margin:0 0 18px;font-size:22px;line-height:1.3">' + escapeHtml(input.title) + "</h1>",
-      paragraphs + action,
+      paragraphs + action + links,
       '<p style="margin:28px 0 0;font-size:12px;line-height:1.5;color:#68756b">' +
         (english ? "This is an automated service email from Vivarqo." : "Questa è un'email di servizio automatica di Vivarqo.") +
       "</p></main></body></html>",
