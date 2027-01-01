@@ -394,7 +394,7 @@ export async function dispatchDueTaskNotifications(now = new Date(), userId?: st
  * 48 hours of Premium suspension. A persistent past_due_since timestamp keeps
  * the schedule stable across repeated Stripe subscription updates.
  */
-export async function dispatchBillingPastDueReminders(now = new Date()): Promise<number> {
+export async function dispatchBillingPastDueReminders(now = new Date(), userId?: string): Promise<number> {
   const firstReminderThreshold = new Date(now.getTime() - 3 * 86_400_000);
   const finalReminderThreshold = new Date(now.getTime() + 48 * 60 * 60 * 1000);
   return prisma.$transaction(async (tx) => {
@@ -425,6 +425,7 @@ export async function dispatchBillingPastDueReminders(now = new Date()): Promise
         AND u.deleted_at IS NULL
         AND u.account_status = 'active'
         AND u.email_verified_at IS NOT NULL
+        AND (${userId ?? null}::uuid IS NULL OR s.user_id = ${userId ?? null}::uuid)
       ORDER BY s.past_due_since ASC, s.id ASC
       LIMIT 100
       FOR UPDATE OF s SKIP LOCKED
