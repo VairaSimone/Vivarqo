@@ -20,7 +20,7 @@ async function main(): Promise<void> {
   const updated = await prisma.$transaction(async (tx) => {
     // Serialize bootstrap and demotion so concurrent commands cannot remove
     // the final active platform administrator.
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(18362712, 1)`;
+    await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(18362712, 1)`;
 
     const account = await tx.user.findUnique({
       where: { email },
