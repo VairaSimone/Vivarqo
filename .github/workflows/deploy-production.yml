@@ -125,3 +125,23 @@ jobs:
       - name: Remove temporary SSH material
         if: always()
         run: rm -f ~/.ssh/vivarqo_deploy ~/.ssh/known_hosts
+
+      - name: Checkout deployed source for indexing notification
+        if: success()
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit_sha }}
+          persist-credentials: false
+
+      - name: Set up Node.js for IndexNow
+        if: success()
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Notify IndexNow about public sitemap URLs
+        if: success()
+        continue-on-error: true
+        env:
+          PUBLIC_DOMAIN: ${{ secrets.VIVARQO_PUBLIC_DOMAIN }}
+        run: node scripts/submit-indexnow.mjs "https://$PUBLIC_DOMAIN"
