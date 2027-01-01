@@ -53,13 +53,22 @@ describe.skipIf(!integrationEnabled)("Platform administrator support console", (
     ]);
     adminId = admin.id;
     targetId = target.id;
-    await prisma.animal.create({
+    const fixtureAnimal = await prisma.animal.create({
       data: {
         userId: targetId,
         name: "Boa Support Fixture",
         species: "Boa constrictor",
         category: "reptiles",
         identifier: "SUPPORT-" + emailSuffix.slice(0, 8),
+      },
+      select: { id: true },
+    });
+    await prisma.animalLocationMove.create({
+      data: {
+        userId: targetId,
+        animalId: fixtureAnimal.id,
+        movedAt: new Date("2026-12-30T12:00:00.000Z"),
+        reason: "Support dossier integration fixture",
       },
     });
   });
@@ -102,6 +111,22 @@ describe.skipIf(!integrationEnabled)("Platform administrator support console", (
       expect.objectContaining({ name: "Boa Support Fixture", species: "Boa constrictor", hasPhoto: false }),
     ]));
     expect(detail.body.animals[0]).not.toHaveProperty("photoKey");
+
+    const fixtureAnimal = await prisma.animal.findFirstOrThrow({
+      where: { userId: targetId, name: "Boa Support Fixture" },
+      select: { id: true },
+    });
+    const animalDossier = await admin.agent.get(
+      "/api/v1/admin/users/" + targetId + "/animals/" + fixtureAnimal.id,
+    );
+    expect(animalDossier.status).toBe(200);
+    expect(animalDossier.body.animal.name).toBe("Boa Support Fixture");
+    expect(animalDossier.body.records.locationMoves).toEqual([
+      expect.objectContaining({
+        reason: "Support dossier integration fixture",
+        movedAt: "2026-12-30T12:00:00.000Z",
+      }),
+    ]);
     expect(await prisma.auditEvent.count({
       where: { userId: adminId, action: "platform_admin.user_viewed", entityId: targetId },
     })).toBeGreaterThan(0);
