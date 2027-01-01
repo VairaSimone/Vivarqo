@@ -12,6 +12,7 @@ describe("animal list experience contract", () => {
   const ui = read("src/components/ui.tsx");
   const styles = read("src/styles.css");
   const routes = read("../../backend/api/src/modules/animals/animals.routes.ts");
+  const tasksPage = read("src/features/operations/TasksPage.tsx");
 
   it("keeps the page header focused on collection counts and one primary create action", () => {
     const header = page.indexOf('<PageHeader');
@@ -73,6 +74,13 @@ describe("animal list experience contract", () => {
     expect(routes).toContain('key: "transfers"');
     expect(routes).toContain("tx.publicShare.deleteMany");
     expect(routes).not.toContain("animal.originClutchId ? 1");
+  });
+
+  it("lets users remove reminder rules to release animal links while preserving their task history", () => {
+    expect(tasksPage).toContain("async function removeReminder");
+    expect(tasksPage).toContain('api.delete(`/tasks/reminder-rules/${getString(rule, "id")}`)');
+    expect(tasksPage).toContain("Rimuovi");
+    expect(routes).toContain("data: { isEnabled: false, animalId: null }");
   });
 
   it("provides a full-screen mobile filter sheet and keeps batch-entry columns explicitly scrollable", () => {
