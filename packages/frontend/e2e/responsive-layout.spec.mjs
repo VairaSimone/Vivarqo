@@ -69,6 +69,13 @@ test("mobile layouts stay within the viewport across narrow phones and primary r
     }
   }
 
+  // Wide phone landscape falls back to the compact tablet rail, not a clipped drawer.
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto("/today");
+  await expect(page.locator("#main-content")).toBeVisible();
+  await expect(page.locator("#application-sidebar")).toBeVisible();
+  await expectNoViewportOverflow(page, "/today (landscape)", 844);
+
   // Cover feature pages that use denser forms, data tables, tabs and summaries.
   await page.setViewportSize({ width: 390, height: 844 });
   const additionalRoutes = [
