@@ -3,7 +3,6 @@ import { Alert, Button, Icon, Modal } from "../../components/ui";
 import { api, ApiError } from "../../lib/api";
 import {
   DEFAULT_QR_LABEL_SIZE,
-  DEFAULT_QR_LABEL_CUSTOMIZATION,
   getDefaultQrLabelCustomization,
   QR_LABEL_PALETTES,
   QR_LABEL_PRESETS,
