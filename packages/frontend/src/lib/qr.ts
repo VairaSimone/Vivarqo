@@ -619,7 +619,7 @@ h1 { margin: 0; color: #183a34; font-size: 31pt; line-height: 1.05; overflow-wra
 .species { margin: 3mm 0 0; color: #6a7c73; font-size: 16pt; font-style: italic; }
 .flyer-main { display: grid; grid-template-columns: 1.05fr .95fr; gap: 9mm; align-items: start; padding: 9mm 0; flex: 1; min-height: 0; }
 .photo-column { display: grid; place-items: center; min-width: 0; }
-.hero-photo, .photo-placeholder { display: block; width: 100%; max-height: 126mm; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 3mm; background: #e8ece6; }
+.hero-photo, .photo-placeholder { display: block; width: 100%; max-height: 126mm; aspect-ratio: 4 / 5; object-fit: contain; object-position: center; border-radius: 3mm; background: #e8ece6; }
 .photo-placeholder { display: grid; place-items: center; padding: 8mm; color: #8b9991; font-size: 10pt; font-weight: 700; letter-spacing: .12em; text-align: center; }
 .details-column { min-width: 0; display: grid; gap: 8mm; align-content: start; }
 .facts { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 5mm 6mm; margin: 0; }
