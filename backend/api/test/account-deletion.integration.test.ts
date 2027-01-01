@@ -280,6 +280,26 @@ describe.skipIf(!integrationEnabled)("Self-service account deletion PostgreSQL i
     expect(tombstone).toMatchObject({ accountStatus: "deleted", displayName: "Account eliminato" });
     expect(tombstone?.email).toBe(`deleted+${user.id}@accounts-deleted.invalid`);
     expect(tombstone?.deletedAt).toBeInstanceOf(Date);
+    const deletionConfirmation = await prisma.emailDeliveryAttempt.findFirstOrThrow({
+      where: { userId: user.id, emailKind: "account_deletion_completed" },
+    });
+    expect(deletionConfirmation).toMatchObject({
+      recipientEmail: user.email,
+      status: "queued",
+    });
+    const deletionMessage = decryptEmailMessage(deletionConfirmation.encryptedMessage!);
+    expect(deletionMessage.subject).toBe("Account Vivarqo eliminato");
+    expect(deletionMessage.html).toContain("cancellazione fisica");
+    expect(deletionMessage.html).toContain("10 anni");
+    const deletionEmailSubjects: string[] = [];
+    await dispatchEmailDeliveryBatch(new Date(), {
+      async send(message) { deletionEmailSubjects.push(message.subject); },
+    }, user.id);
+    expect(deletionEmailSubjects).toContain("Account Vivarqo eliminato");
+    expect(await prisma.emailDeliveryAttempt.findUniqueOrThrow({
+      where: { id: deletionConfirmation.id },
+      select: { status: true },
+    })).toMatchObject({ status: "sent" });
     const [detachedPurchase, detachedAcceptance, detachedWithdrawal, detachedSubscriptionContract] = await Promise.all([
       prisma.qrTemplatePurchase.findUniqueOrThrow({ where: { id: purchaseEvidence.id } }),
       prisma.termsAcceptance.findUniqueOrThrow({ where: { id: acceptanceEvidence.id } }),
