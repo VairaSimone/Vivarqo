@@ -350,8 +350,8 @@ export function TasksPage({ locale, path, timezone, navigate }: { locale: Locale
     const confirmed = await requestConfirmation({
       title: locale === "it" ? "Rimuovi regola promemoria" : "Remove reminder rule",
       description: locale === "it"
-        ? <>Rimuovere <strong>{getString(rule, "title")}</strong>? La regola verrà disattivata e scollegata dall'animale. Le attività non gestite già registrate resteranno nello storico; quelle ancora aperte verranno ignorate.</>
-        : <>Remove <strong>{getString(rule, "title")}</strong>? The rule will be disabled and detached from the animal. Existing unmanaged task history will be kept; open occurrences will be dismissed.</>,
+        ? <>Rimuovere <strong>{getString(rule, "title")}</strong>? La regola verrà disattivata e scollegata dall'animale. Le attività già registrate resteranno nello storico; quelle ancora aperte verranno ignorate.</>
+        : <>Remove <strong>{getString(rule, "title")}</strong>? The rule will be disabled and detached from the animal. Existing task history will be kept; open occurrences will be dismissed.</>,
       confirmLabel: locale === "it" ? "Rimuovi regola" : "Remove rule",
       cancelLabel: t("cancel"),
       danger: true,
