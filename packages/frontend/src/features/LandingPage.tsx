@@ -26,10 +26,10 @@ const copy: Record<Locale, LandingCopy> = {
   it: {
     nav: { features: "Funzionalità", screenshots: "Schermate", categories: "Categorie", pricing: "Prezzi", faq: "FAQ", help: "Centro assistenza", signIn: "Accedi", signUp: "Crea account gratuito" },
     hero: {
-      eyebrow: "IL GESTIONALE PER CHI ALLEVA E GESTISCE ANIMALI",
-      title: "Meno fogli. Più controllo.",
-      accent: "Più tempo per i tuoi animali.",
-      description: "Schede, alimentazioni, cure, riproduzioni e attività: organizza tutto in un unico spazio e ritrova le informazioni quando ti servono.",
+      eyebrow: "PER RETTILI, PESCI, UCCELLI, CANI E GATTI",
+      title: "Il gestionale per allevatori.",
+      accent: "Meno fogli. Più controllo.",
+      description: "Gestisci schede, alimentazioni, cure, riproduzioni, attività e documenti di rettili e altri animali in un unico spazio.",
       primary: "Inizia gratis",
       secondary: "Guarda le schermate",
       reassurance: "Piano Free disponibile · Nessun abbonamento necessario per iniziare"
@@ -147,10 +147,10 @@ const copy: Record<Locale, LandingCopy> = {
   en: {
     nav: { features: "Features", screenshots: "Screenshots", categories: "Categories", pricing: "Pricing", faq: "FAQ", help: "Help centre", signIn: "Sign in", signUp: "Create free account" },
     hero: {
-      eyebrow: "THE MANAGEMENT WORKSPACE FOR ANIMAL KEEPERS",
-      title: "Less paperwork. More control.",
-      accent: "More time for your animals.",
-      description: "Profiles, feeding, care, breeding and tasks: organise everything in one place and find the information when you need it.",
+      eyebrow: "FOR REPTILES, FISH, BIRDS, DOGS AND CATS",
+      title: "Animal breeding and care.",
+      accent: "Less paperwork. More control.",
+      description: "Manage animal profiles, feeding, care, breeding, tasks and documents for reptiles and other animals in one workspace.",
       primary: "Get started for free",
       secondary: "See the screens",
       reassurance: "Free plan available · No subscription required to get started"
