@@ -94,6 +94,7 @@ export function createPlatformAdminRouter() {
         })),
       });
     }
+    const auth = res.locals.auth as AuthContext;
     const { page, pageSize, q, status } = parsed.data;
     const where: Prisma.UserWhereInput = {
       deletedAt: null,
@@ -138,7 +139,7 @@ export function createPlatformAdminRouter() {
         },
       }),
     ]);
-    res.status(200).json({ users, pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) } });
+    res.status(200).json({ actorUserId: auth.userId, users, pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) } });
   });
 
   router.get("/users/:id", async (req, res) => {
@@ -195,6 +196,7 @@ export function createPlatformAdminRouter() {
           identifier: true,
           species: true,
           category: true,
+          domainProfile: true,
           morph: true,
           sex: true,
           birthDate: true,
@@ -332,7 +334,16 @@ export function createPlatformAdminRouter() {
     res.status(200).json({
       user,
       animals: safeAnimals,
-      recent: { feedings, weights, healthRecords, tasks, documents, financeEntries, inventoryItems, qrPurchases },
+      recent: {
+        feedings,
+        weights,
+        healthRecords,
+        tasks,
+        documents: documents.map(({ sizeBytes, ...document }) => ({ ...document, sizeBytes: sizeBytes.toString() })),
+        financeEntries: financeEntries.map(({ amountCents, ...entry }) => ({ ...entry, amountCents: amountCents.toString() })),
+        inventoryItems,
+        qrPurchases,
+      },
     });
   });
 
