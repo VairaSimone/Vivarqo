@@ -579,6 +579,10 @@ CREATE TABLE subscriptions (
     )
 );
 
+CREATE INDEX subscriptions_past_due_since_idx
+    ON subscriptions (past_due_since)
+    WHERE status = 'past_due' AND past_due_since IS NOT NULL;
+
 CREATE TABLE subscription_contracts (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE,
