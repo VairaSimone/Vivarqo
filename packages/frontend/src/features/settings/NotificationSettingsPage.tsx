@@ -108,7 +108,7 @@ const copy: Record<Locale, Copy> = {
     registerBrowser: "Collega questo browser",
     email: "Promemoria via email",
     emailDescription: "Invia all'indirizzo verificato del tuo account i promemoria delle attività quando raggiungono la scadenza. Le attività già scadute prima dell'attivazione non vengono inviate retroattivamente.",
-    emailVerificationRequired: "Per attivare i promemoria email devi prima verificare l'indirizzo del tuo account.",
+    emailVerificationRequired: "Verifica l'indirizzo del tuo account per poter ricevere i promemoria via email.",
     serviceEmail: "Email operative",
     serviceEmailDescription: "Ricevi aggiornamenti su inventario, collaboratori e importazioni/esportazioni. Le comunicazioni essenziali di sicurezza, pagamenti e privacy restano attive.",
     reminderMode: "Modalità promemoria",
@@ -175,7 +175,7 @@ const copy: Record<Locale, Copy> = {
     registerBrowser: "Connect this browser",
     email: "Email reminders",
     emailDescription: "Send task reminders to your verified account email address when they become due. Tasks that were already overdue before activation are not sent retroactively.",
-    emailVerificationRequired: "Verify your account email address before enabling email reminders.",
+    emailVerificationRequired: "Verify your account email address to receive email reminders.",
     serviceEmail: "Service notifications by email",
     serviceEmailDescription: "Receive updates about inventory, collaborators and imports/exports. Essential security, billing and privacy messages remain enabled.",
     reminderMode: "Reminder mode",
@@ -587,6 +587,7 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
                 <div className="notification-push-register">
                   <small>{text.pushBrowserNote}</small>
                   <Button
+                    type="button"
                     variant="secondary"
                     onClick={() => void enablePush()}
                     disabled={pushBusy || permissionUnsupported}
