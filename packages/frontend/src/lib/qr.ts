@@ -383,7 +383,8 @@ export function renderQrTemplateSvg(
   const scale = 7;
   const qrWidth = (matrix.length + quiet * 2) * scale;
   const qrX = (700 - qrWidth) / 2;
-  const qrY = publicLabel ? 420 : 370;
+  const hasVisibleFooter = labelCustomization.showScope || labelCustomization.showGuidance || labelCustomization.showBrand;
+  const qrY = publicLabel ? (hasVisibleFooter ? 420 : 460) : 370;
   const entries = qrLabelEntries(details, fields.filter((field) => field !== "name" || Boolean(customTitle)), locale);
   const darkBackground = templateId === "breeder" || templateId === "nocturne";
   const brandColor = darkBackground ? "#e5eee7" : palette.accent;
