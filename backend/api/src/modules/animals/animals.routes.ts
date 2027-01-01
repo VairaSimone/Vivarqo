@@ -1049,50 +1049,89 @@ export function createAnimalRouter() {
   router.delete("/:id", requireSession, async (req, res) => {
     const auth = res.locals.auth as AuthContext;
     const id = parseUuid(req.params.id!);
-    const animal = await prisma.animal.findFirst({
-      where: { id, userId: auth.userId },
-      include: {
-        _count: {
-          select: {
-            feedingEntries: true,
-            weightMeasurements: true,
-            shedRecords: true,
-            notesHistory: true,
-            reminderRules: true,
-            tasks: true,
-            parentCyclesA: true,
-            parentCyclesB: true,
-            reproductiveEvents: true,
-            documents: true,
-            financeEntries: true,
-            geneticTraits: true,
-            traitsAsSource: true,
-            aviaryAssignments: true,
-            aviaryMovements: true,
-            companionReproductionsAsFemale: true,
-            companionReproductionsAsMale: true,
-          },
-        },
-        publicShare: true,
-      },
-    });
-    if (!animal) throw new AppError(404, "ANIMAL_NOT_FOUND", "Animal not found");
-    const linkedCount = Object.values(animal._count).reduce((sum, value) => sum + value, 0) + (animal.publicShare ? 1 : 0) + (animal.originClutchId ? 1 : 0) + (animal.originOffspringBatchId ? 1 : 0);
-    if (linkedCount > 0) {
-      throw new AppError(409, "ANIMAL_HAS_HISTORY", "This animal has linked history or records. Archive it instead of deleting it.", {
-        linkedRecords: linkedCount,
-      });
-    }
+
     await prisma.$transaction(async (tx) => {
       await lockPrivateStorageQuota(tx, auth.userId);
-      const current = await tx.animal.findFirst({
+      const animal = await tx.animal.findFirst({
         where: { id, userId: auth.userId },
-        select: { photoKey: true },
+        select: {
+          id: true,
+          photoKey: true,
+          publicShare: { select: { id: true } },
+          hatchedEgg: { select: { id: true } },
+          companionLitterPuppy: { select: { id: true } },
+          _count: {
+            select: {
+              feedingEntries: true,
+              weightMeasurements: true,
+              shedRecords: true,
+              notesHistory: true,
+              reminderRules: true,
+              tasks: true,
+              parentCyclesA: true,
+              parentCyclesB: true,
+              reproductiveEvents: true,
+              documents: true,
+              financeEntries: true,
+              geneticTraits: true,
+              traitsAsSource: true,
+              companionReproductionsAsFemale: true,
+              companionReproductionsAsMale: true,
+              transfers: true,
+              healthRecords: true,
+              breedingPairsAsFemale: true,
+              breedingPairsAsMale: true,
+              childrenAsMother: true,
+              childrenAsFather: true,
+            },
+          },
+        },
       });
-      if (!current) throw new AppError(404, "ANIMAL_NOT_FOUND", "Animal not found");
-      if (current.photoKey) await enqueuePrivateObjectDeletions(tx, [current.photoKey]);
+      if (!animal) throw new AppError(404, "ANIMAL_NOT_FOUND", "Animal not found");
+
+      const blockers = [
+        { key: "feedingEntries", count: animal._count.feedingEntries },
+        { key: "weightMeasurements", count: animal._count.weightMeasurements },
+        { key: "shedRecords", count: animal._count.shedRecords },
+        { key: "notesHistory", count: animal._count.notesHistory },
+        { key: "reminderRules", count: animal._count.reminderRules },
+        { key: "tasks", count: animal._count.tasks },
+        { key: "parentCyclesA", count: animal._count.parentCyclesA },
+        { key: "parentCyclesB", count: animal._count.parentCyclesB },
+        { key: "reproductiveEvents", count: animal._count.reproductiveEvents },
+        { key: "documents", count: animal._count.documents },
+        { key: "financeEntries", count: animal._count.financeEntries },
+        { key: "geneticTraits", count: animal._count.geneticTraits },
+        { key: "traitsAsSource", count: animal._count.traitsAsSource },
+        { key: "companionReproductionsAsFemale", count: animal._count.companionReproductionsAsFemale },
+        { key: "companionReproductionsAsMale", count: animal._count.companionReproductionsAsMale },
+        { key: "transfers", count: animal._count.transfers },
+        { key: "healthRecords", count: animal._count.healthRecords },
+        { key: "breedingPairsAsFemale", count: animal._count.breedingPairsAsFemale },
+        { key: "breedingPairsAsMale", count: animal._count.breedingPairsAsMale },
+        { key: "childrenAsMother", count: animal._count.childrenAsMother },
+        { key: "childrenAsFather", count: animal._count.childrenAsFather },
+        { key: "publicShare", count: animal.publicShare ? 1 : 0 },
+        { key: "hatchedEgg", count: animal.hatchedEgg ? 1 : 0 },
+        { key: "companionLitterPuppy", count: animal.companionLitterPuppy ? 1 : 0 },
+      ].filter((item) => item.count > 0);
+
+      if (blockers.length > 0) {
+        throw new AppError(
+          409,
+          "ANIMAL_HAS_HISTORY",
+          "Remove or unlink the listed records before permanently deleting this animal.",
+          { blockers },
+        );
+      }
+
+      // A public profile is owned by this animal and has no independent history.
+      // Remove it explicitly because its FK intentionally uses RESTRICT.
+      await tx.publicShare.deleteMany({ where: { animalId: id, userId: auth.userId } });
+      if (animal.photoKey) await enqueuePrivateObjectDeletions(tx, [animal.photoKey]);
       await tx.animal.delete({ where: { id } });
     }, { maxWait: 10_000, timeout: 30_000 });
+
     res.status(204).send();
   });
 
