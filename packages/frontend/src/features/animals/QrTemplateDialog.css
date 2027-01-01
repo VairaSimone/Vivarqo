@@ -12,7 +12,15 @@
 .qr-template-thumb img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .qr-template-choice-copy { display: grid; gap: 4px; min-width: 0; }
 .qr-template-choice-copy strong { font-size: 14px; }
-.qr-template-choice-copy small { color: var(--text-secondary); line-height: 1.35; min-height: 36px; }
+.qr-template-choice-copy small {
+  display: -webkit-box;
+  min-height: 2.7em;
+  overflow: hidden;
+  color: var(--text-secondary);
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
 .qr-template-price { font-size: 12px; font-weight: 700; }
 .qr-template-unlocked, .qr-template-locked { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--success); }
 .qr-template-locked { color: var(--text-secondary); }
@@ -151,18 +159,15 @@
 .qr-expo-preview-header em { color: #6a7c73; font-size: 10px; }
 .qr-expo-preview-main { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; min-height: 0; }
 .qr-expo-preview-photo { display: grid; place-items: center; min-width: 0; min-height: 0; overflow: hidden; border-radius: 6px; background: #e8ece6; color: #85938a; font-size: 9px; font-weight: 800; letter-spacing: .12em; }
-.qr-expo-preview-photo img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover; }
+.qr-expo-preview-photo img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; object-position: center; }
 .qr-expo-preview-details { display: grid; align-content: start; gap: 8px; min-width: 0; overflow: hidden; }
 .qr-expo-preview-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .qr-expo-preview-facts > div { display: grid; gap: 2px; min-width: 0; padding-bottom: 4px; border-bottom: 1px solid #d6ddd7; }
 .qr-expo-preview-facts small { color: #718078; font-size: 7px; font-weight: 750; text-transform: uppercase; }
 .qr-expo-preview-facts strong { color: #263d34; font-size: 9px; overflow-wrap: anywhere; }
 .qr-expo-preview-details > p { display: -webkit-box; margin: 0; overflow: hidden; color: #3c5047; font-size: 8px; line-height: 1.35; -webkit-box-orient: vertical; -webkit-line-clamp: 5; }
-.qr-expo-preview-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 8px; border-radius: 6px; background: #e8eee8; }
-.qr-expo-preview-footer > div { display: grid; gap: 3px; min-width: 0; }
-.qr-expo-preview-footer small { color: #62756b; font-size: 7px; font-weight: 800; letter-spacing: .1em; }
-.qr-expo-preview-footer strong { color: #183a34; font-size: 10px; }
-.qr-expo-preview-footer img { display: block; flex: 0 0 58px; width: 58px; height: 58px; padding: 2px; border-radius: 3px; background: #fff; }
+.qr-expo-preview-footer { display: flex; align-items: center; justify-content: flex-end; padding: 0; background: transparent; }
+.qr-expo-preview-footer img { display: block; width: 58px; height: 58px; padding: 2px; border-radius: 3px; background: #fff; }
 .qr-template-expo-controls { display: grid; gap: 9px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
 .qr-template-expo-controls label { display: grid; gap: 5px; max-width: 260px; color: var(--text); font-size: 13px; font-weight: 650; }
 .qr-template-expo-controls select { width: 100%; min-height: 42px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; }
@@ -171,4 +176,53 @@
   .qr-template-preview-expo { max-height: none; min-height: 300px; }
   .qr-expo-preview-card { min-height: 300px; padding: 9px; gap: 7px; }
   .qr-template-expo-preview-row { grid-template-columns: minmax(0, 1fr); }
+}
+
+
+/* The Expo card is a miniature A4 flyer, not another QR sticker. */
+.qr-template-thumb-expo { display: block; }
+.qr-template-thumb .qr-expo-preview-card.is-compact {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  gap: 4px;
+  padding: 5px;
+  border: 0;
+  border-radius: 0;
+}
+.qr-template-thumb .qr-expo-preview-card.is-compact .qr-expo-preview-header {
+  gap: 2px;
+  padding-bottom: 3px;
+  border-bottom-width: 1px;
+}
+.qr-template-thumb .qr-expo-preview-card.is-compact .qr-expo-preview-header small { font-size: 4px; letter-spacing: .08em; }
+.qr-template-thumb .qr-expo-preview-card.is-compact .qr-expo-preview-header strong { font-size: 8px; line-height: 1.05; }
+.qr-template-thumb .qr-expo-preview-card.is-compact .qr-expo-preview-header em { font-size: 5px; }
+.qr-template-thumb .qr-expo-preview-card.is-compact .qr-expo-preview-main { gap: 3px; }
+.qr-template-thumb .qr-expo-preview-card.is-compact .qr-expo-preview-photo { border-radius: 2px; font-size: 4px; letter-spacing: .04em; }
+.qr-template-thumb .qr-expo-preview-card.is-compact .qr-expo-preview-details { gap: 3px; }
+.qr-template-thumb .qr-expo-preview-card.is-compact .qr-expo-preview-facts { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.qr-template-thumb .qr-expo-preview-card.is-compact .qr-expo-preview-fact {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  padding-bottom: 1px;
+  border-bottom: 1px solid #d6ddd7;
+}
+.qr-template-thumb .qr-expo-preview-card.is-compact .qr-expo-preview-fact small { font-size: 4px; }
+.qr-template-thumb .qr-expo-preview-card.is-compact .qr-expo-preview-fact strong { font-size: 5px; line-height: 1.05; overflow-wrap: anywhere; }
+.qr-template-thumb .qr-expo-preview-description {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 4px;
+  line-height: 1.2;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.qr-template-thumb .qr-expo-preview-card.is-compact .qr-expo-preview-footer { padding: 2px 0 0; }
+.qr-template-thumb .qr-expo-preview-card.is-compact .qr-expo-preview-footer img { width: 20px; height: 20px; padding: 1px; }
+@media (max-width: 640px) {
+  .qr-template-thumb .qr-expo-preview-card.is-compact { padding: 4px; gap: 3px; }
 }

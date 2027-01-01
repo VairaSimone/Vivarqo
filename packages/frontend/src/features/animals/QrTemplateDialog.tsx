@@ -3,7 +3,7 @@ import { Alert, Button, Icon, Modal } from "../../components/ui";
 import { api, ApiError } from "../../lib/api";
 import {
   DEFAULT_QR_LABEL_SIZE,
-  DEFAULT_QR_LABEL_CUSTOMIZATION,
+  getDefaultQrLabelCustomization,
   QR_LABEL_PALETTES,
   QR_LABEL_PRESETS,
   downloadQrTemplateSvg,
@@ -76,6 +76,7 @@ function QrExpoPreview({
   publicDescription,
   photoUrl,
   qrCodeSrc,
+  compact = false,
 }: {
   locale: Locale;
   details: QrLabelDetails;
@@ -83,6 +84,7 @@ function QrExpoPreview({
   publicDescription?: string | null;
   photoUrl?: string | null;
   qrCodeSrc: string;
+  compact?: boolean;
 }) {
   const english = locale === "en";
   const facts = FIELD_OPTIONS
@@ -91,9 +93,34 @@ function QrExpoPreview({
   const title = visibleFields.includes("name") && details.name?.trim()
     ? details.name.trim()
     : (english ? "Animal profile" : "Scheda animale");
+  if (compact) {
+    return <span className="qr-expo-preview-card is-compact">
+      <span className="qr-expo-preview-header">
+        <small>{english ? "EXHIBIT PROFILE" : "SCHEDA ESPOSITIVA"}</small>
+        <strong>{title}</strong>
+        {visibleFields.includes("species") && details.species && <em>{details.species}</em>}
+      </span>
+      <span className="qr-expo-preview-main">
+        <span className="qr-expo-preview-photo">
+          {photoUrl
+            ? <img src={photoUrl} alt={title} />
+            : <span>{english ? "PHOTO" : "FOTO"}</span>}
+        </span>
+        <span className="qr-expo-preview-details">
+          <span className="qr-expo-preview-facts">
+            {facts.map((fact) => <span className="qr-expo-preview-fact" key={fact.label}><small>{fact.label}</small><strong>{fact.value}</strong></span>)}
+          </span>
+          {publicDescription?.trim() && <span className="qr-expo-preview-description">{publicDescription.trim()}</span>}
+        </span>
+      </span>
+      <span className="qr-expo-preview-footer">
+        {qrCodeSrc && <img src={qrCodeSrc} alt={english ? "Public QR code" : "QR code pubblico"} />}
+      </span>
+    </span>;
+  }
   return <article className="qr-expo-preview-card">
     <header className="qr-expo-preview-header">
-      <small>VIVARQO · {english ? "EXHIBIT PROFILE" : "SCHEDA ESPOSITIVA"}</small>
+      <small>{english ? "EXHIBIT PROFILE" : "SCHEDA ESPOSITIVA"}</small>
       <strong>{title}</strong>
       {visibleFields.includes("species") && details.species && <em>{details.species}</em>}
     </header>
@@ -111,7 +138,6 @@ function QrExpoPreview({
       </div>
     </div>
     <footer className="qr-expo-preview-footer">
-      <div><small>{english ? "SCAN TO LEARN MORE" : "SCANSIONA PER SAPERNE DI PIÙ"}</small><strong>{english ? "Open public profile" : "Apri la scheda pubblica"}</strong></div>
       {qrCodeSrc && <img src={qrCodeSrc} alt={english ? "Public QR code" : "QR code pubblico"} />}
     </footer>
   </article>;
@@ -149,7 +175,7 @@ export function QrTemplateDialog({
   const [selectedId, setSelectedId] = useState<QrTemplateId>("minimal");
   const [selectedFields, setSelectedFields] = useState<QrLabelField[]>([]);
   const [labelSize, setLabelSize] = useState<QrLabelSize>(DEFAULT_QR_LABEL_SIZE);
-  const [customization, setCustomization] = useState<QrLabelCustomization>(DEFAULT_QR_LABEL_CUSTOMIZATION);
+  const [customization, setCustomization] = useState<QrLabelCustomization>(() => getDefaultQrLabelCustomization(qrVisibility));
   const [ratioLocked, setRatioLocked] = useState(true);
   const [copies, setCopies] = useState(4);
   const [expoPaperSize, setExpoPaperSize] = useState<QrExpoPaperSize>("A4");
@@ -186,7 +212,7 @@ export function QrTemplateDialog({
     setLoading(true);
     setError("");
     setSelectedId("minimal");
-    setCustomization(DEFAULT_QR_LABEL_CUSTOMIZATION);
+    setCustomization(getDefaultQrLabelCustomization(qrVisibility));
     setImmediateSupplyConsentAccepted(false);
     setPendingCheckoutSessionId(null);
     setSelectedFields(availableFields.map((field) => field.id));
@@ -204,7 +230,7 @@ export function QrTemplateDialog({
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [open, value, english, availableFields, checkoutSessionId, checkoutReturnStatus]);
+  }, [open, value, english, availableFields, qrVisibility, checkoutSessionId, checkoutReturnStatus]);
 
   useEffect(() => {
     const activeCheckoutSessionId = checkoutSessionId ?? pendingCheckoutSessionId;
@@ -483,7 +509,20 @@ export function QrTemplateDialog({
         <div className="qr-template-grid">
           {templates.map((template) => {
             let thumb = "";
-            try { thumb = renderQrTemplateSvg(value, template.id, details, [], locale, DEFAULT_QR_LABEL_SIZE, qrVisibility); } catch { /* The full preview remains disabled for an oversized QR value. */ }
+            if (template.id !== "expo") {
+              try {
+                thumb = renderQrTemplateSvg(
+                  value,
+                  template.id,
+                  details,
+                  availableFields.map((field) => field.id),
+                  locale,
+                  DEFAULT_QR_LABEL_SIZE,
+                  qrVisibility,
+                  getDefaultQrLabelCustomization(qrVisibility),
+                );
+              } catch { /* The full preview remains disabled for an oversized QR value. */ }
+            }
             const src = thumb ? "data:image/svg+xml;charset=utf-8," + encodeURIComponent(thumb) : "";
             return <button
               type="button"
@@ -492,7 +531,19 @@ export function QrTemplateDialog({
               aria-pressed={selectedId === template.id}
               onClick={() => { setSelectedId(template.id); setImmediateSupplyConsentAccepted(false); }}
             >
-              <span className="qr-template-thumb">{src && <img src={src} alt="" loading="lazy" />}</span>
+              <span className={"qr-template-thumb" + (template.id === "expo" ? " qr-template-thumb-expo" : "")}>
+                {template.id === "expo"
+                  ? <QrExpoPreview
+                      compact
+                      locale={locale}
+                      details={expoPreviewItem.details}
+                      visibleFields={expoPreviewFields}
+                      publicDescription={expoPreviewItem.publicDescription ?? publicDescription}
+                      photoUrl={expoPreviewPhoto}
+                      qrCodeSrc={expoPreviewQrSrc}
+                    />
+                  : src && <img src={src} alt="" loading="lazy" />}
+              </span>
               <span className="qr-template-choice-copy">
                 <strong>{template.name}</strong>
                 <small>{template.description}</small>

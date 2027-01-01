@@ -187,6 +187,18 @@ export const DEFAULT_QR_LABEL_CUSTOMIZATION: QrLabelCustomization = {
   customTitle: "",
   customFooter: "",
 };
+
+/** Public labels should describe the animal, not explain how to access its page. */
+export function getDefaultQrLabelCustomization(visibility: QrLabelVisibility): QrLabelCustomization {
+  const isPublic = visibility === "public";
+  return {
+    ...DEFAULT_QR_LABEL_CUSTOMIZATION,
+    showBrand: !isPublic,
+    showScope: !isPublic,
+    showGuidance: !isPublic,
+  };
+}
+
 export const DEFAULT_QR_LABEL_SIZE: QrLabelSize = { widthMm: 70, heightMm: 92 };
 export const QR_LABEL_PRESETS = [
   { id: "small", widthMm: 50, heightMm: 66, labelIt: "Piccola · 50 × 66 mm", labelEn: "Small · 50 × 66 mm" },
@@ -337,7 +349,7 @@ function qrLabelEntries(details: QrLabelDetails, fields: readonly QrLabelField[]
     const raw = details[field];
     const value = typeof raw === "string" ? raw.trim() : "";
     if (!value) return null;
-    return { label: XML_LABELS[field][locale], value: fitLabel(value) };
+    return { label: XML_LABELS[field][locale], value: fitLabel(value, 22) };
   }).filter((entry): entry is { label: string; value: string } => Boolean(entry));
 }
 function qrDataPath(matrix: boolean[][], quiet: number, scale: number): string {
@@ -358,22 +370,25 @@ export function renderQrTemplateSvg(
   locale: "it" | "en" = "it",
   size: QrLabelSize = DEFAULT_QR_LABEL_SIZE,
   visibility: QrLabelVisibility = "internal",
-  customization: QrLabelCustomization = DEFAULT_QR_LABEL_CUSTOMIZATION,
+  customization?: QrLabelCustomization,
 ): string {
   const labelSize = normalizedQrLabelSize(size);
-  const palette = QR_LABEL_PALETTES.find((item) => item.id === customization.palette) ?? QR_LABEL_PALETTES[0]!;
-  const customTitle = fitLabel(customization.customTitle, 32);
-  const customFooter = fitLabel(customization.customFooter, 48);
+  const labelCustomization = customization ?? getDefaultQrLabelCustomization(visibility);
+  const publicLabel = visibility === "public";
+  const palette = QR_LABEL_PALETTES.find((item) => item.id === labelCustomization.palette) ?? QR_LABEL_PALETTES[0]!;
+  const customTitle = fitLabel(labelCustomization.customTitle, 24);
+  const customFooter = fitLabel(labelCustomization.customFooter, 48);
   const matrix = qrMatrix(value);
   const quiet = 4;
   const scale = 7;
   const qrWidth = (matrix.length + quiet * 2) * scale;
   const qrX = (700 - qrWidth) / 2;
-  const qrY = 370;
+  const hasVisibleFooter = labelCustomization.showScope || labelCustomization.showGuidance || labelCustomization.showBrand;
+  const qrY = publicLabel ? (hasVisibleFooter ? 420 : 460) : 370;
   const entries = qrLabelEntries(details, fields.filter((field) => field !== "name" || Boolean(customTitle)), locale);
   const darkBackground = templateId === "breeder" || templateId === "nocturne";
   const brandColor = darkBackground ? "#e5eee7" : palette.accent;
-  const brand = customization.showBrand
+  const brand = labelCustomization.showBrand
     ? `<text x="350" y="875" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="24" letter-spacing="1.5" fill="${brandColor}">By Vivarqo.it</text>`
     : "";
   const qrPanel = (round = 22) =>
@@ -381,50 +396,51 @@ export function renderQrTemplateSvg(
     `<path d="${qrDataPath(matrix, quiet, scale)}" transform="translate(${qrX} ${qrY})" fill="${palette.qr}" shape-rendering="crispEdges"/>`;
   const heading = (color: string, eyebrow: string) =>
     `<text x="350" y="76" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="20" font-weight="700" letter-spacing="4" fill="${color}">${eyebrow}</text>`;
-  const title = customTitle || (fields.includes("name") && details.name ? fitLabel(details.name, 32) : (locale === "it" ? "Scheda animale" : "Animal profile"));
-  const titleMarkup = `<text x="350" y="126" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="34" font-weight="700" fill="${palette.title}">${escapeXml(title)}</text>`;
+  const templateHeading = (color: string, eyebrow: string) => publicLabel ? "" : heading(color, eyebrow);
+  const title = customTitle || (fields.includes("name") && details.name ? fitLabel(details.name, 24) : (locale === "it" ? "Scheda animale" : "Animal profile"));
+  const titleMarkup = `<text x="350" y="126" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="${publicLabel ? 40 : 34}" font-weight="700" fill="${palette.title}">${escapeXml(title)}</text>`;
   const accentDivider = `<rect x="310" y="145" width="80" height="5" rx="2.5" fill="${palette.accent}"/>`;
   const infoMarkup = entries.map((entry, index) => {
     const column = index % 2;
     const row = Math.floor(index / 2);
     const x = column === 0 ? 72 : 365;
-    const y = 172 + row * 54;
-    return `<g><text x="${x}" y="${y}" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="700" letter-spacing="1.2" fill="${palette.muted}">${escapeXml(entry.label.toUpperCase())}</text><text x="${x}" y="${y + 23}" font-family="Arial,Helvetica,sans-serif" font-size="20" font-weight="600" fill="${palette.body}">${escapeXml(entry.value)}</text></g>`;
+    const y = 172 + row * 56;
+    return `<g><text x="${x}" y="${y}" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="700" letter-spacing="0.8" fill="${palette.muted}">${escapeXml(entry.label.toUpperCase())}</text><text x="${x}" y="${y + 25}" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="600" fill="${palette.body}">${escapeXml(entry.value)}</text></g>`;
   }).join("");
   let artwork = "";
   switch (templateId) {
     case "classic":
-      artwork = `<rect width="700" height="920" rx="26" fill="#faf8f1"/><rect x="28" y="28" width="644" height="864" rx="20" fill="none" stroke="${palette.accent}" stroke-width="3"/><rect x="28" y="28" width="644" height="12" rx="6" fill="${palette.accent}"/>${heading(palette.accent,"VIVARQO  /  ANIMAL LABEL")}${titleMarkup}${accentDivider}${infoMarkup}${qrPanel()}`;
+      artwork = `<rect width="700" height="920" rx="26" fill="#faf8f1"/><rect x="28" y="28" width="644" height="864" rx="20" fill="none" stroke="${palette.accent}" stroke-width="3"/><rect x="28" y="28" width="644" height="12" rx="6" fill="${palette.accent}"/>${templateHeading(palette.accent,"ANIMAL LABEL")}${titleMarkup}${accentDivider}${infoMarkup}${qrPanel()}`;
       break;
     case "breeder":
-      artwork = `<rect width="700" height="920" rx="30" fill="#183a34"/><path d="M0 0H700V150Q350 220 0 150Z" fill="#254f45"/><circle cx="630" cy="85" r="44" fill="${palette.accent}" opacity=".92"/>${heading("#e5eee7","BREEDER SERIES")}${titleMarkup.replace(`fill="${palette.title}"`,'fill="#fff"')}${infoMarkup.replaceAll(`fill="${palette.muted}"`,'fill="#bfd1c7"').replaceAll(`fill="${palette.body}"`,'fill="#fff"')}${accentDivider}${qrPanel(16)}`;
+      artwork = `<rect width="700" height="920" rx="30" fill="#183a34"/><path d="M0 0H700V150Q350 220 0 150Z" fill="#254f45"/><circle cx="630" cy="85" r="44" fill="${palette.accent}" opacity=".92"/>${templateHeading("#e5eee7","BREEDER SERIES")}${titleMarkup.replace(`fill="${palette.title}"`,'fill="#fff"')}${infoMarkup.replaceAll(`fill="${palette.muted}"`,'fill="#bfd1c7"').replaceAll(`fill="${palette.body}"`,'fill="#fff"')}${accentDivider}${qrPanel(16)}`;
       break;
     case "botanical":
-      artwork = `<rect width="700" height="920" rx="34" fill="#f1f0e5"/><path d="M0 0H700V16H0Z" fill="${palette.accent}"/><circle cx="70" cy="92" r="24" fill="#d5ddc8"/><circle cx="632" cy="220" r="35" fill="#e7c4a9"/><path d="M42 700C115 650 134 770 66 805M658 650C590 700 580 790 646 820" fill="none" stroke="${palette.accent}" stroke-width="5" stroke-linecap="round"/>${heading(palette.accent,"FIELD NOTES  •  VIVARQO")}${titleMarkup}${accentDivider}${infoMarkup}${qrPanel(30)}`;
+      artwork = `<rect width="700" height="920" rx="34" fill="#f1f0e5"/><path d="M0 0H700V16H0Z" fill="${palette.accent}"/><circle cx="70" cy="92" r="24" fill="#d5ddc8"/><circle cx="632" cy="220" r="35" fill="#e7c4a9"/><path d="M42 700C115 650 134 770 66 805M658 650C590 700 580 790 646 820" fill="none" stroke="${palette.accent}" stroke-width="5" stroke-linecap="round"/>${templateHeading(palette.accent,"FIELD NOTES")}${titleMarkup}${accentDivider}${infoMarkup}${qrPanel(30)}`;
       break;
     case "registry":
-      artwork = `<rect width="700" height="920" fill="#fff"/><rect x="24" y="24" width="652" height="872" fill="none" stroke="${palette.accent}" stroke-width="4"/><path d="M24 152H676M24 760H676" stroke="${palette.accent}" stroke-width="3"/><path d="M48 42H652M48 878H652" stroke="#a5aca8" stroke-width="1"/>${heading(palette.accent,"ANIMAL REGISTRY / VIVARQO")}${titleMarkup}${accentDivider}${infoMarkup}${qrPanel(0)}`;
+      artwork = `<rect width="700" height="920" fill="#fff"/><rect x="24" y="24" width="652" height="872" fill="none" stroke="${palette.accent}" stroke-width="4"/><path d="M24 152H676M24 760H676" stroke="${palette.accent}" stroke-width="3"/><path d="M48 42H652M48 878H652" stroke="#a5aca8" stroke-width="1"/>${templateHeading(palette.accent,"ANIMAL REGISTRY")}${titleMarkup}${accentDivider}${infoMarkup}${qrPanel(0)}`;
       break;
     case "terracotta":
-      artwork = `<rect width="700" height="920" rx="34" fill="#fbf0e8"/><path d="M0 0H700V190Q350 105 0 190Z" fill="#ead0c0"/><path d="M42 42H658V878H42Z" fill="none" stroke="${palette.accent}" stroke-width="3"/><circle cx="350" cy="72" r="12" fill="${palette.accent}"/>${heading(palette.accent,"TERRA / VIVARQO")}${titleMarkup}${accentDivider}${infoMarkup}${qrPanel(28)}`;
+      artwork = `<rect width="700" height="920" rx="34" fill="#fbf0e8"/><path d="M0 0H700V190Q350 105 0 190Z" fill="#ead0c0"/><path d="M42 42H658V878H42Z" fill="none" stroke="${palette.accent}" stroke-width="3"/><circle cx="350" cy="72" r="12" fill="${palette.accent}"/>${templateHeading(palette.accent,"TERRA")}${titleMarkup}${accentDivider}${infoMarkup}${qrPanel(28)}`;
       break;
     case "aquatic":
-      artwork = `<rect width="700" height="920" rx="30" fill="#eaf5f6"/><path d="M0 0H700V145C560 190 420 110 280 150S80 184 0 146Z" fill="#c7e5e8"/><path d="M28 34H672V886H28Z" fill="none" stroke="${palette.accent}" stroke-width="3"/><path d="M58 800C130 766 190 834 262 800S394 766 466 800S598 834 642 800" fill="none" stroke="${palette.accent}" stroke-width="5" stroke-linecap="round"/>${heading(palette.accent,"AQUATIC COLLECTION")}${titleMarkup}${accentDivider}${infoMarkup}${qrPanel(30)}`;
+      artwork = `<rect width="700" height="920" rx="30" fill="#eaf5f6"/><path d="M0 0H700V145C560 190 420 110 280 150S80 184 0 146Z" fill="#c7e5e8"/><path d="M28 34H672V886H28Z" fill="none" stroke="${palette.accent}" stroke-width="3"/>${templateHeading(palette.accent,"AQUATIC COLLECTION")}${titleMarkup}${accentDivider}${infoMarkup}${qrPanel(30)}`;
       break;
     case "nocturne":
-      artwork = `<rect width="700" height="920" rx="28" fill="#202a30"/><rect x="28" y="28" width="644" height="864" rx="18" fill="none" stroke="${palette.accent}" stroke-width="3"/><path d="M48 160H652M48 744H652" stroke="${palette.accent}" stroke-width="2"/><circle cx="350" cy="72" r="7" fill="${palette.accent}"/>${heading("#e8d9b8","NOCTURNE / EDITION")}${titleMarkup.replace(`fill="${palette.title}"`,'fill="#f7f3e8"')}${infoMarkup.replaceAll(`fill="${palette.muted}"`,'fill="#d0c7b5"').replaceAll(`fill="${palette.body}"`,'fill="#fff"')}${qrPanel(12)}`;
+      artwork = `<rect width="700" height="920" rx="28" fill="#202a30"/><rect x="28" y="28" width="644" height="864" rx="18" fill="none" stroke="${palette.accent}" stroke-width="3"/><path d="M48 160H652M48 744H652" stroke="${palette.accent}" stroke-width="2"/><circle cx="350" cy="72" r="7" fill="${palette.accent}"/>${templateHeading("#e8d9b8","NOCTURNE / EDITION")}${titleMarkup.replace(`fill="${palette.title}"`,'fill="#f7f3e8"')}${infoMarkup.replaceAll(`fill="${palette.muted}"`,'fill="#d0c7b5"').replaceAll(`fill="${palette.body}"`,'fill="#fff"')}${qrPanel(12)}`;
       break;
     case "specimen":
-      artwork = `<rect width="700" height="920" fill="#f8faf8"/><path d="M24 24H676V896H24Z" fill="none" stroke="${palette.accent}" stroke-width="2"/><path d="M24 180H676M24 732H676" stroke="#c6d1cc" stroke-width="2" stroke-dasharray="6 6"/><path d="M50 54H650M50 866H650" stroke="${palette.accent}" stroke-width="1"/>${heading(palette.accent,"SPECIMEN / DATA CARD")}${titleMarkup}${accentDivider}${infoMarkup}${qrPanel(4)}`;
+      artwork = `<rect width="700" height="920" fill="#f8faf8"/><path d="M24 24H676V896H24Z" fill="none" stroke="${palette.accent}" stroke-width="2"/><path d="M24 180H676M24 732H676" stroke="#c6d1cc" stroke-width="2" stroke-dasharray="6 6"/><path d="M50 54H650M50 866H650" stroke="${palette.accent}" stroke-width="1"/>${templateHeading(palette.accent,"SPECIMEN / DATA CARD")}${titleMarkup}${accentDivider}${infoMarkup}${qrPanel(4)}`;
       break;
     case "vintage":
-      artwork = `<rect width="700" height="920" rx="12" fill="#f3e8d3"/><rect x="30" y="30" width="640" height="860" rx="8" fill="none" stroke="${palette.accent}" stroke-width="3"/><rect x="42" y="42" width="616" height="836" rx="4" fill="none" stroke="#c9b18a" stroke-width="1.5"/><path d="M310 68L350 48L390 68L350 88Z" fill="${palette.accent}"/>${heading(palette.accent,"FIELD ARCHIVE  •  VIVARQO")}${titleMarkup}${accentDivider}${infoMarkup}${qrPanel(0)}`;
+      artwork = `<rect width="700" height="920" rx="12" fill="#f3e8d3"/><rect x="30" y="30" width="640" height="860" rx="8" fill="none" stroke="${palette.accent}" stroke-width="3"/><rect x="42" y="42" width="616" height="836" rx="4" fill="none" stroke="#c9b18a" stroke-width="1.5"/><path d="M310 68L350 48L390 68L350 88Z" fill="${palette.accent}"/>${templateHeading(palette.accent,"FIELD ARCHIVE")}${titleMarkup}${accentDivider}${infoMarkup}${qrPanel(0)}`;
       break;
     case "expo":
-      artwork = `<rect width="700" height="920" rx="24" fill="#f6f5ee"/><rect x="24" y="24" width="652" height="872" rx="18" fill="none" stroke="${palette.accent}" stroke-width="3"/><path d="M24 28H676V46H24Z" fill="${palette.accent}"/><rect x="52" y="190" width="596" height="130" rx="16" fill="#e7ece5"/>${heading(palette.accent,"FAIR DISPLAY  •  VIVARQO")}${titleMarkup.replace('font-size="34"','font-size="38"')}${accentDivider}${infoMarkup}${qrPanel(10)}`;
+      artwork = `<rect width="700" height="920" rx="24" fill="#f6f5ee"/><rect x="24" y="24" width="652" height="872" rx="18" fill="none" stroke="${palette.accent}" stroke-width="3"/><path d="M24 28H676V46H24Z" fill="${palette.accent}"/><rect x="52" y="190" width="596" height="130" rx="16" fill="#e7ece5"/>${templateHeading(palette.accent,"FAIR DISPLAY")}${titleMarkup.replace('font-size="34"','font-size="38"')}${accentDivider}${infoMarkup}${qrPanel(10)}`;
       break;
     default:
-      artwork = `<rect width="700" height="920" fill="#fff"/><rect x="24" y="24" width="652" height="872" rx="18" fill="none" stroke="${palette.accent}" stroke-width="2"/><rect x="24" y="24" width="652" height="8" rx="4" fill="${palette.accent}"/>${heading(palette.accent,"ANIMAL QR")}${titleMarkup}${accentDivider}${infoMarkup}${qrPanel(12)}`;
+      artwork = `<rect width="700" height="920" fill="#fff"/><rect x="24" y="24" width="652" height="872" rx="18" fill="none" stroke="${palette.accent}" stroke-width="2"/><rect x="24" y="24" width="652" height="8" rx="4" fill="${palette.accent}"/>${templateHeading(palette.accent,"ANIMAL QR")}${titleMarkup}${accentDivider}${infoMarkup}${qrPanel(12)}`;
       break;
   }
   const scope = visibility === "public"
@@ -434,10 +450,10 @@ export function renderQrTemplateSvg(
     ? (locale === "it" ? "Scansiona per aprire la scheda pubblica" : "Scan to open the public profile")
     : (locale === "it" ? "Scansiona e accedi a Vivarqo per consultare la scheda" : "Scan and sign in to Vivarqo to view the profile");
   const guidance = customFooter || defaultGuidance;
-  const accessibility = [customization.showScope ? scope : "", customization.showGuidance ? guidance : ""].filter(Boolean).join(". ");
+  const accessibility = [labelCustomization.showScope ? scope : "", labelCustomization.showGuidance ? guidance : ""].filter(Boolean).join(". ");
   const footerColor = darkBackground ? "#e5eee7" : palette.muted;
-  const footer = `<g font-family="Arial,Helvetica,sans-serif" fill="${footerColor}">${customization.showScope ? `<text x="350" y="792" text-anchor="middle" font-size="18" font-weight="700" letter-spacing="1.5">${escapeXml(scope)}</text>` : ""}${customization.showGuidance ? `<text x="350" y="828" text-anchor="middle" font-size="17">${escapeXml(guidance)}</text>` : ""}</g>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${labelSize.widthMm}mm" height="${labelSize.heightMm}mm" viewBox="0 0 700 920" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${escapeXml(accessibility || title)}"><title>${escapeXml(title)}${customization.showBrand ? " — By Vivarqo.it" : ""}</title>${artwork}${footer}${brand}</svg>`;
+  const footer = `<g font-family="Arial,Helvetica,sans-serif" fill="${footerColor}">${labelCustomization.showScope ? `<text x="350" y="792" text-anchor="middle" font-size="18" font-weight="700" letter-spacing="1.5">${escapeXml(scope)}</text>` : ""}${labelCustomization.showGuidance ? `<text x="350" y="828" text-anchor="middle" font-size="17">${escapeXml(guidance)}</text>` : ""}</g>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${labelSize.widthMm}mm" height="${labelSize.heightMm}mm" viewBox="0 0 700 920" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${escapeXml(accessibility || title)}"><title>${escapeXml(title)}${labelCustomization.showBrand ? " — By Vivarqo.it" : ""}</title>${artwork}${footer}${brand}</svg>`;
 }
 
 
@@ -566,7 +582,7 @@ export function createQrExpoPrintDocumentHtml(
     const qrSvg = renderQrCodeSvg(flyer.value);
     return `<section class="sheet sheet-${paperSize.toLowerCase()}" aria-label="${escapeHtml(title)}">
       <header class="flyer-header">
-        <p class="eyebrow">VIVARQO · ${locale === "it" ? "SCHEDA ESPOSITIVA" : "EXHIBIT PROFILE"}</p>
+        <p class="eyebrow">${locale === "it" ? "SCHEDA ESPOSITIVA" : "EXHIBIT PROFILE"}</p>
         <h1>${escapeHtml(title)}</h1>
         ${species ? `<p class="species">${escapeHtml(species)}</p>` : ""}
       </header>
@@ -578,14 +594,8 @@ export function createQrExpoPrintDocumentHtml(
         </div>
       </main>
       <footer class="flyer-footer">
-        <div class="qr-copy">
-          <p class="qr-kicker">${locale === "it" ? "SCANSIONA PER SAPERNE DI PIÙ" : "SCAN TO LEARN MORE"}</p>
-          <strong>${locale === "it" ? "Apri la scheda pubblica" : "Open the public profile"}</strong>
-          <small>${locale === "it" ? "Informazioni aggiuntive e aggiornate dall'allevatore." : "More information, kept up to date by the breeder."}</small>
-        </div>
         <div class="qr-code">${qrSvg}</div>
       </footer>
-      <div class="flyer-brand">By Vivarqo.it</div>
     </section>`;
   }).join("\\n");
   const printInstructions = locale === "it"
@@ -610,7 +620,7 @@ h1 { margin: 0; color: #183a34; font-size: 31pt; line-height: 1.05; overflow-wra
 .species { margin: 3mm 0 0; color: #6a7c73; font-size: 16pt; font-style: italic; }
 .flyer-main { display: grid; grid-template-columns: 1.05fr .95fr; gap: 9mm; align-items: start; padding: 9mm 0; flex: 1; min-height: 0; }
 .photo-column { display: grid; place-items: center; min-width: 0; }
-.hero-photo, .photo-placeholder { display: block; width: 100%; max-height: 126mm; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 3mm; background: #e8ece6; }
+.hero-photo, .photo-placeholder { display: block; width: 100%; max-height: 126mm; aspect-ratio: 4 / 5; object-fit: contain; object-position: center; border-radius: 3mm; background: #e8ece6; }
 .photo-placeholder { display: grid; place-items: center; padding: 8mm; color: #8b9991; font-size: 10pt; font-weight: 700; letter-spacing: .12em; text-align: center; }
 .details-column { min-width: 0; display: grid; gap: 8mm; align-content: start; }
 .facts { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 5mm 6mm; margin: 0; }
@@ -619,14 +629,9 @@ h1 { margin: 0; color: #183a34; font-size: 31pt; line-height: 1.05; overflow-wra
 .fact dd { margin: 0; color: #263d34; font-size: 14pt; font-weight: 700; overflow-wrap: anywhere; }
 .description h2 { margin: 0 0 2mm; color: #315d50; font-size: 12pt; }
 .description p { margin: 0; color: #3c5047; font-size: 11pt; line-height: 1.5; white-space: normal; overflow-wrap: anywhere; }
-.flyer-footer { display: flex; align-items: center; justify-content: space-between; gap: 8mm; padding: 7mm 8mm; border-radius: 3mm; background: #e8eee8; }
-.qr-copy { display: grid; gap: 2mm; min-width: 0; }
-.qr-kicker { margin: 0; color: #62756b; font-size: 9pt; font-weight: 700; letter-spacing: .12em; }
-.qr-copy strong { color: #183a34; font-size: 16pt; }
-.qr-copy small { color: #64746c; font-size: 9pt; line-height: 1.35; }
+.flyer-footer { display: flex; align-items: center; justify-content: flex-end; padding: 5mm 0 0; border-top: .35mm solid #d6ddd7; }
 .qr-code { flex: 0 0 54mm; width: 54mm; height: 54mm; padding: 2mm; border-radius: 2mm; background: #fff; }
 .qr-code svg { display: block; width: 100%; height: 100%; }
-.flyer-brand { margin-top: 5mm; text-align: right; color: #7b8b82; font-size: 8pt; letter-spacing: .1em; }
 .sheet-a3 { padding: 19mm; }
 .sheet-a3 .hero-photo, .sheet-a3 .photo-placeholder { max-height: 190mm; }
 .sheet-a3 h1 { font-size: 42pt; }
@@ -687,7 +692,7 @@ export function downloadQrTemplateSvg(
   locale: "it" | "en",
   size: QrLabelSize = DEFAULT_QR_LABEL_SIZE,
   visibility: QrLabelVisibility = "internal",
-  customization: QrLabelCustomization = DEFAULT_QR_LABEL_CUSTOMIZATION,
+  customization?: QrLabelCustomization,
 ): void {
   const svg = renderQrTemplateSvg(value, templateId, details, fields, locale, size, visibility, customization);
   const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
