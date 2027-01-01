@@ -438,7 +438,15 @@ async function processOne(now: Date, sender: EmailSender, userId?: string): Prom
     } else {
       await prisma.emailDeliveryAttempt.updateMany({
         where: { id, status: "processing" },
-        data: { status: "sent", sentAt, errorCode: null, nextAttemptAt: null },
+        data: {
+          status: "sent",
+          sentAt,
+          errorCode: null,
+          nextAttemptAt: null,
+          ...(attempt.emailKind === "account_deletion_completed"
+            ? { recipientEmail: null, encryptedMessage: null }
+            : {}),
+        },
       });
     }
     return "sent";
