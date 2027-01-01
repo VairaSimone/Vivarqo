@@ -12,6 +12,7 @@ describe("animal list experience contract", () => {
   const ui = read("src/components/ui.tsx");
   const styles = read("src/styles.css");
   const routes = read("../../backend/api/src/modules/animals/animals.routes.ts");
+  const tasksRoutes = read("../../backend/api/src/modules/operations/tasks.routes.ts");
   const tasksPage = read("src/features/operations/TasksPage.tsx");
 
   it("keeps the page header focused on collection counts and one primary create action", () => {
@@ -68,7 +69,7 @@ describe("animal list experience contract", () => {
     expect(page).toContain("ANIMAL_HAS_HISTORY");
     expect(page).toContain("animalDeletionGuidance");
     expect(page).toContain("deletionIssue.blockers.map");
-    expect(page).toContain("rimuovi ogni elemento indicato");
+    expect(page).toContain("Rimuovi o scollega ogni elemento indicato");
     expect(routes).toContain('"ANIMAL_HAS_HISTORY"');
     expect(routes).toContain('key: "reminderRules"');
     expect(routes).toContain('key: "transfers"');
@@ -80,7 +81,7 @@ describe("animal list experience contract", () => {
     expect(tasksPage).toContain("async function removeReminder");
     expect(tasksPage).toContain('api.delete(`/tasks/reminder-rules/${getString(rule, "id")}`)');
     expect(tasksPage).toContain("Rimuovi");
-    expect(routes).toContain("data: { isEnabled: false, animalId: null }");
+    expect(tasksRoutes).toContain("data: { isEnabled: false, animalId: null }");
   });
 
   it("provides a full-screen mobile filter sheet and keeps batch-entry columns explicitly scrollable", () => {
