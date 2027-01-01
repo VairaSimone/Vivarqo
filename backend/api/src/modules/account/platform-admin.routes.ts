@@ -370,6 +370,244 @@ export function createPlatformAdminRouter() {
     });
   });
 
+  router.get("/users/:id/animals/:animalId", async (req, res) => {
+    const auth = res.locals.auth as AuthContext;
+    const userId = routeUserId(req.params.id);
+    const animalId = routeUserId(req.params.animalId);
+    const animal = await prisma.animal.findFirst({
+      where: { id: animalId, userId },
+      select: {
+        id: true,
+        name: true,
+        identifier: true,
+        species: true,
+        category: true,
+        domainProfile: true,
+        morph: true,
+        sex: true,
+        motherAnimalId: true,
+        fatherAnimalId: true,
+        motherDescription: true,
+        fatherDescription: true,
+        birthDate: true,
+        birthDateEstimated: true,
+        acquiredDate: true,
+        collectionEntryDate: true,
+        originScope: true,
+        originType: true,
+        originPlace: true,
+        previousOwner: true,
+        originDescription: true,
+        previousBreeder: true,
+        locationLabel: true,
+        feedingIntervalDays: true,
+        status: true,
+        notes: true,
+        geneticsNotes: true,
+        createdAt: true,
+        updatedAt: true,
+        archivedAt: true,
+        mother: { select: { id: true, name: true, species: true, morph: true } },
+        father: { select: { id: true, name: true, species: true, morph: true } },
+        location: { select: { id: true, name: true, kind: true, parentId: true } },
+        publicShare: { select: { isEnabled: true, visibleFields: true, publicDescription: true, revokedAt: true, updatedAt: true } },
+      },
+    });
+    if (!animal) throw new AppError(404, "ANIMAL_NOT_FOUND", "Animal not found");
+
+    const [
+      identifiers, measurements, feedings, weights, sheds, notes, healthRecords, tasks,
+      documents, financeEntries, reproductiveEvents, reproductionCycles, geneticTraits,
+      geneticHistory, customFields, locationMoves, transfers, companionCare, companionLogs,
+      birdProfile, hatchlingCare,
+    ] = await Promise.all([
+      prisma.animalIdentifier.findMany({
+        where: { userId, animalId },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: 100,
+        select: { id: true, identifierType: true, value: true, note: true, createdAt: true, updatedAt: true },
+      }),
+      prisma.animalMeasurement.findMany({
+        where: { animalId },
+        orderBy: [{ measuredAt: "desc" }, { id: "desc" }],
+        take: 100,
+        select: { id: true, measurementType: true, value: true, unit: true, measuredAt: true, notes: true, createdAt: true },
+      }),
+      prisma.feedingEntry.findMany({
+        where: { animalId, animal: { is: { userId } } },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: 100,
+        select: { id: true, outcome: true, foodType: true, foodSize: true, foodWeightG: true, preyState: true, inventoryQuantity: true, inventoryDeducted: true, notes: true, createdAt: true },
+      }),
+      prisma.weightMeasurement.findMany({
+        where: { animalId },
+        orderBy: [{ measuredAt: "desc" }, { id: "desc" }],
+        take: 100,
+        select: { id: true, measuredAt: true, weightG: true, notes: true, createdAt: true },
+      }),
+      prisma.shedRecord.findMany({
+        where: { animalId },
+        orderBy: [{ occurredAt: "desc" }, { id: "desc" }],
+        take: 100,
+        select: { id: true, occurredAt: true, outcome: true, notes: true, createdAt: true },
+      }),
+      prisma.animalNote.findMany({
+        where: { animalId },
+        orderBy: [{ occurredAt: "desc" }, { id: "desc" }],
+        take: 100,
+        select: { id: true, occurredAt: true, title: true, category: true, body: true, archivedAt: true, createdAt: true },
+      }),
+      prisma.healthRecord.findMany({
+        where: { animalId, animal: { is: { userId } } },
+        orderBy: [{ occurredAt: "desc" }, { id: "desc" }],
+        take: 100,
+        select: {
+          id: true, recordType: true, status: true, occurredAt: true, title: true,
+          symptoms: true, diagnosis: true, suspectedCondition: true, veterinarian: true,
+          clinic: true, medication: true, dosage: true, frequency: true,
+          treatmentStartAt: true, treatmentEndAt: true, nextDueAt: true, notes: true,
+          createdAt: true,
+        },
+      }),
+      prisma.task.findMany({
+        where: { userId, animalId },
+        orderBy: [{ dueAt: "desc" }, { id: "desc" }],
+        take: 100,
+        select: { id: true, title: true, description: true, category: true, dueAt: true, status: true, completedAt: true, createdAt: true },
+      }),
+      prisma.document.findMany({
+        where: { userId, animalId },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: 100,
+        select: { id: true, originalFilename: true, mimeType: true, sizeBytes: true, category: true, note: true, expiresAt: true, createdAt: true, deletedAt: true },
+      }),
+      prisma.financeEntry.findMany({
+        where: { userId, animalId },
+        orderBy: [{ occurredOn: "desc" }, { id: "desc" }],
+        take: 100,
+        select: { id: true, entryType: true, occurredOn: true, amountCents: true, currency: true, category: true, description: true, documentId: true, createdAt: true },
+      }),
+      prisma.reproductiveEvent.findMany({
+        where: { animalId, cycle: { is: { userId } } },
+        orderBy: [{ occurredAt: "desc" }, { id: "desc" }],
+        take: 100,
+        select: {
+          id: true, eventType: true, occurredAt: true, details: true,
+          temperatureC: true, humidityPct: true, createdAt: true,
+          cycle: { select: { id: true, name: true, status: true, startedOn: true, endedOn: true } },
+        },
+      }),
+      prisma.reproductionCycle.findMany({
+        where: { userId, OR: [{ parentAAnimalId: animalId }, { parentBAnimalId: animalId }] },
+        orderBy: [{ startedOn: "desc" }, { id: "desc" }],
+        take: 100,
+        select: { id: true, name: true, startedOn: true, endedOn: true, status: true, notes: true },
+      }),
+      prisma.animalGeneticTrait.findMany({
+        where: { animalId },
+        orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+        take: 100,
+        select: {
+          id: true, traitName: true, traitValue: true, confidenceNote: true,
+          inheritanceMode: true, genotype: true, phenotypeRules: true, certainty: true,
+          theoreticalGenotype: true, observedPhenotype: true, confirmedGenotype: true,
+          createdAt: true, updatedAt: true,
+          sourceAnimal: { select: { id: true, name: true, species: true, morph: true } },
+        },
+      }),
+      prisma.animalGeneticTraitHistory.findMany({
+        where: { animalId },
+        orderBy: [{ changedAt: "desc" }, { id: "desc" }],
+        take: 100,
+        select: { id: true, snapshot: true, changedAt: true },
+      }),
+      prisma.animalCustomFieldValue.findMany({
+        where: { userId, animalId },
+        orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+        take: 100,
+        select: {
+          id: true, value: true, createdAt: true, updatedAt: true,
+          field: { select: { id: true, key: true, label: true, category: true, fieldType: true, unit: true } },
+        },
+      }),
+      prisma.animalLocationMove.findMany({
+        where: { userId, animalId },
+        orderBy: [{ movedAt: "desc" }, { id: "desc" }],
+        take: 100,
+        select: {
+          id: true, movedAt: true, reason: true, createdAt: true,
+          fromLocation: { select: { id: true, name: true, kind: true } },
+          toLocation: { select: { id: true, name: true, kind: true } },
+        },
+      }),
+      prisma.animalTransfer.findMany({
+        where: { userId, animalId },
+        orderBy: [{ transferredAt: "desc" }, { id: "desc" }],
+        take: 100,
+        select: { id: true, transferType: true, recipientName: true, recipientEmail: true, recipientBreeder: true, transferredAt: true, priceCents: true, notes: true, createdAt: true },
+      }),
+      prisma.companionCareRecord.findMany({
+        where: { userId, animalId },
+        orderBy: [{ occurredAt: "desc" }, { id: "desc" }],
+        take: 100,
+        select: { id: true, kind: true, title: true, occurredAt: true, nextDueAt: true, provider: true, clinic: true, dosage: true, frequency: true, notes: true, isOngoing: true, completedAt: true, deletedAt: true },
+      }),
+      prisma.companionCareLog.findMany({
+        where: { userId, animalId },
+        orderBy: [{ occurredAt: "desc" }, { id: "desc" }],
+        take: 100,
+        select: { id: true, kind: true, occurredAt: true, title: true, foodType: true, quantity: true, quantityUnit: true, durationMinutes: true, distanceKm: true, mood: true, notes: true },
+      }),
+      prisma.birdProfile.findUnique({
+        where: { animalId },
+        select: { id: true, ringType: true, ringNumber: true, ringYear: true, citesNumber: true, citesAnnex: true, citesAuthority: true, citesIssuedAt: true, citesExpiresAt: true, notes: true, createdAt: true, updatedAt: true },
+      }),
+      prisma.hatchlingCare.findUnique({
+        where: { animalId },
+        select: { id: true, firstFeedingAt: true, firstFeedingAccepted: true, firstShedAt: true, readyForRehomingAt: true, availabilityStatus: true, healthStatus: true, healthNotes: true, notes: true },
+      }),
+    ]);
+
+    await prisma.auditEvent.create({
+      data: {
+        userId: auth.userId,
+        action: "platform_admin.animal_viewed",
+        entityType: "animal",
+        entityId: animalId,
+        requestId: requestIdFromResponse(res),
+        metadata: { targetUserId: userId },
+      },
+    });
+
+    res.status(200).json({
+      animal,
+      records: {
+        identifiers,
+        measurements,
+        feedings,
+        weights,
+        sheds,
+        notes,
+        healthRecords,
+        tasks,
+        documents: documents.map(({ sizeBytes, ...document }) => ({ ...document, sizeBytes: sizeBytes.toString() })),
+        financeEntries: financeEntries.map(({ amountCents, ...entry }) => ({ ...entry, amountCents: amountCents.toString() })),
+        reproductiveEvents,
+        reproductionCycles,
+        geneticTraits,
+        geneticHistory,
+        customFields,
+        locationMoves,
+        transfers: transfers.map(({ priceCents, ...transfer }) => ({ ...transfer, priceCents: priceCents?.toString() ?? null })),
+        companionCare,
+        companionLogs,
+        birdProfile,
+        hatchlingCare,
+      },
+      limits: { recordsPerSection: 100 },
+    });
+  });
+
   router.patch("/users/:id/role", persistentRateLimit(30, "platform-admin-role-change"), async (req, res) => {
     const auth = res.locals.auth as AuthContext;
     const userId = routeUserId(req.params.id);
