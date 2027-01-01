@@ -535,7 +535,7 @@ export function createPlatformAdminRouter() {
         orderBy: [{ movedAt: "desc" }, { id: "desc" }],
         take: 100,
         select: {
-          id: true, movedAt: true, reason: true, createdAt: true,
+          id: true, movedAt: true, reason: true,
           fromLocation: { select: { id: true, name: true, kind: true } },
           toLocation: { select: { id: true, name: true, kind: true } },
         },
