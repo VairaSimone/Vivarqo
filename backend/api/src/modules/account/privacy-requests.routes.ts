@@ -68,7 +68,7 @@ function createPrivacyAdminGuard(adminEmails: Set<string>): RequestHandler {
       next(new AppError(503, "PRIVACY_ADMIN_NOT_CONFIGURED", "Privacy backoffice access has not been configured"));
       return;
     }
-    if (!adminEmails.has(auth.email.toLowerCase())) {
+    if (auth.isPlatformAdmin !== true && !adminEmails.has(auth.email.toLowerCase())) {
       next(new AppError(403, "PRIVACY_ADMIN_REQUIRED", "Platform privacy administrator access required"));
       return;
     }
@@ -95,7 +95,7 @@ export function createPrivacyRequestsRouter(
     const auth = res.locals.auth as AuthContext;
     res.setHeader("Cache-Control", "private, no-store");
     res.status(200).json({
-      isPrivacyAdmin: adminEmails.has(auth.email.toLowerCase()),
+      isPrivacyAdmin: auth.isPlatformAdmin === true || adminEmails.has(auth.email.toLowerCase()),
       userId: auth.userId,
     });
   });
