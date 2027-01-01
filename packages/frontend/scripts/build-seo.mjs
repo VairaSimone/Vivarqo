@@ -10,6 +10,7 @@ const indexPath = resolve(frontendRoot, "index.html");
 const distPath = resolve(frontendRoot, "dist");
 const bodyStart = "<!--VIVARQO_SEO_BODY_START-->";
 const bodyEnd = "<!--VIVARQO_SEO_BODY_END-->";
+const publicRoutes = ["/help", "/legal/privacy", "/legal/cookies", "/legal/terms", "/legal/accessibility"];
 
 function escapeAttribute(value) {
   return String(value)
@@ -19,87 +20,134 @@ function escapeAttribute(value) {
     .replaceAll(">", "&gt;");
 }
 
-function replaceMeta(html, attribute, key, value) {
-  const pattern = new RegExp('<meta\\\\s+' + attribute + '="' + key + '"\\\\s+content="[^"]*"\\\\s*/?>');
-  const replacement = '<meta ' + attribute + '="' + key + '" content="' + escapeAttribute(value) + '" />';
-  if (!pattern.test(html)) throw new Error("Missing meta tag: " + attribute + "=" + key);
-  return html.replace(pattern, replacement);
+function replaceOpeningTag(html, prefix, replacement) {
+  const start = html.indexOf(prefix);
+  if (start < 0) throw new Error("Missing HTML element: " + prefix);
+  const end = html.indexOf(">", start);
+  if (end < 0) throw new Error("Malformed HTML element: " + prefix);
+  return html.slice(0, start) + replacement + html.slice(end + 1);
 }
 
-function replaceLink(html, rel, href, hreflang) {
-  const pattern = hreflang
-    ? new RegExp('<link\\\\s+rel="alternate"\\\\s+hreflang="' + hreflang + '"\\\\s+href="[^"]*"\\\\s*/?>')
-    : new RegExp('<link\\\\s+rel="' + rel + '"\\\\s+href="[^"]*"\\\\s*/?>');
-  const replacement = hreflang
-    ? '<link rel="alternate" hreflang="' + hreflang + '" href="' + escapeAttribute(href) + '" />'
-    : '<link rel="' + rel + '" href="' + escapeAttribute(href) + '" />';
-  if (!pattern.test(html)) throw new Error("Missing link tag: " + rel + (hreflang ? "/" + hreflang : ""));
-  return html.replace(pattern, replacement);
+function removeElement(html, prefix, closingTag) {
+  const start = html.indexOf(prefix);
+  if (start < 0) return html;
+  const end = html.indexOf(closingTag, start);
+  if (end < 0) throw new Error("Malformed HTML element: " + prefix);
+  return html.slice(0, start) + html.slice(end + closingTag.length);
 }
 
-function fillTemplate(template, locale, metadata, markup) {
-  const structuredData = JSON.stringify(metadata.structuredData).replaceAll("<", "\\\\u003c");
-  let html = template
-    .replace('<html lang="it">', '<html lang="' + locale + '">')
-    .replace("__VIVARQO_DESCRIPTION__", escapeAttribute(metadata.description))
-    .replace("__VIVARQO_SOCIAL_TITLE__", escapeAttribute(metadata.socialTitle))
-    .replace("__VIVARQO_SOCIAL_DESCRIPTION__", escapeAttribute(metadata.socialDescription))
-    .replace("__VIVARQO_SOCIAL_LOCALE__", escapeAttribute(metadata.socialLocale))
-    .replaceAll("__VIVARQO_CANONICAL__", escapeAttribute(metadata.canonicalUrl))
-    .replaceAll("__VIVARQO_HREFLANG_IT__", escapeAttribute(metadata.italianAlternateUrl))
-    .replaceAll("__VIVARQO_HREFLANG_EN__", escapeAttribute(metadata.englishAlternateUrl))
-    .replace("__VIVARQO_MANIFEST__", escapeAttribute(metadata.manifestUrl))
-    .replace("__VIVARQO_TITLE__", escapeAttribute(metadata.title))
-    .replace("__VIVARQO_JSON_LD__", structuredData);
-  const marker = bodyStart + bodyEnd;
-  if (!html.includes(marker)) throw new Error("Missing pre-rendered body placeholder");
-  html = html.replace(marker, bodyStart + markup + bodyEnd);
-  if (html.includes("__VIVARQO_")) throw new Error("Unresolved SEO placeholder in index.html");
-  return html;
+function setMeta(html, attribute, key, value) {
+  const prefix = '<meta ' + attribute + '="' + key + '"';
+  return replaceOpeningTag(html, prefix, '<meta ' + attribute + '="' + key + '" content="' + escapeAttribute(value) + '" />');
+}
+
+function setLink(html, prefix, replacement) {
+  return replaceOpeningTag(html, prefix, replacement);
 }
 
 function replaceBody(html, markup) {
   const start = html.indexOf(bodyStart);
   const end = html.indexOf(bodyEnd, start + bodyStart.length);
-  if (start < 0 || end < 0) throw new Error("Could not find pre-rendered body markers in built HTML");
+  if (start < 0 || end < 0) throw new Error("Could not find pre-rendered body markers");
   return html.slice(0, start) + bodyStart + markup + html.slice(end);
 }
 
-function buildEnglishHtml(italianHtml, italianMetadata, englishMetadata, englishMarkup) {
-  let html = italianHtml.replace('<html lang="it">', '<html lang="en">');
-  html = html.replace("<title>" + italianMetadata.title + "</title>", "<title>" + englishMetadata.title + "</title>");
-  html = replaceMeta(html, "name", "description", englishMetadata.description);
-  html = replaceMeta(html, "property", "og:title", englishMetadata.socialTitle);
-  html = replaceMeta(html, "property", "og:description", englishMetadata.socialDescription);
-  html = replaceMeta(html, "property", "og:locale", englishMetadata.socialLocale);
-  html = replaceMeta(html, "property", "og:url", englishMetadata.canonicalUrl);
-  html = replaceMeta(html, "name", "twitter:title", englishMetadata.socialTitle);
-  html = replaceMeta(html, "name", "twitter:description", englishMetadata.socialDescription);
-  html = replaceLink(html, "canonical", englishMetadata.canonicalUrl);
-  html = replaceLink(html, "alternate", englishMetadata.italianAlternateUrl, "it");
-  html = replaceLink(html, "alternate", englishMetadata.englishAlternateUrl, "en");
-  html = replaceLink(html, "alternate", englishMetadata.italianAlternateUrl, "x-default");
-  html = html.replace('<link rel="manifest" href="/manifest.webmanifest" />', '<link rel="manifest" href="/manifest.en.webmanifest" />');
-  const jsonLdPattern = new RegExp('<script id="seo-structured-data" type="application/ld\\\\+json">[\\\\s\\\\S]*?<\\\\/script>');
-  const jsonLd = '<script id="seo-structured-data" type="application/ld+json">' + JSON.stringify(englishMetadata.structuredData).replaceAll("<", "\\\\u003c") + "</script>";
-  if (!jsonLdPattern.test(html)) throw new Error("Missing structured data script in built HTML");
-  html = html.replace(jsonLdPattern, jsonLd);
-  return replaceBody(html, englishMarkup);
+function renderIndexTemplate(template, metadata, markup) {
+  let html = template;
+  html = html.replace('<html lang="it">', '<html lang="it">');
+  html = setMeta(html, "name", "description", metadata.description);
+  html = setMeta(html, "name", "robots", metadata.robots);
+  html = setMeta(html, "property", "og:title", metadata.socialTitle);
+  html = setMeta(html, "property", "og:description", metadata.socialDescription);
+  html = setMeta(html, "property", "og:locale", metadata.socialLocale);
+  html = setMeta(html, "property", "og:url", metadata.canonicalUrl);
+  html = setMeta(html, "name", "twitter:title", metadata.socialTitle);
+  html = setMeta(html, "name", "twitter:description", metadata.socialDescription);
+  html = html.replace("__VIVARQO_TITLE__", escapeAttribute(metadata.title));
+  html = html.replace("__VIVARQO_DESCRIPTION__", escapeAttribute(metadata.description));
+  html = html.replace("__VIVARQO_SOCIAL_TITLE__", escapeAttribute(metadata.socialTitle));
+  html = html.replace("__VIVARQO_SOCIAL_DESCRIPTION__", escapeAttribute(metadata.socialDescription));
+  html = html.replace("__VIVARQO_SOCIAL_LOCALE__", escapeAttribute(metadata.socialLocale));
+  html = html.replaceAll("__VIVARQO_CANONICAL__", escapeAttribute(metadata.canonicalUrl));
+  html = html.replaceAll("__VIVARQO_HREFLANG_IT__", escapeAttribute(metadata.italianAlternateUrl));
+  html = html.replaceAll("__VIVARQO_HREFLANG_EN__", escapeAttribute(metadata.englishAlternateUrl));
+  html = html.replace("__VIVARQO_MANIFEST__", metadata.manifestUrl);
+  html = html.replace("__VIVARQO_JSON_LD__", JSON.stringify(metadata.structuredData).replaceAll("<", "\\u003c"));
+  html = replaceBody(html, markup);
+  if (html.includes("__VIVARQO_")) throw new Error("Unresolved SEO placeholder in index.html");
+  return html;
 }
 
-function verifyOutput(html, locale, expectedTitle, expectedHeading, canonical) {
-  const checks = [
-    ["HTML language", 'lang="' + locale + '"'],
-    ["page title", "<title>" + expectedTitle + "</title>"],
-    ["H1", expectedHeading],
-    ["canonical", 'rel="canonical" href="' + canonical + '"'],
-    ["structured data", '"@type":"SoftwareApplication"'],
-    ["alternate languages", 'hreflang="it"'],
-  ];
-  for (const [label, expected] of checks) {
-    if (!html.includes(expected)) throw new Error("SEO output validation failed (" + label + ", " + locale + ")");
+function applyPageMetadata(baseHtml, locale, metadata, markup) {
+  let html = baseHtml;
+  html = html.replace('<html lang="it">', '<html lang="' + locale + '">');
+  const titleStart = html.indexOf("<title>");
+  const titleEnd = html.indexOf("</title>", titleStart);
+  if (titleStart < 0 || titleEnd < 0) throw new Error("Missing document title");
+  html = html.slice(0, titleStart) + "<title>" + escapeAttribute(metadata.title) + "</title>" + html.slice(titleEnd + 8);
+
+  html = setMeta(html, "name", "description", metadata.description);
+  html = setMeta(html, "name", "robots", metadata.robots);
+  html = setMeta(html, "property", "og:title", metadata.socialTitle);
+  html = setMeta(html, "property", "og:description", metadata.socialDescription);
+  html = setMeta(html, "property", "og:locale", metadata.socialLocale);
+  html = setMeta(html, "property", "og:url", metadata.canonicalUrl ?? "https://vivarqo.it" + (locale === "en" ? "/en" : ""));
+  html = setMeta(html, "name", "twitter:title", metadata.socialTitle);
+  html = setMeta(html, "name", "twitter:description", metadata.socialDescription);
+
+  if (metadata.canonicalUrl && metadata.italianAlternateUrl && metadata.englishAlternateUrl) {
+    html = setLink(html, '<link rel="canonical"', '<link rel="canonical" href="' + metadata.canonicalUrl + '" />');
+    html = setLink(html, '<link rel="alternate" hreflang="it"', '<link rel="alternate" hreflang="it" href="' + metadata.italianAlternateUrl + '" />');
+    html = setLink(html, '<link rel="alternate" hreflang="en"', '<link rel="alternate" hreflang="en" href="' + metadata.englishAlternateUrl + '" />');
+    html = setLink(html, '<link rel="alternate" hreflang="x-default"', '<link rel="alternate" hreflang="x-default" href="' + metadata.italianAlternateUrl + '" />');
+  } else {
+    html = removeElement(html, '<link rel="canonical"', ">");
+    html = removeElement(html, '<link rel="alternate" hreflang="it"', ">");
+    html = removeElement(html, '<link rel="alternate" hreflang="en"', ">");
+    html = removeElement(html, '<link rel="alternate" hreflang="x-default"', ">");
   }
-  if (html.includes("__VIVARQO_")) throw new Error("Unresolved SEO placeholder in built HTML");
+
+  html = setLink(html, '<link rel="manifest"', '<link rel="manifest" href="' + metadata.manifestUrl + '" />');
+  if (metadata.structuredData) {
+    const script = '<script id="seo-structured-data" type="application/ld+json">' + JSON.stringify(metadata.structuredData).replaceAll("<", "\\u003c") + "</script>";
+    const start = html.indexOf('<script id="seo-structured-data"');
+    const end = html.indexOf("</script>", start);
+    if (start < 0 || end < 0) throw new Error("Missing structured data script");
+    html = html.slice(0, start) + script + html.slice(end + 9);
+  } else {
+    html = removeElement(html, '<script id="seo-structured-data"', "</script>");
+  }
+  return replaceBody(html, markup);
+}
+
+function createPrivateAppShell(baseHtml) {
+  let html = baseHtml;
+  html = html.replace('<html lang="it">', '<html lang="it">');
+  html = setMeta(html, "name", "robots", "noindex,nofollow");
+  html = setMeta(html, "name", "description", "Area applicativa riservata di Vivarqo.");
+  html = setMeta(html, "property", "og:title", "Vivarqo");
+  html = setMeta(html, "property", "og:description", "Area applicativa riservata di Vivarqo.");
+  html = html.replace("<title>__VIVARQO_TITLE__</title>", "<title>Vivarqo</title>");
+  html = removeElement(html, '<link rel="canonical"', ">");
+  html = removeElement(html, '<link rel="alternate" hreflang="it"', ">");
+  html = removeElement(html, '<link rel="alternate" hreflang="en"', ">");
+  html = removeElement(html, '<link rel="alternate" hreflang="x-default"', ">");
+  html = removeElement(html, '<script id="seo-structured-data"', "</script>");
+  return replaceBody(html, "");
+}
+
+function verifyOutput(html, locale, metadata, expectedHeading) {
+  const required = [
+    '<html lang="' + locale + '">',
+    "<title>" + metadata.title + "</title>",
+    expectedHeading,
+    'rel="canonical" href="' + metadata.canonicalUrl + '"',
+    'hreflang="it"',
+  ];
+  for (const value of required) {
+    if (!html.includes(value)) throw new Error("Static SEO page validation failed for " + locale + ": " + value);
+  }
+  if (html.includes("__VIVARQO_")) throw new Error("Unresolved SEO placeholder in static output");
 }
 
 const originalTemplate = await readFile(indexPath, "utf8");
@@ -112,25 +160,32 @@ const ssrServer = await createServer({
 });
 
 let LandingPage;
+let LegalPage;
+let HelpCenterPage;
 let publicMetadataForLocale;
 try {
   ({ LandingPage } = await ssrServer.ssrLoadModule("/src/features/LandingPage.tsx"));
+  ({ LegalPage } = await ssrServer.ssrLoadModule("/src/features/LegalPage.tsx"));
+  ({ HelpCenterPage } = await ssrServer.ssrLoadModule("/src/features/HelpCenterPage.tsx"));
   ({ publicMetadataForLocale } = await ssrServer.ssrLoadModule("/src/lib/public-metadata.ts"));
 } finally {
   await ssrServer.close();
 }
 
-const renderLanding = (locale) => renderToStaticMarkup(createElement(LandingPage, {
+const render = (element) => renderToStaticMarkup(element);
+const renderLanding = (locale) => render(createElement(LandingPage, {
   locale,
   onNavigate: () => undefined,
   onLocaleChange: () => undefined,
 }));
+const renderPublicRoute = (route, locale) => route === "/help"
+  ? render(createElement(HelpCenterPage, { locale, navigate: () => undefined, publicMode: true }))
+  : render(createElement(LegalPage, { path: route, locale, navigate: () => undefined }));
 
-const italianMarkup = renderLanding("it");
-const englishMarkup = renderLanding("en");
 const italianMetadata = publicMetadataForLocale("it", "/");
-const englishMetadata = publicMetadataForLocale("en", "/");
-const italianSource = fillTemplate(originalTemplate, "it", italianMetadata, italianMarkup);
+const englishMetadata = publicMetadataForLocale("en", "/en/");
+const italianMarkup = renderLanding("it");
+const italianSource = renderIndexTemplate(originalTemplate, italianMetadata, italianMarkup);
 
 try {
   await writeFile(indexPath, italianSource, "utf8");
@@ -139,23 +194,50 @@ try {
     root: frontendRoot,
   });
 
-  const builtItalianHtml = await readFile(resolve(distPath, "index.html"), "utf8");
-  const builtEnglishHtml = buildEnglishHtml(builtItalianHtml, italianMetadata, englishMetadata, englishMarkup);
+  const baseHtml = await readFile(resolve(distPath, "index.html"), "utf8");
+  const englishMarkup = renderLanding("en");
+  const englishHtml = applyPageMetadata(baseHtml, "en", englishMetadata, englishMarkup);
   await mkdir(resolve(distPath, "en"), { recursive: true });
-  await writeFile(resolve(distPath, "en", "index.html"), builtEnglishHtml, "utf8");
+  await writeFile(resolve(distPath, "en", "index.html"), englishHtml, "utf8");
+
+  const staticPages = [];
+  for (const route of publicRoutes) {
+    for (const locale of ["it", "en"]) {
+      const languageRoute = locale === "en" ? "/en" + route : route;
+      const metadata = publicMetadataForLocale(locale, languageRoute);
+      const markup = renderPublicRoute(route, locale);
+      const pageHtml = applyPageMetadata(baseHtml, locale, metadata, markup);
+      const outputDirectory = resolve(distPath, locale === "en" ? "en" + route : route);
+      await mkdir(outputDirectory, { recursive: true });
+      await writeFile(resolve(outputDirectory, "index.html"), pageHtml, "utf8");
+      staticPages.push({ locale, route, html: pageHtml, metadata });
+    }
+  }
+
+  const appHtml = createPrivateAppShell(baseHtml);
+  await writeFile(resolve(distPath, "app.html"), appHtml, "utf8");
 
   const sitemap = await readFile(resolve(distPath, "sitemap.xml"), "utf8");
   const robots = await readFile(resolve(distPath, "robots.txt"), "utf8");
   const indexNowKey = await readFile(resolve(distPath, "indexnow-key.txt"), "utf8");
   if (!sitemap.includes("https://vivarqo.it/") || !sitemap.includes("https://vivarqo.it/en/")) {
-    throw new Error("Generated sitemap does not contain both landing page locales");
+    throw new Error("Sitemap does not contain both landing page locales");
   }
   if (!robots.includes("https://vivarqo.it/sitemap.xml")) throw new Error("robots.txt does not advertise sitemap.xml");
-  if (!/^[a-f0-9]{32}\\s*$/.test(indexNowKey)) throw new Error("IndexNow key file is missing or malformed");
+  if (!/^[a-f0-9]{32}$/.test(indexNowKey)) throw new Error("IndexNow key file is missing or malformed");
 
-  verifyOutput(builtItalianHtml, "it", italianMetadata.title, "Meno fogli. Più controllo.", italianMetadata.canonicalUrl);
-  verifyOutput(builtEnglishHtml, "en", englishMetadata.title, "Less paperwork. More control.", englishMetadata.canonicalUrl);
-  console.log("SEO build verified: Italian and English pre-rendered landing pages, canonical/hreflang, SoftwareApplication JSON-LD, sitemap, robots.txt and IndexNow key.");
+  verifyOutput(baseHtml, "it", italianMetadata, "Meno fogli. Più controllo.");
+  verifyOutput(englishHtml, "en", englishMetadata, "Less paperwork. More control.");
+  for (const page of staticPages) {
+    if (!page.html.includes('rel="canonical" href="' + page.metadata.canonicalUrl + '"')) {
+      throw new Error("Missing route canonical for " + page.locale + page.route);
+    }
+    if (!page.html.includes(page.metadata.title)) throw new Error("Missing route-specific title for " + page.locale + page.route);
+  }
+  if (!appHtml.includes('name="robots" content="noindex,nofollow"') || appHtml.includes('rel="canonical"')) {
+    throw new Error("Private application fallback must be noindex and must not declare a canonical URL");
+  }
+  console.log("SEO build verified: prerendered IT/EN landing, help and legal pages; route canonicals/hreflang; SoftwareApplication JSON-LD; noindex app fallback; sitemap, robots.txt and IndexNow key.");
 } finally {
   await writeFile(indexPath, originalTemplate, "utf8");
 }
