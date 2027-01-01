@@ -158,6 +158,7 @@ async function queueBillingEmail(
   paragraphsIt: string[],
   paragraphsEn: string[],
   occurredAt: Date,
+  links: Array<{ label: string; url: string }> = [],
 ): Promise<boolean> {
   const account = await tx.user.findFirst({
     where: { id: userId, deletedAt: null, accountStatus: "active" },
@@ -176,8 +177,112 @@ async function queueBillingEmail(
       title: english ? titleEn : titleIt,
       paragraphs: [english ? paragraphsEn.join("\n") : paragraphsIt.join("\n"), (english ? "Date and time: " : "Data e ora: ") + date + "."],
       actionPath: "/billing",
+      links,
     }),
   });
+}
+function formatBillingDate(date: Date, locale: string, timeZone: string): string {
+  try {
+    return new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "it-IT", {
+      dateStyle: "long",
+      timeZone,
+    }).format(date);
+  } catch {
+    return date.toISOString().slice(0, 10);
+  }
+}
+async function queueRecurringPaymentConfirmation(
+  tx: BillingTransaction,
+  userId: string,
+  subscriptionId: string,
+  invoice: StripeObject,
+  eventCreatedAt: Date,
+): Promise<boolean> {
+  const invoiceId = stringId(invoice.id);
+  if (!invoiceId) return false;
+  const [contract, account] = await Promise.all([
+    tx.subscriptionContract.findUnique({
+      where: { stripeSubscriptionId: subscriptionId },
+      select: { billingInterval: true, stripePriceId: true, currentPeriodStart: true, currentPeriodEnd: true },
+    }),
+    tx.user.findFirst({
+      where: { id: userId, deletedAt: null, accountStatus: "active" },
+      select: { email: true, emailVerifiedAt: true, locale: true, timezone: true },
+    }),
+  ]);
+  if (!account?.emailVerifiedAt) return false;
+
+  const english = account.locale === "en";
+  const billingInterval = contract?.billingInterval ??
+    (contract?.stripePriceId === env.STRIPE_PRICE_ANNUAL_ID ? "annual" :
+      contract?.stripePriceId === env.STRIPE_PRICE_MONTHLY_ID ? "monthly" : null);
+  const planIt = billingInterval === "annual" ? "Premium annuale" :
+    billingInterval === "monthly" ? "Premium mensile" : "Premium";
+  const planEn = billingInterval === "annual" ? "Annual Premium" :
+    billingInterval === "monthly" ? "Monthly Premium" : "Premium";
+
+  const lines = typeof invoice.lines === "object" && invoice.lines !== null &&
+    "data" in invoice.lines && Array.isArray((invoice.lines as { data?: unknown }).data)
+    ? (invoice.lines as { data: Array<Record<string, unknown>> }).data
+    : [];
+  const firstLinePeriod = lines.map((line) => line.period)
+    .find((period) => typeof period === "object" && period !== null) as Record<string, unknown> | undefined;
+  const periodStart = timestamp(invoice.period_start) ??
+    timestamp(firstLinePeriod?.start) ?? contract?.currentPeriodStart ?? null;
+  const periodEnd = timestamp(invoice.period_end) ??
+    timestamp(firstLinePeriod?.end) ?? contract?.currentPeriodEnd ?? null;
+  const reference = typeof invoice.number === "string" && invoice.number.trim()
+    ? invoice.number.trim()
+    : invoiceId;
+  const amountPaid = typeof invoice.amount_paid === "number" && Number.isFinite(invoice.amount_paid)
+    ? invoice.amount_paid
+    : null;
+  const currency = typeof invoice.currency === "string" && /^[a-z]{3}$/i.test(invoice.currency)
+    ? invoice.currency.toUpperCase()
+    : "EUR";
+  const amountLabel = amountPaid === null ? null : qrTemplateAmount(amountPaid, currency, english);
+  const periodLabel = periodStart && periodEnd
+    ? formatBillingDate(periodStart, account.locale, account.timezone) + " – " +
+      formatBillingDate(periodEnd, account.locale, account.timezone)
+    : null;
+
+  const paragraphsIt = [
+    "Abbiamo ricevuto il pagamento ricorrente del tuo abbonamento Vivarqo.",
+    "Piano: " + planIt,
+    ...(amountLabel ? ["Importo pagato: " + amountLabel] : []),
+    ...(periodLabel ? ["Periodo coperto: " + periodLabel] : []),
+    "Riferimento pagamento: " + reference,
+  ];
+  const paragraphsEn = [
+    "We have successfully received the recurring payment for your Vivarqo subscription.",
+    "Plan: " + planEn,
+    ...(amountLabel ? ["Amount paid: " + amountLabel] : []),
+    ...(periodLabel ? ["Covered period: " + periodLabel] : []),
+    "Payment reference: " + reference,
+  ];
+  const links: Array<{ label: string; url: string }> = [];
+  if (typeof invoice.hosted_invoice_url === "string") {
+    links.push({ label: english ? "View invoice" : "Apri fattura", url: invoice.hosted_invoice_url });
+  }
+  if (typeof invoice.invoice_pdf === "string") {
+    links.push({ label: english ? "Download invoice PDF" : "Scarica fattura PDF", url: invoice.invoice_pdf });
+  }
+  const transitions = typeof invoice.status_transitions === "object" && invoice.status_transitions !== null
+    ? invoice.status_transitions as Record<string, unknown>
+    : null;
+  const paidAt = timestamp(transitions?.paid_at) ?? eventCreatedAt;
+  return queueBillingEmail(
+    tx,
+    userId,
+    "billing:recurring-payment:" + invoiceId,
+    "billing_recurring_payment_succeeded",
+    "Pagamento Vivarqo ricevuto",
+    "Vivarqo payment received",
+    paragraphsIt,
+    paragraphsEn,
+    paidAt,
+    links,
+  );
 }
 async function lockBillingUser(tx: BillingTransaction, userId: string): Promise<void> {
   // Serialize all subscription lifecycle events for an account. Stripe webhook
@@ -192,11 +297,12 @@ async function applyInvoiceEvent(
   eventType: string,
   eventCreatedAt: Date,
   stripeEventId: string,
+  invoice?: StripeObject,
 ): Promise<void> {
   await lockBillingUser(tx, userId);
   const current = await tx.subscription.findFirst({
     where: { userId, stripeCustomerId: customerId, stripeSubscriptionId: subscriptionId },
-    select: { status: true, lastStripeEventCreatedAt: true, premiumAccessLostAt: true },
+    select: { status: true, lastStripeEventCreatedAt: true, premiumAccessLostAt: true, pastDueSince: true },
   });
   if (!current) return;
   if (current.lastStripeEventCreatedAt && eventCreatedAt <= current.lastStripeEventCreatedAt) return;
@@ -213,10 +319,15 @@ async function applyInvoiceEvent(
     data: {
       status: nextStatus,
       lastStripeEventCreatedAt: eventCreatedAt,
-      ...(eventType === "invoice.paid" && current.status === "past_due" ? { premiumAccessLostAt: null } : {}),
+      ...(eventType === "invoice.payment_failed" && nextStatus === "past_due"
+        ? { pastDueSince: current.status === "past_due" ? current.pastDueSince ?? eventCreatedAt : eventCreatedAt }
+        : {}),
+      ...(eventType === "invoice.paid" && current.status === "past_due"
+        ? { premiumAccessLostAt: null, pastDueSince: null }
+        : {}),
     },
   });
-  if (eventType === "invoice.payment_failed") {
+  if (eventType === "invoice.payment_failed" && nextStatus === "past_due") {
     await queueBillingEmail(
       tx, userId, "billing:payment-failed:" + stripeEventId, "billing_payment_failed",
       "Pagamento non riuscito", "Payment failed",
@@ -228,10 +339,16 @@ async function applyInvoiceEvent(
     await queueBillingEmail(
       tx, userId, "billing:payment-recovered:" + stripeEventId, "billing_payment_recovered",
       "Pagamento recuperato", "Payment recovered",
-      ["Il pagamento del tuo abbonamento Vivarqo è stato ricevuto correttamente. L'accesso Premium è stato ripristinato.",],
+      ["Il pagamento del tuo abbonamento Vivarqo è stato ricevuto correttamente. L'accesso Premium è stato ripristinato."],
       ["Your Vivarqo subscription payment was received successfully. Premium access has been restored."],
       eventCreatedAt,
     );
+  } else if (
+    eventType === "invoice.paid" &&
+    current.status !== "past_due" &&
+    invoice?.billing_reason === "subscription_cycle"
+  ) {
+    await queueRecurringPaymentConfirmation(tx, userId, subscriptionId, invoice, eventCreatedAt);
   }
 }
 
@@ -349,7 +466,10 @@ async function syncStripeEvent(tx: BillingTransaction, event: StripeEvent, price
     }
 
     const current = await tx.subscription.findUnique({
-      where: { userId }, select: { stripeSubscriptionId: true, status: true, cancelAtPeriodEnd: true, lastStripeEventCreatedAt: true },
+      where: { userId }, select: {
+        stripeSubscriptionId: true, status: true, cancelAtPeriodEnd: true,
+        lastStripeEventCreatedAt: true, pastDueSince: true,
+      },
     });
     // The account-level entitlement row is still protected from stale events,
     // including events for a previously replaced subscription.
@@ -369,6 +489,11 @@ async function syncStripeEvent(tx: BillingTransaction, event: StripeEvent, price
       currentPeriodEnd: timestamp(object.current_period_end),
       cancelAtPeriodEnd: object.cancel_at_period_end === true,
       ...(normalizedStatus(object.status) === "active" || normalizedStatus(object.status) === "trialing" ? { premiumAccessLostAt: null } : {}),
+      pastDueSince: contractStatus === "past_due"
+        ? (current?.stripeSubscriptionId === stripeSubscriptionId && current.status === "past_due"
+            ? current.pastDueSince ?? current.lastStripeEventCreatedAt ?? eventCreatedAt
+            : eventCreatedAt)
+        : null,
       lastStripeEventCreatedAt: eventCreatedAt,
     };
     await tx.subscription.upsert({ where: { userId }, create: { userId, ...data }, update: data });
@@ -709,7 +834,7 @@ async function syncStripeEvent(tx: BillingTransaction, event: StripeEvent, price
       select: { userId: true },
     });
     if (current) {
-      await applyInvoiceEvent(tx, current.userId, customerId, subscriptionId, eventType, eventCreatedAt, event.id);
+      await applyInvoiceEvent(tx, current.userId, customerId, subscriptionId, eventType, eventCreatedAt, event.id, object);
       return false;
     }
 
