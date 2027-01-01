@@ -3,9 +3,17 @@ import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 
 function uniqueSitemapUrls(xml, origin) {
-  const urls = [...xml.matchAll(/<loc>\\s*([^<]+?)\\s*<\\/loc>/gi)]
-    .map((match) => match[1].trim())
-    .filter((url, index, all) => all.indexOf(url) === index);
+  const urls = [];
+  let cursor = 0;
+  while (true) {
+    const start = xml.indexOf("<loc>", cursor);
+    if (start < 0) break;
+    const end = xml.indexOf("</loc>", start + 5);
+    if (end < 0) throw new Error("Malformed sitemap: a loc element is not closed");
+    const url = xml.slice(start + 5, end).trim();
+    if (url && !urls.includes(url)) urls.push(url);
+    cursor = end + 6;
+  }
   if (urls.length === 0) throw new Error("The sitemap does not contain any URLs");
   for (const url of urls) {
     const parsed = new URL(url);
