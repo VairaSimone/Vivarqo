@@ -6,10 +6,11 @@ import type { NotificationPreferencesDto, PushSubscriptionDto } from "@vivarqo/c
 import { translate } from "../../lib/i18n";
 import { useResource } from "../../hooks/useResource";
 import {
-  Alert, Button, EmptyState, ErrorState, Field, Icon, IconButton,
+  Alert, Badge, Button, EmptyState, ErrorState, Field, Icon, IconButton,
   Input, LoadingState, PageHeader, Panel, PanelHeader, Select, useToast
 } from "../../components/ui";
 import { requestConfirmation } from "../../components/GlobalDialogHost";
+import { detectPushEnvironment, getPushPermissionSteps, type PushEnvironment } from "./push-notification-setup";
 import "./NotificationSettingsPage.css";
 
 type NotificationSettingsValues = {
@@ -29,6 +30,11 @@ type NotificationPreferencesResponse = {
 };
 
 type BrowserPermission = NotificationPermission | "unsupported";
+type DeferredPwaInstallPrompt = Event & {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
+};
+type PwaInstallWindow = Window & { __deferredPwaInstallPrompt?: DeferredPwaInstallPrompt };
 
 type Copy = {
   title: string;
@@ -39,7 +45,6 @@ type Copy = {
   inAppDescription: string;
   push: string;
   pushDescription: string;
-  pushBrowserNote: string;
   registerBrowser: string;
   email: string;
   emailDescription: string;
@@ -103,9 +108,8 @@ const copy: Record<Locale, Copy> = {
     inApp: "Centro notifiche",
     inAppDescription: "Salva gli avvisi nella inbox interna di Vivarqo, consultabile dall'app.",
     push: "Notifiche push",
-    pushDescription: "Preferenza attiva per impostazione predefinita. Per ricevere gli avvisi su ciascun browser devi collegarlo una volta e autorizzare le notifiche.",
-    pushBrowserNote: "Il permesso del browser è richiesto separatamente su ogni dispositivo e non viene richiesto automaticamente.",
-    registerBrowser: "Collega questo browser",
+    pushDescription: "Questa preferenza vale per tutti i dispositivi collegati. Usa la procedura qui sopra per attivare le notifiche su questo dispositivo.",
+    registerBrowser: "Attiva notifiche su questo dispositivo",
     email: "Promemoria via email",
     emailDescription: "Invia all'indirizzo verificato del tuo account i promemoria delle attività quando raggiungono la scadenza. Le attività già scadute prima dell'attivazione non vengono inviate retroattivamente.",
     emailVerificationRequired: "Verifica l'indirizzo del tuo account per poter ricevere i promemoria via email.",
@@ -147,12 +151,7 @@ const copy: Record<Locale, Copy> = {
     deliveryDisclaimer: "Il test verifica che il server abbia messo in coda un tentativo. Non conferma che il browser o il dispositivo abbia ricevuto o mostrato la notifica.",
     permissionDeniedTitle: "Permesso notifiche bloccato",
     permissionDeniedDescription: "Il browser ha negato il permesso. Vivarqo non può riattivarlo al posto tuo: modifica l'autorizzazione dalle impostazioni del sito nel browser.",
-    permissionDeniedSteps: [
-      "Apri le impostazioni del sito dal lucchetto o dall'icona accanto all'indirizzo.",
-      "Imposta Notifiche su Consenti.",
-      "Ricarica Vivarqo e attiva di nuovo le notifiche push."
-    ],
-    browserUnsupported: "Questo browser non offre le API necessarie per Web Push. Su iPhone e iPad installa prima Vivarqo sulla schermata Home e aprilo dalla relativa icona. Puoi comunque usare il Centro notifiche interno.",
+    browserUnsupported: "Questo browser non supporta le notifiche push. Prova con una versione aggiornata di Safari, Chrome, Edge o Firefox. Puoi comunque usare il Centro notifiche interno.",
     on: "ON",
     off: "OFF",
     saveSuccess: "Preferenze salvate.",
@@ -170,9 +169,8 @@ const copy: Record<Locale, Copy> = {
     inApp: "Notification centre",
     inAppDescription: "Save alerts in Vivarqo's in-app inbox, available from the application.",
     push: "Push notifications",
-    pushDescription: "Enabled by default. To receive alerts in each browser, connect it once and grant notification permission.",
-    pushBrowserNote: "Browser permission is requested separately on each device and is never requested automatically.",
-    registerBrowser: "Connect this browser",
+    pushDescription: "This preference applies to all connected devices. Use the guide above to enable notifications on this device.",
+    registerBrowser: "Enable notifications on this device",
     email: "Email reminders",
     emailDescription: "Send task reminders to your verified account email address when they become due. Tasks that were already overdue before activation are not sent retroactively.",
     emailVerificationRequired: "Verify your account email address to receive email reminders.",
@@ -214,12 +212,7 @@ const copy: Record<Locale, Copy> = {
     deliveryDisclaimer: "The test checks whether the server queued a delivery attempt. It does not confirm that the browser or device received or displayed the notification.",
     permissionDeniedTitle: "Notification permission is blocked",
     permissionDeniedDescription: "Your browser denied permission. Vivarqo cannot change it for you: update this site's permission in your browser settings.",
-    permissionDeniedSteps: [
-      "Open site settings from the lock icon or the icon next to the address.",
-      "Set Notifications to Allow.",
-      "Reload Vivarqo and enable push notifications again."
-    ],
-    browserUnsupported: "This browser does not provide the APIs required for Web Push. On iPhone and iPad, first add Vivarqo to the Home Screen and open it from its icon. You can still use the in-app notification centre.",
+    browserUnsupported: "This browser does not support push notifications. Try an up-to-date version of Safari, Chrome, Edge or Firefox. You can still use the in-app notification centre.",
     on: "ON",
     off: "OFF",
     saveSuccess: "Preferences saved.",
@@ -279,6 +272,47 @@ function decodeVapidKey(value: string): Uint8Array {
   return Uint8Array.from(raw, (character) => character.charCodeAt(0));
 }
 
+
+function readPushEnvironment(): PushEnvironment {
+  const appleNavigator = navigator as Navigator & { standalone?: boolean };
+  return detectPushEnvironment({
+    userAgent: navigator.userAgent,
+    platform: navigator.platform,
+    maxTouchPoints: navigator.maxTouchPoints ?? 0,
+    displayModeStandalone: window.matchMedia("(display-mode: standalone)").matches,
+    legacyStandalone: appleNavigator.standalone === true,
+    secureContext: window.isSecureContext,
+    notificationApi: "Notification" in window,
+    serviceWorkerApi: "serviceWorker" in navigator,
+    pushManagerApi: "PushManager" in window
+  });
+}
+
+async function waitForServiceWorkerReady(locale: Locale, timeoutMs = 12_000): Promise<ServiceWorkerRegistration> {
+  const existing = await navigator.serviceWorker.getRegistration();
+  if (!existing) {
+    throw new Error(locale === "it"
+      ? "Vivarqo non ha ancora preparato il servizio notifiche. Ricarica la pagina e riprova."
+      : "Vivarqo has not prepared the notification service yet. Reload the page and try again.");
+  }
+  if (existing.active) return existing;
+  return new Promise((resolve, reject) => {
+    const timeout = window.setTimeout(() => {
+      reject(new Error(locale === "it" ? "Il servizio notifiche non è ancora pronto. Ricarica Vivarqo e riprova." : "The notification service is not ready yet. Reload Vivarqo and try again."));
+    }, timeoutMs);
+    void navigator.serviceWorker.ready.then(
+      (registration) => {
+        window.clearTimeout(timeout);
+        resolve(registration);
+      },
+      (reason: unknown) => {
+        window.clearTimeout(timeout);
+        reject(reason);
+      }
+    );
+  });
+}
+
 export function NotificationSettingsPage({ locale }: { locale: Locale }) {
   const t = (key: string) => translate(locale, key);
   const text = copy[locale];
@@ -299,6 +333,10 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
   const [testBusy, setTestBusy] = useState(false);
   const [error, setError] = useState("");
   const [permission, setPermission] = useState<BrowserPermission>(readBrowserPermission);
+  const [pushEnvironment, setPushEnvironment] = useState<PushEnvironment>(readPushEnvironment);
+  const [currentDeviceRegistered, setCurrentDeviceRegistered] = useState(false);
+  const [installPromptAvailable, setInstallPromptAvailable] = useState(() => Boolean((window as PwaInstallWindow).__deferredPwaInstallPrompt));
+  const [installBusy, setInstallBusy] = useState(false);
   const { toast, show } = useToast();
 
   useEffect(() => {
@@ -324,14 +362,45 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
   }, [prefs.data]);
 
   useEffect(() => {
-    const refreshPermission = () => setPermission(readBrowserPermission());
-    window.addEventListener("focus", refreshPermission);
-    document.addEventListener("visibilitychange", refreshPermission);
+    const refreshEnvironment = () => {
+      setPermission(readBrowserPermission());
+      setPushEnvironment(readPushEnvironment());
+      setInstallPromptAvailable(Boolean((window as PwaInstallWindow).__deferredPwaInstallPrompt));
+    };
+    window.addEventListener("focus", refreshEnvironment);
+    window.addEventListener("pwa-install-available", refreshEnvironment);
+    window.addEventListener("appinstalled", refreshEnvironment);
+    document.addEventListener("visibilitychange", refreshEnvironment);
     return () => {
-      window.removeEventListener("focus", refreshPermission);
-      document.removeEventListener("visibilitychange", refreshPermission);
+      window.removeEventListener("focus", refreshEnvironment);
+      window.removeEventListener("pwa-install-available", refreshEnvironment);
+      window.removeEventListener("appinstalled", refreshEnvironment);
+      document.removeEventListener("visibilitychange", refreshEnvironment);
     };
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function checkCurrentDevice() {
+      if (!pushEnvironment.supported || !subscriptions.data) {
+        setCurrentDeviceRegistered(false);
+        return;
+      }
+      try {
+        const registration = await navigator.serviceWorker.getRegistration();
+        const localSubscription = await registration?.pushManager.getSubscription();
+        if (cancelled) return;
+        setCurrentDeviceRegistered(Boolean(
+          localSubscription
+          && subscriptions.data?.subscriptions.some((item) => item.endpoint === localSubscription.endpoint)
+        ));
+      } catch {
+        if (!cancelled) setCurrentDeviceRegistered(false);
+      }
+    }
+    void checkCurrentDevice();
+    return () => { cancelled = true; };
+  }, [pushEnvironment.supported, permission, subscriptions.data]);
 
   async function savePreferences(event: FormEvent) {
     event.preventDefault();
@@ -370,20 +439,25 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
     setError("");
 
     try {
-      if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
+      const environment = readPushEnvironment();
+      setPushEnvironment(environment);
+      if (environment.requiresHomeScreenInstall) {
+        throw new Error(locale === "it"
+          ? "Prima aggiungi Vivarqo alla schermata Home e aprilo dalla nuova icona."
+          : "First add Vivarqo to your Home Screen and open it from the new icon.");
+      }
+      if (!environment.supported) {
         setPermission("unsupported");
         throw new Error(text.browserUnsupported);
       }
 
-      // Start the permission request directly from the user's click, before
-      // awaiting network or service-worker work that could consume activation.
+      // The permission prompt must be opened immediately from this click.
       const permissionPromise = Notification.permission === "granted"
         ? Promise.resolve<NotificationPermission>("granted")
         : Notification.requestPermission();
 
-      const [key, currentRegistration, grantedPermission] = await Promise.all([
+      const [key, grantedPermission] = await Promise.all([
         api.get<{ publicKey: string | null }>("/push/public-key"),
-        navigator.serviceWorker.getRegistration(),
         permissionPromise
       ]);
       setPermission(grantedPermission);
@@ -392,14 +466,9 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
           ? text.permissionDeniedDescription
           : text.pushEnableError);
       }
-      if (!currentRegistration) {
-        throw new Error(locale === "it"
-          ? "Il service worker non è ancora installato. Apri Vivarqo nella versione pubblicata e riprova."
-          : "The service worker is not installed yet. Open the deployed version of Vivarqo and try again.");
-      }
       if (!key.publicKey) throw new Error(text.pushNotConfigured);
 
-      const registration = currentRegistration.active ? currentRegistration : await navigator.serviceWorker.ready;
+      const registration = await waitForServiceWorkerReady(locale);
       const existing = await registration.pushManager.getSubscription();
       const subscription = existing ?? await registration.pushManager.subscribe({
         userVisibleOnly: true,
@@ -417,6 +486,7 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
       });
       await api.patch("/notification-preferences", { pushEnabled: true });
       setValues((current) => ({ ...current, pushEnabled: true }));
+      setCurrentDeviceRegistered(true);
       prefs.reload();
       subscriptions.reload();
       show(text.saveSuccess, "success");
@@ -430,6 +500,26 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
       setError(message);
     } finally {
       setPushBusy(false);
+    }
+  }
+
+  async function installVivarqo() {
+    const target = window as PwaInstallWindow;
+    const prompt = target.__deferredPwaInstallPrompt;
+    if (!prompt || installBusy) return;
+    setInstallBusy(true);
+    try {
+      await prompt.prompt();
+      const choice = await prompt.userChoice;
+      delete target.__deferredPwaInstallPrompt;
+      setInstallPromptAvailable(false);
+      show(choice.outcome === "accepted"
+        ? (locale === "it" ? "Vivarqo è stato aggiunto alle app del dispositivo." : "Vivarqo was added to your apps.")
+        : (locale === "it" ? "Puoi installare Vivarqo anche più tardi." : "You can install Vivarqo later."), "info");
+    } catch {
+      setError(locale === "it" ? "Non è stato possibile aprire la procedura di installazione." : "The installation prompt could not be opened.");
+    } finally {
+      setInstallBusy(false);
     }
   }
 
@@ -522,7 +612,8 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
     return priority.indexOf(a) - priority.indexOf(b);
   });
   const permissionDenied = permission === "denied";
-  const permissionUnsupported = permission === "unsupported";
+  const permissionUnsupported = !pushEnvironment.supported && !pushEnvironment.requiresHomeScreenInstall;
+  const pushConnectedOnThisDevice = currentDeviceRegistered && values.pushEnabled && permission === "granted";
   const canTest = values.pushEnabled && (subscriptions.data?.subscriptions.length ?? 0) > 0 && !testBusy;
 
   return (
@@ -532,6 +623,108 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
         title={text.title}
         description={text.description}
       />
+
+      <Panel className="notification-push-setup">
+        <div className="notification-push-setup-heading">
+          <div>
+            <h2>{locale === "it" ? "Configura le notifiche su questo dispositivo" : "Set up notifications on this device"}</h2>
+            <p>{locale === "it"
+              ? "Ti guidiamo noi: bastano pochi passaggi e Vivarqo potrà avvisarti anche quando non è aperto."
+              : "We will guide you through it. A few steps are all it takes for Vivarqo to alert you when it is not open."}</p>
+          </div>
+          {pushConnectedOnThisDevice && <Badge tone="success">{locale === "it" ? "Dispositivo collegato" : "Device connected"}</Badge>}
+        </div>
+
+        {pushEnvironment.requiresHomeScreenInstall ? (
+          <div className="notification-push-setup-ios">
+            <Alert tone="info">
+              <div>
+                <strong>{locale === "it" ? "Su iPhone e iPad serve prima aggiungere Vivarqo alla schermata Home" : "On iPhone and iPad, add Vivarqo to the Home Screen first"}</strong>
+                <p>{locale === "it"
+                  ? "È un requisito di Apple: le notifiche push funzionano nella versione web app installata, non nella normale scheda di Safari."
+                  : "This is an Apple requirement: web push works in the installed Home Screen web app, not in a normal Safari tab."}</p>
+              </div>
+            </Alert>
+            <ol>
+              <li>{locale === "it" ? "Apri Vivarqo in Safari." : "Open Vivarqo in Safari."}</li>
+              <li>{locale === "it" ? "Tocca Menu pagina o Condividi, poi scegli Aggiungi alla schermata Home." : "Tap the Page menu or Share, then choose Add to Home Screen."}</li>
+              <li>{locale === "it" ? "Attiva Apri come app Web, se compare, poi tocca Aggiungi." : "Turn on Open as Web App, if shown, then tap Add."}</li>
+            </ol>
+            <p className="notification-push-setup-note">{locale === "it"
+              ? "Importante: dopo averla aggiunta, chiudi Safari e apri Vivarqo dalla nuova icona. Da lì potrai premere Attiva notifiche."
+              : "Important: after adding it, close Safari and open Vivarqo from the new icon. Then you can tap Enable notifications."}</p>
+          </div>
+        ) : !pushEnvironment.supported ? (
+          <Alert tone="warning">{pushEnvironment.platform === "ios" && pushEnvironment.installed
+            ? (locale === "it"
+                ? "Aggiorna iOS o iPadOS alla versione 16.4 o successiva per usare le notifiche push. Puoi comunque usare il Centro notifiche interno."
+                : "Update iOS or iPadOS to version 16.4 or later to use push notifications. You can still use the in-app notification centre.")
+            : text.browserUnsupported}</Alert>
+        ) : permissionDenied ? (
+          <div className="notification-permission-help">
+            <Alert tone="warning">
+              <div>
+                <strong>{text.permissionDeniedTitle}</strong>
+                <p>{text.permissionDeniedDescription}</p>
+                <ol>{getPushPermissionSteps(locale, pushEnvironment.platform, pushEnvironment.browser).map((step) => <li key={step}>{step}</li>)}</ol>
+              </div>
+            </Alert>
+            <Button type="button" variant="secondary" disabled={pushBusy} onClick={() => {
+              const nextPermission = readBrowserPermission();
+              setPermission(nextPermission);
+              setPushEnvironment(readPushEnvironment());
+              if (nextPermission !== "denied") void enablePush();
+            }}>
+              {locale === "it" ? "Ho aggiornato il permesso, riprova" : "I updated the permission, try again"}
+            </Button>
+          </div>
+        ) : pushConnectedOnThisDevice ? (
+          <div className="notification-push-setup-connected">
+            <Alert tone="success">
+              {locale === "it"
+                ? "Questo dispositivo è collegato e le notifiche push sono attive."
+                : "This device is connected and push notifications are enabled."}
+            </Alert>
+            <Button type="button" variant="secondary" onClick={() => void testPush()} disabled={!canTest}>
+              <Icon name="bell" size={16} />
+              {testBusy
+                ? (locale === "it" ? "Invio test…" : "Sending test…")
+                : (locale === "it" ? "Invia una notifica di prova" : "Send a test notification")}
+            </Button>
+          </div>
+        ) : (
+          <div className="notification-push-setup-actions">
+            {permission === "granted" && currentDeviceRegistered && !values.pushEnabled && (
+              <Alert tone="info">
+                {locale === "it"
+                  ? "Il dispositivo è già collegato, ma le notifiche push sono disattivate nelle preferenze Vivarqo."
+                  : "This device is already connected, but push notifications are disabled in your Vivarqo preferences."}
+              </Alert>
+            )}
+            <Button type="button" onClick={() => void enablePush()} disabled={pushBusy}>
+              <Icon name="bell" size={16} />
+              {pushBusy
+                ? (locale === "it" ? "Attivazione…" : "Enabling…")
+                : permission === "granted"
+                  ? (locale === "it" ? "Completa il collegamento" : "Complete device setup")
+                  : text.registerBrowser}
+            </Button>
+          </div>
+        )}
+
+        {installPromptAvailable && !pushEnvironment.requiresHomeScreenInstall && (
+          <div className="notification-push-install-option">
+            <p>{locale === "it"
+              ? "Facoltativo: installa Vivarqo per trovarlo più facilmente tra le app. Non è necessario per attivare le notifiche su questo browser."
+              : "Optional: install Vivarqo to find it more easily among your apps. Installation is not required to enable notifications in this browser."}</p>
+            <Button type="button" variant="secondary" onClick={() => void installVivarqo()} disabled={installBusy}>
+              {installBusy
+                ? (locale === "it" ? "Apertura…" : "Opening…")
+                : (locale === "it" ? "Installa Vivarqo" : "Install Vivarqo")}
+            </Button>
+          </div>
+        )}
+      </Panel>
 
       <Alert tone="warning">
         <div className="notification-push-delivery-notice">
@@ -582,21 +775,6 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
                   />
                 </span>
               </label>
-
-              {values.pushEnabled && (
-                <div className="notification-push-register">
-                  <small>{text.pushBrowserNote}</small>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => void enablePush()}
-                    disabled={pushBusy || permissionUnsupported}
-                  >
-                    <Icon name="bell" size={16} />
-                    {text.registerBrowser}
-                  </Button>
-                </div>
-              )}
 
               <label className="notification-switch-row">
                 <span className="notification-switch-copy">
@@ -656,24 +834,6 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
                 </Select>
               </Field>
             </section>
-
-            {permissionUnsupported && (
-              <Alert tone="warning">{text.browserUnsupported}</Alert>
-            )}
-            {permission === "granted" && (
-              <p className="muted-note">{locale === "it" ? "Il browser ha concesso il permesso alle notifiche. L'invio resta subordinato all'attivazione di Web Push in Vivarqo." : "The browser has granted notification permission. Sending still requires Web Push to be enabled in Vivarqo."}</p>
-            )}
-            {permissionDenied && (
-              <div className="notification-permission-help">
-                <Alert tone="warning">
-                  <div>
-                    <strong>{text.permissionDeniedTitle}</strong>
-                    <p>{text.permissionDeniedDescription}</p>
-                    <ol>{text.permissionDeniedSteps.map((step) => <li key={step}>{step}</li>)}</ol>
-                  </div>
-                </Alert>
-              </div>
-            )}
 
             <section className="notification-preference-group">
               <div className="notification-preference-heading">

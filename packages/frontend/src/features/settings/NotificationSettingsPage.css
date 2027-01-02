@@ -356,34 +356,118 @@
   }
 }
 
-.notification-push-register {
+
+.notification-push-setup {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding: 20px 22px;
+}
+
+.notification-push-setup-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.notification-push-setup-heading h2 {
+  margin: 0 0 5px;
+  color: var(--text);
+  font-size: 17px;
+  line-height: 1.35;
+}
+
+.notification-push-setup-heading p,
+.notification-push-setup-note,
+.notification-push-install-option p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.notification-push-setup-ios,
+.notification-push-setup-connected,
+.notification-push-setup-actions {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.notification-push-setup-ios .alert {
+  align-items: flex-start;
+}
+
+.notification-push-setup-ios .alert p {
+  margin: 5px 0 0;
+  line-height: 1.5;
+}
+
+.notification-push-setup-ios ol {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  padding-left: 24px;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.notification-push-setup-ios li {
+  padding-left: 3px;
+}
+
+.notification-push-setup-note {
+  padding: 11px 13px;
+  border-left: 3px solid var(--forest-2);
+  background: var(--surface-soft);
+  border-radius: 0 8px 8px 0;
+}
+
+.notification-push-setup-actions > .btn,
+.notification-push-setup-connected > .btn {
+  justify-self: start;
+  min-height: 44px;
+}
+
+.notification-push-install-option {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--border);
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
 }
 
-.notification-push-register small {
-  min-width: 0;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.5;
+.notification-push-install-option p {
+  max-width: 680px;
 }
 
-.notification-push-register .btn {
+.notification-push-install-option .btn {
   flex: 0 0 auto;
   min-height: 42px;
 }
 
 @media (max-width: 760px) {
-  .notification-push-register {
-    align-items: stretch;
-    flex-direction: column;
+  .notification-push-setup {
+    padding: 15px;
   }
 
-  .notification-push-register .btn {
+  .notification-push-setup-heading {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 9px;
+  }
+
+  .notification-push-setup-actions > .btn,
+  .notification-push-setup-connected > .btn,
+  .notification-push-install-option .btn {
     width: 100%;
+  }
+
+  .notification-push-install-option {
+    align-items: stretch;
+    flex-direction: column;
   }
 }
