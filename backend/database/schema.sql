@@ -2914,3 +2914,26 @@ CREATE INDEX "private_object_deletion_jobs_status_next_attempt_idx"
 CREATE INDEX "private_object_deletion_jobs_completed_idx"
   ON "private_object_deletion_jobs" ("completed_at")
   WHERE "completed_at" IS NOT NULL;
+
+
+-- ---------------------------------------------------------------------------
+-- 19. Anagrafica cedente e dichiarazione privata di trasferimento CITES
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS breeder_profiles (
+    user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    full_name VARCHAR(120),
+    tax_code VARCHAR(16),
+    address VARCHAR(240),
+    postal_code VARCHAR(16),
+    city VARCHAR(120),
+    province VARCHAR(80),
+    phone VARCHAR(40),
+    breeder_name VARCHAR(160),
+    facility_address VARCHAR(240),
+    created_at TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+ALTER TABLE animal_transfers
+  ADD COLUMN IF NOT EXISTS cites_declaration JSONB;
