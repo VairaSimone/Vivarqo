@@ -147,7 +147,7 @@ export function CitesTransferDeclaration({ declaration, locale, onClose }: {
             <tr><th>{it ? "Precedente allevatore" : "Previous breeder"}</th><td>{animal.previousBreeder || "—"}</td></tr>
             <tr><th>{it ? "Note sulla provenienza" : "Origin notes"}</th><td>{animal.originDescription || "—"}</td></tr>
           </tbody>
-        </table></table>
+        </table>
       </section>
 
       <section>
