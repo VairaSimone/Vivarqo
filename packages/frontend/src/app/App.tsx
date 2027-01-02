@@ -423,9 +423,9 @@ export function App() {
 
   if (!authReady) return <div className="app-boot"><span className="brand-mark"><Icon name="leaf" /></span><LoadingState /></div>;
 
-  if (!user && routeOnly(path) === "/help") {
+  if (routeOnly(path) === "/help") {
     return withCookieBanner(<Suspense fallback={<div className="app-boot" role="status"><LoadingState /></div>}>
-      <HelpCenterPage locale={locale} navigate={navigate} publicMode />
+      <HelpCenterPage locale={locale} navigate={navigate} publicMode={!user} />
     </Suspense>);
   }
 

@@ -6,7 +6,7 @@ import { LegalPage } from "./LegalPage";
 describe("LegalPage localized navigation", () => {
   it("keeps English legal links and the app entry point under /en", () => {
     const html = renderToStaticMarkup(createElement(LegalPage, {
-      path: "/legal/privacy/",
+      path: "/legal/privacy",
       locale: "en",
       navigate: () => undefined,
     }));
@@ -21,7 +21,7 @@ describe("LegalPage localized navigation", () => {
 
   it("keeps Italian legal links and the app entry point at the root", () => {
     const html = renderToStaticMarkup(createElement(LegalPage, {
-      path: "/legal/privacy/",
+      path: "/legal/privacy",
       locale: "it",
       navigate: () => undefined,
     }));

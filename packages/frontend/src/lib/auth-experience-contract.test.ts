@@ -79,7 +79,7 @@ describe("authentication experience contract", () => {
   it("makes feature guides and the public support form available without an account", () => {
     expect(landing).toContain('href={english ? "/en/help/" : "/help/"}');
     expect(app).toContain('routeOnly(path) === "/help"');
-    expect(app).toContain("publicMode");
+    expect(app).toContain("publicMode={!user}");
     expect(help).toContain("publicMode = false");
     expect(help).toContain('api.post("/feedback/public"');
     expect(help).toContain('api.post("/feedback", payload)');
