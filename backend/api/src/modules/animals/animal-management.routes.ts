@@ -290,7 +290,7 @@ export function createAnimalManagementRouter(){
   const a=ctx(s),animalId=getId(q.params.id);
   const animal=await prisma.animal.findFirst({
     where:{id:animalId,userId:a.userId},
-    include:{identifiers:true,birdProfile:true},
+    include:{identifiers:true,birdProfile:true,speciesCatalog:true},
   });
   if(!animal)throw new AppError(404,"ANIMAL_NOT_FOUND","Animal not found");
   const transfers=await prisma.animalTransfer.findMany({
