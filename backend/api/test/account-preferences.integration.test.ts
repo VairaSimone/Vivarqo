@@ -26,6 +26,75 @@ describe.skipIf(!enabled)("Account preferences PostgreSQL integration", () => {
     await prisma.$disconnect();
   });
 
+  it("persists breeder profile data for CITES transfer documents", async () => {
+    const email = `breeder-profile-${randomUUID()}@example.com`;
+    const user = await prisma.user.create({
+      data: {
+        email,
+        passwordHash: await argon2.hash(password, {
+          type: argon2.argon2id,
+          memoryCost: 19_456,
+          timeCost: 2,
+          parallelism: 1,
+        }),
+        displayName: "Breeder Profile Integration",
+        emailVerifiedAt: new Date(),
+        accountConfiguration: { create: { animalCategories: ["reptiles"] } },
+      },
+    });
+    userIds.push(user.id);
+
+    const agent = request.agent(app);
+    const csrf = (await agent.get("/api/v1/auth/csrf").expect(200)).body.csrfToken as string;
+    await agent.post("/api/v1/auth/login")
+      .set("Origin", origin)
+      .set("X-CSRF-Token", csrf)
+      .send({ email, password })
+      .expect(200);
+
+    const initial = await agent.get("/api/v1/account/breeder-profile").expect(200);
+    expect(initial.body.profile.fullName).toBe("Breeder Profile Integration");
+    expect(initial.body.profile.email).toBe(email);
+    expect(initial.body.profile.taxCode).toBe("");
+
+    const payload = {
+      fullName: "Mario Rossi",
+      taxCode: "RSSMRA80A01L219X",
+      address: "Via Roma 10",
+      postalCode: "10100",
+      city: "Torino",
+      province: "TO",
+      phone: "+39 011 1234567",
+      breederName: "Allevamento Rossi",
+      facilityAddress: "Via delle Serre 4",
+    };
+    const saved = await agent.patch("/api/v1/account/breeder-profile")
+      .set("Origin", origin)
+      .set("X-CSRF-Token", csrf)
+      .send(payload)
+      .expect(200);
+
+    expect(saved.body.profile).toMatchObject({ ...payload, email });
+    const persisted = await prisma.breederProfile.findUnique({ where: { userId: user.id } });
+    expect(persisted).toMatchObject({
+      fullName: payload.fullName,
+      taxCode: payload.taxCode,
+      address: payload.address,
+      postalCode: payload.postalCode,
+      city: payload.city,
+      province: payload.province,
+      phone: payload.phone,
+      breederName: payload.breederName,
+      facilityAddress: payload.facilityAddress,
+    });
+
+    await agent.patch("/api/v1/account/breeder-profile")
+      .set("Origin", origin)
+      .set("X-CSRF-Token", csrf)
+      .send({ unexpected: "field" })
+      .expect(400);
+  });
+
   it("persists the operational dashboard widget and still rejects duplicate order entries", async () => {
     const email = `dashboard-layout-${randomUUID()}@example.com`;
     const user = await prisma.user.create({

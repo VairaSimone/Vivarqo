@@ -7,6 +7,7 @@ import { translate } from "../../lib/i18n";
 import { normalizeThemePreference, type ThemePreference } from "../../lib/theme-preference";
 import { useResource } from "../../hooks/useResource";
 import { Alert, Badge, Button, Field, Icon, Input, Modal, PageHeader, Panel, PanelHeader, Select, useToast } from "../../components/ui";
+import { BreederProfilePanel } from "./BreederProfilePanel";
 import "./AccountSettingsPage.css";
 
 type PreferencesForm = {
@@ -288,6 +289,7 @@ export function AccountSettingsPage({ locale, user, onLocaleChange, onUserUpdate
 
   const sectionOptions = [
     { value: "profile", label: t("profileSection") },
+    { value: "breeder-profile", label: locale === "it" ? "Dati allevatore" : "Breeder details" },
     { value: "display-preferences", label: t("displayPreferencesSection") },
     { value: "security", label: t("securitySection") },
     { value: "danger-zone", label: t("dangerSection") }
@@ -415,6 +417,10 @@ export function AccountSettingsPage({ locale, user, onLocaleChange, onUserUpdate
               </div>
             </form>
           </Panel>
+        </section>
+
+        <section id="breeder-profile" className="account-settings-section">
+          <BreederProfilePanel locale={locale} />
         </section>
 
         <section id="display-preferences" className="account-settings-section">

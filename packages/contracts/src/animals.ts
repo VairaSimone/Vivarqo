@@ -151,3 +151,64 @@ export interface PublicShareDto {
   visibleFields: string[];
   url: string;
 }
+
+export interface CitesTransferDeclarationPartyDto {
+  fullName: string;
+  taxCode: string;
+  address: string;
+  postalCode: string;
+  city: string;
+  province: string;
+  phone: string | null;
+  email: string | null;
+  breederName: string | null;
+  facilityAddress?: string | null;
+}
+
+export interface CitesTransferDeclarationDto {
+  version: 1;
+  generatedAt: string;
+  transferType: "sale" | "gift" | "breeder_transfer" | string;
+  transferredAt: string;
+  seller: CitesTransferDeclarationPartyDto;
+  recipient: CitesTransferDeclarationPartyDto;
+  animal: {
+    id: string;
+    name: string;
+    species: string;
+    commonName: string | null;
+    sex: string;
+    morph: string | null;
+    birthDate: string | null;
+    markings: Array<{ type: string; value: string }>;
+    citesNumber: string;
+    citesAnnex: string | null;
+    citesAuthority: string | null;
+    citesIssuedAt: string | null;
+    citesExpiresAt: string | null;
+    originType: string | null;
+    originScope: string | null;
+    originPlace: string | null;
+    previousOwner: string | null;
+    previousBreeder: string | null;
+    originDescription: string | null;
+  };
+  provenance: {
+    country: string | null;
+    countryOfProvenance: string | null;
+    sourceCode: string | null;
+    documentType: string | null;
+    documentNumber: string | null;
+    documentDate: string | null;
+    authority: string | null;
+    importPermitNumber: string | null;
+    importPermitDate: string | null;
+    citesCertificateNumber: string | null;
+    citesCertificateDate: string | null;
+    purchaseInvoiceNumber: string | null;
+    purchaseInvoiceDate: string | null;
+    purchaseInvoiceCompany: string | null;
+    customsDocumentNumber: string | null;
+    customsDocumentDate: string | null;
+  };
+}

@@ -441,3 +441,10 @@
     transition: none;
   }
 }
+
+.account-settings-hint {
+  margin: 0 0 16px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.55;
+}

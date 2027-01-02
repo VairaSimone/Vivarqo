@@ -40,6 +40,7 @@ model User {
   notificationPreferences NotificationPreferences?
   userPreference           UserPreference?
   accountConfiguration    AccountConfiguration?
+  breederProfile          BreederProfile?
   aquariums               Aquarium[]
   aviaries                Aviary[]
   companionCareRecords    CompanionCareRecord[]
@@ -1436,6 +1437,24 @@ model UserPreference {
 }
 
 
+model BreederProfile {
+  userId           String   @id @map("user_id") @db.Uuid
+  fullName         String?  @map("full_name") @db.VarChar(120)
+  taxCode          String?  @map("tax_code") @db.VarChar(16)
+  address          String?  @db.VarChar(240)
+  postalCode       String?  @map("postal_code") @db.VarChar(16)
+  city             String?  @db.VarChar(120)
+  province         String?  @db.VarChar(80)
+  phone            String?  @db.VarChar(40)
+  breederName      String?  @map("breeder_name") @db.VarChar(160)
+  facilityAddress  String?  @map("facility_address") @db.VarChar(240)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("breeder_profiles")
+}
+
 model AccountConfiguration {
   userId              String    @id @map("user_id") @db.Uuid
   animalCategories   String[]   @default([]) @map("animal_categories") @db.VarChar(24)
@@ -1871,6 +1890,7 @@ model AnimalTransfer {
   transferredAt DateTime @map("transferred_at") @db.Timestamptz(6)
   priceCents BigInt? @map("price_cents")
   notes String?
+  citesDeclaration Json? @map("cites_declaration") @db.JsonB
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   animal Animal @relation(fields: [animalId], references: [id], onDelete: Restrict)

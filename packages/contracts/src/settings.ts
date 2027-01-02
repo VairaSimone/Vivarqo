@@ -91,3 +91,16 @@ export interface SettingsUserDto {
   timezone: string;
   emailVerifiedAt: string | null;
 }
+
+export interface BreederProfileDto {
+  fullName: string;
+  email: string;
+  taxCode: string;
+  address: string;
+  postalCode: string;
+  city: string;
+  province: string;
+  phone: string;
+  breederName: string;
+  facilityAddress: string;
+}

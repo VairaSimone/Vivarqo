@@ -27,7 +27,41 @@ const locationPatchSchema=z.object({name:z.string().trim().min(1).max(120).optio
 const moveSchema=z.object({animalIds:z.array(uuid).min(1).max(500),toLocationId:uuid.nullable(),movedAt:z.string().datetime({offset:true}).optional(),reason:z.string().trim().max(500).nullable().optional()}).strict();
 const bulkQrSchema=z.object({animalIds:z.array(uuid).min(1).max(500),kind:z.enum(["internal","public"]).default("internal")}).strict();
 const savedFilterSchema=z.object({name:z.string().trim().min(1).max(80),filters:z.record(z.string(),z.unknown()).default({})}).strict();
-const transferSchema=z.object({type:z.enum(["sale","gift","breeder_transfer"]),recipientName:z.string().trim().min(1).max(160),recipientEmail:z.string().trim().email().max(254).nullable().optional(),recipientBreeder:z.string().trim().max(160).nullable().optional(),transferredAt:z.string().datetime({offset:true}),priceCents:z.number().int().nonnegative().max(100000000).nullable().optional(),notes:z.string().trim().max(5000).nullable().optional()}).strict();
+const transferSchema=z.object({
+  type:z.enum(["sale","gift","breeder_transfer"]),
+  recipientName:z.string().trim().min(1).max(160),
+  recipientEmail:z.string().trim().email().max(254).nullable().optional(),
+  recipientBreeder:z.string().trim().max(160).nullable().optional(),
+  recipientTaxCode:z.string().trim().max(16).nullable().optional(),
+  recipientAddress:z.string().trim().max(240).nullable().optional(),
+  recipientPostalCode:z.string().trim().max(16).nullable().optional(),
+  recipientCity:z.string().trim().max(120).nullable().optional(),
+  recipientProvince:z.string().trim().max(80).nullable().optional(),
+  recipientPhone:z.string().trim().max(40).nullable().optional(),
+  citesAnnex:z.string().trim().max(24).nullable().optional(),
+  citesAuthority:z.string().trim().max(160).nullable().optional(),
+  citesIssuedAt:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  citesExpiresAt:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  originCountry:z.string().trim().max(120).nullable().optional(),
+  originDocumentType:z.enum(["birth_notification","cites_certificate","import_permit","purchase_document","previous_declaration","other"]).nullable().optional(),
+  originDocumentNumber:z.string().trim().max(160).nullable().optional(),
+  originDocumentDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  originAuthority:z.string().trim().max(160).nullable().optional(),
+  countryOfProvenance:z.string().trim().max(120).nullable().optional(),
+  sourceCode:z.string().trim().max(24).nullable().optional(),
+  importPermitNumber:z.string().trim().max(160).nullable().optional(),
+  importPermitDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  citesCertificateNumber:z.string().trim().max(160).nullable().optional(),
+  citesCertificateDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  purchaseInvoiceNumber:z.string().trim().max(160).nullable().optional(),
+  purchaseInvoiceDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  purchaseInvoiceCompany:z.string().trim().max(160).nullable().optional(),
+  customsDocumentNumber:z.string().trim().max(160).nullable().optional(),
+  customsDocumentDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  transferredAt:z.string().datetime({offset:true}),
+  priceCents:z.number().int().nonnegative().max(100000000).nullable().optional(),
+  notes:z.string().trim().max(5000).nullable().optional(),
+}).strict();
 export function createAnimalManagementRouter(){
  const router=Router();
  router.get("/animals/locations",requireSession,async(_q,s)=>{const a=ctx(s);const locations=await prisma.animalLocation.findMany({where:{userId:a.userId},orderBy:[{sortOrder:"asc"},{name:"asc"}],include:{_count:{select:{animals:true,children:true}}}});s.json({locations});});
@@ -89,7 +123,208 @@ export function createAnimalManagementRouter(){
  router.get("/animals/filters",requireSession,async(_q,s)=>{const a=ctx(s);s.json({filters:await prisma.savedAnimalFilter.findMany({where:{userId:a.userId},orderBy:{updatedAt:"desc"}})});});
  router.post("/animals/filters",requireSession,async(q,s)=>{const a=ctx(s),v=parse(savedFilterSchema,q.body);const filter=await prisma.savedAnimalFilter.upsert({where:{userId_name:{userId:a.userId,name:v.name}},create:{...v,filters:v.filters as never,userId:a.userId},update:{filters:v.filters as never}});s.status(201).json({filter});});
  router.delete("/animals/filters/:id",requireSession,async(q,s)=>{const a=ctx(s),x=await prisma.savedAnimalFilter.deleteMany({where:{id:getId(q.params.id),userId:a.userId}});if(!x.count)throw new AppError(404,"FILTER_NOT_FOUND","Saved filter not found");s.status(204).send();});
- router.post("/animals/:id/transfers",requireSession,async(q,s)=>{const a=ctx(s),animalId=getId(q.params.id),v=parse(transferSchema,q.body);const transfer=await prisma.$transaction(async tx=>{const animal=await tx.animal.findFirst({where:{id:animalId,userId:a.userId,status:"active"},select:{id:true,name:true,identifier:true,locationId:true}});if(!animal)throw new AppError(404,"ANIMAL_NOT_FOUND","Active animal not found");const t=await tx.animalTransfer.create({data:{userId:a.userId,animalId,transferType:v.type,recipientName:v.recipientName,recipientEmail:v.recipientEmail??null,recipientBreeder:v.recipientBreeder??null,transferredAt:new Date(v.transferredAt),priceCents:v.priceCents==null?null:BigInt(v.priceCents),notes:v.notes??null}});if(v.type==="sale"&&v.priceCents!=null&&v.priceCents>0){await tx.financeEntry.create({data:{userId:a.userId,animalId,entryType:"income",occurredOn:new Date(v.transferredAt.slice(0,10)+"T00:00:00.000Z"),amountCents:BigInt(v.priceCents),currency:"EUR",category:"Vendita",description:"Vendita "+animal.name+(animal.identifier?" ("+animal.identifier+")":"")+" a "+v.recipientName,sourceTransferId:t.id}});}if(animal.locationId)await tx.animalLocationMove.create({data:{userId:a.userId,animalId,fromLocationId:animal.locationId,toLocationId:null,movedAt:new Date(v.transferredAt),reason:"Animal ceded or transferred"}});await tx.animal.update({where:{id:animalId},data:{status:v.type==="sale"?"sold":"transferred",locationId:null}});return t;},{isolationLevel:"Serializable"});s.status(201).json({transfer:{...transfer,priceCents:transfer.priceCents?.toString()??null}});});
- router.get("/animals/:id/transfers",requireSession,async(q,s)=>{const a=ctx(s),animalId=getId(q.params.id);if(!await prisma.animal.findFirst({where:{id:animalId,userId:a.userId},select:{id:true}}))throw new AppError(404,"ANIMAL_NOT_FOUND","Animal not found");const transfers=await prisma.animalTransfer.findMany({where:{animalId,userId:a.userId},orderBy:{transferredAt:"desc"}});s.json({transfers:transfers.map(t=>({...t,priceCents:t.priceCents?.toString()??null}))});});
+ router.post("/animals/:id/transfers",requireSession,async(q,s)=>{
+  const a=ctx(s),animalId=getId(q.params.id),v=parse(transferSchema,q.body);
+  const transfer=await prisma.$transaction(async tx=>{
+    const animal=await tx.animal.findFirst({
+      where:{id:animalId,userId:a.userId,status:"active"},
+      include:{identifiers:true,birdProfile:true,speciesCatalog:true},
+    });
+    if(!animal)throw new AppError(404,"ANIMAL_NOT_FOUND","Active animal not found");
+
+    const citesNumber=animal.birdProfile?.citesNumber
+      ?? animal.identifiers.find((identifier)=>identifier.identifierType==="cites")?.value
+      ?? null;
+    const isCites=Boolean(citesNumber?.trim());
+    let citesDeclaration: Prisma.InputJsonValue | typeof Prisma.DbNull = Prisma.DbNull;
+
+    if(isCites){
+      const user=await tx.user.findUnique({
+        where:{id:a.userId},
+        select:{displayName:true,email:true,breederProfile:true},
+      });
+      const profile=user?.breederProfile;
+      const requiredSellerFields: Array<[string,string|null|undefined]> = [
+        ["fullName",profile?.fullName],
+        ["taxCode",profile?.taxCode],
+        ["address",profile?.address],
+        ["postalCode",profile?.postalCode],
+        ["city",profile?.city],
+        ["province",profile?.province],
+        ["phone",profile?.phone],
+      ];
+      const missingSellerFields=requiredSellerFields.filter(([,value])=>!value?.trim()).map(([field])=>field);
+      if(!user || missingSellerFields.length){
+        throw new AppError(409,"BREEDER_PROFILE_INCOMPLETE","Complete the breeder profile before recording a CITES transfer",{missingFields:missingSellerFields});
+      }
+
+      const requiredRecipientFields: Array<[string,string|null|undefined]> = [
+        ["taxCode",v.recipientTaxCode],
+        ["address",v.recipientAddress],
+        ["postalCode",v.recipientPostalCode],
+        ["city",v.recipientCity],
+        ["province",v.recipientProvince],
+      ];
+      const missingRecipientFields=requiredRecipientFields.filter(([,value])=>!value?.trim()).map(([field])=>field);
+      if(missingRecipientFields.length){
+        throw new AppError(400,"CITES_RECIPIENT_DATA_REQUIRED","Complete the recipient details for the CITES declaration",{missingFields:missingRecipientFields});
+      }
+
+      const clean=(value:string|null|undefined)=>value?.trim()||null;
+      const asIsoDate=(value:Date|null|undefined)=>value?value.toISOString().slice(0,10):null;
+      const markings=animal.identifiers
+        .filter((identifier)=>["microchip","ring","individual"].includes(identifier.identifierType))
+        .map((identifier)=>({type:identifier.identifierType,value:identifier.value}));
+      const declaration={
+        version:1,
+        generatedAt:new Date().toISOString(),
+        transferType:v.type,
+        transferredAt:new Date(v.transferredAt).toISOString(),
+        seller:{
+          fullName:profile.fullName,
+          taxCode:profile.taxCode,
+          address:profile.address,
+          postalCode:profile.postalCode,
+          city:profile.city,
+          province:profile.province,
+          phone:profile.phone,
+          email:user.email,
+          breederName:clean(profile.breederName),
+          facilityAddress:clean(profile.facilityAddress),
+        },
+        recipient:{
+          fullName:v.recipientName,
+          taxCode:clean(v.recipientTaxCode),
+          address:clean(v.recipientAddress),
+          postalCode:clean(v.recipientPostalCode),
+          city:clean(v.recipientCity),
+          province:clean(v.recipientProvince),
+          phone:clean(v.recipientPhone),
+          email:clean(v.recipientEmail),
+          breederName:clean(v.recipientBreeder),
+        },
+        animal:{
+          id:animal.id,
+          name:animal.name,
+          species:animal.species,
+          commonName:animal.speciesCatalog?.commonName??null,
+          sex:animal.sex,
+          morph:animal.morph,
+          birthDate:asIsoDate(animal.birthDate),
+          markings,
+          citesNumber,
+          citesAnnex:clean(v.citesAnnex)??animal.birdProfile?.citesAnnex??null,
+          citesAuthority:clean(v.citesAuthority)??animal.birdProfile?.citesAuthority??null,
+          citesIssuedAt:v.citesIssuedAt??asIsoDate(animal.birdProfile?.citesIssuedAt),
+          citesExpiresAt:v.citesExpiresAt??asIsoDate(animal.birdProfile?.citesExpiresAt),
+          originType:animal.originType,
+          originScope:animal.originScope,
+          originPlace:animal.originPlace,
+          previousOwner:animal.previousOwner,
+          previousBreeder:animal.previousBreeder,
+          originDescription:animal.originDescription,
+        },
+        provenance:{
+          country:clean(v.originCountry)??clean(animal.originPlace),
+          countryOfProvenance:clean(v.countryOfProvenance),
+          sourceCode:clean(v.sourceCode),
+          documentType:v.originDocumentType??null,
+          documentNumber:clean(v.originDocumentNumber),
+          documentDate:v.originDocumentDate??null,
+          authority:clean(v.originAuthority),
+          importPermitNumber:clean(v.importPermitNumber),
+          importPermitDate:v.importPermitDate??null,
+          citesCertificateNumber:clean(v.citesCertificateNumber)??clean(citesNumber),
+          citesCertificateDate:v.citesCertificateDate??asIsoDate(animal.birdProfile?.citesIssuedAt),
+          purchaseInvoiceNumber:clean(v.purchaseInvoiceNumber),
+          purchaseInvoiceDate:v.purchaseInvoiceDate??null,
+          purchaseInvoiceCompany:clean(v.purchaseInvoiceCompany),
+          customsDocumentNumber:clean(v.customsDocumentNumber),
+          customsDocumentDate:v.customsDocumentDate??null,
+        },
+      };
+      citesDeclaration=declaration as Prisma.InputJsonValue;
+    }
+
+    const t=await tx.animalTransfer.create({
+      data:{
+        userId:a.userId,
+        animalId,
+        transferType:v.type,
+        recipientName:v.recipientName,
+        recipientEmail:v.recipientEmail??null,
+        recipientBreeder:v.recipientBreeder??null,
+        transferredAt:new Date(v.transferredAt),
+        priceCents:v.priceCents==null?null:BigInt(v.priceCents),
+        notes:v.notes??null,
+        citesDeclaration,
+      },
+    });
+    if(v.type==="sale"&&v.priceCents!=null&&v.priceCents>0){
+      await tx.financeEntry.create({
+        data:{
+          userId:a.userId,
+          animalId,
+          entryType:"income",
+          occurredOn:new Date(v.transferredAt.slice(0,10)+"T00:00:00.000Z"),
+          amountCents:BigInt(v.priceCents),
+          currency:"EUR",
+          category:"Vendita",
+          description:"Vendita "+animal.name+(animal.identifier?" ("+animal.identifier+")":"")+" a "+v.recipientName,
+          sourceTransferId:t.id,
+        },
+      });
+    }
+    if(animal.locationId){
+      await tx.animalLocationMove.create({
+        data:{userId:a.userId,animalId,fromLocationId:animal.locationId,toLocationId:null,movedAt:new Date(v.transferredAt),reason:"Animal ceded or transferred"},
+      });
+    }
+    await tx.animal.update({where:{id:animalId},data:{status:v.type==="sale"?"sold":"transferred",locationId:null}});
+    return t;
+  },{isolationLevel:"Serializable"});
+  s.status(201).json({transfer:{...transfer,priceCents:transfer.priceCents?.toString()??null}});
+ });
+
+ router.get("/animals/:id/transfers",requireSession,async(q,s)=>{
+  const a=ctx(s),animalId=getId(q.params.id);
+  const animal=await prisma.animal.findFirst({
+    where:{id:animalId,userId:a.userId},
+    include:{identifiers:true,birdProfile:true},
+  });
+  if(!animal)throw new AppError(404,"ANIMAL_NOT_FOUND","Animal not found");
+  const transfers=await prisma.animalTransfer.findMany({
+    where:{animalId,userId:a.userId},
+    orderBy:{transferredAt:"desc"},
+  });
+  const citesNumber=animal.birdProfile?.citesNumber
+    ?? animal.identifiers.find((identifier)=>identifier.identifierType==="cites")?.value
+    ?? null;
+  s.json({
+    animal:{
+      id:animal.id,
+      name:animal.name,
+      species:animal.species,
+      commonName:animal.speciesCatalog?.commonName??null,
+      sex:animal.sex,
+      morph:animal.morph,
+      birthDate:animal.birthDate,
+      isCites:Boolean(citesNumber?.trim()),
+      citesNumber,
+      citesAnnex:animal.birdProfile?.citesAnnex??null,
+      citesAuthority:animal.birdProfile?.citesAuthority??null,
+      citesIssuedAt:animal.birdProfile?.citesIssuedAt??null,
+      citesExpiresAt:animal.birdProfile?.citesExpiresAt??null,
+      originType:animal.originType,
+      originScope:animal.originScope,
+      originPlace:animal.originPlace,
+      originDescription:animal.originDescription,
+      markings:animal.identifiers
+        .filter((identifier)=>["microchip","ring","individual"].includes(identifier.identifierType))
+        .map((identifier)=>({type:identifier.identifierType,value:identifier.value})),
+    },
+    transfers:transfers.map(t=>({...t,priceCents:t.priceCents?.toString()??null})),
+  });
+ });
  return router;
 }

@@ -28,6 +28,18 @@ function parseBody<T extends z.ZodType>(schema: T, value: unknown): z.output<T> 
   return parsed.data;
 }
 
+const breederProfilePatchSchema = z.object({
+  fullName: z.string().trim().max(120).nullable().optional(),
+  taxCode: z.string().trim().max(16).nullable().optional(),
+  address: z.string().trim().max(240).nullable().optional(),
+  postalCode: z.string().trim().max(16).nullable().optional(),
+  city: z.string().trim().max(120).nullable().optional(),
+  province: z.string().trim().max(80).nullable().optional(),
+  phone: z.string().trim().max(40).nullable().optional(),
+  breederName: z.string().trim().max(160).nullable().optional(),
+  facilityAddress: z.string().trim().max(240).nullable().optional(),
+}).strict().refine((value) => Object.keys(value).length > 0, "At least one breeder profile field is required");
+
 const termsAcceptanceSchema = z.object({
   accepted: z.literal(true),
   termsVersion: z.literal(CURRENT_TERMS_VERSION),
@@ -62,6 +74,78 @@ export function createAccountRouter(
 ) {
   const router = Router();
   const emailSender = sender ?? createConfiguredEmailSender();
+
+  router.get("/breeder-profile", requireSession, async (_req, res) => {
+    const auth = res.locals.auth as AuthContext;
+    const [user, savedProfile] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: auth.userId },
+        select: { displayName: true, email: true },
+      }),
+      prisma.breederProfile.findUnique({ where: { userId: auth.userId } }),
+    ]);
+    if (!user) throw new AppError(404, "ACCOUNT_NOT_FOUND", "Account not found");
+
+    res.setHeader("Cache-Control", "private, no-store");
+    res.status(200).json({
+      profile: {
+        fullName: savedProfile?.fullName ?? user.displayName,
+        email: user.email,
+        taxCode: savedProfile?.taxCode ?? "",
+        address: savedProfile?.address ?? "",
+        postalCode: savedProfile?.postalCode ?? "",
+        city: savedProfile?.city ?? "",
+        province: savedProfile?.province ?? "",
+        phone: savedProfile?.phone ?? "",
+        breederName: savedProfile?.breederName ?? "",
+        facilityAddress: savedProfile?.facilityAddress ?? "",
+      },
+    });
+  });
+
+  router.patch("/breeder-profile", requireSession, async (req, res) => {
+    const auth = res.locals.auth as AuthContext;
+    const input = parseBody(breederProfilePatchSchema, req.body);
+    const data = {
+      ...(input.fullName !== undefined ? { fullName: input.fullName?.trim() || null } : {}),
+      ...(input.taxCode !== undefined ? { taxCode: input.taxCode?.trim() || null } : {}),
+      ...(input.address !== undefined ? { address: input.address?.trim() || null } : {}),
+      ...(input.postalCode !== undefined ? { postalCode: input.postalCode?.trim() || null } : {}),
+      ...(input.city !== undefined ? { city: input.city?.trim() || null } : {}),
+      ...(input.province !== undefined ? { province: input.province?.trim() || null } : {}),
+      ...(input.phone !== undefined ? { phone: input.phone?.trim() || null } : {}),
+      ...(input.breederName !== undefined ? { breederName: input.breederName?.trim() || null } : {}),
+      ...(input.facilityAddress !== undefined ? { facilityAddress: input.facilityAddress?.trim() || null } : {}),
+    };
+    const [savedProfile, user] = await Promise.all([
+      prisma.breederProfile.upsert({
+        where: { userId: auth.userId },
+        create: { userId: auth.userId, ...data },
+        update: data,
+      }),
+      prisma.user.findUnique({
+        where: { id: auth.userId },
+        select: { displayName: true, email: true },
+      }),
+    ]);
+    if (!user) throw new AppError(404, "ACCOUNT_NOT_FOUND", "Account not found");
+
+    res.setHeader("Cache-Control", "private, no-store");
+    res.status(200).json({
+      profile: {
+        fullName: savedProfile.fullName ?? user.displayName,
+        email: user.email,
+        taxCode: savedProfile.taxCode ?? "",
+        address: savedProfile.address ?? "",
+        postalCode: savedProfile.postalCode ?? "",
+        city: savedProfile.city ?? "",
+        province: savedProfile.province ?? "",
+        phone: savedProfile.phone ?? "",
+        breederName: savedProfile.breederName ?? "",
+        facilityAddress: savedProfile.facilityAddress ?? "",
+      },
+    });
+  });
 
   router.get("/preferences", requireSession, async (_req, res) => {
     const auth = res.locals.auth as AuthContext;

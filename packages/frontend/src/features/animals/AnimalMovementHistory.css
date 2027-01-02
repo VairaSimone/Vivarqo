@@ -1,0 +1,30 @@
+.animal-cites-transfer-intro {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-subtle, #d9e0d8);
+  border-radius: 12px;
+  background: var(--surface-secondary, #f7f8f6);
+}
+.animal-cites-transfer-intro strong {
+  display: block;
+  margin-bottom: 4px;
+}
+.animal-cites-transfer-intro p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.animal-cites-recipient-fields {
+  margin-top: 4px;
+}
+.animal-cites-print-action {
+  margin-top: 10px;
+}
+@media (max-width: 640px) {
+  .animal-cites-transfer-intro {
+    flex-direction: column;
+  }
+}
