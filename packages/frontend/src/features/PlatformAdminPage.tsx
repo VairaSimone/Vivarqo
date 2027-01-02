@@ -7,6 +7,8 @@ import {
   Panel, PanelHeader, Select, Textarea,
 } from "../components/ui";
 import "./PlatformAdminPage.css";
+import { PlatformBroadcastPanel } from "./PlatformBroadcastPanel";
+import "./PlatformBroadcastPanel.css";
 
 type SupportCounts = {
   animals: number;
@@ -426,6 +428,8 @@ export function PlatformAdminPage({ locale }: { locale: Locale }) {
         ? "Support access is read-only for customer data. You can only change platform role or account status from this console. Passwords, session tokens and raw document files are never displayed."
         : "L'accesso ai dati dei clienti è in sola lettura. Da questa console puoi modificare soltanto il ruolo piattaforma e lo stato dell'account. Password, token di sessione e file originali non vengono mostrati."}
     </Alert>
+
+    <PlatformBroadcastPanel locale={locale} />
 
     {message && <Alert tone="success">{message}</Alert>}
     {actionError && <Alert tone="danger">{actionError}</Alert>}

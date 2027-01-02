@@ -70,6 +70,7 @@ model User {
   termsAcceptances         TermsAcceptance[]
   consumerWithdrawals      ConsumerWithdrawal[]
   auditEvents             AuditEvent[]
+  platformBroadcasts      PlatformBroadcast[] @relation("PlatformBroadcastActor")
   geneticGenes            GeneticGene[]
   geneticHistoryChanges   AnimalGeneticTraitHistory[] @relation("GeneticHistoryChangedBy")
   ownedWorkspaceMemberships WorkspaceMembership[] @relation("WorkspaceOwner")
@@ -2255,4 +2256,32 @@ model ReptileBrumationPeriod {
   animal         Animal   @relation(fields: [animalId], references: [id], onDelete: Cascade)
   @@index([animalId, startedAt(sort: Desc)], map: "reptile_brumation_animal_started_idx")
   @@map("reptile_brumation_periods")
+}
+
+
+model PlatformBroadcast {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdByUserId String?   @map("created_by_user_id") @db.Uuid
+  channel         String    @db.VarChar(10)
+  titleIt         String    @map("title_it") @db.VarChar(160)
+  bodyIt          String    @map("body_it")
+  titleEn         String    @map("title_en") @db.VarChar(160)
+  bodyEn          String    @map("body_en")
+  filters         Json      @default("{}") @db.JsonB
+  status          String    @default("queued") @db.VarChar(20)
+  cursorUserId    String?   @map("cursor_user_id") @db.Uuid
+  matchedUsers    Int       @default(0) @map("matched_users")
+  processedUsers  Int       @default(0) @map("processed_users")
+  emailQueued     Int       @default(0) @map("email_queued")
+  pushQueued      Int       @default(0) @map("push_queued")
+  errorCode       String?   @map("error_code") @db.VarChar(80)
+  startedAt       DateTime? @map("started_at") @db.Timestamptz(6)
+  completedAt     DateTime? @map("completed_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy       User?     @relation("PlatformBroadcastActor", fields: [createdByUserId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt], map: "platform_broadcasts_status_created_idx")
+  @@index([createdByUserId, createdAt(sort: Desc)], map: "platform_broadcasts_created_by_created_idx")
+  @@map("platform_broadcasts")
 }

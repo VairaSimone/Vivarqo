@@ -5,6 +5,13 @@ import { AppError } from "../../errors/app-error.js";
 import { persistentRateLimit } from "../../middleware/persistent-rate-limit.js";
 import { prisma } from "../../db/prisma.js";
 import { requireSession, type AuthContext } from "../auth/session.js";
+import {
+  broadcastEmailEligibility,
+  broadcastPushEligibility,
+  buildBroadcastBaseWhere,
+  broadcastPreviewSchema,
+  createBroadcastSchema,
+} from "./platform-broadcasts.service.js";
 
 const pageSchema = z.object({
   page: z.coerce.number().int().min(1).max(100_000).default(1),
@@ -89,6 +96,133 @@ export function createPlatformAdminRouter() {
   const router = Router();
   router.use(requireSession, requirePlatformAdmin);
   router.use(persistentRateLimit(120, "platform-admin-support-read"));
+
+  router.get("/broadcasts", async (_req, res) => {
+    const broadcasts = await prisma.platformBroadcast.findMany({
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: 20,
+      select: {
+        id: true,
+        channel: true,
+        status: true,
+        titleIt: true,
+        titleEn: true,
+        matchedUsers: true,
+        processedUsers: true,
+        emailQueued: true,
+        pushQueued: true,
+        createdAt: true,
+        completedAt: true,
+        errorCode: true,
+      },
+    });
+    res.status(200).json({ broadcasts });
+  });
+
+  router.post("/broadcasts/preview", persistentRateLimit(30, "platform-admin-broadcast-preview"), async (req, res) => {
+    const parsed = broadcastPreviewSchema.safeParse(req.body);
+    if (!parsed.success) {
+      throw new AppError(400, "VALIDATION_ERROR", "Invalid broadcast audience filters", {
+        issues: parsed.error.issues.map((issue) => ({
+          path: issue.path.map(String).join("."),
+          message: issue.message,
+        })),
+      });
+    }
+    const { channel, filters } = parsed.data;
+    const base = buildBroadcastBaseWhere(filters);
+    const emailWhere: Prisma.UserWhereInput = { AND: [base, broadcastEmailEligibility] };
+    const pushWhere: Prisma.UserWhereInput = { AND: [base, broadcastPushEligibility] };
+    const totalWhere: Prisma.UserWhereInput = channel === "email"
+      ? emailWhere
+      : channel === "push"
+        ? pushWhere
+        : { AND: [base, { OR: [broadcastEmailEligibility, broadcastPushEligibility] }] };
+    const [emailRecipients, pushRecipients, matchedUsers] = await Promise.all([
+      channel === "push" ? Promise.resolve(0) : prisma.user.count({ where: emailWhere }),
+      channel === "email" ? Promise.resolve(0) : prisma.user.count({ where: pushWhere }),
+      prisma.user.count({ where: totalWhere }),
+    ]);
+    res.status(200).json({ matchedUsers, emailRecipients, pushRecipients });
+  });
+
+  router.post("/broadcasts", persistentRateLimit(10, "platform-admin-broadcast-create"), async (req, res) => {
+    const parsed = createBroadcastSchema.safeParse(req.body);
+    if (!parsed.success) {
+      throw new AppError(400, "VALIDATION_ERROR", "Invalid platform broadcast", {
+        issues: parsed.error.issues.map((issue) => ({
+          path: issue.path.map(String).join("."),
+          message: issue.message,
+        })),
+      });
+    }
+
+    const { channel, filters, italian, english } = parsed.data;
+    const base = buildBroadcastBaseWhere(filters);
+    const emailWhere: Prisma.UserWhereInput = { AND: [base, broadcastEmailEligibility] };
+    const pushWhere: Prisma.UserWhereInput = { AND: [base, broadcastPushEligibility] };
+    const totalWhere: Prisma.UserWhereInput = channel === "email"
+      ? emailWhere
+      : channel === "push"
+        ? pushWhere
+        : { AND: [base, { OR: [broadcastEmailEligibility, broadcastPushEligibility] }] };
+    const [emailRecipients, pushRecipients, matchedUsers] = await Promise.all([
+      channel === "push" ? Promise.resolve(0) : prisma.user.count({ where: emailWhere }),
+      channel === "email" ? Promise.resolve(0) : prisma.user.count({ where: pushWhere }),
+      prisma.user.count({ where: totalWhere }),
+    ]);
+    if (matchedUsers === 0) {
+      throw new AppError(409, "BROADCAST_AUDIENCE_EMPTY", "No active users match the selected filters and delivery preferences");
+    }
+
+    const auth = res.locals.auth as AuthContext;
+    const campaign = await prisma.$transaction(async (tx) => {
+      const created = await tx.platformBroadcast.create({
+        data: {
+          createdByUserId: auth.userId,
+          channel,
+          titleIt: italian.title,
+          bodyIt: italian.body,
+          titleEn: english.title,
+          bodyEn: english.body,
+          filters: filters as Prisma.InputJsonValue,
+          matchedUsers,
+        },
+        select: {
+          id: true,
+          channel: true,
+          status: true,
+          matchedUsers: true,
+          createdAt: true,
+        },
+      });
+      await tx.auditEvent.create({
+        data: {
+          userId: auth.userId,
+          action: "platform_admin.broadcast_queued",
+          entityType: "platform_broadcast",
+          entityId: created.id,
+          requestId: requestIdFromResponse(res),
+          metadata: {
+            channel,
+            matchedUsers,
+            emailRecipients,
+            pushRecipients,
+            filters: filters as Prisma.InputJsonValue,
+            titleIt: italian.title,
+            titleEn: english.title,
+          },
+        },
+      });
+      return created;
+    });
+
+    res.status(202).json({
+      campaign,
+      audience: { matchedUsers, emailRecipients, pushRecipients },
+    });
+  });
+
   router.get("/users", async (req, res) => {
     const parsed = pageSchema.safeParse(req.query);
     if (!parsed.success) {

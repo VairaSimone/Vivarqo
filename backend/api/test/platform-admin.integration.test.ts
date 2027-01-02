@@ -225,4 +225,48 @@ describe.skipIf(!integrationEnabled)("Platform administrator support console", (
     expect(selfRoleChange.status).toBe(409);
     expect(selfRoleChange.body.code).toBe("PLATFORM_ADMIN_SELF_CHANGE_DISABLED");
   });
+  it("previews a filtered audience and queues an admin announcement", async () => {
+    await prisma.notificationPreferences.upsert({
+      where: { userId: targetId },
+      create: { userId: targetId, serviceEmailEnabled: true },
+      update: { serviceEmailEnabled: true },
+    });
+    const admin = await signIn(testEmails[0]!);
+    const filters = {
+      locale: "it",
+      subscription: "all",
+      hasAnimals: "yes",
+      emailVerification: "verified",
+      includePlatformAdmins: false,
+    };
+    const preview = await admin.agent
+      .post("/api/v1/admin/broadcasts/preview")
+      .set("Origin", origin)
+      .set("X-CSRF-Token", admin.csrfToken)
+      .send({ channel: "email", filters });
+    expect(preview.status).toBe(200);
+    expect(preview.body.matchedUsers).toBeGreaterThanOrEqual(1);
+    expect(preview.body.emailRecipients).toBeGreaterThanOrEqual(1);
+    expect(preview.body.pushRecipients).toBe(0);
+
+    const queued = await admin.agent
+      .post("/api/v1/admin/broadcasts")
+      .set("Origin", origin)
+      .set("X-CSRF-Token", admin.csrfToken)
+      .send({
+        channel: "email",
+        filters,
+        italian: { title: "Aggiornamento Vivarqo", body: "Una comunicazione di prova." },
+        english: { title: "Vivarqo update", body: "A test announcement." },
+      });
+    expect(queued.status).toBe(202);
+    expect(queued.body.campaign).toMatchObject({ status: "queued" });
+    expect(queued.body.audience.matchedUsers).toBeGreaterThanOrEqual(1);
+    const stored = await prisma.platformBroadcast.findUnique({
+      where: { id: queued.body.campaign.id as string },
+    });
+    expect(stored?.createdByUserId).toBe(adminId);
+    expect(stored?.titleIt).toBe("Aggiornamento Vivarqo");
+  });
+
 });

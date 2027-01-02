@@ -163,7 +163,9 @@ async function processOne(now: Date): Promise<boolean> {
     }, {
       // Push alerts may appear on a locked device. Never expose user-entered task
       // titles, animal names, medication details or inventory quantities there.
-      title: attempt.notification.category === "task_due"
+      title: attempt.notification.category === "announcement"
+        ? attempt.notification.title
+        : attempt.notification.category === "task_due"
         ? (english ? "Vivarqo reminder" : "Promemoria Vivarqo")
         : attempt.notification.category === "reproduction"
           ? (english ? "Breeding reminder" : "Promemoria riproduzione")
@@ -177,7 +179,9 @@ async function processOne(now: Date): Promise<boolean> {
                 ? (english ? "Inventory alert" : "Avviso inventario")
                 : "Vivarqo",
       // Keep category-specific details inside the authenticated in-app centre.
-      body: attempt.notification.category === "inventory"
+      body: attempt.notification.category === "announcement"
+        ? attempt.notification.body
+        : attempt.notification.category === "inventory"
         ? (english ? "Check your stock levels and expiry dates." : "Controlla le scorte e le date di scadenza.")
         : attempt.notification.category === "reproduction"
           ? (english ? "Check your breeding and incubation tasks." : "Controlla le attività di riproduzione e incubazione.")

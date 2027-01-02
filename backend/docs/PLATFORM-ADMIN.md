@@ -31,3 +31,11 @@ The support console does not expose passwords, session tokens, authentication to
 ## Entitlements
 
 Platform administrators do not require a subscription, have no animal/document/storage quotas, and see every paid QR layout as unlocked. This does not alter Stripe payment history or mark a subscription as paid.
+
+## Platform announcements
+
+The support console includes a campaign composer for service announcements by email, push notification, or both. Administrators can filter by account language, subscription status, whether the account has animal profiles, email verification, registration date, and whether platform administrators should be included.
+
+The audience preview counts active, non-deleted accounts eligible for the selected channel. Blocked/deleted accounts are always excluded. Email is queued only for verified addresses with service email enabled; push is queued only for accounts with push enabled and at least one registered device. The delivery workers re-check channel preferences, account status and push quiet hours before delivery.
+
+Each campaign stores Italian and English copy and is queued for background processing in batches of 100 accounts. Batch progress and delivery-queue counts are visible in the recent-campaign list. The campaign creation and audience filters are recorded in the platform audit log. Campaigns are announcements/service communications, not a bulk marketing or newsletter system.
