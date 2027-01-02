@@ -719,9 +719,9 @@ export function LegalPage({ path, locale, navigate }: {
             </a>
           ))}
         </nav>
-        <button className="btn btn-secondary btn-sm" type="button" onClick={() => navigate("/login")}>
+        <a className="btn btn-secondary btn-sm" href={it ? "/login" : "/en/login"}>
           {it ? "Torna all'app" : "Back to app"}
-        </button>
+        </a>
       </footer>
     </main>
   );
