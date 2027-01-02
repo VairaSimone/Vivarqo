@@ -13,6 +13,7 @@ describe("authentication experience contract", () => {
   const app = read("src/app/App.tsx");
   const billing = read("src/features/settings/BillingPage.tsx");
   const help = read("src/features/HelpCenterPage.tsx");
+  const legal = read("src/features/LegalPage.tsx");
 
   it("keeps all six auth routes in one stateful flow and preserves the email", () => {
     for (const mode of ["login", "register", "forgot", "reset", "verify", "resend"]) {
@@ -76,7 +77,7 @@ describe("authentication experience contract", () => {
     expect(app).toContain("!hasAcceptedCurrentTerms(result.user)");
   });
 
-  it("makes feature guides and the public support form available without an account", () => {
+  it("keeps the help centre reachable for visitors and signed-in users", () => {
     expect(landing).toContain('href={english ? "/en/help/" : "/help/"}');
     expect(app).toContain('routeOnly(path) === "/help"');
     expect(app).toContain("publicMode={!user}");
@@ -84,5 +85,10 @@ describe("authentication experience contract", () => {
     expect(help).toContain('api.post("/feedback/public"');
     expect(help).toContain('api.post("/feedback", payload)');
     expect(help).toContain('navigate(publicMode ? "/register?plan=free" : item.path)');
+  });
+
+  it("keeps cross-document and app-entry links localized in legal pages", () => {
+    expect(legal).toContain('href={(it ? "" : "/en") + document.path + "/"}');
+    expect(legal).toContain('<a className="btn btn-secondary btn-sm" href={it ? "/login" : "/en/login"}>');
   });
 });
