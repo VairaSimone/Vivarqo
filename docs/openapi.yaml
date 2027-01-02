@@ -5105,6 +5105,65 @@ paths:
                 $ref: '#/components/schemas/AccountPreferencesResponse'
         '400':
           $ref: '#/components/responses/Error'
+  /api/v1/account/breeder-profile:
+    get:
+      operationId: getBreederProfile
+      tags: [Account]
+      summary: Recupera i dati anagrafici del cedente usati nelle dichiarazioni CITES
+      responses:
+        '200':
+          description: Dati allevatore salvati e email dell'account.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [profile]
+                properties:
+                  profile:
+                    $ref: '#/components/schemas/BreederProfile'
+        '401':
+          $ref: '#/components/responses/Error'
+    patch:
+      operationId: updateBreederProfile
+      tags: [Account]
+      summary: Crea o aggiorna i dati anagrafici del cedente
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/account/account.routes.ts
+          symbol: breederProfilePatchSchema
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                fullName: { type: [string, 'null'], maxLength: 120 }
+                taxCode: { type: [string, 'null'], maxLength: 16 }
+                address: { type: [string, 'null'], maxLength: 240 }
+                postalCode: { type: [string, 'null'], maxLength: 16 }
+                city: { type: [string, 'null'], maxLength: 120 }
+                province: { type: [string, 'null'], maxLength: 80 }
+                phone: { type: [string, 'null'], maxLength: 40 }
+                breederName: { type: [string, 'null'], maxLength: 160 }
+                facilityAddress: { type: [string, 'null'], maxLength: 240 }
+      responses:
+        '200':
+          description: Dati allevatore aggiornati.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [profile]
+                properties:
+                  profile:
+                    $ref: '#/components/schemas/BreederProfile'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
   /api/v1/account/terms-acceptance:
     post:
       operationId: acceptCurrentAccountTerms
@@ -6111,17 +6170,32 @@ paths:
     get:
       operationId: getAnimalTransfers
       tags: [Animals]
-      summary: Consulta lo storico delle cessioni dell'animale
+      summary: Consulta lo storico delle cessioni dell'animale e i documenti generati
       responses:
         '200':
-          description: Trasferimenti ordinati per data.
+          description: Dati dell'animale e trasferimenti ordinati per data.
           content:
             application/json:
-              schema: { type: object, required: [transfers], properties: { transfers: { type: array, items: { type: object } } } }
+              schema:
+                type: object
+                required: [animal, transfers]
+                properties:
+                  animal:
+                    type: object
+                    additionalProperties: true
+                  transfers:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
     post:
       operationId: createAnimalTransfer
       tags: [Animals]
-      summary: Registra vendita, donazione o trasferimento ad altro allevatore
+      summary: Registra la cessione e genera una dichiarazione CITES precompilata se l'animale è identificato CITES
       parameters:
         - $ref: '#/components/parameters/CsrfHeader'
       requestBody:
@@ -6131,14 +6205,60 @@ paths:
           symbol: transferSchema
         content:
           application/json:
-            schema: { type: object, required: [type, recipientName, transferredAt], properties: { type: { type: string, enum: [sale, gift, breeder_transfer] }, recipientName: { type: string }, recipientEmail: { type: [string, 'null'], format: email }, recipientBreeder: { type: [string, 'null'] }, transferredAt: { type: string, format: date-time }, priceCents: { type: [integer, 'null'] }, notes: { type: [string, 'null'] } } }
+            schema:
+              type: object
+              additionalProperties: false
+              required: [type, recipientName, transferredAt]
+              properties:
+                type: { type: string, enum: [sale, gift, breeder_transfer] }
+                recipientName: { type: string, minLength: 1, maxLength: 160 }
+                recipientEmail: { type: [string, 'null'], format: email, maxLength: 254 }
+                recipientBreeder: { type: [string, 'null'], maxLength: 160 }
+                recipientTaxCode: { type: [string, 'null'], maxLength: 16 }
+                recipientAddress: { type: [string, 'null'], maxLength: 240 }
+                recipientPostalCode: { type: [string, 'null'], maxLength: 16 }
+                recipientCity: { type: [string, 'null'], maxLength: 120 }
+                recipientProvince: { type: [string, 'null'], maxLength: 80 }
+                recipientPhone: { type: [string, 'null'], maxLength: 40 }
+                citesAnnex: { type: [string, 'null'], maxLength: 24 }
+                citesAuthority: { type: [string, 'null'], maxLength: 160 }
+                citesIssuedAt: { type: [string, 'null'], format: date }
+                citesExpiresAt: { type: [string, 'null'], format: date }
+                originCountry: { type: [string, 'null'], maxLength: 120 }
+                originDocumentType:
+                  type: [string, 'null']
+                  enum: [birth_notification, cites_certificate, import_permit, purchase_document, previous_declaration, other, null]
+                originDocumentNumber: { type: [string, 'null'], maxLength: 160 }
+                originDocumentDate: { type: [string, 'null'], format: date }
+                originAuthority: { type: [string, 'null'], maxLength: 160 }
+                countryOfProvenance: { type: [string, 'null'], maxLength: 120 }
+                sourceCode: { type: [string, 'null'], maxLength: 24 }
+                importPermitNumber: { type: [string, 'null'], maxLength: 160 }
+                importPermitDate: { type: [string, 'null'], format: date }
+                citesCertificateNumber: { type: [string, 'null'], maxLength: 160 }
+                citesCertificateDate: { type: [string, 'null'], format: date }
+                purchaseInvoiceNumber: { type: [string, 'null'], maxLength: 160 }
+                purchaseInvoiceDate: { type: [string, 'null'], format: date }
+                purchaseInvoiceCompany: { type: [string, 'null'], maxLength: 160 }
+                customsDocumentNumber: { type: [string, 'null'], maxLength: 160 }
+                customsDocumentDate: { type: [string, 'null'], format: date }
+                transferredAt: { type: string, format: date-time }
+                priceCents: { type: [integer, 'null'], minimum: 0 }
+                notes: { type: [string, 'null'], maxLength: 5000 }
       responses:
         '201':
-          description: Trasferimento registrato e stato animale aggiornato.
+          description: Trasferimento registrato e, per gli animali CITES, dichiarazione privata salvata con la cessione.
           content:
             application/json:
               schema: { type: object, required: [transfer], properties: { transfer: { type: object } } }
-
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
 
   /api/v1/eggs/{id}/photo:
     parameters:
@@ -14993,6 +15113,20 @@ components:
           }
         }
       }
+    BreederProfile:
+      type: object
+      required: [fullName, email, taxCode, address, postalCode, city, province, phone, breederName, facilityAddress]
+      properties:
+        fullName: { type: string }
+        email: { type: string, format: email }
+        taxCode: { type: string }
+        address: { type: string }
+        postalCode: { type: string }
+        city: { type: string }
+        province: { type: string }
+        phone: { type: string }
+        breederName: { type: string }
+        facilityAddress: { type: string }
     AccountPreferencesResponse:
       {
         "type": "object",
