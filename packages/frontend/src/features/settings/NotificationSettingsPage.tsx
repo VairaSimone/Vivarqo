@@ -87,7 +87,6 @@ type Copy = {
   deliveryDisclaimer: string;
   permissionDeniedTitle: string;
   permissionDeniedDescription: string;
-  permissionDeniedSteps: string[];
   browserUnsupported: string;
   on: string;
   off: string;
