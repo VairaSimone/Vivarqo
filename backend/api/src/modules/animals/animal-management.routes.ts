@@ -154,7 +154,7 @@ export function createAnimalManagementRouter(){
         ["phone",profile?.phone],
       ];
       const missingSellerFields=requiredSellerFields.filter(([,value])=>!value?.trim()).map(([field])=>field);
-      if(!user || missingSellerFields.length){
+      if(!user || !profile || missingSellerFields.length){
         throw new AppError(409,"BREEDER_PROFILE_INCOMPLETE","Complete the breeder profile before recording a CITES transfer",{missingFields:missingSellerFields});
       }
 
