@@ -81,6 +81,8 @@ describe("authentication experience contract", () => {
     expect(landing).toContain('href={english ? "/en/help/" : "/help/"}');
     expect(app).toContain('routeOnly(path) === "/help"');
     expect(app).toContain("publicMode={!user}");
+    expect(app).toContain("The help page is indexable in both locales.");
+    expect(app).toContain('navigate("/en/help/" + query)');
     expect(help).toContain("publicMode = false");
     expect(help).toContain('api.post("/feedback/public"');
     expect(help).toContain('api.post("/feedback", payload)');

@@ -34,7 +34,7 @@ const ConsumerWithdrawalsPanel = lazy(() => import("../features/settings/Consume
 import type { DisplayPreferences, Locale, WeightUnit, TemperatureUnit, DateFormat } from "../lib/domain";
 import { setDisplayPreferences as applyDisplayPreferences } from "../lib/domain";
 import { translate } from "../lib/i18n";
-import { applyPublicMetadata } from "../lib/public-metadata";
+import { applyPublicMetadata, localeFromPathname } from "../lib/public-metadata";
 import { getString } from "../lib/domain";
 import { normalizeThemePreference, type ThemePreference } from "../lib/theme-preference";
 import { useResource } from "../hooks/useResource";
@@ -162,6 +162,28 @@ export function App() {
     setApiLocale(locale);
     applyPublicMetadata(locale, document, path, Boolean(user));
   }, [locale, path, user]);
+
+  useEffect(() => {
+    if (routeOnly(path) !== "/help") return;
+
+    // The help page is indexable in both locales. Its URL language must win
+    // over the signed-in profile preference so content and canonical stay aligned.
+    const pathLocale = localeFromPathname(path);
+    if (pathLocale) {
+      if (locale !== pathLocale) setLocale(pathLocale);
+      return;
+    }
+
+    const preferredLocale: Locale = user?.locale === "en" ? "en" : "it";
+    if (preferredLocale === "en") {
+      if (locale !== "en") setLocale("en");
+      const queryIndex = path.indexOf("?");
+      const query = queryIndex >= 0 ? path.slice(queryIndex) : "";
+      navigate("/en/help/" + query);
+    } else if (locale !== "it") {
+      setLocale("it");
+    }
+  }, [path, user, locale, navigate]);
 
   useEffect(() => {
     const sync = () => syncUmamiPageview(path);

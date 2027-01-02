@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { publicMetadataForLocale } from "./public-metadata";
+import { localeFromPathname, publicMetadataForLocale } from "./public-metadata";
 
 describe("localised public metadata", () => {
   it("provides Italian landing metadata with a canonical URL and software structured data", () => {
@@ -22,6 +22,13 @@ describe("localised public metadata", () => {
     expect(values.socialLocale).toBe("en_GB");
     expect(values.canonicalUrl).toBe("https://vivarqo.it/en/");
     expect(values.italianAlternateUrl).toBe("https://vivarqo.it/");
+  });
+
+  it("detects an explicit language prefix without guessing for unprefixed paths", () => {
+    expect(localeFromPathname("/en/help/")).toBe("en");
+    expect(localeFromPathname("/it/help/")).toBe("it");
+    expect(localeFromPathname("/help/")).toBeNull();
+    expect(localeFromPathname("/en/login?next=%2Ftoday")).toBe("en");
   });
 
   it("generates canonical and reciprocal alternates for localized legal pages", () => {

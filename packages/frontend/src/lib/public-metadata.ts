@@ -60,6 +60,13 @@ const helpMetadata: Record<Locale, PathMetadata> = {
   },
 };
 
+export function localeFromPathname(pathname: string): Locale | null {
+  const path = pathname.split(/[?#]/, 1)[0] || "/";
+  const match = /^\/(it|en)(?=\/|$)/.exec(path);
+  if (!match) return null;
+  return match[1] === "en" ? "en" : "it";
+}
+
 function normalizedPath(pathname: string): string {
   const path = pathname.split(/[?#]/, 1)[0] || "/";
   const withoutLocale = path.replace(/^\/(?:it|en)(?=\/|$)/, "");
