@@ -4752,6 +4752,85 @@ paths:
         '200': { description: Workspace selezionato nella sessione corrente. }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+  /api/v1/admin/broadcasts:
+    get:
+      operationId: listPlatformAdminBroadcasts
+      tags: [Support]
+      summary: Elenca le campagne di comunicazione recenti inviate dagli amministratori
+      responses:
+        '200':
+          description: Ultime 20 campagne e relativo avanzamento di accodamento.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformAdminBroadcastListResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createPlatformAdminBroadcast
+      tags: [Support]
+      summary: Accoda una comunicazione email, push o multicanale a un segmento di utenti
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/account/platform-broadcasts.service.ts
+          symbol: createBroadcastSchema
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformAdminBroadcastCreateRequest'
+      responses:
+        '202':
+          description: Campagna persistita e accodata per l'elaborazione in background.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformAdminBroadcastCreateResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+  /api/v1/admin/broadcasts/preview:
+    post:
+      operationId: previewPlatformAdminBroadcastAudience
+      tags: [Support]
+      summary: Calcola i destinatari idonei per canale e filtri selezionati
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        x-source-validation:
+          file: backend/api/src/modules/account/platform-broadcasts.service.ts
+          symbol: broadcastPreviewSchema
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformAdminBroadcastPreviewRequest'
+      responses:
+        '200':
+          description: Conteggio complessivo e conteggi distinti per canale.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformAdminBroadcastPreviewResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
   /api/v1/admin/users:
     get:
       operationId: listPlatformAdminUsers
@@ -15143,6 +15222,95 @@ components:
     PlatformAdminSupportRecord:
       type: object
       additionalProperties: true
+    PlatformAdminBroadcastFilters:
+      type: object
+      additionalProperties: false
+      properties:
+        locale: { type: string, enum: [all, it, en], default: all }
+        subscription: { type: string, enum: [all, free, paid], default: all }
+        hasAnimals: { type: string, enum: [all, yes, no], default: all }
+        emailVerification: { type: string, enum: [all, verified, unverified], default: all }
+        registeredAfter: { type: string, format: date }
+        registeredBefore: { type: string, format: date }
+        includePlatformAdmins: { type: boolean, default: false }
+    PlatformAdminBroadcastPreviewRequest:
+      type: object
+      additionalProperties: false
+      required: [channel, filters]
+      properties:
+        channel: { type: string, enum: [email, push, both] }
+        filters:
+          $ref: '#/components/schemas/PlatformAdminBroadcastFilters'
+    PlatformAdminBroadcastCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [channel, filters, italian, english]
+      properties:
+        channel: { type: string, enum: [email, push, both] }
+        filters:
+          $ref: '#/components/schemas/PlatformAdminBroadcastFilters'
+        italian:
+          $ref: '#/components/schemas/PlatformAdminBroadcastLocalizedMessage'
+        english:
+          $ref: '#/components/schemas/PlatformAdminBroadcastLocalizedMessage'
+    PlatformAdminBroadcastLocalizedMessage:
+      type: object
+      additionalProperties: false
+      required: [title, body]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 160 }
+        body: { type: string, minLength: 1, maxLength: 900 }
+    PlatformAdminBroadcastPreviewResponse:
+      type: object
+      additionalProperties: false
+      required: [matchedUsers, emailRecipients, pushRecipients]
+      properties:
+        matchedUsers: { type: integer, minimum: 0 }
+        emailRecipients: { type: integer, minimum: 0 }
+        pushRecipients: { type: integer, minimum: 0 }
+    PlatformAdminBroadcastSummary:
+      type: object
+      additionalProperties: false
+      required: [id, channel, status, titleIt, titleEn, matchedUsers, processedUsers, emailQueued, pushQueued, createdAt, completedAt, errorCode]
+      properties:
+        id: { type: string, format: uuid }
+        channel: { type: string, enum: [email, push, both] }
+        status: { type: string, enum: [queued, processing, completed, failed] }
+        titleIt: { type: string }
+        titleEn: { type: string }
+        matchedUsers: { type: integer, minimum: 0 }
+        processedUsers: { type: integer, minimum: 0 }
+        emailQueued: { type: integer, minimum: 0 }
+        pushQueued: { type: integer, minimum: 0 }
+        createdAt: { type: string, format: date-time }
+        completedAt: { type: [string, 'null'], format: date-time }
+        errorCode: { type: [string, 'null'] }
+    PlatformAdminBroadcastListResponse:
+      type: object
+      additionalProperties: false
+      required: [broadcasts]
+      properties:
+        broadcasts:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlatformAdminBroadcastSummary'
+    PlatformAdminBroadcastCreateResponse:
+      type: object
+      additionalProperties: false
+      required: [campaign, audience]
+      properties:
+        campaign:
+          type: object
+          additionalProperties: false
+          required: [id, channel, status, matchedUsers, createdAt]
+          properties:
+            id: { type: string, format: uuid }
+            channel: { type: string, enum: [email, push, both] }
+            status: { type: string, enum: [queued] }
+            matchedUsers: { type: integer, minimum: 1 }
+            createdAt: { type: string, format: date-time }
+        audience:
+          $ref: '#/components/schemas/PlatformAdminBroadcastPreviewResponse'
     PlatformAdminUserListResponse:
       type: object
       additionalProperties: false
