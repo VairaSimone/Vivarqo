@@ -611,7 +611,6 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
     return priority.indexOf(a) - priority.indexOf(b);
   });
   const permissionDenied = permission === "denied";
-  const permissionUnsupported = !pushEnvironment.supported && !pushEnvironment.requiresHomeScreenInstall;
   const pushConnectedOnThisDevice = currentDeviceRegistered && values.pushEnabled && permission === "granted";
   const canTest = values.pushEnabled && (subscriptions.data?.subscriptions.length ?? 0) > 0 && !testBusy;
 
@@ -769,7 +768,7 @@ export function NotificationSettingsPage({ locale }: { locale: Locale }) {
                     type="checkbox"
                     checked={values.pushEnabled}
                     onChange={(event) => event.target.checked ? void enablePush() : void disablePush()}
-                    disabled={pushBusy || (permissionUnsupported && !values.pushEnabled)}
+                    disabled={pushBusy || (!pushEnvironment.supported && !values.pushEnabled)}
                     aria-label={text.push}
                   />
                 </span>
