@@ -992,7 +992,7 @@ export function HelpCenterPage({ locale, navigate, publicMode = false }: { local
                       <h3>{item.title}</h3>
                       <p>{item.description}</p>
                     </div>
-                    <button type="button" className="help-v2-open" onClick={() => navigate(publicMode ? "/register?plan=free" : item.path)}>
+                    <button type="button" className="help-v2-open" onClick={() => navigate(publicMode ? (locale === "en" ? "/en/register?plan=free" : "/register?plan=free") : item.path)}>
                       {publicMode ? text.publicOpen : text.open}
                     </button>
                   </article>
@@ -1155,8 +1155,8 @@ export function HelpCenterPage({ locale, navigate, publicMode = false }: { local
             <p>{text.publicCtaHint}</p>
           </div>
           <div className="help-v2-public-cta-actions">
-            <button type="button" className="help-v2-feedback-submit" onClick={() => navigate("/register?plan=free")}>{text.publicRegister}</button>
-            <button type="button" className="help-v2-public-login" onClick={() => navigate("/login")}>{text.publicLogin}</button>
+            <button type="button" className="help-v2-feedback-submit" onClick={() => navigate(locale === "en" ? "/en/register?plan=free" : "/register?plan=free")}>{text.publicRegister}</button>
+            <button type="button" className="help-v2-public-login" onClick={() => navigate(locale === "en" ? "/en/login" : "/login")}>{text.publicLogin}</button>
           </div>
         </section>
       )}

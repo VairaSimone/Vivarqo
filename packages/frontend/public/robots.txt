@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+
+# Keep internal API and operational endpoints out of search results.
+Disallow: /api/
+Disallow: /metrics
+Disallow: /healthz
+Disallow: /readyz
+
+Sitemap: https://vivarqo.it/sitemap.xml

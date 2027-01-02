@@ -1,9 +1,9 @@
 import { registerNotificationEventHandlers } from "./sw-notifications";
 
-const CACHE_NAME = "vivarqo-shell-v4";
-const REQUIRED_SHELL_URLS = ["/index.html"];
+const CACHE_NAME = "vivarqo-shell-v5";
+const REQUIRED_SHELL_URLS = ["/app.html"];
 const OPTIONAL_SHELL_URLS = [
-  "/", "/manifest.webmanifest", "/vivarqo-icon.svg",
+  "/", "/en/", "/manifest.webmanifest", "/manifest.en.webmanifest", "/vivarqo-icon.svg",
   "/icons/icon-192.svg", "/icons/icon-512.svg",
   "/icons/icon-192.png", "/icons/icon-512.png",
 ];
@@ -47,7 +47,7 @@ worker.addEventListener("install", (rawEvent) => {
         if (!response.ok) throw new Error(`Required shell resource ${url} returned HTTP ${response.status}`);
         await cache.put(url, response);
       }
-      const html = await (await cache.match("/index.html"))?.text();
+      const html = await (await cache.match("/app.html"))?.text();
       if (!html) throw new Error("The cached application shell is empty");
       const assets = [...html.matchAll(/(?:src|href)=["'](\/assets\/[^"']+)["']/g)]
         .map((match) => match[1]!).filter((url) => !url.includes("?"));
@@ -90,14 +90,12 @@ worker.addEventListener("fetch", (rawEvent) => {
   if (request.mode === "navigate") {
     event.respondWith((async () => {
       try {
-        const response = await fetch(request);
-        if (response.ok) {
-          const cache = await caches.open(CACHE_NAME);
-          await cache.put("/index.html", response.clone());
-        }
-        return response;
+        return await fetch(request);
       } catch {
-        return (await caches.match("/index.html")) ?? Response.error();
+        // The shared noindex app shell is safe as an offline fallback. Do not
+        // cache individual navigations under one key: that could mix public
+        // pages, localized landing pages and account routes.
+        return (await caches.match("/app.html")) ?? Response.error();
       }
     })());
     return;
